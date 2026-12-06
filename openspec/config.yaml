@@ -1,0 +1,43 @@
+schema: spec-driven
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
+
+operations:
+  apply:
+    guidance:
+      - "After implementing a change, refactor the code to simplify it as much as possible, then re-run `hatch check` and `hatch test --cover`."
+      - "Use modern Python 3.13 syntax: type unions, `Self`, `match`, list comprehensions, and generators."
+      - "Prefer `itertools`, `functools`, and `operator` over manual loops when it simplifies the code."
+      - "Write pure object-oriented Python following SOLID principles. Put behavior in classes, including tests and entry points; module-level code is limited to imports, constants, and the `if __name__ == \"__main__\"` dispatch."
+      - "Import CamelCased types and classes directly (`from pathlib import Path`). Never import functions or constants directly; import their module (`import math; math.sin`)."
+      - "A leading underscore marks an implementation detail subject to change, not a stable public API. Ruff's private-access rules still apply."
+      - "Do not use underscores in regular module names; express hierarchy with directories and dots. Dunder modules (`__init__.py`, `__about__.py`) and pytest `test_*.py` files are exceptions."

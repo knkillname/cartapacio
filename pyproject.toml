@@ -1,0 +1,73 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cartapacio"
+dynamic = ["version"]
+description = ''
+readme = "README.md"
+requires-python = ">=3.13"
+license = "MIT"
+keywords = []
+authors = [
+  { name = "Mario Abarca", email = "knkillname@gmail.com" },
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Programming Language :: Python",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: Implementation :: CPython",
+]
+dependencies = []
+
+[project.urls]
+Documentation = "https://github.com/Mario Abarca/cartapacio#readme"
+Issues = "https://github.com/Mario Abarca/cartapacio/issues"
+Source = "https://github.com/Mario Abarca/cartapacio"
+
+[tool.hatch.version]
+path = "src/cartapacio/__about__.py"
+
+[tool.ruff.lint]
+extend-select = ["C4", "PERF", "D", "C90", "PL", "I"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.pyrefly]
+preset = "strict"
+project-includes = ["src", "tests"]
+python-version = "3.13"
+search-path = ["src"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+markers = [
+  "unit: isolated, fast tests",
+  "domain: pure domain-layer tests",
+  "integration: filesystem or external-tool integration tests",
+  "ui: tests that need GTK and a display (run under xvfb)",
+]
+
+[tool.coverage.run]
+source_pkgs = ["cartapacio"]
+branch = true
+parallel = true
+omit = [
+  "src/cartapacio/__about__.py",
+]
+
+[tool.coverage.paths]
+cartapacio = ["src/cartapacio", "*/cartapacio/src/cartapacio"]
+
+[tool.coverage.report]
+fail_under = 90
+exclude_lines = [
+  "no cov",
+  "if __name__ == .__main__.:",
+  "if TYPE_CHECKING:",
+]
