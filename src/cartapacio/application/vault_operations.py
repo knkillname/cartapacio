@@ -134,6 +134,38 @@ class _OperationEngine:
             unmanaged_links=unmanaged,
         )
 
+    def preview_move_page(self, source: Slug, destination: Slug) -> OperationSummary:
+        """Compute the summary of a page move without changing the vault."""
+        tree = self._repository.scan()
+        index = VaultIndex(tree)
+        self._require_page(index, source)
+        self._require_page_parent(index, destination)
+        self._require_free_page(index, destination)
+        pages, assets, directories = self._page_maps(tree, source, destination)
+        rewriter = LinkRewriter(
+            self._scanner,
+            index,
+            LinkTargetMap(pages=pages, assets=assets, directories=directories),
+        )
+        links = 0
+        unmanaged = 0
+        for entry in tree.iter_pages():
+            old_slug = entry.page.slug
+            new_slug = pages.get(old_slug, old_slug)
+            result = rewriter.rewrite(
+                old_slug,
+                new_slug,
+                entry.page.to_document(),
+            )
+            links += len(result.changes)
+            unmanaged += len(result.unmanaged)
+        return OperationSummary(
+            pages_moved=len(pages),
+            files_moved=len(pages) + len(assets),
+            links_updated=links,
+            unmanaged_links=unmanaged,
+        )
+
     def move_page(self, source: Slug, destination: Slug) -> OperationSummary:
         """Move a page and its namespace without changing its H1."""
         tree = self._repository.scan()
@@ -436,6 +468,17 @@ class MovePage:
             destination_parent.child(source.leaf) if destination_parent is not None else Slug(source.leaf.text)
         )
         return self._engine.move_page(source, destination)
+
+    def preview(
+        self,
+        source: Slug,
+        destination_parent: Slug | None,
+    ) -> OperationSummary:
+        """Return the move summary without changing the vault."""
+        destination = (
+            destination_parent.child(source.leaf) if destination_parent is not None else Slug(source.leaf.text)
+        )
+        return self._engine.preview_move_page(source, destination)
 
 
 class RenameSection:

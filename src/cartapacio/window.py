@@ -12,7 +12,7 @@ import urllib.parse
 from gi.repository import GLib, GObject
 
 from cartapacio import __about__
-from cartapacio.application.vault_operations import CreatePage, RenamePage
+from cartapacio.application.vault_operations import CreatePage, MovePage, RenamePage
 from cartapacio.autosave import Autosave
 from cartapacio.bindings import Adw, Gdk, Gio, Gtk
 from cartapacio.domain.page import Page
@@ -186,6 +186,14 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._rename_page_error: Gtk.Label | None = None
         self._rename_page_button: Gtk.Button | None = None
         self._rename_page_source: Slug | None = None
+        self._move_page_dialog: Adw.Dialog | None = None
+        self._move_page_location_combo: Adw.ComboRow | None = None
+        self._move_page_preview: Gtk.Label | None = None
+        self._move_page_impact: Gtk.Label | None = None
+        self._move_page_error: Gtk.Label | None = None
+        self._move_page_button: Gtk.Button | None = None
+        self._move_page_source: Slug | None = None
+        self._move_page_destinations: list[Slug | None] = []
 
     def _build_sidebar_context(self) -> None:
         """Build the sidebar context menu and input controllers."""
@@ -676,6 +684,36 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def rename_page_button(self) -> Gtk.Button | None:
         """Return the Rename Page Rename button."""
         return self._rename_page_button
+
+    @property
+    def move_page_dialog(self) -> Adw.Dialog | None:
+        """Return the Move Page dialog."""
+        return self._move_page_dialog
+
+    @property
+    def move_page_location_combo(self) -> Adw.ComboRow | None:
+        """Return the Move Page destination picker."""
+        return self._move_page_location_combo
+
+    @property
+    def move_page_preview(self) -> Gtk.Label | None:
+        """Return the Move Page path preview."""
+        return self._move_page_preview
+
+    @property
+    def move_page_impact(self) -> Gtk.Label | None:
+        """Return the Move Page impact summary."""
+        return self._move_page_impact
+
+    @property
+    def move_page_error(self) -> Gtk.Label | None:
+        """Return the Move Page validation message."""
+        return self._move_page_error
+
+    @property
+    def move_page_button(self) -> Gtk.Button | None:
+        """Return the Move Page Move button."""
+        return self._move_page_button
 
     @property
     def menu_button(self) -> Gtk.MenuButton:
@@ -1478,6 +1516,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
         rename_page_action = Gio.SimpleAction.new("rename-page", None)
         rename_page_action.connect("activate", self._on_rename_page)
         self.add_action(rename_page_action)
+        move_page_action = Gio.SimpleAction.new("move-page", None)
+        move_page_action.connect("activate", self._on_move_page)
+        self.add_action(move_page_action)
         self._install_placeholder_actions()
         self._install_accels()
 
@@ -1485,7 +1526,6 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Register actions reserved for later changes."""
         for name in (
             "help",
-            "move-page",
             "add-attachment",
             "copy-link",
             "delete-page",
@@ -1897,6 +1937,173 @@ class CartapacioWindow(Adw.ApplicationWindow):
         if node is not None:
             self._navigate(node)
         message = f"Renamed: {summary.pages_moved} page(s), {summary.links_updated} link(s)"
+        if summary.unmanaged_links:
+            message += f"; {summary.unmanaged_links} unmanaged HTML link(s)"
+        self._show_toast(message)
+
+    def _on_move_page(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Open the Move Page dialog for the current page."""
+        del action, parameter
+        node = self._current_node
+        if node is None or node.is_section or node.page is None:
+            return
+        self._open_move_page_dialog(Slug(node.key))
+
+    def _open_move_page_dialog(self, source: Slug) -> None:
+        """Build and present the Move Page dialog."""
+        if self._vault is None:
+            return
+        self._move_page_source = source
+        self._move_page_dialog = self._build_move_page_dialog(source)
+        self._move_page_dialog.present(self)
+        self._update_move_page_state()
+
+    def _build_move_page_dialog(self, source: Slug) -> Adw.Dialog:
+        """Build the Move Page dialog and its fields."""
+        dialog = Adw.Dialog(title="Move Page")
+        toolbar = Adw.ToolbarView()
+        header = Adw.HeaderBar()
+        cancel = Gtk.Button(label="Cancel")
+        cancel.connect("clicked", lambda _button: dialog.close())
+        move = Gtk.Button(label="Move")
+        move.add_css_class("suggested-action")
+        move.set_sensitive(False)
+        move.connect("clicked", self._on_execute_move)
+        header.pack_start(cancel)
+        header.pack_end(move)
+        toolbar.add_top_bar(header)
+
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_margin_top(24)
+        content.set_margin_bottom(24)
+        content.set_margin_start(24)
+        content.set_margin_end(24)
+        self._move_page_destinations = []
+        current_parent = source.parent
+        if current_parent is not None:
+            self._move_page_destinations.append(None)
+        for key in sorted(self._nodes_by_key):
+            node = self._nodes_by_key[key]
+            if not node.is_section:
+                continue
+            if current_parent is not None and key == current_parent.text:
+                continue
+            if key == source.text or key.startswith(f"{source.text}/"):
+                continue
+            self._move_page_destinations.append(Slug(key))
+        labels = [
+            "Wiki Folder" if destination is None else destination.text for destination in self._move_page_destinations
+        ]
+        self._move_page_location_combo = Adw.ComboRow(title="Destination")
+        self._move_page_location_combo.set_model(Gtk.StringList.new(labels))
+        self._move_page_location_combo.set_selected(0)
+        self._move_page_location_combo.connect(
+            "notify::selected",
+            self._update_move_page_state,
+        )
+        content.append(self._move_page_location_combo)
+        self._move_page_preview = Gtk.Label(xalign=0)
+        self._move_page_preview.add_css_class("dim-label")
+        content.append(self._move_page_preview)
+        self._move_page_impact = Gtk.Label(xalign=0)
+        self._move_page_impact.add_css_class("dim-label")
+        self._move_page_impact.set_wrap(True)
+        content.append(self._move_page_impact)
+        self._move_page_error = Gtk.Label(xalign=0)
+        self._move_page_error.add_css_class("error")
+        self._move_page_error.set_wrap(True)
+        content.append(self._move_page_error)
+        toolbar.set_content(content)
+        dialog.set_child(toolbar)
+        self._move_page_button = move
+        return dialog
+
+    def _selected_move_destination(self) -> Slug | None:
+        """Return the selected destination parent, or none for the root."""
+        if self._move_page_location_combo is None:
+            return None
+        index = self._move_page_location_combo.get_selected()
+        if 0 <= index < len(self._move_page_destinations):
+            return self._move_page_destinations[index]
+        return None
+
+    @staticmethod
+    def _move_page_path(source: Slug, destination: Slug | None) -> str:
+        """Return the path preview for a move."""
+        if destination is None:
+            return f"{source.leaf.text}.md"
+        return f"{destination.text}/{source.leaf.text}.md"
+
+    def _update_move_page_state(self, *_args: object) -> None:
+        """Validate the move fields and update the impact summary."""
+        if (
+            self._vault is None
+            or self._move_page_source is None
+            or self._move_page_button is None
+            or self._move_page_preview is None
+            or self._move_page_impact is None
+            or self._move_page_error is None
+        ):
+            return
+        source = self._move_page_source
+        destination = self._selected_move_destination()
+        self._move_page_preview.set_label(
+            self._move_page_path(source, destination),
+        )
+        if destination is None and source.parent is None:
+            self._move_page_error.set_label("Choose another location")
+            self._move_page_impact.set_label("")
+            self._move_page_button.set_sensitive(False)
+            return
+        try:
+            summary = MovePage(
+                FileSystemPageRepository(self._vault),
+                SourceSpanLinkScanner(),
+            ).preview(source, destination)
+        except (OSError, ValueError) as error:
+            self._move_page_error.set_label(str(error))
+            self._move_page_impact.set_label("")
+            self._move_page_button.set_sensitive(False)
+            return
+        self._move_page_error.set_label("")
+        impact = f"{summary.pages_moved} page(s), {summary.links_updated} link(s) will update"
+        if summary.unmanaged_links:
+            impact += f"; {summary.unmanaged_links} unmanaged HTML link(s)"
+        self._move_page_impact.set_label(impact)
+        self._move_page_button.set_sensitive(True)
+
+    def _on_execute_move(self, _button: Gtk.Button) -> None:
+        """Execute the move, reload the vault, and report the summary."""
+        if (
+            self._vault is None
+            or self._move_page_source is None
+            or self._move_page_button is None
+            or not self._move_page_button.get_sensitive()
+        ):
+            return
+        source = self._move_page_source
+        destination = self._selected_move_destination()
+        try:
+            summary = MovePage(
+                FileSystemPageRepository(self._vault),
+                SourceSpanLinkScanner(),
+            ).execute(source, destination)
+        except (OSError, ValueError) as error:
+            if self._move_page_error is not None:
+                self._move_page_error.set_label(str(error))
+            return
+        if self._move_page_dialog is not None:
+            self._move_page_dialog.close()
+        self.set_vault(self._vault)
+        new_slug = destination.child(source.leaf) if destination is not None else Slug(source.leaf.text)
+        node = self._nodes_by_key.get(new_slug.text)
+        if node is not None:
+            self._navigate(node)
+        message = f"Moved: {summary.pages_moved} page(s), {summary.links_updated} link(s)"
         if summary.unmanaged_links:
             message += f"; {summary.unmanaged_links} unmanaged HTML link(s)"
         self._show_toast(message)
