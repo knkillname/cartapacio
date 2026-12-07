@@ -62,7 +62,7 @@ class CartapacioApplication(Adw.Application):
             self.settings.last_vault = str(self.options.vault)
         window = self.get_active_window()
         if window is None:
-            window = CartapacioWindow(self, self.settings)
+            window = CartapacioWindow(self, self.settings, self.options.vault)
         window.present()
 
     def _on_quit(

@@ -29,7 +29,7 @@ class TestFixtureVault:
         self._factory.close()
 
     def test_fixture_vault_path_is_recorded(self) -> None:
-        """Launching with a fixture vault records the path and keeps the placeholder."""
+        """Launching with a fixture vault records the path and loads the shell."""
         vault = FixtureVaults.path("basic")
         settings = self._factory.create()
         application = CartapacioApplication(
@@ -43,8 +43,8 @@ class TestFixtureVault:
             assert settings.last_vault == str(vault)
             window = application.get_active_window()
             assert isinstance(window, CartapacioWindow)
-            assert window.status_page.get_title() == "Cartapacio"
-            assert window.status_page.get_description() == "Open a Wiki Folder to begin"
+            assert window.vault == vault.resolve()
+            assert window.content_stack.get_visible_child_name() == "no-selection"
         finally:
             window = application.get_active_window()
             if window is not None:
