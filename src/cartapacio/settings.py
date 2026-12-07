@@ -61,6 +61,16 @@ class CartapacioSettings:
         """Store the vault path."""
         self._settings.set_string("last-vault", value)
 
+    @property
+    def expanded_sections(self) -> list[str]:
+        """Return the persisted expanded section paths."""
+        return list(self._settings.get_strv("expanded-sections"))
+
+    @expanded_sections.setter
+    def expanded_sections(self, value: list[str]) -> None:
+        """Store the expanded section paths."""
+        self._settings.set_strv("expanded-sections", value)
+
     def set_window_state(
         self,
         width: int,

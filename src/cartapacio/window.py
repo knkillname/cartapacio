@@ -7,15 +7,35 @@ from __future__ import annotations
 
 import pathlib
 
-from gi.repository import GLib
+from gi.repository import GLib, GObject
 
 from cartapacio.bindings import Adw, Gio, Gtk
+from cartapacio.domain.page_repository import RepositoryError
+from cartapacio.domain.vault_tree import VaultPageEntry, VaultSection, VaultTree  # noqa: TC001
+from cartapacio.infrastructure.filesystem_page_repository import (
+    FileSystemPageRepository,
+)
 from cartapacio.settings import CartapacioSettings  # noqa: TC001
 
 _WELCOME = "welcome"
 _NO_SELECTION = "no-selection"
 _SECTION = "section"
 _PAGE = "page"
+
+
+class SidebarNode(GObject.Object):
+    """One section or page row in the sidebar tree."""
+
+    __gtype_name__ = "CartapacioSidebarNode"
+
+    def __init__(self, name: str, key: str, *, is_section: bool) -> None:
+        """Store the row identity and create its child store."""
+        super().__init__()
+        self.name = name
+        self.key = key
+        self.is_section = is_section
+        self.icon_name = "folder-symbolic" if is_section else "text-x-generic-symbolic"
+        self.children: Gio.ListStore = Gio.ListStore.new(SidebarNode)
 
 
 class CartapacioWindow(Adw.ApplicationWindow):
@@ -47,21 +67,36 @@ class CartapacioWindow(Adw.ApplicationWindow):
             self.set_vault(vault)
 
     def _build_sidebar(self) -> Adw.NavigationPage:
-        """Build the sidebar header and placeholder content."""
+        """Build the sidebar header and page tree."""
         self._sidebar_title = Adw.WindowTitle(title="Cartapacio")
         self._sidebar_header = Adw.HeaderBar()
         self._sidebar_header.set_title_widget(self._sidebar_title)
-        self._sidebar_label = Gtk.Label(label="No Wiki Folder")
-        self._sidebar_label.add_css_class("dim-label")
-        self._sidebar_label.set_wrap(True)
-        self._sidebar_label.set_margin_top(24)
-        self._sidebar_label.set_margin_start(12)
-        self._sidebar_label.set_margin_end(12)
-        sidebar_content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        sidebar_content.append(self._sidebar_label)
+        self._sidebar_empty = Adw.StatusPage(
+            icon_name="folder-symbolic",
+            title="No Wiki Folder",
+            description="Open a Wiki Folder to browse pages.",
+        )
+        self._sidebar_list = Gtk.ListView()
+        self._sidebar_list.add_css_class("navigation-sidebar")
+        factory = Gtk.SignalListItemFactory()
+        factory.connect("setup", self._setup_sidebar_item)
+        factory.connect("bind", self._bind_sidebar_item)
+        self._sidebar_list.set_factory(factory)
+        self._sidebar_selection = Gtk.SingleSelection()
+        self._sidebar_selection.connect("selection-changed", self._on_selection_changed)
+        self._sidebar_list.set_model(self._sidebar_selection)
+        self._sidebar_stack = Gtk.Stack()
+        self._sidebar_stack.add_named(self._sidebar_empty, "empty")
+        scrolled = Gtk.ScrolledWindow(vexpand=True)
+        scrolled.set_child(self._sidebar_list)
+        self._sidebar_stack.add_named(scrolled, "list")
+        self._sidebar_stack.set_visible_child_name("empty")
+        self._sidebar_root = Gio.ListStore.new(SidebarNode)
+        self._tree_model: Gtk.TreeListModel | None = None
+        self._watched_rows: set[int] = set()
         sidebar_toolbar = Adw.ToolbarView()
         sidebar_toolbar.add_top_bar(self._sidebar_header)
-        sidebar_toolbar.set_content(sidebar_content)
+        sidebar_toolbar.set_content(self._sidebar_stack)
         return Adw.NavigationPage(child=sidebar_toolbar, title="Sidebar")
 
     def _build_content(self) -> Adw.NavigationPage:
@@ -158,6 +193,21 @@ class CartapacioWindow(Adw.ApplicationWindow):
         return self._sidebar_toggle
 
     @property
+    def sidebar_list(self) -> Gtk.ListView:
+        """Return the sidebar list view."""
+        return self._sidebar_list
+
+    @property
+    def sidebar_stack(self) -> Gtk.Stack:
+        """Return the sidebar empty/list stack."""
+        return self._sidebar_stack
+
+    @property
+    def sidebar_model(self) -> Gtk.TreeListModel | None:
+        """Return the sidebar tree model."""
+        return self._tree_model
+
+    @property
     def vault(self) -> pathlib.Path | None:
         """Return the loaded vault root, if any."""
         return self._vault
@@ -167,20 +217,195 @@ class CartapacioWindow(Adw.ApplicationWindow):
         if not vault.is_dir():
             return False
         self._vault = vault.resolve()
-        self._sidebar_label.set_label(f"Wiki Folder\n{self._vault.name}")
+        try:
+            tree = FileSystemPageRepository(self._vault).scan()
+        except (OSError, RepositoryError):
+            return False
+        self._build_sidebar_model(tree)
+        pages = list(tree.iter_pages())
+        if pages:
+            self._sidebar_stack.set_visible_child_name("list")
+        else:
+            self._sidebar_empty.set_title("Empty Wiki Folder")
+            self._sidebar_empty.set_description("Create a page to get started.")
+            self._sidebar_stack.set_visible_child_name("empty")
         self._content_title.set_title("No Page Selected")
         self._content_stack.set_visible_child_name(_NO_SELECTION)
+        self._sidebar_title.set_subtitle(self._vault.name)
         return True
 
-    def show_section_placeholder(self) -> None:
+    def show_section_placeholder(self, title: str | None = None) -> None:
         """Show the section content placeholder."""
-        self._content_title.set_title("Section")
+        self._content_title.set_title(title or "Section")
         self._content_stack.set_visible_child_name(_SECTION)
 
-    def show_page_placeholder(self) -> None:
+    def show_page_placeholder(self, title: str | None = None) -> None:
         """Show the page content placeholder."""
-        self._content_title.set_title("Page")
+        self._content_title.set_title(title or "Page")
         self._content_stack.set_visible_child_name(_PAGE)
+
+    def _build_sidebar_model(self, tree: VaultTree) -> None:
+        """Build the tree model from a scanned vault."""
+        self._sidebar_root = Gio.ListStore.new(SidebarNode)
+        for section in tree.root.sections:
+            self._sidebar_root.append(self._section_node(section))
+        for page in tree.root.pages:
+            self._sidebar_root.append(self._page_node(page))
+        self._tree_model = Gtk.TreeListModel.new(
+            self._sidebar_root,
+            False,
+            False,
+            self._child_model,
+        )
+        self._sidebar_selection.set_model(self._tree_model)
+        for position in range(self._tree_model.get_n_items()):
+            row = self._tree_model.get_row(position)
+            if row is not None:
+                self._watch_row(row)
+        self._restore_expansion()
+
+    def _section_node(self, section: VaultSection) -> SidebarNode:
+        """Build a section row and its children."""
+        node = SidebarNode(section.name, section.path.as_posix(), is_section=True)
+        for child in section.sections:
+            node.children.append(self._section_node(child))
+        for page in section.pages:
+            node.children.append(self._page_node(page))
+        return node
+
+    def _page_node(self, page: VaultPageEntry) -> SidebarNode:
+        """Build a page row and its namespace children."""
+        node = SidebarNode(page.name, page.page.slug.text, is_section=False)
+        for section in page.sections:
+            node.children.append(self._section_node(section))
+        for child in page.pages:
+            node.children.append(self._page_node(child))
+        return node
+
+    @staticmethod
+    def _child_model(item: object) -> Gio.ListStore | None:
+        """Return a node's child model, or none when it is a leaf."""
+        if not isinstance(item, SidebarNode):
+            return None
+        return item.children if item.children.get_n_items() else None
+
+    @staticmethod
+    def _setup_sidebar_item(
+        _factory: Gtk.SignalListItemFactory,
+        list_item: Gtk.ListItem,
+    ) -> None:
+        """Create the expander, icon, and label for one row."""
+        expander = Gtk.TreeExpander()
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        icon = Gtk.Image()
+        label = Gtk.Label(xalign=0)
+        box.append(icon)
+        box.append(label)
+        expander.set_child(box)
+        list_item.set_child(expander)
+
+    def _bind_sidebar_item(
+        self,
+        _factory: Gtk.SignalListItemFactory,
+        list_item: Gtk.ListItem,
+    ) -> None:
+        """Bind a tree row to its node."""
+        row = list_item.get_item()
+        if not isinstance(row, Gtk.TreeListRow):
+            return
+        node = row.get_item()
+        if not isinstance(node, SidebarNode):
+            return
+        expander = list_item.get_child()
+        if not isinstance(expander, Gtk.TreeExpander):
+            return
+        expander.set_list_row(row)
+        box = expander.get_child()
+        if not isinstance(box, Gtk.Box):
+            return
+        icon = box.get_first_child()
+        label = icon.get_next_sibling() if icon is not None else None
+        if isinstance(icon, Gtk.Image):
+            icon.set_from_icon_name(node.icon_name)
+        if isinstance(label, Gtk.Label):
+            label.set_label(node.name)
+        self._watch_row(row)
+
+    def _on_selection_changed(
+        self,
+        selection: Gtk.SingleSelection,
+        _position: int,
+        _n_items: int,
+    ) -> None:
+        """Show the placeholder for the selected row."""
+        if self._tree_model is None:
+            return
+        position = selection.get_selected()
+        if position == Gtk.INVALID_LIST_POSITION:
+            return
+        row = self._tree_model.get_row(position)
+        if row is None:
+            return
+        node = row.get_item()
+        if not isinstance(node, SidebarNode):
+            return
+        if node.is_section:
+            self.show_section_placeholder(node.name)
+        else:
+            self.show_page_placeholder(node.name)
+
+    def _watch_row(self, row: Gtk.TreeListRow) -> None:
+        """Connect the expansion handler once per row."""
+        if id(row) in self._watched_rows:
+            return
+        self._watched_rows.add(id(row))
+        row.connect("notify::expanded", self._on_row_expanded)
+
+    def _watch_all_rows(self) -> None:
+        """Watch every row currently flattened in the model."""
+        if self._tree_model is None:
+            return
+        for position in range(self._tree_model.get_n_items()):
+            row = self._tree_model.get_row(position)
+            if row is not None:
+                self._watch_row(row)
+
+    def _on_row_expanded(
+        self,
+        _row: Gtk.TreeListRow,
+        _parameter: object,
+    ) -> None:
+        """Persist the current expansion state."""
+        self._watch_all_rows()
+        if self._tree_model is None:
+            return
+        expanded: list[str] = []
+        for position in range(self._tree_model.get_n_items()):
+            current = self._tree_model.get_row(position)
+            if current is None:
+                continue
+            node = current.get_item()
+            if isinstance(node, SidebarNode) and node.is_section and current.get_expanded():
+                expanded.append(node.key)
+        self._settings.expanded_sections = expanded
+
+    def _restore_expansion(self) -> None:
+        """Expand persisted sections after loading a vault."""
+        if self._tree_model is None:
+            return
+        saved = set(self._settings.expanded_sections)
+        if not saved:
+            return
+        position = 0
+        while position < self._tree_model.get_n_items():
+            row = self._tree_model.get_row(position)
+            if row is not None:
+                node = row.get_item()
+                if isinstance(node, SidebarNode) and node.key in saved:
+                    self._watch_row(row)
+                    row.set_expanded(True)
+            position += 1
+        self._watch_all_rows()
 
     def _show_welcome(self) -> None:
         """Show the no-vault welcome state."""
@@ -229,6 +454,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
         open_action = Gio.SimpleAction.new("open-folder", None)
         open_action.connect("activate", self._on_open_folder)
         self.add_action(open_action)
+        application = self.get_application()
+        if application is not None:
+            application.set_accels_for_action("win.toggle-sidebar", ["F9"])
 
     def _on_close(
         self,

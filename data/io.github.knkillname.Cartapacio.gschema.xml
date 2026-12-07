@@ -33,5 +33,10 @@
       <summary>Last vault</summary>
       <description>Path of the most recently selected Wiki Folder.</description>
     </key>
+    <key name="expanded-sections" type="as">
+      <default>[]</default>
+      <summary>Expanded sections</summary>
+      <description>Section paths expanded in the sidebar.</description>
+    </key>
   </schema>
 </schemalist>
