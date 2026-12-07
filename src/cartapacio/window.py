@@ -28,6 +28,7 @@ from cartapacio.application.vault import (
 )
 from cartapacio.autosave import Autosave
 from cartapacio.bindings import Adw, Gdk, Gio, Gtk
+from cartapacio.domain.pages.header import SUPPORTED_SCHEMA_VERSION
 from cartapacio.domain.pages.page import Page
 from cartapacio.domain.pages.repository import RepositoryError
 from cartapacio.domain.pages.slug import PageName, Slug, VaultPath
@@ -299,6 +300,16 @@ class CartapacioWindow(Adw.ApplicationWindow):
             "button-clicked",
             self._on_conflict_review,
         )
+        self._newer_schema_banner = Adw.Banner(
+            title="Newer Page Format",
+            button_label="Details",
+            revealed=False,
+        )
+        self._newer_schema_banner.connect(
+            "button-clicked",
+            lambda _banner: self.show_schema_details(),
+        )
+        self._schema_dialog: Adw.AlertDialog | None = None
         self._read_only_banner = Adw.Banner(
             title="This page is read-only",
             revealed=False,
@@ -313,6 +324,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         content_box.append(self._invalid_banner)
         content_box.append(self._conflict_banner)
+        content_box.append(self._newer_schema_banner)
         content_box.append(self._read_only_banner)
         content_box.append(self._banner)
         content_box.append(self._operation_progress)
@@ -917,6 +929,16 @@ class CartapacioWindow(Adw.ApplicationWindow):
         return self._unmanaged_dialog
 
     @property
+    def newer_schema_banner(self) -> Adw.Banner:
+        """Return the newer-schema banner."""
+        return self._newer_schema_banner
+
+    @property
+    def schema_dialog(self) -> Adw.AlertDialog | None:
+        """Return the newer-schema details dialog."""
+        return self._schema_dialog
+
+    @property
     def conflict_banner(self) -> Adw.Banner:
         """Return the external-change conflict banner."""
         return self._conflict_banner
@@ -1290,6 +1312,14 @@ class CartapacioWindow(Adw.ApplicationWindow):
         rectangle.height = 1
         popover.set_pointing_to(rectangle)
 
+    def open_key(self, key: str) -> bool:
+        """Open a sidebar node by key and return whether it exists."""
+        node = self._nodes_by_key.get(key)
+        if node is None:
+            return False
+        self._navigate(node)
+        return True
+
     def _navigate(self, node: SidebarNode, *, record: bool = True) -> None:
         """Show a node and record it in page history."""
         if not self._flush_autosave():
@@ -1361,6 +1391,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Validate and atomically write the current page document."""
         node = self._current_node
         if node is None or node.page is None or self._vault is None:
+            return
+        if not node.page.is_supported:
             return
         if self._watcher is not None:
             self._watcher.suppress(VaultPath(f"{node.key}.md"))
@@ -1684,10 +1716,20 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._watch_all_rows()
 
     def _update_read_only_state(self, node: SidebarNode) -> None:
-        """Show a read-only banner when the page or vault is not writable."""
+        """Show read-only banners and gate editing for this page."""
         if self._vault is None or node.page is None:
             self._read_only_banner.set_revealed(False)
+            self._newer_schema_banner.set_revealed(False)
             return
+        if not node.page.is_supported:
+            self._newer_schema_banner.set_revealed(True)
+            self._read_only_banner.set_revealed(False)
+            self._edit_toggle.set_active(False)
+            self._edit_toggle.set_sensitive(False)
+            self._menu_button.set_sensitive(False)
+            return
+        self._newer_schema_banner.set_revealed(False)
+        self._menu_button.set_sensitive(True)
         writable = os.access(self._vault, os.W_OK) and os.access(
             self._vault / f"{node.key}.md",
             os.W_OK,
@@ -1695,6 +1737,29 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._read_only_banner.set_revealed(not writable)
         if not writable:
             self._edit_toggle.set_sensitive(False)
+
+    def show_schema_details(self) -> None:
+        """Explain why a newer schema is read-only."""
+        node = self._current_node
+        if node is None or node.page is None:
+            return
+        version = node.page.header.schema_version
+        dialog = Adw.AlertDialog(
+            heading="Newer Page Format",
+            body=(
+                f"This page uses schema version {version}. Cartapacio supports "
+                f"version {SUPPORTED_SCHEMA_VERSION}. The page is open read-only "
+                "and will not be modified."
+            ),
+        )
+        dialog.add_response("close", "Close")
+        dialog.set_close_response("close")
+        self._schema_dialog = dialog
+        dialog.present(self)
+
+    def _is_newer_schema(self, node: SidebarNode | None) -> bool:
+        """Return whether a node uses an unsupported page schema."""
+        return node is not None and node.page is not None and not node.page.is_supported
 
     def _on_file_events(self, events: tuple[FileEvent, ...]) -> None:
         """React to external filesystem changes."""
@@ -1793,7 +1858,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def _keep_current_page(self) -> None:
         """Write the local buffer over the external version explicitly."""
         current = self._current_node
-        if current is None or self._vault is None:
+        if current is None or current.page is None or self._vault is None:
+            return
+        if not current.page.is_supported:
             return
         if self._watcher is not None:
             self._watcher.suppress(VaultPath(f"{current.key}.md"))
@@ -2023,6 +2090,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Open the New Page dialog inside the current page namespace."""
         del action, parameter
         node = self._current_node
+        if self._is_newer_schema(node):
+            return
         parent = Slug(node.key) if node is not None else None
         self._open_new_page_dialog(parent)
 
@@ -2196,7 +2265,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Open the Rename Page dialog for the current page."""
         del action, parameter
         node = self._current_node
-        if node is None or node.is_section or node.page is None:
+        if node is None or node.is_section or node.page is None or self._is_newer_schema(node):
             return
         self._open_rename_page_dialog(Slug(node.key))
 
@@ -2491,7 +2560,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Open the Move Page dialog for the current page."""
         del action, parameter
         node = self._current_node
-        if node is None or node.is_section or node.page is None:
+        if node is None or node.is_section or node.page is None or self._is_newer_schema(node):
             return
         self._open_move_page_dialog(Slug(node.key))
 
@@ -2975,7 +3044,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Open the delete confirmation for the current page."""
         del action, parameter
         node = self._current_node
-        if node is None or node.is_section or node.page is None:
+        if node is None or node.is_section or node.page is None or self._is_newer_schema(node):
             return
         self._open_delete_dialog("page", Slug(node.key))
 
@@ -3081,6 +3150,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         node = self._current_node
         if node is None or node.is_section or node.page is None or self._vault is None:
             return
+        if self._is_newer_schema(node):
+            return
         self._attachment_dialog = Gtk.FileDialog(title="Add Attachment")
         self._attachment_dialog.open(self, None, self._on_attachment_selected)
 
@@ -3102,6 +3173,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Copy a file into the current page and insert its Markdown link."""
         node = self._current_node
         if node is None or node.is_section or node.page is None or self._vault is None:
+            return False
+        if self._is_newer_schema(node):
             return False
         slug = Slug(node.key)
         try:
