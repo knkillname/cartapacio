@@ -27,6 +27,7 @@ from cartapacio.domain.vault_tree import (
     VaultTree,
 )
 from cartapacio.infrastructure.atomic_write import AtomicWriter
+from cartapacio.infrastructure.trash import TrashService
 
 _MARKDOWN_SUFFIX = ".md"
 
@@ -101,6 +102,22 @@ class FileSystemPageRepository:
     def delete_page(self, slug: Slug) -> None:
         """Delete only the page Markdown file."""
         self._page_path(slug).unlink()
+
+    def trash_page(self, slug: Slug) -> None:
+        """Move a page file and its namespace directory to the trash."""
+        page = self._page_path(slug)
+        if page.is_file():
+            TrashService.trash(page)
+        namespace = self._root / slug.text
+        if namespace.is_dir():
+            TrashService.trash(namespace)
+
+    def trash_section(self, path: VaultPath) -> None:
+        """Move a section directory and its subtree to the trash."""
+        target = self._root / path.as_posix()
+        if not target.is_dir():
+            raise FileNotFoundError(target)
+        TrashService.trash(target)
 
     def move_namespace(self, source: Slug, destination: Slug) -> None:
         """Move a page file and its namespace directory, rolling back on failure."""

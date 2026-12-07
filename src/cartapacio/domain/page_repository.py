@@ -51,6 +51,14 @@ class PageRepository(Protocol):
         """Delete only the page's Markdown file."""
         ...  # pragma: no cover
 
+    def trash_page(self, slug: Slug) -> None:
+        """Move a page file and its namespace directory to the trash."""
+        ...  # pragma: no cover
+
+    def trash_section(self, path: VaultPath) -> None:
+        """Move a section directory and its subtree to the trash."""
+        ...  # pragma: no cover
+
     def move_namespace(self, source: Slug, destination: Slug) -> None:
         """Move a page file and its same-named namespace directory."""
         ...  # pragma: no cover

@@ -14,6 +14,8 @@ from gi.repository import GLib, GObject
 from cartapacio import __about__
 from cartapacio.application.vault_operations import (
     CreatePage,
+    DeletePage,
+    DeleteSection,
     MovePage,
     MoveSection,
     OperationSummary,
@@ -215,6 +217,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._section_error: Gtk.Label | None = None
         self._section_button: Gtk.Button | None = None
         self._section_destinations: list[VaultPath | None] = []
+        self._delete_dialog: Adw.AlertDialog | None = None
+        self._delete_mode: str = "page"
+        self._delete_source: Slug | VaultPath | None = None
 
     def _build_sidebar_context(self) -> None:
         """Build the sidebar context menu and input controllers."""
@@ -770,6 +775,11 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def section_button(self) -> Gtk.Button | None:
         """Return the section Rename or Move button."""
         return self._section_button
+
+    @property
+    def delete_dialog(self) -> Adw.AlertDialog | None:
+        """Return the delete confirmation dialog."""
+        return self._delete_dialog
 
     @property
     def menu_button(self) -> Gtk.MenuButton:
@@ -1591,6 +1601,12 @@ class CartapacioWindow(Adw.ApplicationWindow):
         move_section_action = Gio.SimpleAction.new("move-section", None)
         move_section_action.connect("activate", self._on_move_section)
         self.add_action(move_section_action)
+        delete_page_action = Gio.SimpleAction.new("delete-page", None)
+        delete_page_action.connect("activate", self._on_delete_page)
+        self.add_action(delete_page_action)
+        delete_section_action = Gio.SimpleAction.new("delete-section", None)
+        delete_section_action.connect("activate", self._on_delete_section)
+        self.add_action(delete_section_action)
 
     def _install_placeholder_actions(self) -> None:
         """Register actions reserved for later changes."""
@@ -1598,8 +1614,6 @@ class CartapacioWindow(Adw.ApplicationWindow):
             "help",
             "add-attachment",
             "copy-link",
-            "delete-page",
-            "delete-section",
         ):
             placeholder = Gio.SimpleAction.new(name, None)
             placeholder.connect("activate", self._on_placeholder)
@@ -2488,6 +2502,110 @@ class CartapacioWindow(Adw.ApplicationWindow):
         message = f"{verb} section: {summary.pages_moved} page(s), {summary.links_updated} link(s)"
         if summary.unmanaged_links:
             message += f"; {summary.unmanaged_links} unmanaged HTML link(s)"
+        self._show_toast(message)
+
+    def _on_delete_page(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Open the delete confirmation for the current page."""
+        del action, parameter
+        node = self._current_node
+        if node is None or node.is_section or node.page is None:
+            return
+        self._open_delete_dialog("page", Slug(node.key))
+
+    def _on_delete_section(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Open the delete confirmation for the current section."""
+        del action, parameter
+        node = self._current_node
+        if node is None or not node.is_section:
+            return
+        self._open_delete_dialog("section", VaultPath(node.key))
+
+    def _open_delete_dialog(self, mode: str, source: Slug | VaultPath) -> None:
+        """Preview and present the delete confirmation."""
+        if self._vault is None:
+            return
+        repository = FileSystemPageRepository(self._vault)
+        scanner = SourceSpanLinkScanner()
+        try:
+            if mode == "page":
+                if not isinstance(source, Slug):
+                    return
+                summary = DeletePage(repository, scanner).preview(source)
+                name = source.leaf.text
+            else:
+                if not isinstance(source, VaultPath):
+                    return
+                summary = DeleteSection(repository, scanner).preview(source)
+                name = source.path.name
+        except (OSError, ValueError) as error:
+            self._show_toast(str(error))
+            return
+        self._delete_mode = mode
+        self._delete_source = source
+        noun = "Page" if mode == "page" else "Section"
+        body = (
+            f"\u201c{name}\u201d will be moved to the trash.\n\n"
+            f"{summary.pages} page(s) and {summary.assets} attachment(s) "
+            "will be removed.\n"
+            f"{summary.links} link(s) point at this content and will break."
+        )
+        dialog = Adw.AlertDialog(heading=f"Delete {noun}?", body=body)
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("delete", "Delete")
+        dialog.set_response_appearance(
+            "delete",
+            Adw.ResponseAppearance.DESTRUCTIVE,
+        )
+        dialog.set_close_response("cancel")
+        dialog.set_default_response("cancel")
+        dialog.connect("response", self._on_delete_response)
+        self._delete_dialog = dialog
+        dialog.present(self)
+
+    def _on_delete_response(
+        self,
+        _dialog: Adw.AlertDialog,
+        response: str,
+    ) -> None:
+        """Trash the confirmed content and refresh the window."""
+        if response != "delete" or self._vault is None:
+            return
+        source = self._delete_source
+        if source is None:
+            return
+        repository = FileSystemPageRepository(self._vault)
+        scanner = SourceSpanLinkScanner()
+        try:
+            if self._delete_mode == "page":
+                if not isinstance(source, Slug):
+                    return
+                DeletePage(repository, scanner).execute(source)
+                parent = source.parent
+                parent_key = parent.text if parent is not None else None
+                message = "Page Deleted"
+            else:
+                if not isinstance(source, VaultPath):
+                    return
+                DeleteSection(repository, scanner).execute(source)
+                parent = source.parent
+                parent_key = None if parent is None or parent.is_root else parent.as_posix()
+                message = "Section Deleted"
+        except (OSError, ValueError) as error:
+            self._show_toast(str(error))
+            return
+        self.set_vault(self._vault)
+        self._search_index = None
+        node = self._nodes_by_key.get(parent_key) if parent_key else None
+        if node is not None:
+            self._navigate(node)
         self._show_toast(message)
 
     def _on_go_back(
