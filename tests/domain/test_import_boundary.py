@@ -51,7 +51,12 @@ class TestDomainImportBoundary:
             "import cartapacio.domain.page_header\n"
             "import cartapacio.domain.page_predicate\n"
             "import cartapacio.domain.page\n"
+            "import cartapacio.domain.vault_order\n"
+            "import cartapacio.domain.vault_tree\n"
+            "import cartapacio.domain.page_repository\n"
             "import cartapacio.infrastructure.atomic_write\n"
+            "import cartapacio.infrastructure.filesystem_page_repository\n"
+            "import cartapacio.debug\n"
             "raise SystemExit(1 if 'gi' in sys.modules else 0)\n"
         )
         completed = subprocess.run(

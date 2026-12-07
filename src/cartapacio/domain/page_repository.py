@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: 2026-present Mario Abarca <knkillname@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+"""Port and failures for reading and writing pages in a Wiki Folder."""
+
+from __future__ import annotations
+
+from typing import Protocol
+
+from cartapacio.domain.page import Page  # noqa: TC001
+from cartapacio.domain.slug import Slug  # noqa: TC001
+from cartapacio.domain.vault_tree import VaultTree  # noqa: TC001
+
+
+class RepositoryError(Exception):
+    """Base class for repository failures that are not page errors."""
+
+
+class VaultError(RepositoryError):
+    """The configured vault root is not a usable directory."""
+
+
+class DestinationExistsError(RepositoryError):
+    """A move would overwrite an existing page."""
+
+
+class PageRepository(Protocol):
+    """Primitive page operations over a Wiki Folder."""
+
+    def scan(self) -> VaultTree:
+        """Return the section, page, and asset tree."""
+        ...  # pragma: no cover
+
+    def read_page(self, slug: Slug) -> Page:
+        """Return the page stored at a slug."""
+        ...  # pragma: no cover
+
+    def write_page(self, page: Page) -> None:
+        """Atomically replace or create the page's Markdown file."""
+        ...  # pragma: no cover
+
+    def move_page(self, source: Slug, destination: Slug) -> None:
+        """Move only the source page's Markdown file."""
+        ...  # pragma: no cover
+
+    def delete_page(self, slug: Slug) -> None:
+        """Delete only the page's Markdown file."""
+        ...  # pragma: no cover

@@ -10,6 +10,7 @@
 - [Installation](#installation)
 - [Development](#development)
 - [Test Fixtures](#test-fixtures)
+- [Debug Commands](#debug-commands)
 - [Settings and Metadata](#settings-and-metadata)
 - [Running](#running)
 - [License](#license)
@@ -90,6 +91,17 @@ This replaces `/tmp/cartapacio-test` with a fresh copy of the `basic` fixture:
 ```console
 hatch run python -m cartapacio --vault /tmp/cartapacio-test
 ```
+
+## Debug Commands
+
+Inspect how Cartapacio scans a Wiki Folder without opening the application:
+
+```console
+hatch run python -m cartapacio.debug scan --vault tests/fixtures/vaults/basic
+```
+
+The command prints sections with a trailing slash, pages, assets, unsupported
+pages, ignored files with their reasons, and case-insensitive page collisions.
 
 ## Settings and Metadata
 
