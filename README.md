@@ -9,6 +9,7 @@
 
 - [Installation](#installation)
 - [Development](#development)
+- [Test Fixtures](#test-fixtures)
 - [Settings and Metadata](#settings-and-metadata)
 - [Running](#running)
 - [License](#license)
@@ -35,7 +36,7 @@ Cartapacio targets GNOME, so the host needs the GTK stack available to Hatch:
 On Debian and Ubuntu:
 
 ```console
-sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-gtksource-5 gir1.2-webkit-6.0 gir1.2-spelling-1 libglib2.0-bin desktop-file-utils appstream
+sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-gtksource-5 gir1.2-webkit-6.0 gir1.2-spelling-1 libglib2.0-bin desktop-file-utils appstream xvfb
 ```
 
 Run the checks from the repository root:
@@ -50,6 +51,12 @@ hatch test --cover
 - `hatch check --fix` applies lint and formatting fixes.
 - `hatch test --cover` runs the test suite and enforces the 90% coverage gate on the `cartapacio` source package.
 
+Run the UI layer under a virtual display when no display is available:
+
+```console
+xvfb-run -a hatch test tests/ui -q
+```
+
 Verify that Hatch can see the host GTK stack:
 
 ```console
@@ -63,6 +70,26 @@ hatch run python -c "import gi; gi.require_version('GtkSource', '5'); gi.require
 ```
 
 It prints `5 6.0 True` when the native stack is complete.
+
+## Test Fixtures
+
+The checked-in Wiki Folders live at `tests/fixtures/vaults/basic` and
+`tests/fixtures/vaults/links`. They use fixed front-matter timestamps and cover
+valid pages, sections, page namespaces, attachments, invalid files, Unicode
+names, leading digits, case variants, and Markdown link forms. The case-variant
+fixture expects a case-sensitive filesystem.
+
+Refresh the disposable vault used by manual recipes:
+
+```console
+hatch run fixture
+```
+
+This replaces `/tmp/cartapacio-test` with a fresh copy of the `basic` fixture:
+
+```console
+hatch run python -m cartapacio --vault /tmp/cartapacio-test
+```
 
 ## Settings and Metadata
 

@@ -36,6 +36,7 @@ env-vars = { GSETTINGS_SCHEMA_DIR = "{root}/data" }
 
 [tool.hatch.envs.default.scripts]
 schemas = "glib-compile-schemas --strict data"
+fixture = "rm -rf /tmp/cartapacio-test && cp -a tests/fixtures/vaults/basic /tmp/cartapacio-test"
 
 [tool.hatch.envs.hatch-test]
 system-packages = true
