@@ -178,6 +178,11 @@ class CartapacioWindow(Adw.ApplicationWindow):
         )
         self._sidebar_list = Gtk.ListView()
         self._sidebar_list.add_css_class("navigation-sidebar")
+        self._sidebar_list.set_focusable(True)
+        self._sidebar_list.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            ["Pages"],
+        )
         factory = Gtk.SignalListItemFactory()
         factory.connect("setup", self._setup_sidebar_item)
         factory.connect("bind", self._bind_sidebar_item)
@@ -408,6 +413,10 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def _build_content_stack(self) -> None:
         """Build the placeholder and preview stack wrapped in a toast overlay."""
         self._content_stack = Gtk.Stack()
+        self._content_stack.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            ["Page content"],
+        )
         self._welcome_page = self._build_welcome_page()
         self._no_selection_page = self._build_placeholder(
             icon_name="page-symbolic",
@@ -420,6 +429,14 @@ class CartapacioWindow(Adw.ApplicationWindow):
             self._on_preview_external,
         )
         self._editor_view = EditorView()
+        self._editor_view.view.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            ["Markdown source"],
+        )
+        self._preview_view.webview.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            ["Rendered page"],
+        )
         self._page_stack = Gtk.Stack()
         self._page_stack.add_named(self._preview_view, "preview")
         self._page_stack.add_named(self._editor_view, "edit")
@@ -456,6 +473,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def _build_search_bar(self) -> None:
         """Build the content search bar and entry."""
         self._search_entry = Gtk.SearchEntry()
+        self._search_entry.set_focusable(True)
         self._search_entry.set_placeholder_text("Search pages")
         self._search_entry.connect("search-changed", self._on_search_changed)
         self._search_entry.connect("activate", self._on_search_activate)
@@ -473,6 +491,11 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Build the search results stack."""
         self._search_results = Gtk.ListBox()
         self._search_results.add_css_class("boxed-list")
+        self._search_results.set_focusable(True)
+        self._search_results.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            ["Search results"],
+        )
         self._search_results.connect(
             "row-activated",
             self._on_search_row_activated,
@@ -557,6 +580,11 @@ class CartapacioWindow(Adw.ApplicationWindow):
         )
         self._section_list = Gtk.ListBox()
         self._section_list.add_css_class("boxed-list")
+        self._section_list.set_focusable(True)
+        self._section_list.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            ["Section contents"],
+        )
         self._section_list.connect("row-activated", self._on_section_row_activated)
         self._section_rows: dict[str, SidebarNode] = {}
         self._section_context = Gtk.PopoverMenu()
@@ -2167,6 +2195,10 @@ class CartapacioWindow(Adw.ApplicationWindow):
         application.set_accels_for_action("win.preferences", ["<Control>comma"])
         application.set_accels_for_action("win.shortcuts", ["<Control>question"])
         application.set_accels_for_action("win.new-page", ["<Control>n"])
+        application.set_accels_for_action("win.new-child-page", ["<Control><Shift>n"])
+        application.set_accels_for_action("win.rename-page", ["F2"])
+        application.set_accels_for_action("win.move-page", ["<Control><Shift>m"])
+        application.set_accels_for_action("win.add-attachment", ["<Control><Shift>a"])
 
     def _on_close(
         self,
@@ -3944,6 +3976,16 @@ class CartapacioWindow(Adw.ApplicationWindow):
                     ("Forward", "<Alt>Right"),
                     ("Parent", "<Alt>Up"),
                     ("Toggle Sidebar", "F9"),
+                ),
+            ),
+            (
+                "Page",
+                (
+                    ("New Page", "<Control>n"),
+                    ("New Child Page", "<Control><Shift>n"),
+                    ("Rename Page", "F2"),
+                    ("Move Page", "<Control><Shift>m"),
+                    ("Add Attachment", "<Control><Shift>a"),
                 ),
             ),
             (

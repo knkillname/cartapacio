@@ -40,6 +40,7 @@ class PreviewView(Gtk.Box):
         self._renderer = PreviewRenderer()
         self._html = ""
         self._webview = WebKit.WebView()
+        self._webview.set_focusable(True)
         settings = self._webview.get_settings()
         settings.set_enable_javascript(False)
         settings.set_enable_javascript_markup(False)
