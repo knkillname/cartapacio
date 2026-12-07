@@ -1,0 +1,121 @@
+# markdown-links Specification
+
+## Purpose
+
+Find link destinations in Markdown with exact source spans so Cartapacio can resolve and rewrite links without reserializing a page.
+
+## Requirements
+
+### Requirement: Link occurrence data
+
+The scanner SHALL return one occurrence for every managed link destination, carrying the destination text, its exact start and end offsets, the raw source form, the style, the kind, the fragment, the title, and any reference labels. The span SHALL cover only the destination text, excluding angle brackets, titles, and surrounding Markdown.
+
+#### Scenario: Reporting an inline link
+
+- **WHEN** `[Target](Target.md)` is scanned
+- **THEN** one inline link occurrence reports destination `Target.md` and a span covering exactly those bytes
+
+#### Scenario: Reporting a fragment and title
+
+- **WHEN** `[Titled](Target.md#part "Target title")` is scanned
+- **THEN** the occurrence reports fragment `part`, title `Target title`, and a destination span covering `Target.md#part`
+
+#### Scenario: Reporting an image
+
+- **WHEN** `![Picture](assets/pic.png)` is scanned
+- **THEN** one image occurrence reports destination `assets/pic.png`
+
+#### Scenario: Excluding angle brackets
+
+- **WHEN** `[Target](<Target.md>)` is scanned
+- **THEN** the destination span covers `Target.md` without `<` or `>`
+
+### Requirement: Reference definitions and labels
+
+The scanner SHALL recognise reference definitions and SHALL associate each definition with every reference label that uses it. Labels SHALL be compared case-insensitively with collapsed whitespace. A definition without a use SHALL still be reported.
+
+#### Scenario: Reporting a reference definition
+
+- **WHEN** `[target]: Target.md "Target title"` is scanned
+- **THEN** a reference occurrence reports destination `Target.md`, title `Target title`, and label `target`
+
+#### Scenario: Associating a full reference
+
+- **WHEN** a document contains `[Reference][target]` and `[target]: Target.md`
+- **THEN** the definition occurrence includes `target` in its labels
+
+#### Scenario: Associating a collapsed reference
+
+- **WHEN** a document contains `[Collapsed][]` and `[collapsed]: Nested/Child.md`
+- **THEN** the definition occurrence includes `collapsed` in its labels
+
+#### Scenario: Keeping an unused definition
+
+- **WHEN** a definition has no matching reference use
+- **THEN** the definition is still reported
+
+### Requirement: Masked Markdown regions
+
+The scanner SHALL ignore apparent links inside fenced code blocks, indented code blocks, inline code spans, and HTML comments.
+
+#### Scenario: Ignoring a fenced code block
+
+- **WHEN** `[Hidden](Hidden.md)` appears inside a fenced code block
+- **THEN** no occurrence is reported for it
+
+#### Scenario: Ignoring an inline code span
+
+- **WHEN** `` `[Hidden](Hidden.md)` `` is scanned
+- **THEN** no occurrence is reported for it
+
+#### Scenario: Ignoring an indented code block
+
+- **WHEN** `[Hidden](Hidden.md)` is indented as a code block
+- **THEN** no occurrence is reported for it
+
+#### Scenario: Ignoring an HTML comment
+
+- **WHEN** `[Hidden](Hidden.md)` appears inside `<!-- ... -->`
+- **THEN** no occurrence is reported for it
+
+### Requirement: Unmanaged raw HTML
+
+The scanner SHALL report `<a href="...">` and `<img src="...">` destinations as unmanaged HTML occurrences. Raw HTML occurrences SHALL identify the destination span and SHALL be distinguishable from managed Markdown links.
+
+#### Scenario: Reporting a raw anchor
+
+- **WHEN** `<a href="Target.md">Raw link</a>` is scanned
+- **THEN** an HTML link occurrence reports destination `Target.md`
+
+#### Scenario: Reporting a raw image
+
+- **WHEN** `<img src="assets/pic.png" alt="Raw image">` is scanned
+- **THEN** an HTML image occurrence reports destination `assets/pic.png`
+
+#### Scenario: Marking raw HTML as unmanaged
+
+- **WHEN** a raw HTML occurrence is inspected
+- **THEN** it reports that it is not a managed Markdown link
+
+### Requirement: Destination splicing
+
+Replacing an occurrence destination SHALL change only the destination bytes and SHALL preserve every byte before and after the span, including titles, angle brackets, line endings, and surrounding text.
+
+#### Scenario: Splicing an inline destination
+
+- **WHEN** the destination of `[Target](Old.md "Title")` is replaced with `New.md`
+- **THEN** the result is `[Target](New.md "Title")` with the title unchanged
+
+#### Scenario: Splicing a CRLF document
+
+- **WHEN** a destination is spliced in a CRLF document
+- **THEN** every CRLF outside the destination span remains unchanged
+
+### Requirement: GTK-free boundary
+
+The link occurrence model and the scanner SHALL not import GTK or Adwaita and SHALL run without a graphical environment.
+
+#### Scenario: Importing without GTK
+
+- **WHEN** the link scanner modules are imported in a process without GTK
+- **THEN** they import successfully and do not load `gi`
