@@ -43,9 +43,10 @@ system-packages = true
 env-vars = { GSETTINGS_SCHEMA_DIR = "{root}/data" }
 
 [tool.hatch.envs.hatch-check-types]
+system-packages = true
 installer = "pip"
-post-install-commands = [
-  "python -m pip install --no-deps PyGObject-stubs==2.20.0",
+extra-dependencies = [
+  "PyGObject-stubs==2.20.0",
 ]
 
 [tool.ruff.lint]
