@@ -112,6 +112,15 @@ hatch run python -m cartapacio.debug links --vault tests/fixtures/vaults/links
 Managed links print their resolved page, asset, directory, external, or broken
 target. Raw HTML links print as unmanaged.
 
+Search page titles and bodies:
+
+```console
+hatch run python -m cartapacio.debug search --vault tests/fixtures/vaults/basic --query roadmap
+```
+
+The index lives in the XDG cache, never in the Wiki Folder, and can be rebuilt
+at any time.
+
 ## Settings and Metadata
 
 Cartapacio stores window size, maximized state, appearance, and the last vault

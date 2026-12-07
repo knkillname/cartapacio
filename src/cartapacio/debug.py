@@ -20,6 +20,7 @@ from cartapacio.infrastructure.filesystem_page_repository import (
     FileSystemPageRepository,
 )
 from cartapacio.infrastructure.markdown_link_scanner import SourceSpanLinkScanner
+from cartapacio.infrastructure.sqlite_search_index import SqliteSearchIndex
 
 
 class VaultTreePrinter:
@@ -67,6 +68,8 @@ class DebugCommand:
                 return self._scan(arguments.vault)
             case "links":
                 return self._links(arguments.vault)
+            case "search":
+                return self._search(arguments.vault, arguments.query)
         parser.error(f"unknown command {arguments.command!r}")  # pragma: no cover
         return 2  # pragma: no cover
 
@@ -92,6 +95,20 @@ class DebugCommand:
             metavar="PATH",
             required=True,
             help="Wiki Folder to inspect",
+        )
+        search = subcommands.add_parser("search", help="search page titles and bodies")
+        search.add_argument(
+            "--vault",
+            type=Path,
+            metavar="PATH",
+            required=True,
+            help="Wiki Folder to search",
+        )
+        search.add_argument(
+            "--query",
+            metavar="TEXT",
+            required=True,
+            help="text to find",
         )
         return parser
 
@@ -127,6 +144,24 @@ class DebugCommand:
                 lines.append(f"  {occurrence.destination} -> {description}")
         output = "\n".join(lines)
         sys.stdout.write(f"{output}\n")
+        return 0
+
+    def _search(self, vault: Path, query: str) -> int:
+        """Rebuild the index and print matching pages."""
+        try:
+            tree = FileSystemPageRepository(vault).scan()
+        except (OSError, RepositoryError) as error:
+            sys.stderr.write(f"error: {error}\n")
+            return 1
+        index = SqliteSearchIndex(vault)
+        index.rebuild(entry.page for entry in tree.iter_pages())
+        lines: list[str] = []
+        for result in index.query(query):
+            lines.append(f"{result.slug}: {result.title}")
+            lines.append(f"  {' '.join(result.snippet.split())}")
+        output = "\n".join(lines)
+        if output:
+            sys.stdout.write(f"{output}\n")
         return 0
 
 
