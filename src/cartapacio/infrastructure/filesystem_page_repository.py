@@ -81,6 +81,12 @@ class FileSystemPageRepository:
         """Atomically write a page without creating parent directories."""
         AtomicWriter.atomic_write_text(self._page_path(page.slug), page.to_document())
 
+    def create_page(self, page: Page) -> None:
+        """Create a page, creating missing namespace directories lazily."""
+        path = self._page_path(page.slug)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        AtomicWriter.atomic_write_text(path, page.to_document())
+
     def move_page(self, source: Slug, destination: Slug) -> None:
         """Move only the source Markdown file to the destination slug."""
         source_path = self._page_path(source)

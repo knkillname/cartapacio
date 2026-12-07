@@ -39,6 +39,10 @@ class PageRepository(Protocol):
         """Atomically replace or create the page's Markdown file."""
         ...  # pragma: no cover
 
+    def create_page(self, page: Page) -> None:
+        """Create a page, including missing namespace directories."""
+        ...  # pragma: no cover
+
     def move_page(self, source: Slug, destination: Slug) -> None:
         """Move only the source page's Markdown file."""
         ...  # pragma: no cover

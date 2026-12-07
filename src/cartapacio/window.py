@@ -12,11 +12,13 @@ import urllib.parse
 from gi.repository import GLib, GObject
 
 from cartapacio import __about__
+from cartapacio.application.vault_operations import CreatePage
 from cartapacio.autosave import Autosave
 from cartapacio.bindings import Adw, Gdk, Gio, Gtk
 from cartapacio.domain.page import Page
 from cartapacio.domain.page_repository import RepositoryError
 from cartapacio.domain.search_index import SearchResult  # noqa: TC001
+from cartapacio.domain.slug import PageName, Slug
 from cartapacio.domain.vault_tree import VaultPageEntry, VaultSection, VaultTree  # noqa: TC001
 from cartapacio.editor_view import EditorView
 from cartapacio.infrastructure.filesystem_page_repository import (
@@ -164,6 +166,14 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._about_dialog: Adw.AboutDialog | None = None
         self._shortcuts_dialog: Adw.ShortcutsDialog | None = None
         self._shortcuts_items: list[Adw.ShortcutsItem] = []
+        self._new_page_dialog: Adw.Dialog | None = None
+        self._new_page_name_entry: Gtk.Entry | None = None
+        self._new_page_location_combo: Adw.ComboRow | None = None
+        self._new_page_create_button: Gtk.Button | None = None
+        self._new_page_preview: Gtk.Label | None = None
+        self._new_page_error: Gtk.Label | None = None
+        self._new_page_parent: Slug | None = None
+        self._new_page_locations: list[Slug | None] = []
 
     def _build_sidebar_context(self) -> None:
         """Build the sidebar context menu and input controllers."""
@@ -594,6 +604,36 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def shortcuts_items(self) -> list[Adw.ShortcutsItem]:
         """Return the shortcut items shown in the dialog."""
         return list(self._shortcuts_items)
+
+    @property
+    def new_page_dialog(self) -> Adw.Dialog | None:
+        """Return the New Page dialog."""
+        return self._new_page_dialog
+
+    @property
+    def new_page_name_entry(self) -> Gtk.Entry | None:
+        """Return the New Page name entry."""
+        return self._new_page_name_entry
+
+    @property
+    def new_page_location_combo(self) -> Adw.ComboRow | None:
+        """Return the New Page location picker."""
+        return self._new_page_location_combo
+
+    @property
+    def new_page_create_button(self) -> Gtk.Button | None:
+        """Return the New Page Create button."""
+        return self._new_page_create_button
+
+    @property
+    def new_page_preview(self) -> Gtk.Label | None:
+        """Return the New Page path preview."""
+        return self._new_page_preview
+
+    @property
+    def new_page_error(self) -> Gtk.Label | None:
+        """Return the New Page validation message."""
+        return self._new_page_error
 
     @property
     def menu_button(self) -> Gtk.MenuButton:
@@ -1390,9 +1430,11 @@ class CartapacioWindow(Adw.ApplicationWindow):
         about_action = Gio.SimpleAction.new("about", None)
         about_action.connect("activate", self._on_about)
         self.add_action(about_action)
+        child_page_action = Gio.SimpleAction.new("new-child-page", None)
+        child_page_action.connect("activate", self._on_new_child_page)
+        self.add_action(child_page_action)
         for name in (
             "help",
-            "new-child-page",
             "rename-page",
             "move-page",
             "add-attachment",
@@ -1414,6 +1456,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
             application.set_accels_for_action("win.search", ["<Control>f"])
             application.set_accels_for_action("win.preferences", ["<Control>comma"])
             application.set_accels_for_action("win.shortcuts", ["<Control>question"])
+            application.set_accels_for_action("win.new-page", ["<Control>n"])
 
     def _on_close(
         self,
@@ -1448,8 +1491,182 @@ class CartapacioWindow(Adw.ApplicationWindow):
         action: Gio.SimpleAction,
         parameter: object,
     ) -> None:
-        """Reserve the New Page dialog for a later change."""
+        """Open the New Page dialog for the current section."""
         del action, parameter
+        self._open_new_page_dialog(self._default_new_page_parent())
+
+    def _on_new_child_page(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Open the New Page dialog inside the current page namespace."""
+        del action, parameter
+        node = self._current_node
+        parent = Slug(node.key) if node is not None else None
+        self._open_new_page_dialog(parent)
+
+    def _default_new_page_parent(self) -> Slug | None:
+        """Return the section to preselect for a new page."""
+        node = self._current_node
+        if node is None:
+            return None
+        if node.is_section:
+            return Slug(node.key)
+        if node.parent is not None:
+            return Slug(node.parent.key)
+        return None
+
+    def _open_new_page_dialog(self, parent: Slug | None) -> None:
+        """Build and present the New Page dialog."""
+        if self._vault is None:
+            return
+        self._new_page_parent = parent
+        self._new_page_dialog = self._build_new_page_dialog(parent)
+        self._new_page_dialog.present(self)
+        if self._new_page_name_entry is not None:
+            self._new_page_name_entry.grab_focus()
+        self._update_new_page_state()
+
+    def _build_new_page_dialog(self, parent: Slug | None) -> Adw.Dialog:
+        """Build the New Page dialog and its fields."""
+        dialog = Adw.Dialog(title="New Page")
+        toolbar = Adw.ToolbarView()
+        header = Adw.HeaderBar()
+        cancel = Gtk.Button(label="Cancel")
+        cancel.connect("clicked", lambda _button: dialog.close())
+        create = Gtk.Button(label="Create")
+        create.add_css_class("suggested-action")
+        create.set_sensitive(False)
+        create.connect("clicked", self._on_create_page)
+        header.pack_start(cancel)
+        header.pack_end(create)
+        toolbar.add_top_bar(header)
+
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_margin_top(24)
+        content.set_margin_bottom(24)
+        content.set_margin_start(24)
+        content.set_margin_end(24)
+        self._new_page_name_entry = Gtk.Entry(placeholder_text="Page name")
+        self._new_page_name_entry.connect("changed", self._update_new_page_state)
+        self._new_page_name_entry.connect(
+            "activate",
+            self._on_new_page_activate,
+        )
+        content.append(self._new_page_name_entry)
+
+        location_keys = [key for key in sorted(self._nodes_by_key) if self._nodes_by_key[key].is_section]
+        if parent is not None and parent.text not in location_keys:
+            location_keys.append(parent.text)
+        self._new_page_locations = [None, *(Slug(key) for key in location_keys)]
+        labels = ["Wiki Folder"]
+        labels.extend(location_keys)
+        self._new_page_location_combo = Adw.ComboRow(title="Location")
+        self._new_page_location_combo.set_model(Gtk.StringList.new(labels))
+        try:
+            selected = self._new_page_locations.index(parent)
+        except ValueError:
+            selected = 0
+        self._new_page_location_combo.set_selected(selected)
+        self._new_page_location_combo.connect(
+            "notify::selected",
+            self._update_new_page_state,
+        )
+        content.append(self._new_page_location_combo)
+
+        self._new_page_preview = Gtk.Label(xalign=0)
+        self._new_page_preview.add_css_class("dim-label")
+        content.append(self._new_page_preview)
+        self._new_page_error = Gtk.Label(xalign=0)
+        self._new_page_error.add_css_class("error")
+        self._new_page_error.set_wrap(True)
+        content.append(self._new_page_error)
+
+        toolbar.set_content(content)
+        dialog.set_child(toolbar)
+        self._new_page_create_button = create
+        return dialog
+
+    def _selected_new_page_parent(self) -> Slug | None:
+        """Return the location selected in the New Page dialog."""
+        if self._new_page_location_combo is None:
+            return None
+        index = self._new_page_location_combo.get_selected()
+        if 0 <= index < len(self._new_page_locations):
+            return self._new_page_locations[index]
+        return None
+
+    def _new_page_path(self, parent: Slug | None, name: str) -> str:
+        """Return the path preview for a new page."""
+        base = f"{parent.text}/" if parent is not None else ""
+        return f"{base}{name}.md"
+
+    def _new_page_collides(self, parent: Slug | None, name: str) -> bool:
+        """Return whether a page name collides with an existing row."""
+        target = f"{parent.text}/{name}" if parent is not None else name
+        return target.casefold() in {key.casefold() for key in self._nodes_by_key}
+
+    def _update_new_page_state(self, *_args: object) -> None:
+        """Validate the New Page fields and update the preview."""
+        if (
+            self._new_page_name_entry is None
+            or self._new_page_create_button is None
+            or self._new_page_preview is None
+            or self._new_page_error is None
+        ):
+            return
+        name_text = self._new_page_name_entry.get_text().strip()
+        parent = self._selected_new_page_parent()
+        if name_text:
+            self._new_page_preview.set_label(self._new_page_path(parent, name_text))
+        else:
+            self._new_page_preview.set_label("Enter a page name")
+        try:
+            PageName(name_text)
+        except ValueError as error:
+            self._new_page_error.set_label(str(error))
+            self._new_page_create_button.set_sensitive(False)
+            return
+        if self._new_page_collides(parent, name_text):
+            self._new_page_error.set_label("A page with that name already exists")
+            self._new_page_create_button.set_sensitive(False)
+            return
+        self._new_page_error.set_label("")
+        self._new_page_create_button.set_sensitive(True)
+
+    def _on_new_page_activate(self, _entry: Gtk.Entry) -> None:
+        """Create the page when Return is pressed and valid."""
+        if self._new_page_create_button is not None and self._new_page_create_button.get_sensitive():
+            self._on_create_page(self._new_page_create_button)
+
+    def _on_create_page(self, _button: Gtk.Button) -> None:
+        """Create the page and open it in edit mode."""
+        if (
+            self._vault is None
+            or self._new_page_name_entry is None
+            or self._new_page_create_button is None
+            or not self._new_page_create_button.get_sensitive()
+        ):
+            return
+        parent = self._selected_new_page_parent()
+        try:
+            name = PageName(self._new_page_name_entry.get_text().strip())
+            page = CreatePage(
+                FileSystemPageRepository(self._vault),
+            ).execute(parent, name)
+        except (OSError, ValueError) as error:
+            if self._new_page_error is not None:
+                self._new_page_error.set_label(str(error))
+            return
+        if self._new_page_dialog is not None:
+            self._new_page_dialog.close()
+        self.set_vault(self._vault)
+        node = self._nodes_by_key.get(page.slug.text)
+        if node is not None:
+            self._navigate(node)
+            self.start_editing()
+        self._show_toast("Page Created")
 
     def _on_go_back(
         self,
