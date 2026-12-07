@@ -10,10 +10,12 @@ import urllib.parse
 
 from gi.repository import GLib, GObject
 
+from cartapacio.autosave import Autosave
 from cartapacio.bindings import Adw, Gio, Gtk
-from cartapacio.domain.page import Page  # noqa: TC001
+from cartapacio.domain.page import Page
 from cartapacio.domain.page_repository import RepositoryError
 from cartapacio.domain.vault_tree import VaultPageEntry, VaultSection, VaultTree  # noqa: TC001
+from cartapacio.editor_view import EditorView
 from cartapacio.infrastructure.filesystem_page_repository import (
     FileSystemPageRepository,
 )
@@ -124,9 +126,13 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._content_header.set_title_widget(self._content_title)
         self._build_header_controls()
         self._build_content_stack()
+        self._banner = Adw.Banner(title="Could not save page", revealed=False)
+        content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        content_box.append(self._banner)
+        content_box.append(self._toast_overlay)
         content_toolbar = Adw.ToolbarView()
         content_toolbar.add_top_bar(self._content_header)
-        content_toolbar.set_content(self._toast_overlay)
+        content_toolbar.set_content(content_box)
         return Adw.NavigationPage(child=content_toolbar, title="Content")
 
     def _build_header_controls(self) -> None:
@@ -147,6 +153,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._edit_toggle = Gtk.ToggleButton(icon_name="text-editor-symbolic")
         self._edit_toggle.set_tooltip_text("Edit")
         self._edit_toggle.update_property([Gtk.AccessibleProperty.LABEL], ["Edit"])
+        self._edit_toggle.set_sensitive(False)
+        self._edit_toggle.connect("toggled", self._on_edit_toggled)
         self._search_button = self._icon_button("system-search-symbolic", "Search")
         self._menu_button = Gtk.MenuButton(icon_name="open-menu-symbolic")
         self._menu_button.set_tooltip_text("Page menu")
@@ -181,7 +189,17 @@ class CartapacioWindow(Adw.ApplicationWindow):
             self._on_preview_internal,
             self._on_preview_external,
         )
-        self._page_page = self._preview_view
+        self._editor_view = EditorView()
+        self._page_stack = Gtk.Stack()
+        self._page_stack.add_named(self._preview_view, "preview")
+        self._page_stack.add_named(self._editor_view, "edit")
+        self._page_page = self._page_stack
+        self._editor_view.connect_changed(self._on_editor_changed)
+        self._autosave = Autosave(
+            self._save_document,
+            on_error=self._on_autosave_error,
+            on_saved=self._on_autosave_saved,
+        )
         self._style_manager = Adw.StyleManager.get_default()
         self._style_manager.connect(
             "notify::dark",
@@ -297,14 +315,29 @@ class CartapacioWindow(Adw.ApplicationWindow):
         return self._new_page_button
 
     @property
-    def page_page(self) -> PreviewView:
-        """Return the page preview view."""
-        return self._preview_view
+    def page_page(self) -> Gtk.Stack:
+        """Return the preview/editor page stack."""
+        return self._page_stack
 
     @property
     def preview_view(self) -> PreviewView:
         """Return the page preview view."""
         return self._preview_view
+
+    @property
+    def editor_view(self) -> EditorView:
+        """Return the Markdown source editor."""
+        return self._editor_view
+
+    @property
+    def banner(self) -> Adw.Banner:
+        """Return the save-failure banner."""
+        return self._banner
+
+    @property
+    def autosave(self) -> Autosave:
+        """Return the debounced autosave controller."""
+        return self._autosave
 
     @property
     def toast_overlay(self) -> Adw.ToastOverlay:
@@ -401,6 +434,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._content_title.set_title("No Page Selected")
         self._content_title.set_subtitle("")
         self._new_page_button.set_visible(False)
+        self._edit_toggle.set_active(False)
+        self._edit_toggle.set_sensitive(False)
         self._content_stack.set_visible_child_name(_NO_SELECTION)
         self._sidebar_title.set_subtitle(self._vault.name)
         return True
@@ -413,6 +448,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._section_rows.clear()
         self._section_page.set_visible_child_name("empty")
         self._new_page_button.set_visible(False)
+        self._edit_toggle.set_active(False)
+        self._edit_toggle.set_sensitive(False)
         self._content_stack.set_visible_child_name(_SECTION)
 
     def show_section_overview(self, node: SidebarNode) -> None:
@@ -437,6 +474,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         else:
             self._section_page.set_visible_child_name("empty")
         self._new_page_button.set_visible(True)
+        self._edit_toggle.set_active(False)
+        self._edit_toggle.set_sensitive(False)
         self._content_stack.set_visible_child_name(_SECTION)
 
     def show_page_placeholder(self, title: str | None = None) -> None:
@@ -444,6 +483,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._content_title.set_title(title or "Page")
         self._content_title.set_subtitle("")
         self._new_page_button.set_visible(False)
+        self._edit_toggle.set_active(False)
+        self._edit_toggle.set_sensitive(False)
         self._content_stack.set_visible_child_name(_PAGE)
 
     def _breadcrumb(self, node: SidebarNode | None = None) -> str:
@@ -468,6 +509,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
 
     def _navigate(self, node: SidebarNode, *, record: bool = True) -> None:
         """Show a node and record it in page history."""
+        if not self._flush_autosave():
+            return
         if record:
             if self._history_index + 1 < len(self._history):
                 del self._history[self._history_index + 1 :]
@@ -485,8 +528,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         else:
             self._show_page_node(node)
 
-    def _show_page_node(self, node: SidebarNode) -> None:
-        """Show the rendered page with its breadcrumb."""
+    def _show_page_node(self, node: SidebarNode, *, edit: bool = False) -> None:
+        """Show the rendered page with its breadcrumb and editor source."""
         self._content_title.set_title(node.name)
         subtitle = self._breadcrumb(node.parent)
         if not subtitle and self._vault is not None:
@@ -494,7 +537,11 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._content_title.set_subtitle(subtitle)
         self._new_page_button.set_visible(False)
         self._content_stack.set_visible_child_name(_PAGE)
+        self._edit_toggle.set_sensitive(True)
+        self._edit_toggle.set_active(edit)
+        self._page_stack.set_visible_child_name("edit" if edit else "preview")
         if node.page is not None:
+            self._editor_view.set_text(node.page.to_document())
             dark, high_contrast = self.preview_appearance
             self._preview_view.show_page(
                 node.page.body,
@@ -502,6 +549,79 @@ class CartapacioWindow(Adw.ApplicationWindow):
                 dark=dark,
                 high_contrast=high_contrast,
             )
+        if edit:
+            self._editor_view.grab_editor_focus()
+
+    def start_editing(self) -> None:
+        """Open the current page in the editor."""
+        if self._current_node is not None and self._current_node.page is not None:
+            self._edit_toggle.set_active(True)
+
+    def _on_edit_toggled(self, toggle: Gtk.ToggleButton) -> None:
+        """Switch between the preview and the editor."""
+        if not toggle.get_active():
+            self._flush_autosave()
+            self._page_stack.set_visible_child_name("preview")
+            if self._current_node is not None and self._current_node.page is not None:
+                self._render_current_preview()
+            return
+        self._page_stack.set_visible_child_name("edit")
+        self._editor_view.grab_editor_focus()
+
+    def _on_editor_changed(self, text: str) -> None:
+        """Schedule an autosave for the changed document."""
+        self._banner.set_revealed(False)
+        self._autosave.schedule(text)
+
+    def _save_document(self, text: str) -> None:
+        """Validate and atomically write the current page document."""
+        node = self._current_node
+        if node is None or node.page is None or self._vault is None:
+            return
+        page = Page.from_document(f"{node.key}.md", text)
+        FileSystemPageRepository(self._vault).write_page(page)
+        node.page = page
+
+    def _on_autosave_error(self, error: Exception) -> None:
+        """Surface a failed autosave on the main loop."""
+        message = "Page header is missing or invalid" if isinstance(error, ValueError) else "Could not save page"
+        GLib.idle_add(self._show_save_error, message)
+
+    def _show_save_error(self, message: str) -> bool:
+        """Show the save-failure banner."""
+        self._banner.set_title(message)
+        self._banner.set_revealed(True)
+        return False
+
+    def _on_autosave_saved(self, _text: str) -> None:
+        """Refresh the preview after a successful autosave."""
+        GLib.idle_add(self._after_autosave_saved)
+
+    def _after_autosave_saved(self) -> bool:
+        """Re-render the preview from the saved page."""
+        if self._page_stack.get_visible_child_name() != "preview":
+            return False
+        if self._current_node is not None and self._current_node.page is not None:
+            self._render_current_preview()
+        return False
+
+    def _render_current_preview(self) -> None:
+        """Render the current page body in the preview."""
+        node = self._current_node
+        if node is None or node.page is None:
+            return
+        dark, high_contrast = self.preview_appearance
+        self._preview_view.show_page(
+            node.page.body,
+            self._base_uri(node),
+            dark=dark,
+            high_contrast=high_contrast,
+        )
+
+    def _flush_autosave(self) -> bool:
+        """Write any pending edit, returning whether it succeeded."""
+        autosave = getattr(self, "_autosave", None)
+        return True if autosave is None else autosave.flush()
 
     @property
     def preview_appearance(self) -> tuple[bool, bool]:
@@ -776,6 +896,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._content_title.set_title("Cartapacio")
         self._content_title.set_subtitle("")
         self._new_page_button.set_visible(False)
+        self._edit_toggle.set_active(False)
+        self._edit_toggle.set_sensitive(False)
         self._content_stack.set_visible_child_name(_WELCOME)
 
     def _build_welcome_page(self) -> Adw.StatusPage:
@@ -928,8 +1050,11 @@ class CartapacioWindow(Adw.ApplicationWindow):
             self.set_vault(pathlib.Path(path))
 
     def _on_close_request(self, window: Adw.ApplicationWindow) -> bool:
-        """Store the window geometry and allow the close to proceed."""
+        """Flush pending edits, store geometry, and allow the close."""
         del window
+        if not self._flush_autosave():
+            self._banner.set_revealed(True)
+            return True
         maximized = self.is_maximized()
         width, height = self.get_default_size()
         if not maximized:

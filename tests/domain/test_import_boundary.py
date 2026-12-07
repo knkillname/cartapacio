@@ -60,6 +60,7 @@ class TestDomainImportBoundary:
             "import cartapacio.domain.search_index\n"
             "import cartapacio.domain.file_watcher\n"
             "import cartapacio.application.vault_operations\n"
+            "import cartapacio.autosave\n"
             "import cartapacio.preview_renderer\n"
             "import cartapacio.infrastructure.atomic_write\n"
             "import cartapacio.infrastructure.filesystem_page_repository\n"
