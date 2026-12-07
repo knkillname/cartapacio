@@ -1,11 +1,17 @@
 # SPDX-FileCopyrightText: 2026-present Mario Abarca <knkillname@gmail.com>
 #
 # SPDX-License-Identifier: MIT
-"""Run Cartapacio with ``python -m cartapacio``."""
+"""Run Cartapacio with ``python -m cartapacio`` or the ``cartapacio`` command."""
 
 import sys
 
 from cartapacio.entrypoint import EntryPoint
 
+
+def main() -> int:
+    """Parse arguments and run the application."""
+    return EntryPoint().run(sys.argv[1:])
+
+
 if __name__ == "__main__":
-    raise SystemExit(EntryPoint().run(sys.argv[1:]))
+    raise SystemExit(main())

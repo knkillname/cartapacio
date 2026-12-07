@@ -25,6 +25,9 @@ dependencies = [
   "markdown-it-py>=4.0",
 ]
 
+[project.scripts]
+cartapacio = "cartapacio.__main__:main"
+
 [project.urls]
 Documentation = "https://github.com/knkillname/cartapacio#readme"
 Issues = "https://github.com/knkillname/cartapacio/issues"
@@ -38,6 +41,7 @@ system-packages = true
 env-vars = { GSETTINGS_SCHEMA_DIR = "{root}/data" }
 
 [tool.hatch.envs.default.scripts]
+cartapacio = "python -m cartapacio {args}"
 schemas = "glib-compile-schemas --strict data"
 icons = "python tools/icons.py"
 fixture = "rm -rf /tmp/cartapacio-test && cp -a tests/fixtures/vaults/basic /tmp/cartapacio-test"
