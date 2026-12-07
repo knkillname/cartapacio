@@ -1649,11 +1649,18 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def preview_appearance(self) -> tuple[bool, bool]:
         """Return whether the preview follows dark and high-contrast mode."""
         dark = bool(self._style_manager.get_dark())
+        high_contrast = bool(self._style_manager.get_high_contrast())
         gtk_settings = Gtk.Settings.get_default()
-        theme = ""
         if gtk_settings is not None:
             theme = str(gtk_settings.get_property("gtk-theme-name") or "")
-        high_contrast = "highcontrast" in theme.replace(" ", "").lower()
+            high_contrast = (
+                high_contrast
+                or "highcontrast"
+                in theme.replace(
+                    " ",
+                    "",
+                ).lower()
+            )
         return dark, high_contrast
 
     def _base_uri(self, node: SidebarNode) -> str:
@@ -1661,6 +1668,10 @@ class CartapacioWindow(Adw.ApplicationWindow):
         if self._vault is None:
             return "file:///"
         return (self._vault / f"{node.key}.md").parent.as_uri() + "/"
+
+    def refresh_preview_appearance(self) -> None:
+        """Re-render the current page for the current theme."""
+        self._on_preview_appearance_changed()
 
     def _on_preview_appearance_changed(self, *_args: object) -> None:
         """Re-render the current page when the colour scheme changes."""

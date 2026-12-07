@@ -61,6 +61,20 @@ class PreviewView(Gtk.Box):
         """Return the last rendered HTML document."""
         return self._html
 
+    def render(
+        self,
+        body: str,
+        *,
+        dark: bool = False,
+        high_contrast: bool = False,
+    ) -> str:
+        """Return the rendered preview document for a body."""
+        return self._renderer.render(
+            body,
+            dark=dark,
+            high_contrast=high_contrast,
+        )
+
     def show_page(
         self,
         body: str,
