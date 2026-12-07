@@ -12,6 +12,7 @@ from cartapacio.app import CartapacioApplication
 from cartapacio.bindings import Adw, Gio
 from cartapacio.cli import CommandOptions
 from cartapacio.window import CartapacioWindow
+from tests.support.settings import MemorySettingsFactory
 
 WARNING_MARKERS = (
     "Gtk-CRITICAL",
@@ -28,6 +29,16 @@ WARNING_MARKERS = (
 @pytest.mark.ui
 class TestApplication:
     """Application and primary-window behavior."""
+
+    _factory: MemorySettingsFactory
+
+    def setup_method(self) -> None:
+        """Create isolated settings for the test."""
+        self._factory = MemorySettingsFactory()
+
+    def teardown_method(self) -> None:
+        """Remove the temporary schema."""
+        self._factory.close()
 
     def test_window_properties(self) -> None:
         """Activation presents the styled primary window."""
@@ -103,6 +114,17 @@ class TestApplication:
             assert isinstance(window, CartapacioWindow)
             assert window.status_page.get_title() == "Cartapacio"
             assert application.options is options
+            assert application.settings.last_vault == "/tmp/wiki"
+        finally:
+            self._stop(application)
+
+    def test_launch_without_vault_keeps_default(self) -> None:
+        """Launching without a vault leaves the stored path empty."""
+        application = self._start()
+        try:
+            window = application.get_active_window()
+            assert isinstance(window, CartapacioWindow)
+            assert application.settings.last_vault == ""
         finally:
             self._stop(application)
 
@@ -111,6 +133,7 @@ class TestApplication:
         application = CartapacioApplication(
             options if options is not None else CommandOptions(),
             application_id=f"io.github.knkillname.CartapacioTest{uuid.uuid4().hex}",
+            settings=self._factory.create(),
         )
         application.register(None)
         application.activate()

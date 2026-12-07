@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-present Mario Abarca <knkillname@gmail.com> -->
+<!-- SPDX-License-Identifier: MIT -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>Cartapacio</title>
+  <path fill="#2e3436" d="M2 3a1 1 0 0 1 1-1h3.4l1.2 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/>
+  <path fill="#ffffff" d="M4 6h8v1H4zm0 2.5h8v1H4zm0 2.5h5v1H4z"/>
+</svg>

@@ -9,6 +9,7 @@
 
 - [Installation](#installation)
 - [Development](#development)
+- [Settings and Metadata](#settings-and-metadata)
 - [Running](#running)
 - [License](#license)
 
@@ -34,7 +35,7 @@ Cartapacio targets GNOME, so the host needs the GTK stack available to Hatch:
 On Debian and Ubuntu:
 
 ```console
-sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-gtksource-5 gir1.2-webkit-6.0 gir1.2-spelling-1
+sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-gtksource-5 gir1.2-webkit-6.0 gir1.2-spelling-1 libglib2.0-bin desktop-file-utils appstream
 ```
 
 Run the checks from the repository root:
@@ -63,6 +64,43 @@ hatch run python -c "import gi; gi.require_version('GtkSource', '5'); gi.require
 
 It prints `5 6.0 True` when the native stack is complete.
 
+## Settings and Metadata
+
+Cartapacio stores window size, maximized state, appearance, and the last vault
+in the GSettings schema at
+`data/io.github.knkillname.Cartapacio.gschema.xml`. Compile it before the first
+manual launch; Hatch points `GSETTINGS_SCHEMA_DIR` at `data/`, so the compiled
+schema is discovered automatically:
+
+```console
+hatch run schemas
+```
+
+The compiled file (`data/gschemas.compiled`) is a build artifact and is not
+committed. Verify that the schema is discoverable and that the default
+appearance is `follow-system`:
+
+```console
+hatch run python -c "from gi.repository import Gio; print(Gio.Settings.new('io.github.knkillname.Cartapacio').get_string('appearance'))"
+```
+
+Desktop integration lives under `data/`: the desktop entry, the AppStream
+metainfo, the schema, and the full-colour and symbolic hicolor icons. Validate
+the schema, desktop entry, and metainfo with the host tools:
+
+```console
+glib-compile-schemas --strict data
+desktop-file-validate data/io.github.knkillname.Cartapacio.desktop
+appstreamcli validate --no-net data/io.github.knkillname.Cartapacio.metainfo.xml
+```
+
+Check that the application ID agrees across the code, schema, desktop entry,
+metainfo, and icons:
+
+```console
+hatch test tests/unit/test_metadata.py -q
+```
+
 ## Running
 
 Launch the Adwaita shell from the repository root:
@@ -72,7 +110,8 @@ hatch run python -m cartapacio
 ```
 
 The window currently shows the welcome placeholder; vault loading and page
-browsing arrive in later changes.
+browsing arrive in later changes. It restores its last size and maximized state
+on relaunch, and its appearance follows the system by default.
 
 Options:
 

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-present Mario Abarca <knkillname@gmail.com> -->
+<!-- SPDX-License-Identifier: MIT -->
+<schemalist>
+  <schema id="io.github.knkillname.Cartapacio" path="/io/github/knkillname/Cartapacio/">
+    <key name="window-width" type="i">
+      <default>1100</default>
+      <summary>Window width</summary>
+      <description>Width of the primary window in pixels.</description>
+    </key>
+    <key name="window-height" type="i">
+      <default>720</default>
+      <summary>Window height</summary>
+      <description>Height of the primary window in pixels.</description>
+    </key>
+    <key name="window-maximized" type="b">
+      <default>false</default>
+      <summary>Window maximized</summary>
+      <description>Whether the primary window is maximized.</description>
+    </key>
+    <key name="appearance" type="s">
+      <choices>
+        <choice value="follow-system"/>
+        <choice value="light"/>
+        <choice value="dark"/>
+      </choices>
+      <default>'follow-system'</default>
+      <summary>Appearance</summary>
+      <description>Colour scheme preference: follow-system, light, or dark.</description>
+    </key>
+    <key name="last-vault" type="s">
+      <default>''</default>
+      <summary>Last vault</summary>
+      <description>Path of the most recently selected Wiki Folder.</description>
+    </key>
+  </schema>
+</schemalist>

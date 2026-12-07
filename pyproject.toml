@@ -23,18 +23,23 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Documentation = "https://github.com/Mario Abarca/cartapacio#readme"
-Issues = "https://github.com/Mario Abarca/cartapacio/issues"
-Source = "https://github.com/Mario Abarca/cartapacio"
+Documentation = "https://github.com/knkillname/cartapacio#readme"
+Issues = "https://github.com/knkillname/cartapacio/issues"
+Source = "https://github.com/knkillname/cartapacio"
 
 [tool.hatch.version]
 path = "src/cartapacio/__about__.py"
 
 [tool.hatch.envs.default]
 system-packages = true
+env-vars = { GSETTINGS_SCHEMA_DIR = "{root}/data" }
+
+[tool.hatch.envs.default.scripts]
+schemas = "glib-compile-schemas --strict data"
 
 [tool.hatch.envs.hatch-test]
 system-packages = true
+env-vars = { GSETTINGS_SCHEMA_DIR = "{root}/data" }
 
 [tool.hatch.envs.hatch-check-types]
 installer = "pip"
@@ -52,7 +57,7 @@ convention = "numpy"
 preset = "strict"
 project-includes = ["src", "tests"]
 python-version = "3.13"
-search-path = ["src"]
+search-path = ["src", "."]
 
 [tool.pytest.ini_options]
 minversion = "8.0"

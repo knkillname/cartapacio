@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-present Mario Abarca <knkillname@gmail.com> -->
+<!-- SPDX-License-Identifier: MIT -->
+<component type="desktop-application">
+  <id>io.github.knkillname.Cartapacio</id>
+  <name>Cartapacio</name>
+  <summary>Browse and edit a local Markdown wiki</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>Cartapacio is a local-first Markdown wiki for people who keep their notes in plain files and want to read and edit them in a focused GNOME application.</p>
+    <p>It opens a Wiki Folder of Markdown documents, keeps the reading view clean, and later adds an editor, search, and link navigation without hiding the files from other tools.</p>
+  </description>
+  <launchable type="desktop-id">io.github.knkillname.Cartapacio.desktop</launchable>
+  <url type="homepage">https://github.com/knkillname/cartapacio</url>
+  <url type="bugtracker">https://github.com/knkillname/cartapacio/issues</url>
+  <developer id="io.github.knkillname">
+    <name>Mario Abarca</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.0.1" date="2026-12-07"/>
+  </releases>
+</component>

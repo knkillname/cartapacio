@@ -4,15 +4,23 @@
 """Primary Cartapacio window."""
 
 from cartapacio.bindings import Adw, Gio
+from cartapacio.settings import CartapacioSettings
 
 
 class CartapacioWindow(Adw.ApplicationWindow):
     """Primary application window with the welcome placeholder."""
 
-    def __init__(self, application: Adw.Application) -> None:
-        """Build the window layout and actions."""
+    def __init__(
+        self,
+        application: Adw.Application,
+        settings: CartapacioSettings,
+    ) -> None:
+        """Build the window layout, actions, and stored state."""
         super().__init__(application=application, title="Cartapacio")
-        self.set_default_size(1100, 720)
+        self._settings = settings
+        self.set_default_size(settings.width, settings.height)
+        if settings.maximized:
+            self.maximize()
 
         self._header_bar = Adw.HeaderBar()
         self._status_page = Adw.StatusPage(
@@ -29,6 +37,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         close_action = Gio.SimpleAction.new("close", None)
         close_action.connect("activate", self._on_close)
         self.add_action(close_action)
+        self.connect("close-request", self._on_close_request)
 
     @property
     def header_bar(self) -> Adw.HeaderBar:
@@ -48,3 +57,15 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Close the window."""
         del action, parameter
         self.close()
+
+    def _on_close_request(self, window: Adw.ApplicationWindow) -> bool:
+        """Store the window geometry and allow the close to proceed."""
+        del window
+        maximized = self.is_maximized()
+        width, height = self.get_default_size()
+        if not maximized:
+            current_width, current_height = self.get_width(), self.get_height()
+            if current_width > 0 and current_height > 0:
+                width, height = current_width, current_height
+        self._settings.set_window_state(width, height, maximized=maximized)
+        return False

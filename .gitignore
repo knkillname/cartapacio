@@ -226,3 +226,6 @@ __marimo__/
 
 # Local temporary files
 tmp/
+
+# Compiled GSettings schema
+data/gschemas.compiled

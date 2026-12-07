@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026-present Mario Abarca <knkillname@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+[Desktop Entry]
+Type=Application
+Name=Cartapacio
+GenericName=Markdown Wiki
+Comment=Browse and edit a local Markdown wiki
+Exec=cartapacio %U
+Icon=io.github.knkillname.Cartapacio
+Terminal=false
+Categories=Office;
+Keywords=wiki;markdown;notes;editor;
+StartupNotify=true
