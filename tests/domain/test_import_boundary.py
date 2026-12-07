@@ -45,7 +45,13 @@ class TestDomainImportBoundary:
 
     def test_importing_the_domain_does_not_load_gi(self) -> None:
         """A fresh process can import the domain without loading gi."""
-        script = "import sys\nimport cartapacio.domain.slug\nraise SystemExit(1 if 'gi' in sys.modules else 0)\n"
+        script = (
+            "import sys\n"
+            "import cartapacio.domain.slug\n"
+            "import cartapacio.domain.page_header\n"
+            "import cartapacio.domain.page_predicate\n"
+            "raise SystemExit(1 if 'gi' in sys.modules else 0)\n"
+        )
         completed = subprocess.run(
             [sys.executable, "-c", script],
             capture_output=True,

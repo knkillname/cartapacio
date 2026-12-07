@@ -20,7 +20,9 @@ classifiers = [
   "Programming Language :: Python :: 3.14",
   "Programming Language :: Python :: Implementation :: CPython",
 ]
-dependencies = []
+dependencies = [
+  "PyYAML>=6.0",
+]
 
 [project.urls]
 Documentation = "https://github.com/knkillname/cartapacio#readme"
@@ -47,6 +49,7 @@ system-packages = true
 installer = "pip"
 extra-dependencies = [
   "PyGObject-stubs==2.20.0",
+  "types-PyYAML==6.0.12.20261206",
 ]
 
 [tool.ruff.lint]

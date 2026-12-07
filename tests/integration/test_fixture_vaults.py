@@ -7,6 +7,8 @@ import os
 import pathlib
 import unicodedata
 
+from cartapacio.domain.page_header import HeaderProblem
+from cartapacio.domain.page_predicate import PagePredicate, PageStatus
 from tests.support.vault import FixtureVaults, VaultBuilder
 
 
@@ -26,6 +28,7 @@ class TestBasicFixture:
             "Projects/Design/Notes.md",
             "My Page.md",
             "missing-header.md",
+            "missingheader.md",
             "malformed.md",
             "newer.md",
         },
@@ -62,19 +65,28 @@ class TestBasicFixture:
         """Each invalid fixture carries its intended defect."""
         root = FixtureVaults.path("basic")
         assert (root / "My Page.md").is_file()
-        assert (
-            not (root / "missing-header.md")
-            .read_text(encoding="utf-8")
-            .startswith(
-                "---",
+        for name in ("missing-header.md", "missingheader.md"):
+            assert (
+                not (root / name)
+                .read_text(encoding="utf-8")
+                .startswith(
+                    "---",
+                )
             )
-        )
         assert "schema-version: [1" in (root / "malformed.md").read_text(
             encoding="utf-8",
         )
         assert "schema-version: 2" in (root / "newer.md").read_text(
             encoding="utf-8",
         )
+
+    def test_missing_header_fixture_classifies_as_missing_header(self) -> None:
+        """A valid slug without front matter reports missing-header end to end."""
+        root = FixtureVaults.path("basic")
+        document = (root / "missingheader.md").read_text(encoding="utf-8")
+        verdict = PagePredicate.evaluate("missingheader.md", document)
+        assert verdict.status is PageStatus.IGNORED
+        assert verdict.problem is HeaderProblem.MISSING_HEADER
 
 
 class TestFixtureVaultCopy:
@@ -186,13 +198,8 @@ class TestFixtureContract:
         root = FixtureVaults.path("basic")
         assert " " in (root / "My Page.md").name
         assert (root / "My Page.md").read_text(encoding="utf-8").startswith(self.HEADER)
-        assert (
-            not (root / "missing-header.md")
-            .read_text(encoding="utf-8")
-            .startswith(
-                "---",
-            )
-        )
+        for name in ("missing-header.md", "missingheader.md"):
+            assert not (root / name).read_text(encoding="utf-8").startswith(self.HEADER)
         malformed = (root / "malformed.md").read_text(encoding="utf-8")
         assert "schema-version: [1" in malformed
         assert not malformed.startswith(self.HEADER)
