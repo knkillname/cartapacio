@@ -11,6 +11,7 @@ import urllib.parse
 
 from gi.repository import GLib, GObject
 
+from cartapacio import __about__
 from cartapacio.autosave import Autosave
 from cartapacio.bindings import Adw, Gdk, Gio, Gtk
 from cartapacio.domain.page import Page
@@ -23,7 +24,7 @@ from cartapacio.infrastructure.filesystem_page_repository import (
 )
 from cartapacio.infrastructure.sqlite_search_index import SqliteSearchIndex
 from cartapacio.preview_view import PreviewView
-from cartapacio.settings import CartapacioSettings  # noqa: TC001
+from cartapacio.settings import Appearance, CartapacioSettings
 
 _WELCOME = "welcome"
 _NO_SELECTION = "no-selection"
@@ -31,6 +32,12 @@ _SECTION = "section"
 _PAGE = "page"
 _SEARCH = "search"
 _WORD_PATTERN = re.compile(r"\w+", re.UNICODE)
+_APPEARANCE_SCHEMES = {
+    Appearance.FOLLOW_SYSTEM: Adw.ColorScheme.DEFAULT,
+    Appearance.LIGHT: Adw.ColorScheme.FORCE_LIGHT,
+    Appearance.DARK: Adw.ColorScheme.FORCE_DARK,
+}
+_APPEARANCES = (Appearance.FOLLOW_SYSTEM, Appearance.LIGHT, Appearance.DARK)
 
 
 class SidebarNode(GObject.Object):
@@ -148,6 +155,15 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._search_previous_state: str | None = None
         self._search_rows: dict[str, SearchResult] = {}
         self._context_menu_model: Gio.MenuModel | None = None
+        self._ignored_paths: list[str] = []
+        self._collision_paths: list[str] = []
+        self._preferences_dialog: Adw.PreferencesDialog | None = None
+        self._appearance_combo: Adw.ComboRow | None = None
+        self._wiki_path_row: Adw.ActionRow | None = None
+        self._invalid_row: Adw.ActionRow | None = None
+        self._about_dialog: Adw.AboutDialog | None = None
+        self._shortcuts_dialog: Adw.ShortcutsDialog | None = None
+        self._shortcuts_items: list[Adw.ShortcutsItem] = []
 
     def _build_sidebar_context(self) -> None:
         """Build the sidebar context menu and input controllers."""
@@ -545,6 +561,41 @@ class CartapacioWindow(Adw.ApplicationWindow):
         return len(self._search_rows)
 
     @property
+    def preferences_dialog(self) -> Adw.PreferencesDialog | None:
+        """Return the last opened preferences dialog."""
+        return self._preferences_dialog
+
+    @property
+    def appearance_combo(self) -> Adw.ComboRow | None:
+        """Return the appearance combo row."""
+        return self._appearance_combo
+
+    @property
+    def wiki_path_row(self) -> Adw.ActionRow | None:
+        """Return the current Wiki Folder row."""
+        return self._wiki_path_row
+
+    @property
+    def invalid_row(self) -> Adw.ActionRow | None:
+        """Return the invalid-files row."""
+        return self._invalid_row
+
+    @property
+    def about_dialog(self) -> Adw.AboutDialog | None:
+        """Return the About dialog."""
+        return self._about_dialog
+
+    @property
+    def shortcuts_dialog(self) -> Adw.ShortcutsDialog | None:
+        """Return the keyboard shortcuts dialog."""
+        return self._shortcuts_dialog
+
+    @property
+    def shortcuts_items(self) -> list[Adw.ShortcutsItem]:
+        """Return the shortcut items shown in the dialog."""
+        return list(self._shortcuts_items)
+
+    @property
     def menu_button(self) -> Gtk.MenuButton:
         """Return the page menu button."""
         return self._menu_button
@@ -625,6 +676,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
             return False
         self._build_sidebar_model(tree)
         self._pages = [entry.page for entry in tree.iter_pages()]
+        self._ignored_paths = [item.path.as_posix() for item in tree.ignored]
+        self._collision_paths = [" / ".join(slug.text for slug in collision.slugs) for collision in tree.collisions]
+        self._preferences_dialog = None
         self._search_index = None
         self._search_open = False
         self._search_previous_state = None
@@ -1327,11 +1381,17 @@ class CartapacioWindow(Adw.ApplicationWindow):
         search_action = Gio.SimpleAction.new("search", None)
         search_action.connect("activate", self._on_search)
         self.add_action(search_action)
+        preferences_action = Gio.SimpleAction.new("preferences", None)
+        preferences_action.connect("activate", self._on_preferences)
+        self.add_action(preferences_action)
+        shortcuts_action = Gio.SimpleAction.new("shortcuts", None)
+        shortcuts_action.connect("activate", self._on_shortcuts)
+        self.add_action(shortcuts_action)
+        about_action = Gio.SimpleAction.new("about", None)
+        about_action.connect("activate", self._on_about)
+        self.add_action(about_action)
         for name in (
-            "preferences",
-            "shortcuts",
             "help",
-            "about",
             "new-child-page",
             "rename-page",
             "move-page",
@@ -1352,6 +1412,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
             application.set_accels_for_action("win.go-forward", ["<Alt>Right"])
             application.set_accels_for_action("win.go-parent", ["<Alt>Up"])
             application.set_accels_for_action("win.search", ["<Control>f"])
+            application.set_accels_for_action("win.preferences", ["<Control>comma"])
+            application.set_accels_for_action("win.shortcuts", ["<Control>question"])
 
     def _on_close(
         self,
@@ -1611,6 +1673,169 @@ class CartapacioWindow(Adw.ApplicationWindow):
     ) -> None:
         """Reserve a menu action for a later change."""
         del action, parameter
+
+    def _on_preferences(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Open the preferences dialog."""
+        del action, parameter
+        self._preferences_dialog = self._build_preferences_dialog()
+        self._preferences_dialog.present(self)
+
+    def _build_preferences_dialog(self) -> Adw.PreferencesDialog:
+        """Build the preferences dialog for the current state."""
+        dialog = Adw.PreferencesDialog(title="Preferences")
+        page = Adw.PreferencesPage()
+        appearance_group = Adw.PreferencesGroup(title="Appearance")
+        self._appearance_combo = Adw.ComboRow(title="Colour Scheme")
+        self._appearance_combo.set_model(
+            Gtk.StringList.new(["Follow System", "Light", "Dark"]),
+        )
+        self._appearance_combo.set_selected(
+            _APPEARANCES.index(self._settings.appearance),
+        )
+        self._appearance_combo.connect(
+            "notify::selected",
+            self._on_appearance_selected,
+        )
+        appearance_group.add(self._appearance_combo)
+        page.add(appearance_group)
+
+        wiki_group = Adw.PreferencesGroup(title="Wiki Folder")
+        self._wiki_path_row = Adw.ActionRow(
+            title="Current Folder",
+            subtitle=(str(self._vault) if self._vault is not None else "No Wiki Folder"),
+        )
+        change = Gtk.Button(label="Change Folder…")
+        change.set_action_name("win.open-folder")
+        self._wiki_path_row.add_suffix(change)
+        wiki_group.add(self._wiki_path_row)
+        self._invalid_row = Adw.ActionRow(
+            title="Invalid Files",
+            subtitle=self._invalid_summary(),
+        )
+        review = Gtk.Button(label="Review")
+        review.set_sensitive(bool(self._invalid_items()))
+        review.connect("clicked", self._on_review_invalid)
+        self._invalid_row.add_suffix(review)
+        wiki_group.add(self._invalid_row)
+        page.add(wiki_group)
+        dialog.add(page)
+        return dialog
+
+    def _on_appearance_selected(
+        self,
+        combo: Adw.ComboRow,
+        _parameter: object,
+    ) -> None:
+        """Apply and persist the selected colour scheme."""
+        index = combo.get_selected()
+        if 0 <= index < len(_APPEARANCES):
+            preference = _APPEARANCES[index]
+            self._settings.appearance = preference
+            Adw.StyleManager.get_default().set_color_scheme(
+                _APPEARANCE_SCHEMES[preference],
+            )
+
+    def _invalid_items(self) -> list[str]:
+        """Return ignored and colliding paths."""
+        return [*self._ignored_paths, *self._collision_paths]
+
+    def _invalid_summary(self) -> str:
+        """Return a short description of invalid files."""
+        count = len(self._invalid_items())
+        if count == 0:
+            return "No invalid files"
+        return f"{count} ignored or colliding file(s)"
+
+    def _on_review_invalid(self, _button: Gtk.Button) -> None:
+        """Show the invalid-file report."""
+        items = self._invalid_items()
+        if not items:
+            self._show_toast("No invalid files")
+            return
+        dialog = Adw.AlertDialog(
+            heading="Invalid Files",
+            body="\n".join(items[:20]),
+        )
+        dialog.add_response("close", "Close")
+        dialog.present(self)
+
+    def _on_about(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Open the About dialog."""
+        del action, parameter
+        if self._about_dialog is None:
+            self._about_dialog = Adw.AboutDialog(
+                application_name="Cartapacio",
+                application_icon=__about__.APPLICATION_ID,
+                version=__about__.__version__,
+                developers=["Mario Abarca"],
+                copyright="© 2026 Mario Abarca",
+                license_type=Gtk.License.MIT_X11,
+                website="https://github.com/knkillname/cartapacio",
+                issue_url="https://github.com/knkillname/cartapacio/issues",
+                comments="A native GNOME Markdown wiki reader and editor.",
+            )
+        self._about_dialog.present(self)
+
+    def _on_shortcuts(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Open the keyboard shortcuts dialog."""
+        del action, parameter
+        if self._shortcuts_dialog is None:
+            self._shortcuts_dialog = self._build_shortcuts_dialog()
+        self._shortcuts_dialog.present(self)
+
+    def _build_shortcuts_dialog(self) -> Adw.ShortcutsDialog:
+        """Build the categorized keyboard shortcut list."""
+        dialog = Adw.ShortcutsDialog()
+        sections = (
+            (
+                "General",
+                (
+                    ("Preferences", "<Control>comma"),
+                    ("Keyboard Shortcuts", "<Control>question"),
+                    ("Quit", "<Control>q"),
+                ),
+            ),
+            (
+                "Navigation",
+                (
+                    ("Back", "<Alt>Left"),
+                    ("Forward", "<Alt>Right"),
+                    ("Parent", "<Alt>Up"),
+                    ("Toggle Sidebar", "F9"),
+                ),
+            ),
+            (
+                "Editing",
+                (
+                    ("Bold", "<Control>b"),
+                    ("Italic", "<Control>i"),
+                    ("Undo", "<Control>z"),
+                    ("Redo", "<Control><Shift>z"),
+                ),
+            ),
+            ("Search", (("Search", "<Control>f"),)),
+        )
+        self._shortcuts_items = []
+        for title, entries in sections:
+            section = Adw.ShortcutsSection(title=title)
+            for label, accelerator in entries:
+                item = Adw.ShortcutsItem.new(label, accelerator)
+                self._shortcuts_items.append(item)
+                section.add(item)
+            dialog.add(section)
+        return dialog
 
     def _on_folder_selected(
         self,
