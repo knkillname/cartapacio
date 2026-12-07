@@ -137,6 +137,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._content_page = self._build_content()
         self._split_view = self._build_split_view()
         self.set_content(self._split_view)
+        self._install_breakpoints()
 
         self._install_actions()
         self.connect("close-request", self._on_close_request)
@@ -375,6 +376,10 @@ class CartapacioWindow(Adw.ApplicationWindow):
             "sidebar-show-symbolic",
             "Show sidebar",
         )
+        self._sidebar_toggle.connect(
+            "clicked",
+            lambda _button: self._split_view.set_show_content(False),
+        )
         self._back_button = self._icon_button("go-previous-symbolic", "Go back")
         self._back_button.connect("clicked", lambda _button: self._go_back())
         self._forward_button = self._icon_button("go-next-symbolic", "Go forward")
@@ -398,6 +403,18 @@ class CartapacioWindow(Adw.ApplicationWindow):
             ["Page menu"],
         )
         self._menu_button.set_menu_model(self._build_page_menu())
+        self._content_primary_menu_button = Gtk.MenuButton(
+            icon_name="open-menu-symbolic",
+            visible=False,
+        )
+        self._content_primary_menu_button.set_tooltip_text("Main Menu")
+        self._content_primary_menu_button.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            ["Main Menu"],
+        )
+        self._content_primary_menu_button.set_menu_model(
+            self._build_primary_menu(),
+        )
         self._new_page_button = Gtk.Button(label="New Page")
         self._new_page_button.set_action_name("win.new-page")
         self._new_page_button.set_visible(False)
@@ -409,6 +426,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._content_header.pack_end(self._search_button)
         self._content_header.pack_end(self._edit_toggle)
         self._content_header.pack_end(self._new_page_button)
+        self._content_header.pack_end(self._content_primary_menu_button)
 
     def _build_content_stack(self) -> None:
         """Build the placeholder and preview stack wrapped in a toast overlay."""
@@ -441,6 +459,10 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._page_stack.add_named(self._preview_view, "preview")
         self._page_stack.add_named(self._editor_view, "edit")
         self._page_page = self._page_stack
+        self._page_clamp = Adw.Clamp()
+        self._page_clamp.set_maximum_size(1000)
+        self._page_clamp.set_tightening_threshold(800)
+        self._page_clamp.set_child(self._page_stack)
         for widget in (self._page_stack, self._editor_view, self._preview_view):
             widget.add_controller(self._build_attachment_drop())
         self._editor_view.connect_changed(self._on_editor_changed)
@@ -463,7 +485,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._content_stack.add_named(self._welcome_page, _WELCOME)
         self._content_stack.add_named(self._no_selection_page, _NO_SELECTION)
         self._content_stack.add_named(self._section_page, _SECTION)
-        self._content_stack.add_named(self._page_page, _PAGE)
+        self._content_stack.add_named(self._page_clamp, _PAGE)
         self._search_page = self._build_search_page()
         self._content_stack.add_named(self._search_page, _SEARCH)
         self._toast_overlay = Adw.ToastOverlay()
@@ -610,6 +632,27 @@ class CartapacioWindow(Adw.ApplicationWindow):
         stack.set_visible_child_name("empty")
         return stack
 
+    def _install_breakpoints(self) -> None:
+        """Install narrow and wide responsive breakpoints."""
+        narrow = Adw.Breakpoint.new(
+            Adw.BreakpointCondition.parse("max-width: 500px"),
+        )
+        narrow.add_setter(self._split_view, "collapsed", True)
+        narrow.add_setter(self._content_primary_menu_button, "visible", True)
+        narrow.add_setter(self._sidebar_toggle, "visible", True)
+        narrow.add_setter(self._back_button, "visible", False)
+        narrow.add_setter(self._forward_button, "visible", False)
+        self.add_breakpoint(narrow)
+        wide = Adw.Breakpoint.new(
+            Adw.BreakpointCondition.parse("min-width: 501px"),
+        )
+        wide.add_setter(self._split_view, "collapsed", False)
+        wide.add_setter(self._content_primary_menu_button, "visible", False)
+        wide.add_setter(self._sidebar_toggle, "visible", False)
+        wide.add_setter(self._back_button, "visible", True)
+        wide.add_setter(self._forward_button, "visible", True)
+        self.add_breakpoint(wide)
+
     def _build_split_view(self) -> Adw.NavigationSplitView:
         """Build the adaptive two-pane container."""
         split_view = Adw.NavigationSplitView()
@@ -633,6 +676,16 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def split_view(self) -> Adw.NavigationSplitView:
         """Return the adaptive split view."""
         return self._split_view
+
+    @property
+    def page_clamp(self) -> Adw.Clamp:
+        """Return the content-width clamp."""
+        return self._page_clamp
+
+    @property
+    def content_primary_menu_button(self) -> Gtk.MenuButton:
+        """Return the narrow-layout primary menu button."""
+        return self._content_primary_menu_button
 
     @property
     def content_stack(self) -> Gtk.Stack:
