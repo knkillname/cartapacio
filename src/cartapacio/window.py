@@ -9,8 +9,10 @@ import errno
 import os
 import pathlib
 import re
+import tempfile
 import threading
 import urllib.parse
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 from gi.repository import GLib, GObject
@@ -21,6 +23,7 @@ from cartapacio.application.vault import (
     CreatePage,
     DeletePage,
     DeleteSection,
+    DeletionBackup,
     MovePage,
     MoveSection,
     OperationSummary,
@@ -76,6 +79,16 @@ _INVALID_REASONS = {
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+
+@dataclass(slots=True)
+class UndoEntry:
+    """A session-scoped operation that can be reversed."""
+
+    message: str
+    target_key: str | None
+    operation: Callable[[Callable[[int, int], None]], OperationSummary]
+    cleanup: Callable[[], None] | None = None
 
 
 class SidebarNode(GObject.Object):
@@ -265,6 +278,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._last_save_error_kind = ""
         self._save_retry_id = 0
         self._save_retry_count = 0
+        self._pending_undo: UndoEntry | None = None
+        self._last_undo: UndoEntry | None = None
+        self._undo_toast: Adw.Toast | None = None
 
     def _build_sidebar_context(self) -> None:
         """Build the sidebar context menu and input controllers."""
@@ -939,6 +955,16 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def unmanaged_dialog(self) -> Adw.AlertDialog | None:
         """Return the unmanaged-link report dialog."""
         return self._unmanaged_dialog
+
+    @property
+    def undo_available(self) -> bool:
+        """Return whether the visible toast can undo the last operation."""
+        return self._last_undo is not None
+
+    @property
+    def undo_toast(self) -> Adw.Toast | None:
+        """Return the current undo toast."""
+        return self._undo_toast
 
     @property
     def save_details_dialog(self) -> Adw.AlertDialog | None:
@@ -2554,6 +2580,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Run a vault rewrite on a worker and update the UI on completion."""
         if self._operation_busy or not self._flush_autosave():
             return
+        self._pending_undo = None
         if self._watcher is not None:
             self._watcher.stop()
             self._watcher = None
@@ -2585,9 +2612,14 @@ class CartapacioWindow(Adw.ApplicationWindow):
         on_success(summary)
         if self._watcher is None:
             self._restart_watcher()
-        self._show_toast(
-            f"{summary.links_updated} links updated in {summary.pages_moved} pages",
-        )
+        pending = self._pending_undo
+        self._pending_undo = None
+        if pending is not None:
+            self._show_undo_toast(pending)
+        else:
+            self._show_toast(
+                f"{summary.links_updated} links updated in {summary.pages_moved} pages",
+            )
         if summary.unmanaged_details:
             self._show_unmanaged_report(summary.unmanaged_details)
         return False
@@ -2603,6 +2635,43 @@ class CartapacioWindow(Adw.ApplicationWindow):
         )
         self._banner.set_revealed(True)
         return False
+
+    def _show_undo_toast(self, entry: UndoEntry) -> None:
+        """Show a toast whose Undo button reverses the operation."""
+        toast = Adw.Toast(title=entry.message, button_label="Undo")
+        toast.connect("button-clicked", lambda _toast: self._run_undo(entry))
+        toast.connect("dismissed", lambda _toast: self._clear_undo(entry))
+        self._last_undo = entry
+        self._undo_toast = toast
+        self._last_toast = entry.message
+        self._toast_overlay.add_toast(toast)
+
+    def _run_undo(self, entry: UndoEntry) -> None:
+        """Run a journaled inverse operation."""
+        if entry is not self._last_undo:
+            return
+        self._last_undo = None
+        self._undo_toast = None
+        vault = self._vault
+
+        def on_success(_summary: OperationSummary) -> None:
+            if vault is None:
+                return
+            self.set_vault(vault)
+            node = self._nodes_by_key.get(entry.target_key) if entry.target_key is not None else None
+            if node is not None:
+                self._navigate(node)
+
+        self._run_vault_operation(entry.operation, on_success)
+
+    def _clear_undo(self, entry: UndoEntry) -> None:
+        """Drop an expired undo entry and its backup."""
+        if entry is not self._last_undo:
+            return
+        self._last_undo = None
+        self._undo_toast = None
+        if entry.cleanup is not None:
+            entry.cleanup()
 
     def _show_unmanaged_report(self, details: tuple[str, ...]) -> None:
         """Show the raw HTML links left untouched."""
@@ -2646,6 +2715,15 @@ class CartapacioWindow(Adw.ApplicationWindow):
             node = self._nodes_by_key.get(destination.text)
             if node is not None:
                 self._navigate(node)
+            self._pending_undo = UndoEntry(
+                message=(f"Page Renamed — {_summary.links_updated} links updated in {_summary.pages_moved} pages"),
+                target_key=source.text,
+                operation=lambda progress: RenamePage(repository, scanner).execute(
+                    destination,
+                    source.leaf,
+                    progress=progress,
+                ),
+            )
 
         self._run_vault_operation(operation, on_success)
 
@@ -2814,6 +2892,15 @@ class CartapacioWindow(Adw.ApplicationWindow):
             node = self._nodes_by_key.get(new_slug.text)
             if node is not None:
                 self._navigate(node)
+            self._pending_undo = UndoEntry(
+                message=(f"Page Moved — {_summary.links_updated} links updated in {_summary.pages_moved} pages"),
+                target_key=source.text,
+                operation=lambda progress: MovePage(repository, scanner).execute(
+                    new_slug,
+                    source.parent,
+                    progress=progress,
+                ),
+            )
 
         self._run_vault_operation(operation, on_success)
 
@@ -3130,6 +3217,26 @@ class CartapacioWindow(Adw.ApplicationWindow):
             node = self._nodes_by_key.get(new_path.as_posix())
             if node is not None:
                 self._navigate(node)
+            if mode == "rename":
+                self._pending_undo = UndoEntry(
+                    message=(
+                        f"Section Renamed — {_summary.links_updated} links updated in {_summary.pages_moved} pages"
+                    ),
+                    target_key=source.as_posix(),
+                    operation=lambda progress: RenameSection(
+                        repository,
+                        scanner,
+                    ).execute(new_path, PageName(source.path.name), progress=progress),
+                )
+            else:
+                self._pending_undo = UndoEntry(
+                    message=(f"Section Moved — {_summary.links_updated} links updated in {_summary.pages_moved} pages"),
+                    target_key=source.as_posix(),
+                    operation=lambda progress: MoveSection(
+                        repository,
+                        scanner,
+                    ).execute(new_path, source.parent, progress=progress),
+                )
 
         self._run_vault_operation(operation, on_success)
 
@@ -3212,22 +3319,45 @@ class CartapacioWindow(Adw.ApplicationWindow):
             return
         repository = FileSystemPageRepository(self._vault)
         scanner = SourceSpanLinkScanner()
+        backup = DeletionBackup(
+            self._vault,
+            pathlib.Path(tempfile.mkdtemp(prefix="cartapacio-undo-")),
+        )
         try:
             if self._delete_mode == "page":
                 if not isinstance(source, Slug):
                     return
-                DeletePage(repository, scanner).execute(source)
+                backup.backup_page(source)
+                summary = DeletePage(repository, scanner).execute(source)
                 parent = source.parent
                 parent_key = parent.text if parent is not None else None
                 message = "Page Deleted"
+                target_key = source.text
+
+                def restore(progress: Callable[[int, int], None]) -> OperationSummary:
+                    del progress
+                    backup.restore_page(source)
+                    backup.cleanup()
+                    return OperationSummary(pages_moved=summary.pages)
+
             else:
                 if not isinstance(source, VaultPath):
                     return
-                DeleteSection(repository, scanner).execute(source)
+                backup.backup_section(source)
+                summary = DeleteSection(repository, scanner).execute(source)
                 parent = source.parent
                 parent_key = None if parent is None or parent.is_root else parent.as_posix()
                 message = "Section Deleted"
+                target_key = source.as_posix()
+
+                def restore(progress: Callable[[int, int], None]) -> OperationSummary:
+                    del progress
+                    backup.restore_section(source)
+                    backup.cleanup()
+                    return OperationSummary(pages_moved=summary.pages)
+
         except (OSError, ValueError) as error:
+            backup.cleanup()
             self._show_toast(str(error))
             return
         self.set_vault(self._vault)
@@ -3235,7 +3365,14 @@ class CartapacioWindow(Adw.ApplicationWindow):
         node = self._nodes_by_key.get(parent_key) if parent_key else None
         if node is not None:
             self._navigate(node)
-        self._show_toast(message)
+        self._show_undo_toast(
+            UndoEntry(
+                message=message,
+                target_key=target_key,
+                operation=restore,
+                cleanup=backup.cleanup,
+            ),
+        )
 
     def _on_add_attachment(
         self,

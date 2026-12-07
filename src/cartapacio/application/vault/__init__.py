@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Vault creation, rename, move, and deletion operations."""
 
+from cartapacio.application.vault.backup import DeletionBackup
 from cartapacio.application.vault.common import CollisionError, OperationSummary
 from cartapacio.application.vault.creation import CreatePage
 from cartapacio.application.vault.deletion import (
@@ -18,6 +19,7 @@ __all__ = [
     "CreatePage",
     "DeletePage",
     "DeleteSection",
+    "DeletionBackup",
     "DeletionSummary",
     "MovePage",
     "MoveSection",
