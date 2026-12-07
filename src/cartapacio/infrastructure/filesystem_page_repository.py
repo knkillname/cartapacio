@@ -165,7 +165,13 @@ class FileSystemPageRepository:
             vault_path.child(page.slug.leaf.text),
             state,
         )
-        return VaultPageEntry(page=page, sections=sections, pages=pages, assets=assets)
+        return VaultPageEntry(
+            page=page,
+            has_namespace=True,
+            sections=sections,
+            pages=pages,
+            assets=assets,
+        )
 
     def _classify_page(
         self,

@@ -9,6 +9,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from cartapacio.domain.link_resolver import LinkResolver, VaultIndex
 from cartapacio.domain.page_repository import RepositoryError
 from cartapacio.domain.vault_tree import (  # noqa: TC001
     VaultPageEntry,
@@ -18,6 +19,7 @@ from cartapacio.domain.vault_tree import (  # noqa: TC001
 from cartapacio.infrastructure.filesystem_page_repository import (
     FileSystemPageRepository,
 )
+from cartapacio.infrastructure.markdown_link_scanner import SourceSpanLinkScanner
 
 
 class VaultTreePrinter:
@@ -63,6 +65,8 @@ class DebugCommand:
         match arguments.command:
             case "scan":
                 return self._scan(arguments.vault)
+            case "links":
+                return self._links(arguments.vault)
         parser.error(f"unknown command {arguments.command!r}")  # pragma: no cover
         return 2  # pragma: no cover
 
@@ -81,6 +85,14 @@ class DebugCommand:
             required=True,
             help="Wiki Folder to scan",
         )
+        links = subcommands.add_parser("links", help="print every page link")
+        links.add_argument(
+            "--vault",
+            type=Path,
+            metavar="PATH",
+            required=True,
+            help="Wiki Folder to inspect",
+        )
         return parser
 
     def _scan(self, vault: Path) -> int:
@@ -91,6 +103,30 @@ class DebugCommand:
             sys.stderr.write(f"error: {error}\n")
             return 1
         sys.stdout.write(f"{VaultTreePrinter().render(tree)}\n")
+        return 0
+
+    def _links(self, vault: Path) -> int:
+        """Print every page link with its resolved target."""
+        try:
+            tree = FileSystemPageRepository(vault).scan()
+        except (OSError, RepositoryError) as error:
+            sys.stderr.write(f"error: {error}\n")
+            return 1
+        resolver = LinkResolver(VaultIndex(tree))
+        scanner = SourceSpanLinkScanner()
+        lines: list[str] = []
+        for entry in sorted(tree.iter_pages(), key=lambda page: page.page.slug.text):
+            lines.append(entry.page.slug.text)
+            occurrences = scanner.scan(entry.page.to_document())
+            if not occurrences:
+                lines.append("  (no links)")
+                continue
+            for occurrence in occurrences:
+                target = resolver.resolve(entry.page.slug, occurrence.destination)
+                description = "unmanaged html" if not occurrence.is_managed else target.description
+                lines.append(f"  {occurrence.destination} -> {description}")
+        output = "\n".join(lines)
+        sys.stdout.write(f"{output}\n")
         return 0
 
 

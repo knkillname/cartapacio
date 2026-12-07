@@ -103,6 +103,15 @@ hatch run python -m cartapacio.debug scan --vault tests/fixtures/vaults/basic
 The command prints sections with a trailing slash, pages, assets, unsupported
 pages, ignored files with their reasons, and case-insensitive page collisions.
 
+Resolve every page link against the vault:
+
+```console
+hatch run python -m cartapacio.debug links --vault tests/fixtures/vaults/links
+```
+
+Managed links print their resolved page, asset, directory, external, or broken
+target. Raw HTML links print as unmanaged.
+
 ## Settings and Metadata
 
 Cartapacio stores window size, maximized state, appearance, and the last vault

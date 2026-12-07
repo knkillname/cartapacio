@@ -63,10 +63,22 @@ class TestBasicFixtureScan:
         assert [page.name for page in design.pages] == ["Notes"]
 
     def test_page_namespace_and_asset(self, tree: VaultTree) -> None:
-        """The w page has a child page and an asset."""
+        """The w page has a child page, an asset, and a namespace."""
         w = TreeQuery.page(tree.root, "w")
         assert [page.name for page in w.pages] == ["Child"]
         assert [asset.name for asset in w.assets] == ["diagram.png"]
+        assert w.has_namespace
+
+    def test_page_without_a_namespace(self, tree: VaultTree) -> None:
+        """A page with no sibling directory does not claim a namespace."""
+        assert not TreeQuery.page(tree.root, "Home").has_namespace
+
+    def test_traversal_reaches_every_page_once(self, tree: VaultTree) -> None:
+        """Traversal includes namespace and nested section pages."""
+        slugs = [entry.page.slug.text for entry in tree.iter_pages()]
+        assert len(slugs) == len(set(slugs))
+        assert "w/Child" in slugs
+        assert "Projects/Design/Notes" in slugs
 
     def test_unsupported_page_is_retained(self, tree: VaultTree) -> None:
         """A newer schema page stays in the tree and reports unsupported."""
@@ -134,6 +146,13 @@ class TestScanRules:
         assert empty.pages == ()
         assert empty.sections == ()
         assert empty.assets == ()
+
+    def test_traversal_reaches_namespace_sections(self, vault: VaultBuilder) -> None:
+        """A section inside a page namespace is traversed."""
+        vault.add_page("w")
+        vault.add_page("w/Sub/Child")
+        slugs = [entry.page.slug.text for entry in FileSystemPageRepository(vault.root).scan().iter_pages()]
+        assert slugs == ["w", "w/Sub/Child"]
 
     def test_asset_in_a_section(self, vault: VaultBuilder) -> None:
         """A non-Markdown file belongs to its containing section."""

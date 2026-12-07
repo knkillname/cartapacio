@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import operator
+from collections.abc import Iterator  # noqa: TC003
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -104,6 +105,13 @@ class VaultSection:
         VaultOrdering.validate(page.name for page in self.pages)
         VaultOrdering.validate(asset.name for asset in self.assets)
 
+    def iter_pages(self) -> Iterator[VaultPageEntry]:
+        """Yield pages in child sections and this section's pages."""
+        for section in self.sections:
+            yield from section.iter_pages()
+        for page in self.pages:
+            yield from page.iter_pages()
+
 
 @dataclass(frozen=True, slots=True)
 class VaultPageEntry:
@@ -111,6 +119,9 @@ class VaultPageEntry:
 
     page: Page
     """The page document."""
+
+    has_namespace: bool = False
+    """Whether a directory with the page stem exists."""
 
     sections: tuple[VaultSection, ...] = ()
     """Ordered sections inside the page namespace."""
@@ -131,6 +142,14 @@ class VaultPageEntry:
     def name(self) -> str:
         """Return the page display name."""
         return self.page.slug.leaf.text
+
+    def iter_pages(self) -> Iterator[VaultPageEntry]:
+        """Yield this page and every page below it."""
+        yield self
+        for section in self.sections:
+            yield from section.iter_pages()
+        for page in self.pages:
+            yield from page.iter_pages()
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,3 +177,7 @@ class VaultTree:
         if collisions != self.collisions:
             msg = "collisions must be sorted by first slug"
             raise ValueError(msg)
+
+    def iter_pages(self) -> Iterator[VaultPageEntry]:
+        """Yield every page in the tree."""
+        yield from self.root.iter_pages()
