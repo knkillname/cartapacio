@@ -127,7 +127,7 @@ class TestLinkRewriteFeedback:
             *,
             progress: Callable[[int, int], None] | None = None,
         ) -> OperationSummary:
-            time.sleep(0.08)
+            time.sleep(0.3)
             return original(self, source, name, progress=progress)
 
         monkeypatch.setattr(RenamePage, "execute", slow)

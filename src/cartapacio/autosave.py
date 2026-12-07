@@ -38,6 +38,16 @@ class Autosave:
         with self._lock:
             return self._pending
 
+    @property
+    def delay(self) -> float:
+        """Return the debounce delay in seconds."""
+        return self._delay
+
+    @delay.setter
+    def delay(self, value: float) -> None:
+        """Set the debounce delay for subsequent edits."""
+        self._delay = max(value, 0.0)
+
     def schedule(self, text: str) -> None:
         """Save text after the debounce period."""
         with self._lock:

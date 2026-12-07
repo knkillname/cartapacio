@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import os
 import pathlib
 import re
 import threading
@@ -32,10 +33,12 @@ from cartapacio.domain.pages.repository import RepositoryError
 from cartapacio.domain.pages.slug import PageName, Slug, VaultPath
 from cartapacio.domain.search.index import SearchResult  # noqa: TC001
 from cartapacio.domain.vaults.tree import VaultPageEntry, VaultSection, VaultTree  # noqa: TC001
+from cartapacio.domain.watch import FileEvent, FileEventKind
 from cartapacio.editor.view import EditorView
 from cartapacio.infrastructure.filesystem.repository import (
     FileSystemPageRepository,
 )
+from cartapacio.infrastructure.gio.watcher import GioFileWatcher
 from cartapacio.infrastructure.markdown.scanner import SourceSpanLinkScanner
 from cartapacio.infrastructure.sqlite.search import SqliteSearchIndex
 from cartapacio.preview.view import PreviewView
@@ -261,6 +264,22 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._build_header_controls()
         self._build_content_stack()
         self._build_search_bar()
+        self._watcher: GioFileWatcher | None = None
+        self._conflict_path: str | None = None
+        self._conflict_dialog: Adw.AlertDialog | None = None
+        self._conflict_banner = Adw.Banner(
+            title="Page Changed on Disk",
+            button_label="Review",
+            revealed=False,
+        )
+        self._conflict_banner.connect(
+            "button-clicked",
+            self._on_conflict_review,
+        )
+        self._read_only_banner = Adw.Banner(
+            title="This page is read-only",
+            revealed=False,
+        )
         self._banner = Adw.Banner(title="Could not save page", revealed=False)
         self._operation_progress = Gtk.ProgressBar(visible=False)
         self._operation_progress.set_margin_start(12)
@@ -269,6 +288,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._attachment_progress.set_margin_start(12)
         self._attachment_progress.set_margin_end(12)
         content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        content_box.append(self._conflict_banner)
+        content_box.append(self._read_only_banner)
         content_box.append(self._banner)
         content_box.append(self._operation_progress)
         content_box.append(self._attachment_progress)
@@ -852,6 +873,26 @@ class CartapacioWindow(Adw.ApplicationWindow):
         return self._unmanaged_dialog
 
     @property
+    def conflict_banner(self) -> Adw.Banner:
+        """Return the external-change conflict banner."""
+        return self._conflict_banner
+
+    @property
+    def conflict_dialog(self) -> Adw.AlertDialog | None:
+        """Return the external-change review dialog."""
+        return self._conflict_dialog
+
+    @property
+    def read_only_banner(self) -> Adw.Banner:
+        """Return the read-only banner."""
+        return self._read_only_banner
+
+    @property
+    def watcher(self) -> GioFileWatcher | None:
+        """Return the current file watcher."""
+        return self._watcher
+
+    @property
     def operation_progress_delay(self) -> int:
         """Return the delay before the progress bar is revealed."""
         return self._operation_progress_delay
@@ -935,6 +976,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Load a real Wiki Folder or keep the welcome page."""
         if not vault.is_dir():
             return False
+        if self._watcher is not None:
+            self._watcher.stop()
+            self._watcher = None
         self._vault = vault.resolve()
         try:
             tree = FileSystemPageRepository(self._vault).scan()
@@ -962,6 +1006,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._edit_toggle.set_sensitive(False)
         self._content_stack.set_visible_child_name(_NO_SELECTION)
         self._sidebar_title.set_subtitle(self._vault.name)
+        self._watcher = GioFileWatcher(self._vault)
+        self._watcher.start(self._on_file_events)
         return True
 
     def show_section_placeholder(self, title: str | None = None) -> None:
@@ -975,6 +1021,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._new_page_button.set_visible(False)
         self._edit_toggle.set_active(False)
         self._edit_toggle.set_sensitive(False)
+        self._read_only_banner.set_revealed(False)
         self._content_stack.set_visible_child_name(_SECTION)
 
     def show_section_overview(self, node: SidebarNode) -> None:
@@ -1230,6 +1277,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._edit_toggle.set_sensitive(True)
         self._edit_toggle.set_active(edit)
         self._page_stack.set_visible_child_name("edit" if edit else "preview")
+        self._update_read_only_state(node)
         if node.page is not None:
             self._editor_view.set_text(node.page.to_document())
             dark, high_contrast = self.preview_appearance
@@ -1268,6 +1316,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         node = self._current_node
         if node is None or node.page is None or self._vault is None:
             return
+        if self._watcher is not None:
+            self._watcher.suppress(VaultPath(f"{node.key}.md"))
         page = Page.from_document(f"{node.key}.md", text)
         FileSystemPageRepository(self._vault).write_page(page)
         node.page = page
@@ -1586,6 +1636,162 @@ class CartapacioWindow(Adw.ApplicationWindow):
                     row.set_expanded(True)
             position += 1
         self._watch_all_rows()
+
+    def _update_read_only_state(self, node: SidebarNode) -> None:
+        """Show a read-only banner when the page or vault is not writable."""
+        if self._vault is None or node.page is None:
+            self._read_only_banner.set_revealed(False)
+            return
+        writable = os.access(self._vault, os.W_OK) and os.access(
+            self._vault / f"{node.key}.md",
+            os.W_OK,
+        )
+        self._read_only_banner.set_revealed(not writable)
+        if not writable:
+            self._edit_toggle.set_sensitive(False)
+
+    def _on_file_events(self, events: tuple[FileEvent, ...]) -> None:
+        """React to external filesystem changes."""
+        if self._vault is None:
+            return
+        current = self._current_node
+        current_path = f"{current.key}.md" if current is not None and current.page is not None else None
+        if current_path is not None and any(event.path.as_posix() == current_path for event in events):
+            self._handle_current_page_change()
+            return
+        if any(event.kind in {FileEventKind.CREATED, FileEventKind.DELETED, FileEventKind.MOVED} for event in events):
+            self._refresh_tree_preserving()
+
+    def _handle_current_page_change(self) -> None:
+        """Reload a clean page or ask about a dirty one."""
+        current = self._current_node
+        if current is None or current.page is None or self._vault is None:
+            return
+        if self._autosave.pending is not None:
+            self._show_conflict()
+            return
+        self._reload_current_page()
+
+    def _reload_current_page(self) -> None:
+        """Replace the current buffer with the version on disk."""
+        current = self._current_node
+        if current is None or current.page is None or self._vault is None:
+            return
+        try:
+            page = FileSystemPageRepository(self._vault).read_page(
+                Slug(current.key),
+            )
+        except (OSError, ValueError):
+            self._handle_invalid_current_page()
+            return
+        current.page = page
+        self._editor_view.set_text(page.to_document())
+        self._show_page_node(current, edit=self._edit_toggle.get_active())
+        self._conflict_banner.set_revealed(False)
+        self._conflict_path = None
+
+    def _show_conflict(self) -> None:
+        """Keep the local buffer and warn that the file changed."""
+        current = self._current_node
+        if current is None:
+            return
+        self._autosave.cancel()
+        self._conflict_path = current.key
+        self._conflict_banner.set_title("Page Changed on Disk")
+        self._conflict_banner.set_revealed(True)
+
+    def _on_conflict_review(self, _banner: Adw.Banner) -> None:
+        """Open the conflict review dialog from the banner."""
+        self.review_conflict()
+
+    def review_conflict(self) -> None:
+        """Offer Reload, Keep Mine, and Cancel for a conflict."""
+        if self._current_node is None:
+            return
+        dialog = Adw.AlertDialog(
+            heading="Page Changed on Disk",
+            body=(
+                "The file changed externally while you had unsaved edits. "
+                "Reload the file, keep your version, or cancel."
+            ),
+        )
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("keep", "Keep Mine")
+        dialog.add_response("reload", "Reload")
+        dialog.set_close_response("cancel")
+        dialog.set_default_response("cancel")
+        dialog.connect("response", self._on_conflict_response)
+        self._conflict_dialog = dialog
+        dialog.present(self)
+
+    def _on_conflict_response(
+        self,
+        _dialog: Adw.AlertDialog,
+        response: str,
+    ) -> None:
+        """Apply the chosen conflict resolution."""
+        if response == "reload":
+            self._reload_current_page()
+        elif response == "keep":
+            self._keep_current_page()
+        else:
+            return
+        self._conflict_banner.set_revealed(False)
+        self._conflict_path = None
+
+    def _keep_current_page(self) -> None:
+        """Write the local buffer over the external version explicitly."""
+        current = self._current_node
+        if current is None or self._vault is None:
+            return
+        if self._watcher is not None:
+            self._watcher.suppress(VaultPath(f"{current.key}.md"))
+        try:
+            page = Page.from_document(
+                f"{current.key}.md",
+                self._editor_view.get_text(),
+            )
+            FileSystemPageRepository(self._vault).write_page(page)
+        except (OSError, ValueError) as error:
+            self._show_save_error(str(error))
+            return
+        current.page = page
+        self._show_page_node(current, edit=True)
+        self._show_toast("Kept local changes")
+
+    def _handle_invalid_current_page(self) -> None:
+        """Remove an externally invalid page and explain why."""
+        self._conflict_banner.set_title("Page Is No Longer Valid")
+        self._refresh_tree_preserving()
+        self._current_node = None
+        self._content_title.set_title("Page Removed")
+        self._content_title.set_subtitle(
+            "The file was changed externally and is no longer a valid page.",
+        )
+        self._content_stack.set_visible_child_name(_NO_SELECTION)
+        self._edit_toggle.set_active(False)
+        self._edit_toggle.set_sensitive(False)
+        self._conflict_banner.set_revealed(True)
+
+    def _refresh_tree_preserving(self) -> None:
+        """Rescan the vault and keep the current page when it still exists."""
+        current = self._current_node
+        key = current.key if current is not None else None
+        vault = self._vault
+        if vault is None or not self.set_vault(vault):
+            return
+        node = self._nodes_by_key.get(key) if key is not None else None
+        if node is not None:
+            self._navigate(node)
+
+    def _restart_watcher(self) -> None:
+        """Rebuild the watcher for the current vault."""
+        if self._vault is None:
+            return
+        if self._watcher is not None:
+            self._watcher.stop()
+        self._watcher = GioFileWatcher(self._vault)
+        self._watcher.start(self._on_file_events)
 
     def _show_welcome(self) -> None:
         """Show the no-vault welcome state."""
@@ -2131,6 +2337,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Run a vault rewrite on a worker and update the UI on completion."""
         if self._operation_busy or not self._flush_autosave():
             return
+        if self._watcher is not None:
+            self._watcher.stop()
+            self._watcher = None
         self._set_operation_busy(busy=True)
 
         def report(done: int, total: int) -> None:
@@ -2157,6 +2366,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._set_operation_busy(busy=False)
         self._last_operation_summary = summary
         on_success(summary)
+        if self._watcher is None:
+            self._restart_watcher()
         self._show_toast(
             f"{summary.links_updated} links updated in {summary.pages_moved} pages",
         )
@@ -2169,6 +2380,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._operation_progress.set_visible(False)
         self._operation_progress.set_fraction(0.0)
         self._set_operation_busy(busy=False)
+        self._restart_watcher()
         self._banner.set_title(
             f"Operation failed; changes were rolled back: {message}",
         )
@@ -3355,6 +3567,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Flush pending edits, store geometry, and allow the close."""
         del window
         self._close_context_menus()
+        if self._watcher is not None:
+            self._watcher.stop()
+            self._watcher = None
         if not self._flush_autosave():
             self._banner.set_revealed(True)
             return True
