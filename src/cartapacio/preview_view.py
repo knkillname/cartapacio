@@ -1,0 +1,112 @@
+# SPDX-FileCopyrightText: 2026-present Mario Abarca <knkillname@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+"""Sandboxed WebKit preview widget for rendered pages."""
+
+from __future__ import annotations
+
+import typing
+from enum import StrEnum
+from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
+
+from cartapacio.bindings import Gtk, WebKit
+from cartapacio.preview_renderer import PreviewRenderer
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+
+class PreviewLink(StrEnum):
+    """How the preview classified an activated link."""
+
+    INTERNAL = "internal"
+    EXTERNAL = "external"
+    IGNORED = "ignored"
+
+
+class PreviewView(Gtk.Box):
+    """Render one page body in a JavaScript-free WebKit view."""
+
+    def __init__(
+        self,
+        on_internal: Callable[[str], None],
+        on_external: Callable[[str], None],
+    ) -> None:
+        """Create the WebView and connect link policy handling."""
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        self._on_internal = on_internal
+        self._on_external = on_external
+        self._renderer = PreviewRenderer()
+        self._html = ""
+        self._webview = WebKit.WebView()
+        settings = self._webview.get_settings()
+        settings.set_enable_javascript(False)
+        settings.set_enable_javascript_markup(False)
+        settings.set_enable_html5_database(False)
+        settings.set_enable_html5_local_storage(False)
+        settings.set_enable_webgl(False)
+        settings.set_enable_webrtc(False)
+        self._webview.connect("decide-policy", self._on_decide_policy)
+        self.append(self._webview)
+
+    @property
+    def webview(self) -> WebKit.WebView:
+        """Return the underlying WebKit view."""
+        return self._webview
+
+    @property
+    def current_html(self) -> str:
+        """Return the last rendered HTML document."""
+        return self._html
+
+    def show_page(
+        self,
+        body: str,
+        base_uri: str,
+        *,
+        dark: bool = False,
+        high_contrast: bool = False,
+    ) -> None:
+        """Render and display one page body."""
+        self._html = self._renderer.render(
+            body,
+            dark=dark,
+            high_contrast=high_contrast,
+        )
+        self._webview.load_html(self._html, base_uri)
+
+    def handle_uri(self, uri: str) -> PreviewLink:
+        """Classify and dispatch an activated URI."""
+        parts = urlsplit(uri)
+        if parts.scheme in {"http", "https", "mailto"}:
+            self._on_external(uri)
+            return PreviewLink.EXTERNAL
+        if parts.scheme == "file":
+            self._on_internal(uri)
+            return PreviewLink.INTERNAL
+        return PreviewLink.IGNORED
+
+    def _on_decide_policy(
+        self,
+        _webview: WebKit.WebView,
+        decision: WebKit.PolicyDecision,
+        decision_type: WebKit.PolicyDecisionType,
+    ) -> bool:
+        """Block navigation and route only link clicks."""
+        if decision_type is not WebKit.PolicyDecisionType.NAVIGATION_ACTION:
+            return False
+        navigation_decision = typing.cast(
+            "WebKit.NavigationPolicyDecision",
+            decision,
+        )
+        navigation = navigation_decision.get_navigation_action()
+        if navigation is None:
+            return False
+        if navigation.get_navigation_type() is not WebKit.NavigationType.LINK_CLICKED:
+            return False
+        uri = navigation.get_request().get_uri()
+        decision.ignore()
+        if uri:
+            self.handle_uri(uri)
+        return True

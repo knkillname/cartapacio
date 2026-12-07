@@ -1,0 +1,123 @@
+# Spec Delta
+
+## Purpose
+
+Render Cartapacio pages as a readable, sandboxed wiki while preserving Markdown
+as the only source of truth.
+
+## ADDED Requirements
+
+### Requirement: Render Markdown as HTML
+
+The preview SHALL render page bodies as HTML using CommonMark plus GFM tables,
+strikethrough, autolinks, fenced code, and task lists. Task-list markers SHALL
+become disabled checkboxes.
+
+#### Scenario: Rendering a table
+
+- **WHEN** a page body contains a GFM table
+- **THEN** the preview contains an HTML table with header and body cells
+
+#### Scenario: Rendering task lists
+
+- **WHEN** a page body contains `- [ ]` and `- [x]` items
+- **THEN** the preview shows unchecked and checked disabled checkboxes
+
+#### Scenario: Rendering fenced code
+
+- **WHEN** a page body contains a fenced code block
+- **THEN** the preview contains a `<pre><code>` block with its language class
+
+### Requirement: Render raw HTML without executing scripts
+
+The preview SHALL render raw HTML markup but SHALL NOT execute scripts. It SHALL
+disable JavaScript and JavaScript markup in the WebView and SHALL include a
+content security policy with `default-src 'none'` and `script-src` disallowed.
+
+#### Scenario: Disabling JavaScript
+
+- **WHEN** the preview WebView is inspected
+- **THEN** JavaScript and JavaScript markup are disabled
+
+#### Scenario: Blocking an inline script
+
+- **WHEN** a page contains `<script>alert(1)</script>`
+- **THEN** the markup is present but the script cannot run because the CSP and WebView settings forbid it
+
+### Requirement: Block remote resources
+
+The preview SHALL allow images only from local files and data URIs. It SHALL
+block remote images, scripts, styles, fonts, forms, and navigation via the
+content security policy.
+
+#### Scenario: Blocking a remote image
+
+- **WHEN** a page references `https://example.com/pic.png`
+- **THEN** the CSP's `img-src` does not allow remote origins
+
+#### Scenario: Loading a local image
+
+- **WHEN** a page references a local vault asset
+- **THEN** the CSP allows `file:` images
+
+### Requirement: Navigate internal links
+
+Activating a local page link SHALL open the matching page in the same window
+and SHALL record it in navigation history. Root-style links SHALL resolve
+inside the Wiki Folder.
+
+#### Scenario: Opening a relative page link
+
+- **WHEN** a link resolves to the `Projects/Roadmap` page
+- **THEN** the window shows the Roadmap page and updates its history
+
+#### Scenario: Opening a root-style link
+
+- **WHEN** a link resolves to `/Projects/Roadmap.md`
+- **THEN** the window shows the Roadmap page
+
+### Requirement: Open external links
+
+Activating an HTTP, HTTPS, or mail link SHALL hand the URI to the user's default
+application and SHALL NOT navigate the preview.
+
+#### Scenario: Opening an external link
+
+- **WHEN** a link points to `https://example.com`
+- **THEN** the default URI handler receives it and the preview stays on the page
+
+### Requirement: Report broken links
+
+Activating a local link that does not match a page or section SHALL show an
+`Adw.Toast` and SHALL leave the current page visible.
+
+#### Scenario: Following a broken link
+
+- **WHEN** a link points to a missing local page
+- **THEN** a "Page not found" toast appears and the current page remains
+
+### Requirement: Constrain content width and adapt appearance
+
+The preview SHALL use Adwaita-aligned typography, a maximum content width, and
+underlined links that do not rely on colour alone. It SHALL provide dark and
+high-contrast styling and SHALL follow the Adwaita dark preference.
+
+#### Scenario: Constraining width
+
+- **WHEN** a page is rendered in a wide window
+- **THEN** its content is limited to a readable maximum width
+
+#### Scenario: Following dark mode
+
+- **WHEN** the application uses the dark colour scheme
+- **THEN** the preview renders with the dark appearance class
+
+### Requirement: GTK-free renderer
+
+The Markdown renderer SHALL not import GTK, Adwaita, WebKit, or Gio and SHALL
+run without a graphical environment.
+
+#### Scenario: Importing the renderer without GTK
+
+- **WHEN** `cartapacio.preview_renderer` is imported in a process without GTK
+- **THEN** it imports successfully and does not load `gi`

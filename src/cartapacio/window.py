@@ -6,15 +6,18 @@
 from __future__ import annotations
 
 import pathlib
+import urllib.parse
 
 from gi.repository import GLib, GObject
 
 from cartapacio.bindings import Adw, Gio, Gtk
+from cartapacio.domain.page import Page  # noqa: TC001
 from cartapacio.domain.page_repository import RepositoryError
 from cartapacio.domain.vault_tree import VaultPageEntry, VaultSection, VaultTree  # noqa: TC001
 from cartapacio.infrastructure.filesystem_page_repository import (
     FileSystemPageRepository,
 )
+from cartapacio.preview_view import PreviewView
 from cartapacio.settings import CartapacioSettings  # noqa: TC001
 
 _WELCOME = "welcome"
@@ -35,6 +38,7 @@ class SidebarNode(GObject.Object):
         *,
         is_section: bool,
         parent: SidebarNode | None = None,
+        page: Page | None = None,
     ) -> None:
         """Store the row identity and create its child store."""
         super().__init__()
@@ -42,6 +46,7 @@ class SidebarNode(GObject.Object):
         self.key = key
         self.is_section = is_section
         self.parent = parent
+        self.page = page
         self.icon_name = "folder-symbolic" if is_section else "text-x-generic-symbolic"
         self.children: Gio.ListStore = Gio.ListStore.new(SidebarNode)
 
@@ -106,6 +111,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._history: list[SidebarNode] = []
         self._history_index = -1
         self._current_node: SidebarNode | None = None
+        self._nodes_by_key: dict[str, SidebarNode] = {}
         sidebar_toolbar = Adw.ToolbarView()
         sidebar_toolbar.add_top_bar(self._sidebar_header)
         sidebar_toolbar.set_content(self._sidebar_stack)
@@ -116,6 +122,15 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._content_title = Adw.WindowTitle(title="Cartapacio")
         self._content_header = Adw.HeaderBar()
         self._content_header.set_title_widget(self._content_title)
+        self._build_header_controls()
+        self._build_content_stack()
+        content_toolbar = Adw.ToolbarView()
+        content_toolbar.add_top_bar(self._content_header)
+        content_toolbar.set_content(self._toast_overlay)
+        return Adw.NavigationPage(child=content_toolbar, title="Content")
+
+    def _build_header_controls(self) -> None:
+        """Build the navigation and page controls in the content header."""
         self._sidebar_toggle = self._icon_button(
             "sidebar-show-symbolic",
             "Show sidebar",
@@ -124,17 +139,14 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._back_button.connect("clicked", lambda _button: self._go_back())
         self._forward_button = self._icon_button("go-next-symbolic", "Go forward")
         self._forward_button.connect("clicked", lambda _button: self._go_forward())
+        self._back_button.set_sensitive(False)
+        self._forward_button.set_sensitive(False)
         self._content_header.pack_start(self._sidebar_toggle)
         self._content_header.pack_start(self._back_button)
         self._content_header.pack_start(self._forward_button)
-        self._back_button.set_sensitive(False)
-        self._forward_button.set_sensitive(False)
         self._edit_toggle = Gtk.ToggleButton(icon_name="text-editor-symbolic")
         self._edit_toggle.set_tooltip_text("Edit")
-        self._edit_toggle.update_property(
-            [Gtk.AccessibleProperty.LABEL],
-            ["Edit"],
-        )
+        self._edit_toggle.update_property([Gtk.AccessibleProperty.LABEL], ["Edit"])
         self._search_button = self._icon_button("system-search-symbolic", "Search")
         self._menu_button = Gtk.MenuButton(icon_name="open-menu-symbolic")
         self._menu_button.set_tooltip_text("Page menu")
@@ -143,10 +155,20 @@ class CartapacioWindow(Adw.ApplicationWindow):
             ["Page menu"],
         )
         self._menu_button.set_menu_model(self._build_page_menu())
+        self._new_page_button = Gtk.Button(label="New Page")
+        self._new_page_button.set_action_name("win.new-page")
+        self._new_page_button.set_visible(False)
+        self._new_page_button.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            ["New Page"],
+        )
         self._content_header.pack_end(self._menu_button)
         self._content_header.pack_end(self._search_button)
         self._content_header.pack_end(self._edit_toggle)
+        self._content_header.pack_end(self._new_page_button)
 
+    def _build_content_stack(self) -> None:
+        """Build the placeholder and preview stack wrapped in a toast overlay."""
         self._content_stack = Gtk.Stack()
         self._welcome_page = self._build_welcome_page()
         self._no_selection_page = self._build_placeholder(
@@ -155,27 +177,29 @@ class CartapacioWindow(Adw.ApplicationWindow):
             description="Choose a page from the sidebar.",
         )
         self._section_page = self._build_section_view()
-        self._page_page = self._build_placeholder(
-            icon_name="text-x-generic-symbolic",
-            title="Page",
-            description="Page content arrives in a later change.",
+        self._preview_view = PreviewView(
+            self._on_preview_internal,
+            self._on_preview_external,
         )
+        self._page_page = self._preview_view
+        self._style_manager = Adw.StyleManager.get_default()
+        self._style_manager.connect(
+            "notify::dark",
+            self._on_preview_appearance_changed,
+        )
+        gtk_settings = Gtk.Settings.get_default()
+        if gtk_settings is not None:
+            gtk_settings.connect(
+                "notify::gtk-theme-name",
+                self._on_preview_appearance_changed,
+            )
         self._content_stack.add_named(self._welcome_page, _WELCOME)
         self._content_stack.add_named(self._no_selection_page, _NO_SELECTION)
         self._content_stack.add_named(self._section_page, _SECTION)
         self._content_stack.add_named(self._page_page, _PAGE)
-        self._new_page_button = Gtk.Button(label="New Page")
-        self._new_page_button.set_action_name("win.new-page")
-        self._new_page_button.set_visible(False)
-        self._new_page_button.update_property(
-            [Gtk.AccessibleProperty.LABEL],
-            ["New Page"],
-        )
-        self._content_header.pack_end(self._new_page_button)
-        content_toolbar = Adw.ToolbarView()
-        content_toolbar.add_top_bar(self._content_header)
-        content_toolbar.set_content(self._content_stack)
-        return Adw.NavigationPage(child=content_toolbar, title="Content")
+        self._toast_overlay = Adw.ToastOverlay()
+        self._toast_overlay.set_child(self._content_stack)
+        self._last_toast: str | None = None
 
     @staticmethod
     def _icon_button(icon_name: str, tooltip: str) -> Gtk.Button:
@@ -273,9 +297,24 @@ class CartapacioWindow(Adw.ApplicationWindow):
         return self._new_page_button
 
     @property
-    def page_page(self) -> Adw.StatusPage:
-        """Return the page placeholder."""
-        return self._page_page
+    def page_page(self) -> PreviewView:
+        """Return the page preview view."""
+        return self._preview_view
+
+    @property
+    def preview_view(self) -> PreviewView:
+        """Return the page preview view."""
+        return self._preview_view
+
+    @property
+    def toast_overlay(self) -> Adw.ToastOverlay:
+        """Return the toast overlay around the content stack."""
+        return self._toast_overlay
+
+    @property
+    def last_toast(self) -> str | None:
+        """Return the last toast message, if any."""
+        return self._last_toast
 
     @property
     def sidebar_toggle(self) -> Gtk.Button:
@@ -447,7 +486,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
             self._show_page_node(node)
 
     def _show_page_node(self, node: SidebarNode) -> None:
-        """Show the page placeholder with its breadcrumb."""
+        """Show the rendered page with its breadcrumb."""
         self._content_title.set_title(node.name)
         subtitle = self._breadcrumb(node.parent)
         if not subtitle and self._vault is not None:
@@ -455,6 +494,72 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._content_title.set_subtitle(subtitle)
         self._new_page_button.set_visible(False)
         self._content_stack.set_visible_child_name(_PAGE)
+        if node.page is not None:
+            dark, high_contrast = self.preview_appearance
+            self._preview_view.show_page(
+                node.page.body,
+                self._base_uri(node),
+                dark=dark,
+                high_contrast=high_contrast,
+            )
+
+    @property
+    def preview_appearance(self) -> tuple[bool, bool]:
+        """Return whether the preview follows dark and high-contrast mode."""
+        dark = bool(self._style_manager.get_dark())
+        gtk_settings = Gtk.Settings.get_default()
+        theme = ""
+        if gtk_settings is not None:
+            theme = str(gtk_settings.get_property("gtk-theme-name") or "")
+        high_contrast = "highcontrast" in theme.replace(" ", "").lower()
+        return dark, high_contrast
+
+    def _base_uri(self, node: SidebarNode) -> str:
+        """Return the file URI used to resolve a page's relative links."""
+        if self._vault is None:
+            return "file:///"
+        return (self._vault / f"{node.key}.md").parent.as_uri() + "/"
+
+    def _on_preview_appearance_changed(self, *_args: object) -> None:
+        """Re-render the current page when the colour scheme changes."""
+        if self._current_node is not None and self._current_node.page is not None:
+            self._show_page_node(self._current_node)
+
+    def _on_preview_internal(self, uri: str) -> None:
+        """Navigate to an internal preview link or report a broken one."""
+        if self._vault is None:
+            return
+        path = pathlib.Path(urllib.parse.unquote(urllib.parse.urlsplit(uri).path))
+        key = self._link_key(path)
+        node = self._nodes_by_key.get(key)
+        if node is None:
+            self._show_toast("Page not found")
+            return
+        self._navigate(node)
+
+    def _link_key(self, path: pathlib.Path) -> str:
+        """Convert a preview file path to a sidebar node key."""
+        relative: pathlib.Path | None = None
+        if self._vault is not None:
+            try:
+                relative = path.relative_to(self._vault)
+            except ValueError:
+                if path.is_absolute():
+                    relative = pathlib.Path(*path.parts[1:])
+        text = relative.as_posix() if relative is not None else path.as_posix()
+        return text.removesuffix(".md").rstrip("/")
+
+    def _on_preview_external(self, uri: str) -> None:
+        """Open an external preview link with the user's default application."""
+        try:
+            Gio.AppInfo.launch_default_for_uri(uri, None)
+        except GLib.Error:
+            self._show_toast("Could not open link")
+
+    def _show_toast(self, message: str) -> None:
+        """Show a transient message over the content."""
+        self._last_toast = message
+        self._toast_overlay.add_toast(Adw.Toast(title=message))
 
     def _go_back(self) -> None:
         """Move one entry back in history."""
@@ -487,6 +592,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def _build_sidebar_model(self, tree: VaultTree) -> None:
         """Build the tree model from a scanned vault."""
         self._sidebar_root = Gio.ListStore.new(SidebarNode)
+        self._nodes_by_key = {}
         for section in tree.root.sections:
             self._sidebar_root.append(self._section_node(section))
         for page in tree.root.pages:
@@ -516,6 +622,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
             is_section=True,
             parent=parent,
         )
+        self._nodes_by_key[node.key] = node
         for child in section.sections:
             node.children.append(self._section_node(child, node))
         for page in section.pages:
@@ -533,7 +640,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
             page.page.slug.text,
             is_section=False,
             parent=parent,
+            page=page.page,
         )
+        self._nodes_by_key[node.key] = node
         for section in page.sections:
             node.children.append(self._section_node(section, node))
         for child in page.pages:

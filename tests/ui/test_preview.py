@@ -1,0 +1,219 @@
+# SPDX-FileCopyrightText: 2026-present Mario Abarca <knkillname@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+"""UI tests for the sandboxed page preview."""
+
+import pathlib
+import uuid
+
+import pytest
+
+from cartapacio.app import CartapacioApplication
+from cartapacio.bindings import Adw, Gio, Gtk
+from cartapacio.cli import CommandOptions
+from cartapacio.preview_renderer import CONTENT_SECURITY_POLICY
+from cartapacio.window import CartapacioWindow
+from tests.support.settings import MemorySettingsFactory
+from tests.support.vault import FixtureVaults
+
+pytestmark = pytest.mark.ui
+
+HOME_INDEX = 3
+ROADMAP = "Projects/Roadmap"
+
+
+class PreviewHarness:
+    """Start an isolated application over the basic fixture vault."""
+
+    def __init__(self) -> None:
+        """Create isolated settings."""
+        self.factory = MemorySettingsFactory()
+
+    def start(self) -> CartapacioApplication:
+        """Register and activate the application."""
+        application = CartapacioApplication(
+            CommandOptions(vault=FixtureVaults.path("basic")),
+            application_id=f"io.github.knkillname.CartapacioPreview{uuid.uuid4().hex}",
+            settings=self.factory.create(),
+        )
+        application.register(None)
+        application.activate()
+        return application
+
+    @staticmethod
+    def window(application: CartapacioApplication) -> CartapacioWindow:
+        """Return the active window."""
+        window = application.get_active_window()
+        assert isinstance(window, CartapacioWindow)
+        return window
+
+    @staticmethod
+    def select(application: CartapacioApplication, index: int) -> CartapacioWindow:
+        """Select a sidebar row and return the window."""
+        window = PreviewHarness.window(application)
+        selection = window.sidebar_list.get_model()
+        assert isinstance(selection, Gtk.SingleSelection)
+        selection.set_selected(index)
+        return window
+
+    @staticmethod
+    def stop(application: CartapacioApplication) -> None:
+        """Destroy the window and quit."""
+        window = application.get_active_window()
+        if window is not None:
+            window.destroy()
+        application.quit()
+
+    def close(self) -> None:
+        """Remove the temporary schema."""
+        self.factory.close()
+
+
+class TestPreviewView:
+    """The page state renders a sandboxed preview by default."""
+
+    def setup_method(self) -> None:
+        """Create isolated settings."""
+        self._harness = PreviewHarness()
+
+    def teardown_method(self) -> None:
+        """Reset the colour scheme and remove the schema."""
+        Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.DEFAULT)
+        self._harness.close()
+
+    def test_page_renders_as_preview(self) -> None:
+        """Selecting a page shows rendered HTML in the page state."""
+        application = self._harness.start()
+        try:
+            window = PreviewHarness.select(application, HOME_INDEX)
+            assert window.content_stack.get_visible_child_name() == "page"
+            assert "<h1>Home</h1>" in window.preview_view.current_html
+            assert "Welcome to the fixture wiki." in window.preview_view.current_html
+        finally:
+            PreviewHarness.stop(application)
+
+    def test_javascript_is_disabled(self) -> None:
+        """The WebView settings disable scripts."""
+        application = self._harness.start()
+        try:
+            window = self._harness.window(application)
+            settings = window.preview_view.webview.get_settings()
+            assert not settings.get_enable_javascript()
+            assert not settings.get_enable_javascript_markup()
+        finally:
+            PreviewHarness.stop(application)
+
+    def test_remote_resources_are_blocked(self) -> None:
+        """The rendered document carries the restrictive CSP."""
+        application = self._harness.start()
+        try:
+            window = PreviewHarness.select(application, HOME_INDEX)
+            html = window.preview_view.current_html
+            assert CONTENT_SECURITY_POLICY in html
+            assert "img-src file: data:" in html
+        finally:
+            PreviewHarness.stop(application)
+
+    def test_dark_mode_is_reflected(self) -> None:
+        """The preview follows the Adwaita dark preference."""
+        application = self._harness.start()
+        try:
+            Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+            window = PreviewHarness.select(application, HOME_INDEX)
+            assert "markdown-body dark" in window.preview_view.current_html
+            assert window.preview_appearance[0]
+        finally:
+            PreviewHarness.stop(application)
+
+    def test_high_contrast_flag_is_applied(self) -> None:
+        """The renderer accepts a high-contrast appearance."""
+        application = self._harness.start()
+        try:
+            window = self._harness.window(application)
+            window.preview_view.show_page(
+                "# Title\n",
+                "file:///vault/",
+                high_contrast=True,
+            )
+            assert "high-contrast" in window.preview_view.current_html
+        finally:
+            PreviewHarness.stop(application)
+
+
+class TestPreviewLinks:
+    """Internal, external, and broken links have distinct behavior."""
+
+    def setup_method(self) -> None:
+        """Create isolated settings."""
+        self._harness = PreviewHarness()
+
+    def teardown_method(self) -> None:
+        """Remove the temporary schema."""
+        self._harness.close()
+
+    def test_internal_link_navigates(self) -> None:
+        """A local file link opens the matching page."""
+        application = self._harness.start()
+        try:
+            window = PreviewHarness.select(application, HOME_INDEX)
+            target = FixtureVaults.path("basic") / f"{ROADMAP}.md"
+            window.preview_view.handle_uri(target.as_uri())
+            assert window.content_title.get_title() == "Roadmap"
+            assert window.content_stack.get_visible_child_name() == "page"
+            assert "<h1>Roadmap</h1>" in window.preview_view.current_html
+        finally:
+            PreviewHarness.stop(application)
+
+    def test_external_link_opens_browser(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """An HTTP link is handed to the default application."""
+        opened: list[str] = []
+
+        def record(uri: str, _context: object) -> bool:
+            opened.append(uri)
+            return True
+
+        monkeypatch.setattr(Gio.AppInfo, "launch_default_for_uri", record)
+        application = self._harness.start()
+        try:
+            window = PreviewHarness.select(application, HOME_INDEX)
+            window.preview_view.handle_uri("https://example.com/docs")
+            assert opened == ["https://example.com/docs"]
+        finally:
+            PreviewHarness.stop(application)
+
+    def test_broken_link_shows_a_toast(self) -> None:
+        """A missing local page reports a toast and stays put."""
+        application = self._harness.start()
+        try:
+            window = PreviewHarness.select(application, HOME_INDEX)
+            target = FixtureVaults.path("basic") / "Missing.md"
+            window.preview_view.handle_uri(target.as_uri())
+            assert window.last_toast == "Page not found"
+            assert window.content_title.get_title() == "Home"
+        finally:
+            PreviewHarness.stop(application)
+
+    def test_ignored_scheme_is_ignored(self) -> None:
+        """Unknown URI schemes do nothing."""
+        application = self._harness.start()
+        try:
+            window = PreviewHarness.select(application, HOME_INDEX)
+            assert window.preview_view.handle_uri("mailto:someone@example.com").value == "external"
+            assert window.preview_view.handle_uri("about:blank").value == "ignored"
+        finally:
+            PreviewHarness.stop(application)
+
+    def test_root_style_link_resolves_inside_the_vault(self) -> None:
+        """A root-style link maps back to a vault page."""
+        application = self._harness.start()
+        try:
+            window = PreviewHarness.select(application, HOME_INDEX)
+            window.preview_view.handle_uri(
+                pathlib.Path("/Projects/Roadmap.md").as_uri(),
+            )
+            assert window.content_title.get_title() == "Roadmap"
+        finally:
+            PreviewHarness.stop(application)
