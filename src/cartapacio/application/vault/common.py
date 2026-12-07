@@ -27,3 +27,6 @@ class OperationSummary:
 
     unmanaged_links: int = 0
     """Number of raw HTML links left untouched."""
+
+    unmanaged_details: tuple[str, ...] = ()
+    """Human-readable descriptions of unmanaged raw HTML links."""

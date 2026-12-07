@@ -14,6 +14,7 @@ from cartapacio.app import CartapacioApplication
 from cartapacio.bindings import Adw, Gtk
 from cartapacio.cli import CommandOptions
 from cartapacio.window import CartapacioWindow
+from tests.support.glib import wait_until
 from tests.support.settings import MemorySettingsFactory
 from tests.support.vault import FixtureVaults
 
@@ -128,7 +129,10 @@ class TestMovePageDialog:
             assert window.move_page_button is not None
             assert window.move_page_button.get_sensitive()
             window.move_page_button.emit("clicked")
-            assert (self._harness.vault / "Archive" / "Roadmap.md").is_file()
+            assert wait_until(
+                lambda: (self._harness.vault / "Archive" / "Roadmap.md").is_file(),
+            )
+            assert wait_until(lambda: not window.operation_busy)
             assert not (self._harness.vault / "Projects" / "Roadmap.md").exists()
             text = (self._harness.vault / "Archive" / "Roadmap.md").read_text(
                 encoding="utf-8",
@@ -138,7 +142,7 @@ class TestMovePageDialog:
             assert "Archive/Roadmap.md" in home
             assert window.content_title.get_title() == "Roadmap"
             assert window.last_toast is not None
-            assert "Moved" in window.last_toast
+            assert "links updated" in window.last_toast
         finally:
             MoveHarness.stop(application)
 

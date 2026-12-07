@@ -14,6 +14,7 @@ from cartapacio.app import CartapacioApplication
 from cartapacio.bindings import Adw, Gtk
 from cartapacio.cli import CommandOptions
 from cartapacio.window import CartapacioWindow
+from tests.support.glib import wait_until
 from tests.support.settings import MemorySettingsFactory
 from tests.support.vault import FixtureVaults
 
@@ -159,7 +160,8 @@ class TestRenamePageDialog:
             assert window.rename_page_button is not None
             assert window.rename_page_button.get_sensitive()
             window.rename_page_button.emit("clicked")
-            assert (self._harness.vault / "W.md").is_file()
+            assert wait_until(lambda: (self._harness.vault / "W.md").is_file())
+            assert wait_until(lambda: not window.operation_busy)
             assert (self._harness.vault / "W" / "Child.md").is_file()
             assert not (self._harness.vault / "w.md").exists()
             text = (self._harness.vault / "W.md").read_text(encoding="utf-8")
@@ -169,7 +171,7 @@ class TestRenamePageDialog:
             assert "W/Child.md" in home
             assert window.content_title.get_title() == "W"
             assert window.last_toast is not None
-            assert "Renamed" in window.last_toast
+            assert "links updated" in window.last_toast
         finally:
             RenameHarness.stop(application)
 

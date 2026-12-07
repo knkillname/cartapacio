@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from cartapacio.application.vault.common import CollisionError, OperationSummary
 from cartapacio.domain.links.resolver import VaultIndex
@@ -19,6 +20,9 @@ from cartapacio.domain.vaults.tree import (  # noqa: TC001
     VaultSection,
     VaultTree,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 @dataclass(slots=True)
@@ -58,6 +62,7 @@ class _OperationEngine:
         )
         links = 0
         unmanaged = 0
+        details: list[str] = []
         for entry in tree.iter_pages():
             old_slug = entry.page.slug
             new_slug = pages.get(old_slug, old_slug)
@@ -67,14 +72,22 @@ class _OperationEngine:
             result = rewriter.rewrite(old_slug, new_slug, document)
             links += len(result.changes)
             unmanaged += len(result.unmanaged)
+            details.extend(f"{old_slug}: {occurrence.destination}" for occurrence in result.unmanaged)
         return OperationSummary(
             pages_moved=len(pages),
             files_moved=len(pages) + len(assets),
             links_updated=links,
             unmanaged_links=unmanaged,
+            unmanaged_details=tuple(details),
         )
 
-    def rename_page(self, source: Slug, destination: Slug) -> OperationSummary:
+    def rename_page(
+        self,
+        source: Slug,
+        destination: Slug,
+        *,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> OperationSummary:
         """Rename a page and its namespace, including its H1."""
         tree = self._repository.scan()
         index = VaultIndex(tree)
@@ -91,7 +104,7 @@ class _OperationEngine:
         written: list[tuple[Slug, str]] = []
         try:
             self._repository.move_namespace(source, destination)
-            links, unmanaged = self._rewrite_pages(
+            links, unmanaged, details = self._rewrite_pages(
                 tree,
                 rewriter,
                 _RewriteRequest(
@@ -100,6 +113,7 @@ class _OperationEngine:
                     rename_to=destination.leaf,
                     written=written,
                 ),
+                progress=progress,
             )
         except BaseException:
             with contextlib.suppress(Exception):
@@ -111,6 +125,7 @@ class _OperationEngine:
             files_moved=len(pages) + len(assets),
             links_updated=links,
             unmanaged_links=unmanaged,
+            unmanaged_details=details,
         )
 
     def preview_move_page(self, source: Slug, destination: Slug) -> OperationSummary:
@@ -128,6 +143,7 @@ class _OperationEngine:
         )
         links = 0
         unmanaged = 0
+        details: list[str] = []
         for entry in tree.iter_pages():
             old_slug = entry.page.slug
             new_slug = pages.get(old_slug, old_slug)
@@ -138,14 +154,22 @@ class _OperationEngine:
             )
             links += len(result.changes)
             unmanaged += len(result.unmanaged)
+            details.extend(f"{old_slug}: {occurrence.destination}" for occurrence in result.unmanaged)
         return OperationSummary(
             pages_moved=len(pages),
             files_moved=len(pages) + len(assets),
             links_updated=links,
             unmanaged_links=unmanaged,
+            unmanaged_details=tuple(details),
         )
 
-    def move_page(self, source: Slug, destination: Slug) -> OperationSummary:
+    def move_page(
+        self,
+        source: Slug,
+        destination: Slug,
+        *,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> OperationSummary:
         """Move a page and its namespace without changing its H1."""
         tree = self._repository.scan()
         index = VaultIndex(tree)
@@ -162,7 +186,7 @@ class _OperationEngine:
         written: list[tuple[Slug, str]] = []
         try:
             self._repository.move_namespace(source, destination)
-            links, unmanaged = self._rewrite_pages(
+            links, unmanaged, details = self._rewrite_pages(
                 tree,
                 rewriter,
                 _RewriteRequest(
@@ -171,6 +195,7 @@ class _OperationEngine:
                     rename_to=None,
                     written=written,
                 ),
+                progress=progress,
             )
         except BaseException:
             with contextlib.suppress(Exception):
@@ -182,6 +207,7 @@ class _OperationEngine:
             files_moved=len(pages) + len(assets),
             links_updated=links,
             unmanaged_links=unmanaged,
+            unmanaged_details=details,
         )
 
     def preview_section(
@@ -219,6 +245,7 @@ class _OperationEngine:
         )
         links = 0
         unmanaged = 0
+        details: list[str] = []
         for entry in tree.iter_pages():
             old_slug = entry.page.slug
             new_slug = pages.get(old_slug, old_slug)
@@ -229,17 +256,21 @@ class _OperationEngine:
             )
             links += len(result.changes)
             unmanaged += len(result.unmanaged)
+            details.extend(f"{old_slug}: {occurrence.destination}" for occurrence in result.unmanaged)
         return OperationSummary(
             pages_moved=len(pages),
             files_moved=len(pages) + len(assets),
             links_updated=links,
             unmanaged_links=unmanaged,
+            unmanaged_details=tuple(details),
         )
 
     def move_section(
         self,
         source: VaultPath,
         destination: VaultPath,
+        *,
+        progress: Callable[[int, int], None] | None = None,
     ) -> OperationSummary:
         """Move a section directory and rewrite links to its contents."""
         tree = self._repository.scan()
@@ -273,7 +304,7 @@ class _OperationEngine:
         written: list[tuple[Slug, str]] = []
         try:
             self._repository.move_section(source, destination)
-            links, unmanaged = self._rewrite_pages(
+            links, unmanaged, details = self._rewrite_pages(
                 tree,
                 rewriter,
                 _RewriteRequest(
@@ -282,6 +313,7 @@ class _OperationEngine:
                     rename_to=None,
                     written=written,
                 ),
+                progress=progress,
             )
         except BaseException:
             with contextlib.suppress(Exception):
@@ -293,6 +325,7 @@ class _OperationEngine:
             files_moved=len(pages) + len(assets),
             links_updated=links,
             unmanaged_links=unmanaged,
+            unmanaged_details=details,
         )
 
     def _rewrite_pages(
@@ -300,11 +333,16 @@ class _OperationEngine:
         tree: VaultTree,
         rewriter: LinkRewriter,
         request: _RewriteRequest,
-    ) -> tuple[int, int]:
+        *,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> tuple[int, int, tuple[str, ...]]:
         """Rewrite every page, writing only documents that changed."""
         links = 0
         unmanaged = 0
-        for entry in tree.iter_pages():
+        details: list[str] = []
+        pages = list(tree.iter_pages())
+        total = len(pages)
+        for index, entry in enumerate(pages, start=1):
             old_slug = entry.page.slug
             new_slug = request.pages.get(old_slug, old_slug)
             original = entry.page.to_document()
@@ -314,13 +352,15 @@ class _OperationEngine:
             result = rewriter.rewrite(old_slug, new_slug, document)
             links += len(result.changes)
             unmanaged += len(result.unmanaged)
-            if result.document == original:
-                continue
-            request.written.append((old_slug, original))
-            self._repository.write_page(
-                Page.from_document(f"{new_slug}.md", result.document),
-            )
-        return links, unmanaged
+            details.extend(f"{old_slug}: {occurrence.destination}" for occurrence in result.unmanaged)
+            if result.document != original:
+                request.written.append((old_slug, original))
+                self._repository.write_page(
+                    Page.from_document(f"{new_slug}.md", result.document),
+                )
+            if progress is not None:
+                progress(index, total)
+        return links, unmanaged, tuple(details)
 
     def _restore(self, written: list[tuple[Slug, str]]) -> None:
         """Restore rewritten documents after a failure."""

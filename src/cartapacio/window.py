@@ -9,6 +9,7 @@ import pathlib
 import re
 import threading
 import urllib.parse
+from typing import TYPE_CHECKING, cast
 
 from gi.repository import GLib, GObject
 
@@ -53,6 +54,10 @@ _APPEARANCE_SCHEMES = {
 }
 _APPEARANCES = (Appearance.FOLLOW_SYSTEM, Appearance.LIGHT, Appearance.DARK)
 _ATTACHMENT_PROGRESS_THRESHOLD = 5 * 1024 * 1024
+_OPERATION_PROGRESS_DELAY_MS = 3000
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 class SidebarNode(GObject.Object):
@@ -225,6 +230,16 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._delete_source: Slug | VaultPath | None = None
         self._attachment_progress_used = False
         self._attachment_dialog: Gtk.FileDialog | None = None
+        self._init_operation_state()
+
+    def _init_operation_state(self) -> None:
+        """Initialize rewrite progress and feedback state."""
+        self._operation_progress_delay = _OPERATION_PROGRESS_DELAY_MS
+        self._operation_progress_timeout = 0
+        self._operation_progress_used = False
+        self._operation_busy = False
+        self._last_operation_summary: OperationSummary | None = None
+        self._unmanaged_dialog: Adw.AlertDialog | None = None
 
     def _build_sidebar_context(self) -> None:
         """Build the sidebar context menu and input controllers."""
@@ -247,11 +262,15 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._build_content_stack()
         self._build_search_bar()
         self._banner = Adw.Banner(title="Could not save page", revealed=False)
+        self._operation_progress = Gtk.ProgressBar(visible=False)
+        self._operation_progress.set_margin_start(12)
+        self._operation_progress.set_margin_end(12)
         self._attachment_progress = Gtk.ProgressBar(visible=False)
         self._attachment_progress.set_margin_start(12)
         self._attachment_progress.set_margin_end(12)
         content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         content_box.append(self._banner)
+        content_box.append(self._operation_progress)
         content_box.append(self._attachment_progress)
         content_box.append(self._toast_overlay)
         content_toolbar = Adw.ToolbarView()
@@ -806,6 +825,41 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def attachment_dialog(self) -> Gtk.FileDialog | None:
         """Return the last attachment file dialog."""
         return self._attachment_dialog
+
+    @property
+    def operation_progress(self) -> Gtk.ProgressBar:
+        """Return the rewrite progress bar."""
+        return self._operation_progress
+
+    @property
+    def operation_progress_used(self) -> bool:
+        """Return whether the rewrite progress bar was revealed."""
+        return self._operation_progress_used
+
+    @property
+    def operation_busy(self) -> bool:
+        """Return whether a rewrite is running."""
+        return self._operation_busy
+
+    @property
+    def last_operation_summary(self) -> OperationSummary | None:
+        """Return the most recent rewrite summary."""
+        return self._last_operation_summary
+
+    @property
+    def unmanaged_dialog(self) -> Adw.AlertDialog | None:
+        """Return the unmanaged-link report dialog."""
+        return self._unmanaged_dialog
+
+    @property
+    def operation_progress_delay(self) -> int:
+        """Return the delay before the progress bar is revealed."""
+        return self._operation_progress_delay
+
+    @operation_progress_delay.setter
+    def operation_progress_delay(self, value: int) -> None:
+        """Set the delay before the progress bar is revealed."""
+        self._operation_progress_delay = max(value, 0)
 
     @property
     def menu_button(self) -> Gtk.MenuButton:
@@ -2024,6 +2078,114 @@ class CartapacioWindow(Adw.ApplicationWindow):
         if self._rename_page_button is not None and self._rename_page_button.get_sensitive():
             self._on_execute_rename(self._rename_page_button)
 
+    def _set_operation_busy(self, *, busy: bool) -> None:
+        """Disable navigation and editing while a rewrite runs."""
+        self._operation_busy = busy
+        sensitive = not busy
+        for widget in (
+            self._edit_toggle,
+            self._menu_button,
+            self._search_button,
+            self._new_page_button,
+            self._sidebar_list,
+        ):
+            widget.set_sensitive(sensitive)
+        if not busy:
+            self._cancel_operation_progress()
+            return
+        self._close_context_menus()
+        self._cancel_operation_progress()
+        self._operation_progress_used = False
+        self._operation_progress.set_fraction(0.0)
+        self._operation_progress_timeout = GLib.timeout_add(
+            self._operation_progress_delay,
+            self._reveal_operation_progress,
+        )
+
+    def _cancel_operation_progress(self) -> None:
+        """Cancel a pending progress reveal."""
+        if self._operation_progress_timeout:
+            GLib.source_remove(self._operation_progress_timeout)
+            self._operation_progress_timeout = 0
+
+    def _reveal_operation_progress(self) -> bool:
+        """Reveal the thin progress bar after the delay."""
+        self._operation_progress_timeout = 0
+        if self._operation_busy:
+            self._operation_progress_used = True
+            self._operation_progress.set_visible(True)
+            self._operation_progress.pulse()
+        return False
+
+    def _set_operation_progress(self, done: int, total: int) -> bool:
+        """Update the rewrite progress from the main loop."""
+        if total > 0 and self._operation_progress.get_visible():
+            self._operation_progress.set_fraction(min(done / total, 1.0))
+        return False
+
+    def _run_vault_operation(
+        self,
+        operation: Callable[[Callable[[int, int], None]], OperationSummary],
+        on_success: Callable[[OperationSummary], None],
+    ) -> None:
+        """Run a vault rewrite on a worker and update the UI on completion."""
+        if self._operation_busy or not self._flush_autosave():
+            return
+        self._set_operation_busy(busy=True)
+
+        def report(done: int, total: int) -> None:
+            GLib.idle_add(self._set_operation_progress, done, total)
+
+        def work() -> None:
+            try:
+                summary = operation(report)
+            except (OSError, ValueError) as error:
+                GLib.idle_add(self._fail_vault_operation, str(error))
+            else:
+                GLib.idle_add(self._finish_vault_operation, summary, on_success)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _finish_vault_operation(
+        self,
+        summary: OperationSummary,
+        on_success: Callable[[OperationSummary], None],
+    ) -> bool:
+        """Restore the UI and report a completed rewrite."""
+        self._operation_progress.set_visible(False)
+        self._operation_progress.set_fraction(0.0)
+        self._set_operation_busy(busy=False)
+        self._last_operation_summary = summary
+        on_success(summary)
+        self._show_toast(
+            f"{summary.links_updated} links updated in {summary.pages_moved} pages",
+        )
+        if summary.unmanaged_details:
+            self._show_unmanaged_report(summary.unmanaged_details)
+        return False
+
+    def _fail_vault_operation(self, message: str) -> bool:
+        """Show the failure banner after a rolled-back rewrite."""
+        self._operation_progress.set_visible(False)
+        self._operation_progress.set_fraction(0.0)
+        self._set_operation_busy(busy=False)
+        self._banner.set_title(
+            f"Operation failed; changes were rolled back: {message}",
+        )
+        self._banner.set_revealed(True)
+        return False
+
+    def _show_unmanaged_report(self, details: tuple[str, ...]) -> None:
+        """Show the raw HTML links left untouched."""
+        dialog = Adw.AlertDialog(
+            heading="Unmanaged Links",
+            body="\n".join(details[:20]),
+        )
+        dialog.add_response("close", "Close")
+        dialog.set_close_response("close")
+        self._unmanaged_dialog = dialog
+        dialog.present(self)
+
     def _on_execute_rename(self, _button: Gtk.Button) -> None:
         """Execute the rename, reload the vault, and report the summary."""
         if (
@@ -2036,26 +2198,27 @@ class CartapacioWindow(Adw.ApplicationWindow):
             return
         source = self._rename_page_source
         name = PageName(self._rename_page_name_entry.get_text().strip())
-        try:
-            summary = RenamePage(
-                FileSystemPageRepository(self._vault),
-                SourceSpanLinkScanner(),
-            ).execute(source, name)
-        except (OSError, ValueError) as error:
-            if self._rename_page_error is not None:
-                self._rename_page_error.set_label(str(error))
-            return
+        vault = cast("pathlib.Path", self._vault)
+        destination = self._rename_destination(source, name.text)
+        repository = FileSystemPageRepository(vault)
+        scanner = SourceSpanLinkScanner()
         if self._rename_page_dialog is not None:
             self._rename_page_dialog.close()
-        self.set_vault(self._vault)
-        destination = self._rename_destination(source, name.text)
-        node = self._nodes_by_key.get(destination.text)
-        if node is not None:
-            self._navigate(node)
-        message = f"Renamed: {summary.pages_moved} page(s), {summary.links_updated} link(s)"
-        if summary.unmanaged_links:
-            message += f"; {summary.unmanaged_links} unmanaged HTML link(s)"
-        self._show_toast(message)
+
+        def operation(progress: Callable[[int, int], None]) -> OperationSummary:
+            return RenamePage(repository, scanner).execute(
+                source,
+                name,
+                progress=progress,
+            )
+
+        def on_success(_summary: OperationSummary) -> None:
+            self.set_vault(vault)
+            node = self._nodes_by_key.get(destination.text)
+            if node is not None:
+                self._navigate(node)
+
+        self._run_vault_operation(operation, on_success)
 
     def _on_move_page(
         self,
@@ -2203,26 +2366,27 @@ class CartapacioWindow(Adw.ApplicationWindow):
             return
         source = self._move_page_source
         destination = self._selected_move_destination()
-        try:
-            summary = MovePage(
-                FileSystemPageRepository(self._vault),
-                SourceSpanLinkScanner(),
-            ).execute(source, destination)
-        except (OSError, ValueError) as error:
-            if self._move_page_error is not None:
-                self._move_page_error.set_label(str(error))
-            return
+        vault = cast("pathlib.Path", self._vault)
+        new_slug = destination.child(source.leaf) if destination is not None else Slug(source.leaf.text)
+        repository = FileSystemPageRepository(vault)
+        scanner = SourceSpanLinkScanner()
         if self._move_page_dialog is not None:
             self._move_page_dialog.close()
-        self.set_vault(self._vault)
-        new_slug = destination.child(source.leaf) if destination is not None else Slug(source.leaf.text)
-        node = self._nodes_by_key.get(new_slug.text)
-        if node is not None:
-            self._navigate(node)
-        message = f"Moved: {summary.pages_moved} page(s), {summary.links_updated} link(s)"
-        if summary.unmanaged_links:
-            message += f"; {summary.unmanaged_links} unmanaged HTML link(s)"
-        self._show_toast(message)
+
+        def operation(progress: Callable[[int, int], None]) -> OperationSummary:
+            return MovePage(repository, scanner).execute(
+                source,
+                destination,
+                progress=progress,
+            )
+
+        def on_success(_summary: OperationSummary) -> None:
+            self.set_vault(vault)
+            node = self._nodes_by_key.get(new_slug.text)
+            if node is not None:
+                self._navigate(node)
+
+        self._run_vault_operation(operation, on_success)
 
     def _on_rename_section(
         self,
@@ -2504,39 +2668,41 @@ class CartapacioWindow(Adw.ApplicationWindow):
         source = self._section_dialog_source
         mode = self._section_dialog_mode
         destination = self._selected_section_destination()
-        try:
-            if mode == "rename":
-                if self._section_name_entry is None:
-                    return
-                name = PageName(self._section_name_entry.get_text().strip())
-                summary = RenameSection(
-                    FileSystemPageRepository(self._vault),
-                    SourceSpanLinkScanner(),
-                ).execute(source, name)
-                new_path = self._section_rename_path(source, name.text)
-            else:
-                summary = MoveSection(
-                    FileSystemPageRepository(self._vault),
-                    SourceSpanLinkScanner(),
-                ).execute(source, destination)
-                new_path = (
-                    destination.child(source.path.name) if destination is not None else VaultPath(source.path.name)
+        vault = cast("pathlib.Path", self._vault)
+        repository = FileSystemPageRepository(vault)
+        scanner = SourceSpanLinkScanner()
+        if mode == "rename":
+            if self._section_name_entry is None:
+                return
+            name = PageName(self._section_name_entry.get_text().strip())
+            new_path = self._section_rename_path(source, name.text)
+
+            def operation(progress: Callable[[int, int], None]) -> OperationSummary:
+                return RenameSection(repository, scanner).execute(
+                    source,
+                    name,
+                    progress=progress,
                 )
-        except (OSError, ValueError) as error:
-            if self._section_error is not None:
-                self._section_error.set_label(str(error))
-            return
+        else:
+            new_path = destination.child(source.path.name) if destination is not None else VaultPath(source.path.name)
+
+            def operation(progress: Callable[[int, int], None]) -> OperationSummary:
+                return MoveSection(repository, scanner).execute(
+                    source,
+                    destination,
+                    progress=progress,
+                )
+
         if self._section_dialog is not None:
             self._section_dialog.close()
-        self.set_vault(self._vault)
-        node = self._nodes_by_key.get(new_path.as_posix())
-        if node is not None:
-            self._navigate(node)
-        verb = "Renamed" if mode == "rename" else "Moved"
-        message = f"{verb} section: {summary.pages_moved} page(s), {summary.links_updated} link(s)"
-        if summary.unmanaged_links:
-            message += f"; {summary.unmanaged_links} unmanaged HTML link(s)"
-        self._show_toast(message)
+
+        def on_success(_summary: OperationSummary) -> None:
+            self.set_vault(vault)
+            node = self._nodes_by_key.get(new_path.as_posix())
+            if node is not None:
+                self._navigate(node)
+
+        self._run_vault_operation(operation, on_success)
 
     def _on_delete_page(
         self,

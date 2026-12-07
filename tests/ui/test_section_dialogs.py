@@ -14,6 +14,7 @@ from cartapacio.app import CartapacioApplication
 from cartapacio.bindings import Adw, Gtk
 from cartapacio.cli import CommandOptions
 from cartapacio.window import CartapacioWindow
+from tests.support.glib import wait_until
 from tests.support.settings import MemorySettingsFactory
 from tests.support.vault import FixtureVaults
 
@@ -158,7 +159,10 @@ class TestSectionDialogs:
             assert window.section_button is not None
             assert window.section_button.get_sensitive()
             window.section_button.emit("clicked")
-            assert (self._harness.vault / "Renamed" / "Roadmap.md").is_file()
+            assert wait_until(
+                lambda: (self._harness.vault / "Renamed" / "Roadmap.md").is_file(),
+            )
+            assert wait_until(lambda: not window.operation_busy)
             assert (self._harness.vault / "Renamed" / "Design" / "Notes.md").is_file()
             assert not (self._harness.vault / "Projects").exists()
             home = (self._harness.vault / "Home.md").read_text(encoding="utf-8")
@@ -168,7 +172,7 @@ class TestSectionDialogs:
             assert "# Roadmap" in roadmap
             assert window.content_title.get_title() == "Renamed"
             assert window.last_toast is not None
-            assert "Renamed section" in window.last_toast
+            assert "links updated" in window.last_toast
         finally:
             SectionHarness.stop(application)
 
@@ -201,7 +205,10 @@ class TestSectionDialogs:
             assert window.section_button is not None
             assert window.section_button.get_sensitive()
             window.section_button.emit("clicked")
-            assert (self._harness.vault / "Archive" / "Projects" / "Roadmap.md").is_file()
+            assert wait_until(
+                lambda: (self._harness.vault / "Archive" / "Projects" / "Roadmap.md").is_file(),
+            )
+            assert wait_until(lambda: not window.operation_busy)
             assert not (self._harness.vault / "Projects").exists()
             home = (self._harness.vault / "Home.md").read_text(encoding="utf-8")
             assert "Archive/Projects/Roadmap.md" in home
@@ -209,7 +216,7 @@ class TestSectionDialogs:
             assert "# Roadmap" in roadmap
             assert window.content_title.get_title() == "Projects"
             assert window.last_toast is not None
-            assert "Moved section" in window.last_toast
+            assert "links updated" in window.last_toast
         finally:
             SectionHarness.stop(application)
 
