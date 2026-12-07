@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 import urllib.parse
 
 from gi.repository import GLib, GObject
@@ -14,11 +15,13 @@ from cartapacio.autosave import Autosave
 from cartapacio.bindings import Adw, Gdk, Gio, Gtk
 from cartapacio.domain.page import Page
 from cartapacio.domain.page_repository import RepositoryError
+from cartapacio.domain.search_index import SearchResult  # noqa: TC001
 from cartapacio.domain.vault_tree import VaultPageEntry, VaultSection, VaultTree  # noqa: TC001
 from cartapacio.editor_view import EditorView
 from cartapacio.infrastructure.filesystem_page_repository import (
     FileSystemPageRepository,
 )
+from cartapacio.infrastructure.sqlite_search_index import SqliteSearchIndex
 from cartapacio.preview_view import PreviewView
 from cartapacio.settings import CartapacioSettings  # noqa: TC001
 
@@ -26,6 +29,8 @@ _WELCOME = "welcome"
 _NO_SELECTION = "no-selection"
 _SECTION = "section"
 _PAGE = "page"
+_SEARCH = "search"
+_WORD_PATTERN = re.compile(r"\w+", re.UNICODE)
 
 
 class SidebarNode(GObject.Object):
@@ -83,6 +88,16 @@ class CartapacioWindow(Adw.ApplicationWindow):
 
     def _build_sidebar(self) -> Adw.NavigationPage:
         """Build the sidebar header and page tree."""
+        self._build_sidebar_header()
+        self._build_sidebar_list()
+        self._build_sidebar_context()
+        sidebar_toolbar = Adw.ToolbarView()
+        sidebar_toolbar.add_top_bar(self._sidebar_header)
+        sidebar_toolbar.set_content(self._sidebar_stack)
+        return Adw.NavigationPage(child=sidebar_toolbar, title="Sidebar")
+
+    def _build_sidebar_header(self) -> None:
+        """Build the sidebar title and primary menu."""
         self._sidebar_title = Adw.WindowTitle(title="Cartapacio")
         self._sidebar_header = Adw.HeaderBar()
         self._sidebar_header.set_title_widget(self._sidebar_title)
@@ -95,6 +110,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
         )
         self._primary_menu_button.set_menu_model(self._primary_menu)
         self._sidebar_header.pack_end(self._primary_menu_button)
+
+    def _build_sidebar_list(self) -> None:
+        """Build the sidebar list, selection, and view state."""
         self._sidebar_empty = Adw.StatusPage(
             icon_name="folder-symbolic",
             title="No Wiki Folder",
@@ -123,7 +141,16 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._history_index = -1
         self._current_node: SidebarNode | None = None
         self._nodes_by_key: dict[str, SidebarNode] = {}
+        self._pages: list[Page] = []
+        self._search_index: SqliteSearchIndex | None = None
+        self._search_timeout_id = 0
+        self._search_open = False
+        self._search_previous_state: str | None = None
+        self._search_rows: dict[str, SearchResult] = {}
         self._context_menu_model: Gio.MenuModel | None = None
+
+    def _build_sidebar_context(self) -> None:
+        """Build the sidebar context menu and input controllers."""
         self._sidebar_context = Gtk.PopoverMenu()
         self._sidebar_context.set_has_arrow(False)
         sidebar_click = Gtk.GestureClick()
@@ -133,10 +160,6 @@ class CartapacioWindow(Adw.ApplicationWindow):
         sidebar_keys = Gtk.EventControllerKey()
         sidebar_keys.connect("key-pressed", self._on_sidebar_key)
         self._sidebar_list.add_controller(sidebar_keys)
-        sidebar_toolbar = Adw.ToolbarView()
-        sidebar_toolbar.add_top_bar(self._sidebar_header)
-        sidebar_toolbar.set_content(self._sidebar_stack)
-        return Adw.NavigationPage(child=sidebar_toolbar, title="Sidebar")
 
     def _build_content(self) -> Adw.NavigationPage:
         """Build the content header and placeholder stack."""
@@ -145,12 +168,14 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._content_header.set_title_widget(self._content_title)
         self._build_header_controls()
         self._build_content_stack()
+        self._build_search_bar()
         self._banner = Adw.Banner(title="Could not save page", revealed=False)
         content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         content_box.append(self._banner)
         content_box.append(self._toast_overlay)
         content_toolbar = Adw.ToolbarView()
         content_toolbar.add_top_bar(self._content_header)
+        content_toolbar.add_top_bar(self._search_bar)
         content_toolbar.set_content(content_box)
         return Adw.NavigationPage(child=content_toolbar, title="Content")
 
@@ -175,6 +200,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._edit_toggle.set_sensitive(False)
         self._edit_toggle.connect("toggled", self._on_edit_toggled)
         self._search_button = self._icon_button("system-search-symbolic", "Search")
+        self._search_button.set_action_name("win.search")
         self._menu_button = Gtk.MenuButton(icon_name="open-menu-symbolic")
         self._menu_button.set_tooltip_text("Page menu")
         self._menu_button.update_property(
@@ -234,9 +260,54 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._content_stack.add_named(self._no_selection_page, _NO_SELECTION)
         self._content_stack.add_named(self._section_page, _SECTION)
         self._content_stack.add_named(self._page_page, _PAGE)
+        self._search_page = self._build_search_page()
+        self._content_stack.add_named(self._search_page, _SEARCH)
         self._toast_overlay = Adw.ToastOverlay()
         self._toast_overlay.set_child(self._content_stack)
         self._last_toast: str | None = None
+
+    def _build_search_bar(self) -> None:
+        """Build the content search bar and entry."""
+        self._search_entry = Gtk.SearchEntry()
+        self._search_entry.set_placeholder_text("Search pages")
+        self._search_entry.connect("search-changed", self._on_search_changed)
+        self._search_entry.connect("activate", self._on_search_activate)
+        self._search_entry.connect("stop-search", self._on_stop_search)
+        self._search_bar = Gtk.SearchBar()
+        self._search_bar.set_property("search-mode-enabled", False)
+        self._search_bar.connect_entry(self._search_entry)
+        self._search_bar.set_child(self._search_entry)
+        self._search_bar.connect(
+            "notify::search-mode-enabled",
+            self._on_search_mode_changed,
+        )
+
+    def _build_search_page(self) -> Gtk.Stack:
+        """Build the search results stack."""
+        self._search_results = Gtk.ListBox()
+        self._search_results.add_css_class("boxed-list")
+        self._search_results.connect(
+            "row-activated",
+            self._on_search_row_activated,
+        )
+        clamp = Adw.Clamp()
+        clamp.set_child(self._search_results)
+        clamp.set_margin_top(24)
+        clamp.set_margin_start(24)
+        clamp.set_margin_end(24)
+        clamp.set_margin_bottom(24)
+        scrolled = Gtk.ScrolledWindow(vexpand=True)
+        scrolled.set_child(clamp)
+        self._search_empty = Adw.StatusPage(
+            icon_name="system-search-symbolic",
+            title="No Results",
+            description="Try a different search.",
+        )
+        stack = Gtk.Stack()
+        stack.add_named(self._search_empty, "empty")
+        stack.add_named(scrolled, "list")
+        stack.set_visible_child_name("empty")
+        return stack
 
     @staticmethod
     def _icon_button(icon_name: str, tooltip: str) -> Gtk.Button:
@@ -444,6 +515,36 @@ class CartapacioWindow(Adw.ApplicationWindow):
         return self._search_button
 
     @property
+    def search_bar(self) -> Gtk.SearchBar:
+        """Return the content search bar."""
+        return self._search_bar
+
+    @property
+    def search_entry(self) -> Gtk.SearchEntry:
+        """Return the search entry."""
+        return self._search_entry
+
+    @property
+    def search_results(self) -> Gtk.ListBox:
+        """Return the search results list."""
+        return self._search_results
+
+    @property
+    def search_page(self) -> Gtk.Stack:
+        """Return the search results stack."""
+        return self._search_page
+
+    @property
+    def search_active(self) -> bool:
+        """Return whether search is open."""
+        return self._search_open
+
+    @property
+    def search_result_count(self) -> int:
+        """Return the number of visible search results."""
+        return len(self._search_rows)
+
+    @property
     def menu_button(self) -> Gtk.MenuButton:
         """Return the page menu button."""
         return self._menu_button
@@ -523,6 +624,10 @@ class CartapacioWindow(Adw.ApplicationWindow):
         except (OSError, RepositoryError):
             return False
         self._build_sidebar_model(tree)
+        self._pages = [entry.page for entry in tree.iter_pages()]
+        self._search_index = None
+        self._search_open = False
+        self._search_previous_state = None
         pages = list(tree.iter_pages())
         if pages:
             self._sidebar_stack.set_visible_child_name("list")
@@ -1246,6 +1351,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
             application.set_accels_for_action("win.go-back", ["<Alt>Left"])
             application.set_accels_for_action("win.go-forward", ["<Alt>Right"])
             application.set_accels_for_action("win.go-parent", ["<Alt>Up"])
+            application.set_accels_for_action("win.search", ["<Control>f"])
 
     def _on_close(
         self,
@@ -1315,8 +1421,188 @@ class CartapacioWindow(Adw.ApplicationWindow):
         action: Gio.SimpleAction,
         parameter: object,
     ) -> None:
-        """Reserve the search UI for a later change."""
+        """Toggle the search bar."""
         del action, parameter
+        if self._search_open:
+            self.close_search()
+        else:
+            self.open_search()
+
+    def open_search(self) -> None:
+        """Show the search bar and focus its entry."""
+        if not self._search_open:
+            self._search_previous_state = self._content_stack.get_visible_child_name()
+            self._search_open = True
+        self._search_bar.set_property("search-mode-enabled", True)
+        self._search_entry.grab_focus()
+        text = self._search_entry.get_text().strip()
+        if text:
+            self._run_search(text)
+
+    def close_search(self) -> None:
+        """Close search and restore the previous content."""
+        if not self._search_open:
+            self._search_bar.set_property("search-mode-enabled", False)
+            return
+        self._search_open = False
+        self._search_bar.set_property("search-mode-enabled", False)
+        self._cancel_search_timeout()
+        state = self._search_previous_state
+        self._search_previous_state = None
+        if state and state != _SEARCH:
+            self._content_stack.set_visible_child_name(state)
+
+    def _on_search_mode_changed(
+        self,
+        bar: Gtk.SearchBar,
+        _parameter: object,
+    ) -> None:
+        """Close search when the bar is dismissed."""
+        if not bar.get_property("search-mode-enabled"):
+            self.close_search()
+
+    def _on_stop_search(self, _entry: Gtk.SearchEntry) -> None:
+        """Close search on Escape."""
+        self.close_search()
+
+    def _on_search_changed(self, entry: Gtk.SearchEntry) -> None:
+        """Debounce a search as the entry text changes."""
+        self._cancel_search_timeout()
+        text = entry.get_text().strip()
+        if not text:
+            self._restore_search_previous()
+            return
+        self._search_timeout_id = GLib.timeout_add(
+            150,
+            self._run_search_timeout,
+        )
+
+    def _run_search_timeout(self) -> bool:
+        """Run the debounced search."""
+        self._search_timeout_id = 0
+        self._run_search(self._search_entry.get_text())
+        return False
+
+    def _run_search(self, text: str) -> None:
+        """Query the index and show results."""
+        text = text.strip()
+        if not text:
+            return
+        index = self._ensure_search_index()
+        if index is None:
+            return
+        self._populate_search(index.query(text), text)
+
+    def _ensure_search_index(self) -> SqliteSearchIndex | None:
+        """Build the per-vault index on first use."""
+        if self._vault is None:
+            return None
+        if self._search_index is None:
+            self._search_index = SqliteSearchIndex(self._vault)
+            self._search_index.rebuild(self._pages)
+        return self._search_index
+
+    def _populate_search(
+        self,
+        results: tuple[SearchResult, ...],
+        text: str,
+    ) -> None:
+        """Fill the results list and switch to the search state."""
+        self._search_results.remove_all()
+        self._search_rows.clear()
+        for result in results:
+            row = Gtk.ListBoxRow()
+            row.set_name(result.slug.text)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            box.set_margin_top(8)
+            box.set_margin_bottom(8)
+            box.set_margin_start(8)
+            box.set_margin_end(8)
+            title = Gtk.Label(xalign=0, use_markup=True)
+            title.set_markup(self._highlight(result.title, text))
+            breadcrumb = Gtk.Label(
+                xalign=0,
+                label=self._breadcrumb_for_slug(result.slug),
+            )
+            breadcrumb.add_css_class("dim-label")
+            breadcrumb.add_css_class("caption")
+            snippet = Gtk.Label(xalign=0, use_markup=True, wrap=True)
+            snippet.set_markup(
+                self._highlight(" ".join(result.snippet.split()), text),
+            )
+            snippet.add_css_class("dim-label")
+            box.append(title)
+            box.append(breadcrumb)
+            box.append(snippet)
+            row.set_child(box)
+            self._search_rows[result.slug.text] = result
+            self._search_results.append(row)
+        if results:
+            self._search_page.set_visible_child_name("list")
+        else:
+            self._search_empty.set_title(f"No Results for \u201c{text}\u201d")
+            self._search_page.set_visible_child_name("empty")
+        self._content_stack.set_visible_child_name(_SEARCH)
+
+    def _highlight(self, text: str, term: str) -> str:
+        """Escape text and bold query words."""
+        escaped = GLib.markup_escape_text(text)
+        words: list[str] = sorted(
+            set(_WORD_PATTERN.findall(term)),
+            key=len,
+            reverse=True,
+        )
+        for word in words:
+            escaped = re.sub(
+                re.escape(word),
+                f"<b>{word}</b>",
+                escaped,
+                flags=re.IGNORECASE,
+            )
+        return escaped
+
+    def _breadcrumb_for_slug(self, slug: object) -> str:
+        """Return a display breadcrumb for a search result."""
+        parent = getattr(slug, "parent", None)
+        if parent is None:
+            return self._vault.name if self._vault is not None else ""
+        return str(parent.text).replace("/", " / ")
+
+    def _on_search_activate(self, _entry: Gtk.SearchEntry) -> None:
+        """Open the first result on Enter."""
+        row = self._search_results.get_row_at_index(0)
+        if row is not None:
+            self._activate_search_row(row)
+
+    def _on_search_row_activated(
+        self,
+        _list_box: Gtk.ListBox,
+        row: Gtk.ListBoxRow,
+    ) -> None:
+        """Open the selected search result."""
+        self._activate_search_row(row)
+
+    def _activate_search_row(self, row: Gtk.ListBoxRow) -> None:
+        """Open a result and close search."""
+        result = self._search_rows.get(row.get_name())
+        if result is None:
+            return
+        node = self._nodes_by_key.get(result.slug.text)
+        if node is None:
+            return
+        self.close_search()
+        self._navigate(node)
+
+    def _restore_search_previous(self) -> None:
+        """Restore the content shown before search."""
+        if self._search_previous_state and self._search_previous_state != _SEARCH:
+            self._content_stack.set_visible_child_name(self._search_previous_state)
+
+    def _cancel_search_timeout(self) -> None:
+        """Cancel a pending debounced search."""
+        if self._search_timeout_id:
+            GLib.source_remove(self._search_timeout_id)
+            self._search_timeout_id = 0
 
     def _on_placeholder(
         self,
