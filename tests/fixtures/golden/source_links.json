@@ -1,0 +1,102 @@
+[
+  {
+    "destination": "Target.md",
+    "style": "inline",
+    "kind": "link",
+    "fragment": null,
+    "title": null,
+    "definition": false,
+    "labels": [],
+    "raw": "[Target](Target.md)"
+  },
+  {
+    "destination": "Target.md#section",
+    "style": "inline",
+    "kind": "link",
+    "fragment": "section",
+    "title": null,
+    "definition": false,
+    "labels": [],
+    "raw": "[Fragment](Target.md#section)"
+  },
+  {
+    "destination": "Target.md",
+    "style": "inline",
+    "kind": "link",
+    "fragment": null,
+    "title": "Target title",
+    "definition": false,
+    "labels": [],
+    "raw": "[Titled](Target.md \"Target title\")"
+  },
+  {
+    "destination": "https://example.com",
+    "style": "inline",
+    "kind": "link",
+    "fragment": null,
+    "title": null,
+    "definition": false,
+    "labels": [],
+    "raw": "[External](https://example.com)"
+  },
+  {
+    "destination": "assets/pic.png",
+    "style": "inline",
+    "kind": "image",
+    "fragment": null,
+    "title": null,
+    "definition": false,
+    "labels": [],
+    "raw": "![Picture](assets/pic.png)"
+  },
+  {
+    "destination": "Target.md",
+    "style": "reference",
+    "kind": "link",
+    "fragment": null,
+    "title": "Target title",
+    "definition": true,
+    "labels": ["target"],
+    "raw": "[target]: Target.md \"Target title\""
+  },
+  {
+    "destination": "Nested/Child.md",
+    "style": "reference",
+    "kind": "link",
+    "fragment": null,
+    "title": null,
+    "definition": true,
+    "labels": ["collapsed"],
+    "raw": "[collapsed]: Nested/Child.md"
+  },
+  {
+    "destination": "Target.md",
+    "style": "html",
+    "kind": "link",
+    "fragment": null,
+    "title": null,
+    "definition": false,
+    "labels": [],
+    "raw": "<a href=\"Target.md\">"
+  },
+  {
+    "destination": "assets/pic.png",
+    "style": "html",
+    "kind": "image",
+    "fragment": null,
+    "title": null,
+    "definition": false,
+    "labels": [],
+    "raw": "<img src=\"assets/pic.png\" alt=\"Raw image\">"
+  },
+  {
+    "destination": "Missing.md",
+    "style": "inline",
+    "kind": "link",
+    "fragment": null,
+    "title": null,
+    "definition": false,
+    "labels": [],
+    "raw": "[Missing](Missing.md)"
+  }
+]
