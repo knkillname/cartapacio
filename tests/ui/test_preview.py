@@ -196,13 +196,29 @@ class TestPreviewLinks:
         finally:
             PreviewHarness.stop(application)
 
-    def test_ignored_scheme_is_ignored(self) -> None:
-        """Unknown URI schemes do nothing."""
+    def test_external_and_unknown_schemes(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Mail links are external and unknown schemes are ignored."""
+        opened: list[str] = []
+
+        def record(uri: str, _context: object) -> bool:
+            opened.append(uri)
+            return True
+
+        monkeypatch.setattr(Gio.AppInfo, "launch_default_for_uri", record)
         application = self._harness.start()
         try:
             window = PreviewHarness.select(application, HOME_INDEX)
-            assert window.preview_view.handle_uri("mailto:someone@example.com").value == "external"
+            assert (
+                window.preview_view.handle_uri(
+                    "mailto:someone@example.com",
+                ).value
+                == "external"
+            )
             assert window.preview_view.handle_uri("about:blank").value == "ignored"
+            assert opened == ["mailto:someone@example.com"]
         finally:
             PreviewHarness.stop(application)
 

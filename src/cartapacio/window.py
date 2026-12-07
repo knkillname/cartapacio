@@ -11,7 +11,7 @@ import urllib.parse
 from gi.repository import GLib, GObject
 
 from cartapacio.autosave import Autosave
-from cartapacio.bindings import Adw, Gio, Gtk
+from cartapacio.bindings import Adw, Gdk, Gio, Gtk
 from cartapacio.domain.page import Page
 from cartapacio.domain.page_repository import RepositoryError
 from cartapacio.domain.vault_tree import VaultPageEntry, VaultSection, VaultTree  # noqa: TC001
@@ -86,6 +86,15 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._sidebar_title = Adw.WindowTitle(title="Cartapacio")
         self._sidebar_header = Adw.HeaderBar()
         self._sidebar_header.set_title_widget(self._sidebar_title)
+        self._primary_menu = self._build_primary_menu()
+        self._primary_menu_button = Gtk.MenuButton(icon_name="open-menu-symbolic")
+        self._primary_menu_button.set_tooltip_text("Main Menu")
+        self._primary_menu_button.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            ["Main Menu"],
+        )
+        self._primary_menu_button.set_menu_model(self._primary_menu)
+        self._sidebar_header.pack_end(self._primary_menu_button)
         self._sidebar_empty = Adw.StatusPage(
             icon_name="folder-symbolic",
             title="No Wiki Folder",
@@ -114,6 +123,16 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._history_index = -1
         self._current_node: SidebarNode | None = None
         self._nodes_by_key: dict[str, SidebarNode] = {}
+        self._context_menu_model: Gio.MenuModel | None = None
+        self._sidebar_context = Gtk.PopoverMenu()
+        self._sidebar_context.set_has_arrow(False)
+        sidebar_click = Gtk.GestureClick()
+        sidebar_click.set_button(Gdk.BUTTON_SECONDARY)
+        sidebar_click.connect("pressed", self._on_sidebar_context_click)
+        self._sidebar_list.add_controller(sidebar_click)
+        sidebar_keys = Gtk.EventControllerKey()
+        sidebar_keys.connect("key-pressed", self._on_sidebar_key)
+        self._sidebar_list.add_controller(sidebar_keys)
         sidebar_toolbar = Adw.ToolbarView()
         sidebar_toolbar.add_top_bar(self._sidebar_header)
         sidebar_toolbar.set_content(self._sidebar_stack)
@@ -228,11 +247,47 @@ class CartapacioWindow(Adw.ApplicationWindow):
         return button
 
     @staticmethod
-    def _build_page_menu() -> Gio.Menu:
-        """Build the placeholder page menu."""
+    def _build_primary_menu() -> Gio.Menu:
+        """Build the primary menu shown above the sidebar."""
         menu = Gio.Menu()
-        menu.append("New Page", "win.new-page")
-        menu.append("Go to Parent", "win.go-parent")
+        menu.append("Preferences", "win.preferences")
+        menu.append("Keyboard Shortcuts", "win.shortcuts")
+        information = Gio.Menu()
+        information.append("Help", "win.help")
+        information.append("About Cartapacio", "win.about")
+        menu.append_section(None, information)
+        return menu
+
+    @staticmethod
+    def _build_page_menu() -> Gio.Menu:
+        """Build the page actions used by the header and context menu."""
+        menu = Gio.Menu()
+        menu.append("New Child Page…", "win.new-child-page")
+        edit = Gio.Menu()
+        edit.append("Rename…", "win.rename-page")
+        edit.append("Move…", "win.move-page")
+        menu.append_section(None, edit)
+        attachment = Gio.Menu()
+        attachment.append("Add Attachment…", "win.add-attachment")
+        attachment.append("Copy Link", "win.copy-link")
+        menu.append_section(None, attachment)
+        danger = Gio.Menu()
+        danger.append("Delete…", "win.delete-page")
+        menu.append_section(None, danger)
+        return menu
+
+    @staticmethod
+    def _build_section_menu() -> Gio.Menu:
+        """Build the section actions used by the context menu."""
+        menu = Gio.Menu()
+        menu.append("New Page…", "win.new-page")
+        edit = Gio.Menu()
+        edit.append("Rename Section…", "win.rename-section")
+        edit.append("Move Section…", "win.move-section")
+        menu.append_section(None, edit)
+        danger = Gio.Menu()
+        danger.append("Delete Section…", "win.delete-section")
+        menu.append_section(None, danger)
         return menu
 
     def _build_section_view(self) -> Gtk.Stack:
@@ -246,6 +301,15 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._section_list.add_css_class("boxed-list")
         self._section_list.connect("row-activated", self._on_section_row_activated)
         self._section_rows: dict[str, SidebarNode] = {}
+        self._section_context = Gtk.PopoverMenu()
+        self._section_context.set_has_arrow(False)
+        section_click = Gtk.GestureClick()
+        section_click.set_button(Gdk.BUTTON_SECONDARY)
+        section_click.connect("pressed", self._on_section_context_click)
+        self._section_list.add_controller(section_click)
+        section_keys = Gtk.EventControllerKey()
+        section_keys.connect("key-pressed", self._on_section_key)
+        self._section_list.add_controller(section_keys)
         clamp = Adw.Clamp()
         clamp.set_child(self._section_list)
         clamp.set_margin_top(24)
@@ -385,6 +449,41 @@ class CartapacioWindow(Adw.ApplicationWindow):
         return self._menu_button
 
     @property
+    def sidebar_header(self) -> Adw.HeaderBar:
+        """Return the sidebar header bar."""
+        return self._sidebar_header
+
+    @property
+    def primary_menu_button(self) -> Gtk.MenuButton:
+        """Return the primary menu button."""
+        return self._primary_menu_button
+
+    @property
+    def primary_menu(self) -> Gio.Menu:
+        """Return the primary menu model."""
+        return self._primary_menu
+
+    @property
+    def page_menu(self) -> Gio.Menu:
+        """Return the page menu model."""
+        return self._build_page_menu()
+
+    @property
+    def context_menu_model(self) -> Gio.MenuModel | None:
+        """Return the most recently shown context menu model."""
+        return self._context_menu_model
+
+    @property
+    def sidebar_context_menu(self) -> Gtk.PopoverMenu:
+        """Return the sidebar context popover."""
+        return self._sidebar_context
+
+    @property
+    def section_context_menu(self) -> Gtk.PopoverMenu:
+        """Return the section overview context popover."""
+        return self._section_context
+
+    @property
     def current_node(self) -> SidebarNode | None:
         """Return the node currently shown."""
         return self._current_node
@@ -444,6 +543,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Show an empty section placeholder."""
         self._content_title.set_title(title or "Section")
         self._content_title.set_subtitle("")
+        self._close_context_menus()
         self._section_list.remove_all()
         self._section_rows.clear()
         self._section_page.set_visible_child_name("empty")
@@ -456,6 +556,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Show a section's child sections and pages."""
         self._content_title.set_title(node.name)
         self._content_title.set_subtitle(self._breadcrumb(node))
+        self._close_context_menus()
         self._section_list.remove_all()
         self._section_rows.clear()
         for child in node.children:
@@ -506,6 +607,170 @@ class CartapacioWindow(Adw.ApplicationWindow):
         if node is None:
             return
         self._navigate(node)
+
+    def _on_sidebar_context_click(
+        self,
+        _gesture: Gtk.GestureClick,
+        _n_press: int,
+        x: float,
+        y: float,
+    ) -> None:
+        """Open the context menu for the sidebar row under the pointer."""
+        node = self._node_at(self._sidebar_list, x, y)
+        if node is not None:
+            self.show_sidebar_context(node, x, y)
+
+    def _on_sidebar_key(
+        self,
+        _controller: Gtk.EventControllerKey,
+        keyval: int,
+        _keycode: int,
+        state: Gdk.ModifierType,
+    ) -> bool:
+        """Open the sidebar context menu from the keyboard."""
+        if keyval == Gdk.KEY_Menu or (keyval == Gdk.KEY_F10 and state & Gdk.ModifierType.SHIFT_MASK):
+            return self.show_context_for_selection() is not None
+        return False
+
+    @staticmethod
+    def _node_at(
+        widget: Gtk.Widget,
+        x: float,
+        y: float,
+    ) -> SidebarNode | None:
+        """Find the sidebar node under a widget-local point."""
+        picked = widget.pick(x, y, Gtk.PickFlags.DEFAULT)
+        while picked is not None:
+            if isinstance(picked, Gtk.TreeExpander):
+                row = picked.get_list_row()
+                if row is not None:
+                    node = row.get_item()
+                    if isinstance(node, SidebarNode):
+                        return node
+            picked = picked.get_parent()
+        return None
+
+    def _selected_node(self) -> SidebarNode | None:
+        """Return the selected sidebar node."""
+        if self._tree_model is None:
+            return None
+        position = self._sidebar_selection.get_selected()
+        if position == Gtk.INVALID_LIST_POSITION:
+            return None
+        row = self._tree_model.get_row(position)
+        if row is None:
+            return None
+        node = row.get_item()
+        return node if isinstance(node, SidebarNode) else None
+
+    def show_context_for_selection(self) -> Gio.MenuModel | None:
+        """Open the context menu for the selected sidebar row."""
+        node = self._selected_node()
+        if node is None:
+            return None
+        return self.show_sidebar_context(node)
+
+    def show_sidebar_context(
+        self,
+        node: SidebarNode,
+        x: float = 0,
+        y: float = 0,
+    ) -> Gio.MenuModel:
+        """Show the page or section context menu for a sidebar node."""
+        model = self._build_section_menu() if node.is_section else self._build_page_menu()
+        self._context_menu_model = model
+        self._sidebar_context.set_menu_model(model)
+        self._attach_popover(self._sidebar_context, self._sidebar_list)
+        self._point_popover(self._sidebar_context, x, y)
+        self._sidebar_context.popup()
+        return model
+
+    def _on_section_context_click(
+        self,
+        _gesture: Gtk.GestureClick,
+        _n_press: int,
+        x: float,
+        y: float,
+    ) -> None:
+        """Open the context menu for the section row under the pointer."""
+        row = self._section_row_at(x, y)
+        if row is None:
+            return
+        node = self._section_rows.get(row.get_name())
+        if node is not None:
+            self.show_section_context(node, x, y)
+
+    def _on_section_key(
+        self,
+        _controller: Gtk.EventControllerKey,
+        keyval: int,
+        _keycode: int,
+        state: Gdk.ModifierType,
+    ) -> bool:
+        """Open the section context menu from the keyboard."""
+        if keyval != Gdk.KEY_Menu and not (keyval == Gdk.KEY_F10 and state & Gdk.ModifierType.SHIFT_MASK):
+            return False
+        row = self._section_list.get_selected_row()
+        if row is None:
+            row = self._section_list.get_row_at_index(0)
+        if row is None:
+            return False
+        node = self._section_rows.get(row.get_name())
+        if node is None:
+            return False
+        self.show_section_context(node)
+        return True
+
+    def _section_row_at(self, x: float, y: float) -> Adw.ActionRow | None:
+        """Find the section action row under a widget-local point."""
+        picked = self._section_list.pick(x, y, Gtk.PickFlags.DEFAULT)
+        while picked is not None:
+            if isinstance(picked, Adw.ActionRow):
+                return picked
+            picked = picked.get_parent()
+        return None
+
+    def show_section_context(
+        self,
+        node: SidebarNode,
+        x: float = 0,
+        y: float = 0,
+    ) -> Gio.MenuModel:
+        """Show the page or section context menu for an overview row."""
+        model = self._build_section_menu() if node.is_section else self._build_page_menu()
+        self._context_menu_model = model
+        self._section_context.set_menu_model(model)
+        self._attach_popover(self._section_context, self._section_list)
+        self._point_popover(self._section_context, x, y)
+        self._section_context.popup()
+        return model
+
+    @staticmethod
+    def _attach_popover(popover: Gtk.PopoverMenu, parent: Gtk.Widget) -> None:
+        """Attach a popover to its current parent only while showing."""
+        if popover.get_visible():
+            popover.popdown()
+        if popover.get_parent() is not None:
+            popover.unparent()
+        popover.set_parent(parent)
+
+    def _close_context_menus(self) -> None:
+        """Close and detach context popovers."""
+        for popover in (self._sidebar_context, self._section_context):
+            if popover.get_visible():
+                popover.popdown()
+            if popover.get_parent() is not None:
+                popover.unparent()
+
+    @staticmethod
+    def _point_popover(popover: Gtk.PopoverMenu, x: float, y: float) -> None:
+        """Point a popover at a widget-local position."""
+        rectangle = Gdk.Rectangle()
+        rectangle.x = int(x)
+        rectangle.y = int(y)
+        rectangle.width = 1
+        rectangle.height = 1
+        popover.set_pointing_to(rectangle)
 
     def _navigate(self, node: SidebarNode, *, record: bool = True) -> None:
         """Show a node and record it in page history."""
@@ -957,6 +1222,24 @@ class CartapacioWindow(Adw.ApplicationWindow):
         search_action = Gio.SimpleAction.new("search", None)
         search_action.connect("activate", self._on_search)
         self.add_action(search_action)
+        for name in (
+            "preferences",
+            "shortcuts",
+            "help",
+            "about",
+            "new-child-page",
+            "rename-page",
+            "move-page",
+            "add-attachment",
+            "copy-link",
+            "delete-page",
+            "rename-section",
+            "move-section",
+            "delete-section",
+        ):
+            placeholder = Gio.SimpleAction.new(name, None)
+            placeholder.connect("activate", self._on_placeholder)
+            self.add_action(placeholder)
         application = self.get_application()
         if application is not None:
             application.set_accels_for_action("win.toggle-sidebar", ["F9"])
@@ -1035,6 +1318,14 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Reserve the search UI for a later change."""
         del action, parameter
 
+    def _on_placeholder(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Reserve a menu action for a later change."""
+        del action, parameter
+
     def _on_folder_selected(
         self,
         dialog: Gtk.FileDialog,
@@ -1052,6 +1343,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def _on_close_request(self, window: Adw.ApplicationWindow) -> bool:
         """Flush pending edits, store geometry, and allow the close."""
         del window
+        self._close_context_menus()
         if not self._flush_autosave():
             self._banner.set_revealed(True)
             return True
