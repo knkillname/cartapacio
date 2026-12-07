@@ -28,12 +28,20 @@ class SidebarNode(GObject.Object):
 
     __gtype_name__ = "CartapacioSidebarNode"
 
-    def __init__(self, name: str, key: str, *, is_section: bool) -> None:
+    def __init__(
+        self,
+        name: str,
+        key: str,
+        *,
+        is_section: bool,
+        parent: SidebarNode | None = None,
+    ) -> None:
         """Store the row identity and create its child store."""
         super().__init__()
         self.name = name
         self.key = key
         self.is_section = is_section
+        self.parent = parent
         self.icon_name = "folder-symbolic" if is_section else "text-x-generic-symbolic"
         self.children: Gio.ListStore = Gio.ListStore.new(SidebarNode)
 
@@ -119,11 +127,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
             title="No Page Selected",
             description="Choose a page from the sidebar.",
         )
-        self._section_page = self._build_placeholder(
-            icon_name="folder-symbolic",
-            title="Section",
-            description="Choose a page from this section.",
-        )
+        self._section_page = self._build_section_view()
         self._page_page = self._build_placeholder(
             icon_name="text-x-generic-symbolic",
             title="Page",
@@ -133,10 +137,43 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._content_stack.add_named(self._no_selection_page, _NO_SELECTION)
         self._content_stack.add_named(self._section_page, _SECTION)
         self._content_stack.add_named(self._page_page, _PAGE)
+        self._new_page_button = Gtk.Button(label="New Page")
+        self._new_page_button.set_action_name("win.new-page")
+        self._new_page_button.set_visible(False)
+        self._new_page_button.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            ["New Page"],
+        )
+        self._content_header.pack_end(self._new_page_button)
         content_toolbar = Adw.ToolbarView()
         content_toolbar.add_top_bar(self._content_header)
         content_toolbar.set_content(self._content_stack)
         return Adw.NavigationPage(child=content_toolbar, title="Content")
+
+    def _build_section_view(self) -> Gtk.Stack:
+        """Build the section overview stack."""
+        self._section_empty = Adw.StatusPage(
+            icon_name="folder-symbolic",
+            title="Empty Section",
+            description="Create a page to get started.",
+        )
+        self._section_list = Gtk.ListBox()
+        self._section_list.add_css_class("boxed-list")
+        self._section_list.connect("row-activated", self._on_section_row_activated)
+        self._section_rows: dict[str, SidebarNode] = {}
+        clamp = Adw.Clamp()
+        clamp.set_child(self._section_list)
+        clamp.set_margin_top(24)
+        clamp.set_margin_start(24)
+        clamp.set_margin_end(24)
+        clamp.set_margin_bottom(24)
+        scrolled = Gtk.ScrolledWindow(vexpand=True)
+        scrolled.set_child(clamp)
+        stack = Gtk.Stack()
+        stack.add_named(self._section_empty, "empty")
+        stack.add_named(scrolled, "list")
+        stack.set_visible_child_name("empty")
+        return stack
 
     def _build_split_view(self) -> Adw.NavigationSplitView:
         """Build the adaptive two-pane container."""
@@ -178,9 +215,19 @@ class CartapacioWindow(Adw.ApplicationWindow):
         return self._no_selection_page
 
     @property
-    def section_page(self) -> Adw.StatusPage:
-        """Return the section placeholder."""
+    def section_page(self) -> Gtk.Stack:
+        """Return the section overview stack."""
         return self._section_page
+
+    @property
+    def section_list(self) -> Gtk.ListBox:
+        """Return the section overview list."""
+        return self._section_list
+
+    @property
+    def new_page_button(self) -> Gtk.Button:
+        """Return the section New Page button."""
+        return self._new_page_button
 
     @property
     def page_page(self) -> Adw.StatusPage:
@@ -191,6 +238,11 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def sidebar_toggle(self) -> Gtk.Button:
         """Return the sidebar visibility button."""
         return self._sidebar_toggle
+
+    @property
+    def content_title(self) -> Adw.WindowTitle:
+        """Return the content window title."""
+        return self._content_title
 
     @property
     def sidebar_list(self) -> Gtk.ListView:
@@ -230,19 +282,75 @@ class CartapacioWindow(Adw.ApplicationWindow):
             self._sidebar_empty.set_description("Create a page to get started.")
             self._sidebar_stack.set_visible_child_name("empty")
         self._content_title.set_title("No Page Selected")
+        self._content_title.set_subtitle("")
+        self._new_page_button.set_visible(False)
         self._content_stack.set_visible_child_name(_NO_SELECTION)
         self._sidebar_title.set_subtitle(self._vault.name)
         return True
 
     def show_section_placeholder(self, title: str | None = None) -> None:
-        """Show the section content placeholder."""
+        """Show an empty section placeholder."""
         self._content_title.set_title(title or "Section")
+        self._content_title.set_subtitle("")
+        self._section_list.remove_all()
+        self._section_rows.clear()
+        self._section_page.set_visible_child_name("empty")
+        self._new_page_button.set_visible(False)
+        self._content_stack.set_visible_child_name(_SECTION)
+
+    def show_section_overview(self, node: SidebarNode) -> None:
+        """Show a section's child sections and pages."""
+        self._content_title.set_title(node.name)
+        self._content_title.set_subtitle(self._breadcrumb(node))
+        self._section_list.remove_all()
+        self._section_rows.clear()
+        for child in node.children:
+            if not isinstance(child, SidebarNode):
+                continue
+            row = Adw.ActionRow(title=child.name)
+            row.set_name(child.key)
+            row.add_prefix(Gtk.Image.new_from_icon_name(child.icon_name))
+            row.set_activatable(True)
+            if child.children.get_n_items():
+                row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+            self._section_rows[child.key] = child
+            self._section_list.append(row)
+        if node.children.get_n_items():
+            self._section_page.set_visible_child_name("list")
+        else:
+            self._section_page.set_visible_child_name("empty")
+        self._new_page_button.set_visible(True)
         self._content_stack.set_visible_child_name(_SECTION)
 
     def show_page_placeholder(self, title: str | None = None) -> None:
         """Show the page content placeholder."""
         self._content_title.set_title(title or "Page")
+        self._content_title.set_subtitle("")
+        self._new_page_button.set_visible(False)
         self._content_stack.set_visible_child_name(_PAGE)
+
+    def _breadcrumb(self, node: SidebarNode) -> str:
+        """Return the section path shown in the content subtitle."""
+        names: list[str] = []
+        current: SidebarNode | None = node
+        while current is not None:
+            names.append(current.name)
+            current = current.parent
+        return " / ".join(reversed(names))
+
+    def _on_section_row_activated(
+        self,
+        _list_box: Gtk.ListBox,
+        row: Gtk.ListBoxRow,
+    ) -> None:
+        """Open the section or page represented by a row."""
+        node = self._section_rows.get(row.get_name())
+        if node is None:
+            return
+        if node.is_section:
+            self.show_section_overview(node)
+        else:
+            self.show_page_placeholder(node.name)
 
     def _build_sidebar_model(self, tree: VaultTree) -> None:
         """Build the tree model from a scanned vault."""
@@ -264,22 +372,40 @@ class CartapacioWindow(Adw.ApplicationWindow):
                 self._watch_row(row)
         self._restore_expansion()
 
-    def _section_node(self, section: VaultSection) -> SidebarNode:
+    def _section_node(
+        self,
+        section: VaultSection,
+        parent: SidebarNode | None = None,
+    ) -> SidebarNode:
         """Build a section row and its children."""
-        node = SidebarNode(section.name, section.path.as_posix(), is_section=True)
+        node = SidebarNode(
+            section.name,
+            section.path.as_posix(),
+            is_section=True,
+            parent=parent,
+        )
         for child in section.sections:
-            node.children.append(self._section_node(child))
+            node.children.append(self._section_node(child, node))
         for page in section.pages:
-            node.children.append(self._page_node(page))
+            node.children.append(self._page_node(page, node))
         return node
 
-    def _page_node(self, page: VaultPageEntry) -> SidebarNode:
+    def _page_node(
+        self,
+        page: VaultPageEntry,
+        parent: SidebarNode | None = None,
+    ) -> SidebarNode:
         """Build a page row and its namespace children."""
-        node = SidebarNode(page.name, page.page.slug.text, is_section=False)
+        node = SidebarNode(
+            page.name,
+            page.page.slug.text,
+            is_section=False,
+            parent=parent,
+        )
         for section in page.sections:
-            node.children.append(self._section_node(section))
+            node.children.append(self._section_node(section, node))
         for child in page.pages:
-            node.children.append(self._page_node(child))
+            node.children.append(self._page_node(child, node))
         return node
 
     @staticmethod
@@ -350,7 +476,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         if not isinstance(node, SidebarNode):
             return
         if node.is_section:
-            self.show_section_placeholder(node.name)
+            self.show_section_overview(node)
         else:
             self.show_page_placeholder(node.name)
 
@@ -410,6 +536,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def _show_welcome(self) -> None:
         """Show the no-vault welcome state."""
         self._content_title.set_title("Cartapacio")
+        self._content_title.set_subtitle("")
+        self._new_page_button.set_visible(False)
         self._content_stack.set_visible_child_name(_WELCOME)
 
     def _build_welcome_page(self) -> Adw.StatusPage:
@@ -454,6 +582,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
         open_action = Gio.SimpleAction.new("open-folder", None)
         open_action.connect("activate", self._on_open_folder)
         self.add_action(open_action)
+        new_page_action = Gio.SimpleAction.new("new-page", None)
+        new_page_action.connect("activate", self._on_new_page)
+        self.add_action(new_page_action)
         application = self.get_application()
         if application is not None:
             application.set_accels_for_action("win.toggle-sidebar", ["F9"])
@@ -485,6 +616,14 @@ class CartapacioWindow(Adw.ApplicationWindow):
         del action, parameter
         dialog = Gtk.FileDialog(title="Open Wiki Folder")
         dialog.select_folder(self, None, self._on_folder_selected)
+
+    def _on_new_page(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Reserve the New Page dialog for a later change."""
+        del action, parameter
 
     def _on_folder_selected(
         self,

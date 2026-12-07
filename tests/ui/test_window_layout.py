@@ -183,6 +183,90 @@ class TestWindowLayout:
         finally:
             self._harness.stop(application)
 
+    def test_section_overview_lists_children(self) -> None:
+        """Selecting a section lists its child sections and pages."""
+        application = self._harness.start(FixtureVaults.path("basic"))
+        try:
+            window = self._harness.window(application)
+            selection = window.sidebar_list.get_model()
+            assert isinstance(selection, Gtk.SingleSelection)
+            selection.set_selected(1)
+            selection.set_selected(0)
+            assert window.section_page.get_visible_child_name() == "list"
+            rows: list[str] = []
+            index = 0
+            while (row := window.section_list.get_row_at_index(index)) is not None:
+                assert isinstance(row, Adw.ActionRow)
+                rows.append(row.get_title())
+                index += 1
+            assert rows == ["Design", "Roadmap", "roadmap"]
+            assert window.new_page_button.get_visible()
+            assert window.content_title.get_subtitle() == "Projects"
+        finally:
+            self._harness.stop(application)
+
+    def test_section_row_opens_a_page(self) -> None:
+        """Activating a page row shows the page placeholder."""
+        application = self._harness.start(FixtureVaults.path("basic"))
+        try:
+            window = self._harness.window(application)
+            selection = window.sidebar_list.get_model()
+            assert isinstance(selection, Gtk.SingleSelection)
+            selection.set_selected(1)
+            selection.set_selected(0)
+            row = window.section_list.get_row_at_index(1)
+            assert isinstance(row, Adw.ActionRow)
+            window.section_list.emit("row-activated", row)
+            assert window.content_stack.get_visible_child_name() == "page"
+            assert window.content_title.get_title() == "Roadmap"
+        finally:
+            self._harness.stop(application)
+
+    def test_section_breadcrumb(self) -> None:
+        """A nested section shows its path in the subtitle."""
+        application = self._harness.start(FixtureVaults.path("basic"))
+        try:
+            window = self._harness.window(application)
+            model = window.sidebar_model
+            assert model is not None
+            projects = model.get_row(0)
+            assert projects is not None
+            projects.set_expanded(True)
+            selection = window.sidebar_list.get_model()
+            assert isinstance(selection, Gtk.SingleSelection)
+            design_position = None
+            for index in range(model.get_n_items()):
+                candidate = model.get_row(index)
+                if candidate is None:
+                    continue
+                node = candidate.get_item()
+                if isinstance(node, SidebarNode) and node.name == "Design":
+                    design_position = candidate.get_position()
+                    break
+            assert design_position is not None
+            selection.set_selected(design_position)
+            assert window.content_title.get_title() == "Design"
+            assert window.content_title.get_subtitle() == "Projects / Design"
+        finally:
+            self._harness.stop(application)
+
+    def test_empty_section_overview(self, vault: VaultBuilder) -> None:
+        """An empty section shows the Empty Section placeholder."""
+        vault.add_section("Empty")
+        vault.add_page("Home")
+        application = self._harness.start(vault.root)
+        try:
+            window = self._harness.window(application)
+            selection = window.sidebar_list.get_model()
+            assert isinstance(selection, Gtk.SingleSelection)
+            selection.set_selected(1)
+            selection.set_selected(0)
+            assert window.section_page.get_visible_child_name() == "empty"
+            assert window.new_page_button.get_visible()
+            assert window.lookup_action("new-page") is not None
+        finally:
+            self._harness.stop(application)
+
     def test_f9_toggles_sidebar(self) -> None:
         """F9 is bound to the sidebar toggle."""
         application = self._harness.start(FixtureVaults.path("basic"))
