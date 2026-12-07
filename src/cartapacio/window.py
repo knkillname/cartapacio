@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import pathlib
 import re
@@ -59,6 +60,7 @@ _APPEARANCE_SCHEMES = {
 _APPEARANCES = (Appearance.FOLLOW_SYSTEM, Appearance.LIGHT, Appearance.DARK)
 _ATTACHMENT_PROGRESS_THRESHOLD = 5 * 1024 * 1024
 _OPERATION_PROGRESS_DELAY_MS = 3000
+_MAX_SAVE_RETRIES = 3
 _INVALID_REASONS = {
     "missing-header": "Missing page header",
     "malformed-header": "Malformed page header",
@@ -258,6 +260,11 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._operation_busy = False
         self._last_operation_summary: OperationSummary | None = None
         self._unmanaged_dialog: Adw.AlertDialog | None = None
+        self._save_details_dialog: Adw.AlertDialog | None = None
+        self._last_save_error: Exception | None = None
+        self._last_save_error_kind = ""
+        self._save_retry_id = 0
+        self._save_retry_count = 0
 
     def _build_sidebar_context(self) -> None:
         """Build the sidebar context menu and input controllers."""
@@ -314,7 +321,12 @@ class CartapacioWindow(Adw.ApplicationWindow):
             title="This page is read-only",
             revealed=False,
         )
-        self._banner = Adw.Banner(title="Could not save page", revealed=False)
+        self._banner = Adw.Banner(
+            title="Could Not Save Page",
+            button_label="Retry",
+            revealed=False,
+        )
+        self._banner.connect("button-clicked", self._on_save_banner_clicked)
         self._operation_progress = Gtk.ProgressBar(visible=False)
         self._operation_progress.set_margin_start(12)
         self._operation_progress.set_margin_end(12)
@@ -929,6 +941,16 @@ class CartapacioWindow(Adw.ApplicationWindow):
         return self._unmanaged_dialog
 
     @property
+    def save_details_dialog(self) -> Adw.AlertDialog | None:
+        """Return the save-failure details dialog."""
+        return self._save_details_dialog
+
+    @property
+    def last_save_error_kind(self) -> str:
+        """Return the last classified save error."""
+        return self._last_save_error_kind
+
+    @property
     def newer_schema_banner(self) -> Adw.Banner:
         """Return the newer-schema banner."""
         return self._newer_schema_banner
@@ -1401,14 +1423,87 @@ class CartapacioWindow(Adw.ApplicationWindow):
         node.page = page
 
     def _on_autosave_error(self, error: Exception) -> None:
-        """Surface a failed autosave on the main loop."""
-        message = "Page header is missing or invalid" if isinstance(error, ValueError) else "Could not save page"
-        GLib.idle_add(self._show_save_error, message)
+        """Surface a failed autosave and decide whether to retry."""
+        message = "Page header is missing or invalid" if isinstance(error, ValueError) else "Could Not Save Page"
+        kind = self._classify_save_error(error)
+        GLib.idle_add(self._show_save_error, message, error, kind)
 
-    def _show_save_error(self, message: str) -> bool:
-        """Show the save-failure banner."""
+    @staticmethod
+    def _classify_save_error(error: Exception) -> str:
+        """Classify a save failure for feedback and retry policy."""
+        if isinstance(error, ValueError):
+            return "invalid"
+        if isinstance(error, PermissionError):
+            return "permission"
+        if isinstance(error, OSError):
+            if error.errno in {errno.EACCES, errno.EROFS}:
+                return "permission"
+            if error.errno == errno.ENOSPC:
+                return "disk-full"
+        return "transient"
+
+    def _show_save_error(
+        self,
+        message: str,
+        error: Exception | None = None,
+        kind: str = "",
+    ) -> bool:
+        """Show the save-failure banner and store the details."""
+        self._last_save_error = error
+        self._last_save_error_kind = kind
         self._banner.set_title(message)
         self._banner.set_revealed(True)
+        if kind == "transient" and self._save_retry_count < _MAX_SAVE_RETRIES:
+            self._schedule_save_retry()
+        return False
+
+    def _schedule_save_retry(self) -> None:
+        """Retry a transient save failure after a short delay."""
+        if self._save_retry_id:
+            return
+        self._save_retry_id = GLib.timeout_add(2000, self._retry_save_timeout)
+
+    def _retry_save_timeout(self) -> bool:
+        """Retry a transient save failure."""
+        self._save_retry_id = 0
+        self._save_retry_count += 1
+        if self._flush_autosave():
+            self._banner.set_revealed(False)
+            return False
+        if self._save_retry_count < _MAX_SAVE_RETRIES:
+            self._schedule_save_retry()
+        return False
+
+    def _on_save_banner_clicked(self, _banner: Adw.Banner) -> None:
+        """Retry the pending save from the banner."""
+        self.retry_save()
+
+    def retry_save(self) -> bool:
+        """Retry the pending save and hide the banner on success."""
+        if self._flush_autosave():
+            self._save_retry_count = 0
+            self._banner.set_revealed(False)
+            self._show_toast("Page Saved")
+            return True
+        return False
+
+    def show_save_details(self) -> None:
+        """Show the persisted save error and recovery guidance."""
+        kind = self._last_save_error_kind or "unknown"
+        detail = str(self._last_save_error) if self._last_save_error is not None else ""
+        dialog = Adw.AlertDialog(
+            heading="Could Not Save Page",
+            body=(f"Error type: {kind}\n{detail}\n\nThe editor buffer is retained. Fix the problem and choose Retry."),
+        )
+        dialog.add_response("close", "Close")
+        dialog.set_close_response("close")
+        self._save_details_dialog = dialog
+        dialog.present(self)
+
+    def _hide_save_banner(self) -> bool:
+        """Hide the banner after a later successful save."""
+        self._banner.set_revealed(False)
+        self._save_retry_count = 0
         return False
 
     def _on_autosave_saved(self, _text: str) -> None:
@@ -1417,6 +1512,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
 
     def _after_autosave_saved(self) -> bool:
         """Re-render the preview from the saved page."""
+        self._banner.set_revealed(False)
+        self._save_retry_count = 0
         if self._page_stack.get_visible_child_name() != "preview":
             return False
         if self._current_node is not None and self._current_node.page is not None:
@@ -3746,6 +3843,10 @@ class CartapacioWindow(Adw.ApplicationWindow):
         path = folder.get_path()
         if path is not None:
             self.set_vault(pathlib.Path(path))
+
+    def try_close(self) -> bool:
+        """Return whether the window may close without losing content."""
+        return not self._on_close_request(self)
 
     def _on_close_request(self, window: Adw.ApplicationWindow) -> bool:
         """Flush pending edits, store geometry, and allow the close."""

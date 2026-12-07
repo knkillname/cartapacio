@@ -244,7 +244,7 @@ class TestAutosaveWiring:
             assert not window.autosave.flush()
             pump()
             assert window.banner.get_revealed()
-            assert window.banner.get_title() == "Could not save page"
+            assert window.banner.get_title() == "Could Not Save Page"
             assert "Do not lose me." in window.editor_view.get_text()
 
             monkeypatch.undo()
