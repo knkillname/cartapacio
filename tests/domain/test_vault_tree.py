@@ -7,11 +7,11 @@ import datetime
 
 import pytest
 
-from cartapacio.domain.page import Page
-from cartapacio.domain.page_header import HeaderProblem
-from cartapacio.domain.page_predicate import PathProblem
-from cartapacio.domain.slug import Slug, VaultPath
-from cartapacio.domain.vault_tree import (
+from cartapacio.domain.pages.header import HeaderProblem
+from cartapacio.domain.pages.page import Page
+from cartapacio.domain.pages.predicate import PathProblem
+from cartapacio.domain.pages.slug import Slug, VaultPath
+from cartapacio.domain.vaults.tree import (
     IgnoredFile,
     PageCollision,
     ScanProblem,

@@ -7,8 +7,8 @@ import datetime
 
 import pytest
 
-import cartapacio.domain.page_header
-from cartapacio.domain.page_header import HeaderProblem, PageHeader, PageHeaderError
+import cartapacio.domain.pages.header
+from cartapacio.domain.pages.header import HeaderProblem, PageHeader, PageHeaderError
 
 pytestmark = pytest.mark.domain
 
@@ -27,7 +27,7 @@ class Header:
     def valid(
         cls,
         *extra: str,
-        content_type: str = cartapacio.domain.page_header.CONTENT_TYPE,
+        content_type: str = cartapacio.domain.pages.header.CONTENT_TYPE,
         schema_version: str = "1",
         created: str = CREATED,
     ) -> str:
@@ -54,7 +54,7 @@ class TestHeaderExtraction:
         """A valid document yields its fields and exact raw block."""
         block = Header.valid()
         header = PageHeader.parse(block + "\n# Page\n")
-        assert header.content_type == cartapacio.domain.page_header.CONTENT_TYPE
+        assert header.content_type == cartapacio.domain.pages.header.CONTENT_TYPE
         assert header.schema_version == 1
         assert header.created == datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
         assert header.raw == block
@@ -76,7 +76,7 @@ class TestHeaderExtraction:
 
     def test_rejects_an_oversized_header(self) -> None:
         """A block over the byte limit is rejected before YAML loading."""
-        document = Header.block("custom: " + "a" * cartapacio.domain.page_header.MAX_HEADER_BYTES)
+        document = Header.block("custom: " + "a" * cartapacio.domain.pages.header.MAX_HEADER_BYTES)
         assert Header.problem(document) is HeaderProblem.HEADER_TOO_LARGE
 
 
@@ -109,7 +109,7 @@ class TestHeaderFields:
     def test_rejects_a_missing_schema_version(self) -> None:
         """The schema version is required."""
         document = Header.block(
-            f"content-type: {cartapacio.domain.page_header.CONTENT_TYPE}",
+            f"content-type: {cartapacio.domain.pages.header.CONTENT_TYPE}",
             f"created: {Header.CREATED}",
         )
         assert Header.problem(document) is HeaderProblem.MISSING_FIELD
@@ -123,7 +123,7 @@ class TestHeaderFields:
     def test_rejects_a_missing_created_timestamp(self) -> None:
         """The created timestamp is required."""
         document = Header.block(
-            f"content-type: {cartapacio.domain.page_header.CONTENT_TYPE}",
+            f"content-type: {cartapacio.domain.pages.header.CONTENT_TYPE}",
             "schema-version: 1",
         )
         assert Header.problem(document) is HeaderProblem.MISSING_FIELD
@@ -149,7 +149,7 @@ class TestHeaderSafety:
     def test_rejects_malformed_yaml(self) -> None:
         """A broken flow sequence is a malformed header."""
         document = Header.block(
-            f"content-type: {cartapacio.domain.page_header.CONTENT_TYPE}",
+            f"content-type: {cartapacio.domain.pages.header.CONTENT_TYPE}",
             "schema-version: [1",
             f"created: {Header.CREATED}",
         )

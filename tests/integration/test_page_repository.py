@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-import cartapacio.domain.page_header
-from cartapacio.domain.page import Page, PageDocumentError
-from cartapacio.domain.page_header import HeaderProblem
-from cartapacio.domain.page_repository import DestinationExistsError
-from cartapacio.domain.slug import Slug, VaultPath
-from cartapacio.infrastructure.filesystem_page_repository import (
+import cartapacio.domain.pages.header
+from cartapacio.domain.pages.header import HeaderProblem
+from cartapacio.domain.pages.page import Page, PageDocumentError
+from cartapacio.domain.pages.repository import DestinationExistsError
+from cartapacio.domain.pages.slug import Slug, VaultPath
+from cartapacio.infrastructure.filesystem.repository import (
     FileSystemPageRepository,
 )
 from tests.support.vault import VaultBuilder
@@ -35,7 +35,7 @@ class Documents:
 
     HEADER = (
         "---\r\n"
-        f"content-type: {cartapacio.domain.page_header.CONTENT_TYPE}\r\n"
+        f"content-type: {cartapacio.domain.pages.header.CONTENT_TYPE}\r\n"
         "schema-version: 1\r\n"
         'created: "2026-01-01T00:00:00Z"\r\n'
         "---\r\n"
@@ -100,7 +100,7 @@ class TestWritePage:
         """A read page writes back byte for byte."""
         document = (
             "---\r\n"
-            f"content-type: {cartapacio.domain.page_header.CONTENT_TYPE}\r\n"
+            f"content-type: {cartapacio.domain.pages.header.CONTENT_TYPE}\r\n"
             "schema-version: 1\r\n"
             'created: "2026-01-01T00:00:00Z"\r\n'
             "# keep this comment\r\n"

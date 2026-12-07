@@ -12,7 +12,7 @@ import urllib.parse
 from gi.repository import GLib, GObject
 
 from cartapacio import __about__
-from cartapacio.application.vault_operations import (
+from cartapacio.application.vault import (
     CreatePage,
     DeletePage,
     DeleteSection,
@@ -24,18 +24,18 @@ from cartapacio.application.vault_operations import (
 )
 from cartapacio.autosave import Autosave
 from cartapacio.bindings import Adw, Gdk, Gio, Gtk
-from cartapacio.domain.page import Page
-from cartapacio.domain.page_repository import RepositoryError
-from cartapacio.domain.search_index import SearchResult  # noqa: TC001
-from cartapacio.domain.slug import PageName, Slug, VaultPath
-from cartapacio.domain.vault_tree import VaultPageEntry, VaultSection, VaultTree  # noqa: TC001
-from cartapacio.editor_view import EditorView
-from cartapacio.infrastructure.filesystem_page_repository import (
+from cartapacio.domain.pages.page import Page
+from cartapacio.domain.pages.repository import RepositoryError
+from cartapacio.domain.pages.slug import PageName, Slug, VaultPath
+from cartapacio.domain.search.index import SearchResult  # noqa: TC001
+from cartapacio.domain.vaults.tree import VaultPageEntry, VaultSection, VaultTree  # noqa: TC001
+from cartapacio.editor.view import EditorView
+from cartapacio.infrastructure.filesystem.repository import (
     FileSystemPageRepository,
 )
-from cartapacio.infrastructure.markdown_link_scanner import SourceSpanLinkScanner
-from cartapacio.infrastructure.sqlite_search_index import SqliteSearchIndex
-from cartapacio.preview_view import PreviewView
+from cartapacio.infrastructure.markdown.scanner import SourceSpanLinkScanner
+from cartapacio.infrastructure.sqlite.search import SqliteSearchIndex
+from cartapacio.preview.view import PreviewView
 from cartapacio.settings import Appearance, CartapacioSettings
 
 _WELCOME = "welcome"

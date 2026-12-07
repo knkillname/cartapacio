@@ -9,9 +9,9 @@ import time
 import pytest
 
 from cartapacio.autosave import Autosave
-from cartapacio.domain.page import Page
-from cartapacio.domain.slug import Slug
-from cartapacio.infrastructure.filesystem_page_repository import (
+from cartapacio.domain.pages.page import Page
+from cartapacio.domain.pages.slug import Slug
+from cartapacio.infrastructure.filesystem.repository import (
     FileSystemPageRepository,
 )
 from tests.support.vault import VaultBuilder

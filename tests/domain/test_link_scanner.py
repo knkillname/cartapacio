@@ -5,8 +5,8 @@
 
 import pytest
 
-from cartapacio.domain.link_scanner import LinkKind, LinkOccurrence, LinkStyle
-from cartapacio.infrastructure.markdown_link_scanner import SourceSpanLinkScanner
+from cartapacio.domain.links.scanner import LinkKind, LinkOccurrence, LinkStyle
+from cartapacio.infrastructure.markdown.scanner import SourceSpanLinkScanner
 
 pytestmark = pytest.mark.domain
 

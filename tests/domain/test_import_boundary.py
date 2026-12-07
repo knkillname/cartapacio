@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-from cartapacio.domain import slug
+from cartapacio.domain.pages import slug
 
 pytestmark = pytest.mark.domain
 
@@ -32,9 +32,9 @@ class TestDomainImportBoundary:
     def test_source_does_not_import_gtk(self) -> None:
         """No domain module imports a GTK binding."""
         assert slug.__file__ is not None
-        package = pathlib.Path(slug.__file__).parent
+        package = pathlib.Path(slug.__file__).parents[1]
         imported: set[str] = set()
-        for source in package.glob("*.py"):
+        for source in package.rglob("*.py"):
             tree = ast.parse(source.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):
@@ -47,25 +47,25 @@ class TestDomainImportBoundary:
         """A fresh process can import the domain without loading gi."""
         script = (
             "import sys\n"
-            "import cartapacio.domain.slug\n"
-            "import cartapacio.domain.page_header\n"
-            "import cartapacio.domain.page_predicate\n"
-            "import cartapacio.domain.page\n"
-            "import cartapacio.domain.vault_order\n"
-            "import cartapacio.domain.vault_tree\n"
-            "import cartapacio.domain.page_repository\n"
-            "import cartapacio.domain.link_scanner\n"
-            "import cartapacio.domain.link_resolver\n"
-            "import cartapacio.domain.link_rewriter\n"
-            "import cartapacio.domain.search_index\n"
-            "import cartapacio.domain.file_watcher\n"
-            "import cartapacio.application.vault_operations\n"
+            "import cartapacio.domain.pages.slug\n"
+            "import cartapacio.domain.pages.header\n"
+            "import cartapacio.domain.pages.predicate\n"
+            "import cartapacio.domain.pages.page\n"
+            "import cartapacio.domain.vaults.order\n"
+            "import cartapacio.domain.vaults.tree\n"
+            "import cartapacio.domain.pages.repository\n"
+            "import cartapacio.domain.links.scanner\n"
+            "import cartapacio.domain.links.resolver\n"
+            "import cartapacio.domain.links.rewriter\n"
+            "import cartapacio.domain.search.index\n"
+            "import cartapacio.domain.watch\n"
+            "import cartapacio.application.vault\n"
             "import cartapacio.autosave\n"
-            "import cartapacio.preview_renderer\n"
-            "import cartapacio.infrastructure.atomic_write\n"
-            "import cartapacio.infrastructure.filesystem_page_repository\n"
-            "import cartapacio.infrastructure.markdown_link_scanner\n"
-            "import cartapacio.infrastructure.sqlite_search_index\n"
+            "import cartapacio.preview.renderer\n"
+            "import cartapacio.infrastructure.atomic\n"
+            "import cartapacio.infrastructure.filesystem.repository\n"
+            "import cartapacio.infrastructure.markdown.scanner\n"
+            "import cartapacio.infrastructure.sqlite.search\n"
             "import cartapacio.debug\n"
             "raise SystemExit(1 if 'gi' in sys.modules else 0)\n"
         )

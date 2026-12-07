@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from cartapacio.domain.page import Page  # noqa: TC001
-from cartapacio.domain.slug import Slug, VaultPath  # noqa: TC001
-from cartapacio.domain.vault_tree import VaultTree  # noqa: TC001
+from cartapacio.domain.pages.page import Page  # noqa: TC001
+from cartapacio.domain.pages.slug import Slug, VaultPath  # noqa: TC001
+from cartapacio.domain.vaults.tree import VaultTree  # noqa: TC001
 
 
 class RepositoryError(Exception):

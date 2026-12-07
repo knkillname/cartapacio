@@ -15,7 +15,7 @@ from gi.repository import GLib
 from cartapacio.app import CartapacioApplication
 from cartapacio.bindings import Gtk
 from cartapacio.cli import CommandOptions
-from cartapacio.infrastructure.filesystem_page_repository import (
+from cartapacio.infrastructure.filesystem.repository import (
     FileSystemPageRepository,
 )
 from cartapacio.window import CartapacioWindow

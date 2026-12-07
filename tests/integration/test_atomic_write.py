@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from cartapacio.infrastructure.atomic_write import AtomicWriter
+from cartapacio.infrastructure.atomic import AtomicWriter
 
 pytestmark = pytest.mark.integration
 

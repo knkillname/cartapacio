@@ -5,12 +5,12 @@
 
 import pytest
 
-from cartapacio.application.vault_operations import CollisionError, MovePage
-from cartapacio.domain.slug import Slug
-from cartapacio.infrastructure.filesystem_page_repository import (
+from cartapacio.application.vault import CollisionError, MovePage
+from cartapacio.domain.pages.slug import Slug
+from cartapacio.infrastructure.filesystem.repository import (
     FileSystemPageRepository,
 )
-from cartapacio.infrastructure.markdown_link_scanner import SourceSpanLinkScanner
+from cartapacio.infrastructure.markdown.scanner import SourceSpanLinkScanner
 from tests.support.vault import VaultBuilder
 
 pytestmark = pytest.mark.integration

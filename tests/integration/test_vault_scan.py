@@ -7,16 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from cartapacio.domain.page_header import HeaderProblem
-from cartapacio.domain.page_predicate import PathProblem
-from cartapacio.domain.page_repository import VaultError
-from cartapacio.domain.vault_tree import (
+from cartapacio.domain.pages.header import HeaderProblem
+from cartapacio.domain.pages.predicate import PathProblem
+from cartapacio.domain.pages.repository import VaultError
+from cartapacio.domain.vaults.tree import (
     ScanProblem,
     VaultPageEntry,
     VaultSection,
     VaultTree,
 )
-from cartapacio.infrastructure.filesystem_page_repository import (
+from cartapacio.infrastructure.filesystem.repository import (
     FileSystemPageRepository,
 )
 from tests.support.vault import FixtureVaults, VaultBuilder

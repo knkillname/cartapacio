@@ -8,9 +8,9 @@ import time
 import pytest
 from gi.repository import Gio, GLib
 
-from cartapacio.domain.file_watcher import FileEvent, FileEventKind
-from cartapacio.domain.slug import VaultPath
-from cartapacio.infrastructure.gio_file_watcher import GioFileWatcher
+from cartapacio.domain.pages.slug import VaultPath
+from cartapacio.domain.watch import FileEvent, FileEventKind
+from cartapacio.infrastructure.gio.watcher import GioFileWatcher
 from tests.support.vault import VaultBuilder
 
 pytestmark = pytest.mark.integration

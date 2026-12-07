@@ -12,8 +12,8 @@ from collections.abc import Callable  # noqa: TC003
 from gi.repository import GLib
 
 from cartapacio.bindings import Gio
-from cartapacio.domain.file_watcher import FileEvent, FileEventKind
-from cartapacio.domain.slug import VaultPath
+from cartapacio.domain.pages.slug import VaultPath
+from cartapacio.domain.watch import FileEvent, FileEventKind
 
 _DEFAULT_DEBOUNCE_MS = 100
 _DEFAULT_SUPPRESSION_MS = 500

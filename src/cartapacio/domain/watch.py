@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
 
-from cartapacio.domain.slug import VaultPath  # noqa: TC001
+from cartapacio.domain.pages.slug import VaultPath  # noqa: TC001
 
 
 class FileEventKind(StrEnum):

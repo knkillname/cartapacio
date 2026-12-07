@@ -11,11 +11,11 @@ import urllib.parse
 from dataclasses import dataclass
 from enum import StrEnum
 
-from cartapacio.domain.slug import (
+from cartapacio.domain.pages.slug import (
     Slug,
     VaultPath,
 )
-from cartapacio.domain.vault_tree import (
+from cartapacio.domain.vaults.tree import (
     VaultPageEntry,  # noqa: TC001
     VaultSection,  # noqa: TC001
     VaultTree,  # noqa: TC001

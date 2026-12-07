@@ -5,7 +5,7 @@
 
 import pytest
 
-from cartapacio.domain.vault_order import VaultOrdering
+from cartapacio.domain.vaults.order import VaultOrdering
 
 pytestmark = pytest.mark.domain
 

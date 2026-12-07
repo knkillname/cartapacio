@@ -8,12 +8,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
-from cartapacio.domain.page_header import (
+from cartapacio.domain.pages.header import (
     HeaderProblem,
     PageHeader,
     PageHeaderError,
 )
-from cartapacio.domain.slug import Slug
+from cartapacio.domain.pages.slug import Slug
 
 
 class PathProblem(StrEnum):

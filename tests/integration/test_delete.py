@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from cartapacio.application.vault_operations import DeletePage, DeleteSection
-from cartapacio.domain.slug import Slug, VaultPath
-from cartapacio.infrastructure.filesystem_page_repository import (
+from cartapacio.application.vault import DeletePage, DeleteSection
+from cartapacio.domain.pages.slug import Slug, VaultPath
+from cartapacio.infrastructure.filesystem.repository import (
     FileSystemPageRepository,
 )
-from cartapacio.infrastructure.markdown_link_scanner import SourceSpanLinkScanner
+from cartapacio.infrastructure.markdown.scanner import SourceSpanLinkScanner
 from cartapacio.infrastructure.trash import TrashService
 from tests.support.vault import VaultBuilder
 

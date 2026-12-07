@@ -10,11 +10,11 @@ from collections.abc import Iterator  # noqa: TC003
 from dataclasses import dataclass
 from enum import StrEnum
 
-from cartapacio.domain.page import Page  # noqa: TC001
-from cartapacio.domain.page_header import HeaderProblem  # noqa: TC001
-from cartapacio.domain.page_predicate import PathProblem  # noqa: TC001
-from cartapacio.domain.slug import Slug, VaultPath  # noqa: TC001
-from cartapacio.domain.vault_order import VaultOrdering
+from cartapacio.domain.pages.header import HeaderProblem  # noqa: TC001
+from cartapacio.domain.pages.page import Page  # noqa: TC001
+from cartapacio.domain.pages.predicate import PathProblem  # noqa: TC001
+from cartapacio.domain.pages.slug import Slug, VaultPath  # noqa: TC001
+from cartapacio.domain.vaults.order import VaultOrdering
 
 _MIN_COLLISION_SIZE = 2
 

@@ -7,7 +7,7 @@ import pathlib
 
 import pytest
 
-from cartapacio.domain.slug import PageName, Slug, VaultPath
+from cartapacio.domain.pages.slug import PageName, Slug, VaultPath
 
 pytestmark = pytest.mark.domain
 

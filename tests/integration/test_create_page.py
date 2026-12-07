@@ -7,9 +7,9 @@ import datetime
 
 import pytest
 
-from cartapacio.application.vault_operations import CollisionError, CreatePage
-from cartapacio.domain.slug import PageName, Slug
-from cartapacio.infrastructure.filesystem_page_repository import (
+from cartapacio.application.vault import CollisionError, CreatePage
+from cartapacio.domain.pages.slug import PageName, Slug
+from cartapacio.infrastructure.filesystem.repository import (
     FileSystemPageRepository,
 )
 from tests.support.vault import VaultBuilder

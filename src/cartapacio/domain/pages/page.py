@@ -10,10 +10,10 @@ import datetime
 import typing
 from dataclasses import dataclass
 
-import cartapacio.domain.page_header
-from cartapacio.domain.page_header import HeaderProblem, PageHeader
-from cartapacio.domain.page_predicate import PagePredicate, PathProblem
-from cartapacio.domain.slug import PageName, Slug
+import cartapacio.domain.pages.header
+from cartapacio.domain.pages.header import HeaderProblem, PageHeader
+from cartapacio.domain.pages.predicate import PagePredicate, PathProblem
+from cartapacio.domain.pages.slug import PageName, Slug
 
 
 class PageDocumentError(ValueError):
@@ -81,8 +81,8 @@ class Page:
         created_text = created.astimezone(datetime.UTC).isoformat().replace("+00:00", "Z")
         template = (
             "---\n"
-            f"content-type: {cartapacio.domain.page_header.CONTENT_TYPE}\n"
-            f"schema-version: {cartapacio.domain.page_header.SUPPORTED_SCHEMA_VERSION}\n"
+            f"content-type: {cartapacio.domain.pages.header.CONTENT_TYPE}\n"
+            f"schema-version: {cartapacio.domain.pages.header.SUPPORTED_SCHEMA_VERSION}\n"
             f'created: "{created_text}"\n'
             "---\n"
             "\n"

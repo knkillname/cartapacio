@@ -8,11 +8,11 @@ import datetime
 
 import pytest
 
-import cartapacio.domain.page_header
-from cartapacio.domain.page import Page, PageDocumentError
-from cartapacio.domain.page_header import HeaderProblem
-from cartapacio.domain.page_predicate import PathProblem
-from cartapacio.domain.slug import PageName, Slug
+import cartapacio.domain.pages.header
+from cartapacio.domain.pages.header import HeaderProblem
+from cartapacio.domain.pages.page import Page, PageDocumentError
+from cartapacio.domain.pages.predicate import PathProblem
+from cartapacio.domain.pages.slug import PageName, Slug
 
 pytestmark = pytest.mark.domain
 
@@ -35,7 +35,7 @@ class Document:
             created = cls.CREATED
         lines = [
             "---",
-            f"content-type: {cartapacio.domain.page_header.CONTENT_TYPE}",
+            f"content-type: {cartapacio.domain.pages.header.CONTENT_TYPE}",
             f"schema-version: {schema_version}",
             f"created: {created}",
             *extra,
@@ -140,7 +140,7 @@ class TestPageCreation:
         page = Page.create(Slug("Roadmap"), self.CREATED)
         expected = (
             "---\n"
-            f"content-type: {cartapacio.domain.page_header.CONTENT_TYPE}\n"
+            f"content-type: {cartapacio.domain.pages.header.CONTENT_TYPE}\n"
             "schema-version: 1\n"
             'created: "2026-01-01T00:00:00Z"\n'
             "---\n"

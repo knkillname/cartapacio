@@ -11,7 +11,7 @@ import pytest
 from cartapacio.app import CartapacioApplication
 from cartapacio.bindings import Adw, Gio, Gtk
 from cartapacio.cli import CommandOptions
-from cartapacio.preview_renderer import CONTENT_SECURITY_POLICY
+from cartapacio.preview.renderer import CONTENT_SECURITY_POLICY
 from cartapacio.window import CartapacioWindow
 from tests.support.settings import MemorySettingsFactory
 from tests.support.vault import FixtureVaults

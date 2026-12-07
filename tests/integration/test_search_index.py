@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from cartapacio.domain.page import Page
-from cartapacio.domain.slug import Slug
-from cartapacio.infrastructure.sqlite_search_index import SqliteSearchIndex
+from cartapacio.domain.pages.page import Page
+from cartapacio.domain.pages.slug import Slug
+from cartapacio.infrastructure.sqlite.search import SqliteSearchIndex
 
 pytestmark = pytest.mark.integration
 

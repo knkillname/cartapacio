@@ -7,8 +7,8 @@ import os
 import pathlib
 import unicodedata
 
-from cartapacio.domain.page_header import HeaderProblem
-from cartapacio.domain.page_predicate import PagePredicate, PageStatus
+from cartapacio.domain.pages.header import HeaderProblem
+from cartapacio.domain.pages.predicate import PagePredicate, PageStatus
 from tests.support.vault import FixtureVaults, VaultBuilder
 
 

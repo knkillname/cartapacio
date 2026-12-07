@@ -7,17 +7,17 @@ import datetime
 
 import pytest
 
-from cartapacio.domain.link_resolver import VaultIndex
-from cartapacio.domain.link_rewriter import LinkRewriter, LinkTargetMap
-from cartapacio.domain.page import Page
-from cartapacio.domain.slug import Slug, VaultPath
-from cartapacio.domain.vault_tree import (
+from cartapacio.domain.links.resolver import VaultIndex
+from cartapacio.domain.links.rewriter import LinkRewriter, LinkTargetMap
+from cartapacio.domain.pages.page import Page
+from cartapacio.domain.pages.slug import Slug, VaultPath
+from cartapacio.domain.vaults.tree import (
     VaultAsset,
     VaultPageEntry,
     VaultSection,
     VaultTree,
 )
-from cartapacio.infrastructure.markdown_link_scanner import SourceSpanLinkScanner
+from cartapacio.infrastructure.markdown.scanner import SourceSpanLinkScanner
 
 pytestmark = pytest.mark.domain
 

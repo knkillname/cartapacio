@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from cartapacio.domain.link_scanner import LinkKind, LinkOccurrence, LinkStyle
+from cartapacio.domain.links.scanner import LinkKind, LinkOccurrence, LinkStyle
 
 _FENCE = re.compile(r"^ {0,3}(?P<marker>`{3,}|~{3,})(?P<info>.*)$")
 _CLOSING_FENCE = re.compile(r"^ {0,3}(?P<marker>`{3,}|~{3,})\s*$")

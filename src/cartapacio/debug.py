@@ -9,18 +9,18 @@ import argparse
 import sys
 from pathlib import Path
 
-from cartapacio.domain.link_resolver import LinkResolver, VaultIndex
-from cartapacio.domain.page_repository import RepositoryError
-from cartapacio.domain.vault_tree import (  # noqa: TC001
+from cartapacio.domain.links.resolver import LinkResolver, VaultIndex
+from cartapacio.domain.pages.repository import RepositoryError
+from cartapacio.domain.vaults.tree import (  # noqa: TC001
     VaultPageEntry,
     VaultSection,
     VaultTree,
 )
-from cartapacio.infrastructure.filesystem_page_repository import (
+from cartapacio.infrastructure.filesystem.repository import (
     FileSystemPageRepository,
 )
-from cartapacio.infrastructure.markdown_link_scanner import SourceSpanLinkScanner
-from cartapacio.infrastructure.sqlite_search_index import SqliteSearchIndex
+from cartapacio.infrastructure.markdown.scanner import SourceSpanLinkScanner
+from cartapacio.infrastructure.sqlite.search import SqliteSearchIndex
 
 
 class VaultTreePrinter:

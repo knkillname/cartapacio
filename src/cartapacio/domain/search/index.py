@@ -9,8 +9,8 @@ from collections.abc import Iterable  # noqa: TC003
 from dataclasses import dataclass
 from typing import Protocol
 
-from cartapacio.domain.page import Page  # noqa: TC001
-from cartapacio.domain.slug import Slug  # noqa: TC001
+from cartapacio.domain.pages.page import Page  # noqa: TC001
+from cartapacio.domain.pages.slug import Slug  # noqa: TC001
 
 
 @dataclass(frozen=True, slots=True)

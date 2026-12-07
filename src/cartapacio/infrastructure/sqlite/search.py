@@ -13,9 +13,9 @@ import sqlite3
 from collections.abc import Iterable  # noqa: TC003
 from pathlib import Path
 
-from cartapacio.domain.page import Page  # noqa: TC001
-from cartapacio.domain.search_index import SearchResult
-from cartapacio.domain.slug import Slug
+from cartapacio.domain.pages.page import Page  # noqa: TC001
+from cartapacio.domain.pages.slug import Slug
+from cartapacio.domain.search.index import SearchResult
 
 _TERM = re.compile(r"\w+", re.UNICODE)
 _SNIPPET_LENGTH = 16

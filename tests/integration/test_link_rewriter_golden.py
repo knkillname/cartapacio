@@ -7,13 +7,13 @@ import pathlib
 
 import pytest
 
-from cartapacio.domain.link_resolver import VaultIndex
-from cartapacio.domain.link_rewriter import LinkRewriter, LinkTargetMap
-from cartapacio.domain.slug import Slug, VaultPath
-from cartapacio.infrastructure.filesystem_page_repository import (
+from cartapacio.domain.links.resolver import VaultIndex
+from cartapacio.domain.links.rewriter import LinkRewriter, LinkTargetMap
+from cartapacio.domain.pages.slug import Slug, VaultPath
+from cartapacio.infrastructure.filesystem.repository import (
     FileSystemPageRepository,
 )
-from cartapacio.infrastructure.markdown_link_scanner import SourceSpanLinkScanner
+from cartapacio.infrastructure.markdown.scanner import SourceSpanLinkScanner
 from tests.support.vault import FixtureVaults
 
 pytestmark = pytest.mark.integration

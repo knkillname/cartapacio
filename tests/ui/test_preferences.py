@@ -10,7 +10,7 @@ import pytest
 from cartapacio.app import CartapacioApplication
 from cartapacio.bindings import Adw
 from cartapacio.cli import CommandOptions
-from cartapacio.infrastructure.filesystem_page_repository import (
+from cartapacio.infrastructure.filesystem.repository import (
     FileSystemPageRepository,
 )
 from cartapacio.settings import Appearance

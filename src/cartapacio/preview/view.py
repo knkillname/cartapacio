@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from cartapacio.bindings import Gtk, WebKit
-from cartapacio.preview_renderer import PreviewRenderer
+from cartapacio.preview.renderer import PreviewRenderer
 
 if TYPE_CHECKING:
     from collections.abc import Callable

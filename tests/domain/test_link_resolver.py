@@ -7,16 +7,16 @@ import datetime
 
 import pytest
 
-from cartapacio.domain.link_resolver import (
+from cartapacio.domain.links.resolver import (
     LinkProblem,
     LinkResolver,
     LinkTarget,
     LinkTargetKind,
     VaultIndex,
 )
-from cartapacio.domain.page import Page
-from cartapacio.domain.slug import Slug, VaultPath
-from cartapacio.domain.vault_tree import (
+from cartapacio.domain.pages.page import Page
+from cartapacio.domain.pages.slug import Slug, VaultPath
+from cartapacio.domain.vaults.tree import (
     VaultAsset,
     VaultPageEntry,
     VaultSection,

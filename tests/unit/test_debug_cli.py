@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from cartapacio.debug import DebugCommand
-from cartapacio.domain.vault_tree import VaultTree
-from cartapacio.infrastructure.filesystem_page_repository import (
+from cartapacio.domain.vaults.tree import VaultTree
+from cartapacio.infrastructure.filesystem.repository import (
     FileSystemPageRepository,
 )
 from tests.support.vault import VaultBuilder

@@ -10,14 +10,14 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from cartapacio.domain.page import Page, PageDocumentError
-from cartapacio.domain.page_repository import (
+from cartapacio.domain.pages.page import Page, PageDocumentError
+from cartapacio.domain.pages.repository import (
     DestinationExistsError,
     VaultError,
 )
-from cartapacio.domain.slug import Slug, VaultPath
-from cartapacio.domain.vault_order import VaultOrdering
-from cartapacio.domain.vault_tree import (
+from cartapacio.domain.pages.slug import Slug, VaultPath
+from cartapacio.domain.vaults.order import VaultOrdering
+from cartapacio.domain.vaults.tree import (
     IgnoredFile,
     PageCollision,
     ScanProblem,
@@ -26,7 +26,7 @@ from cartapacio.domain.vault_tree import (
     VaultSection,
     VaultTree,
 )
-from cartapacio.infrastructure.atomic_write import AtomicWriter
+from cartapacio.infrastructure.atomic import AtomicWriter
 from cartapacio.infrastructure.trash import TrashService
 
 _MARKDOWN_SUFFIX = ".md"

@@ -5,15 +5,15 @@
 
 import pytest
 
-import cartapacio.domain.page_header
-from cartapacio.domain.page_header import HeaderProblem, PageHeader
-from cartapacio.domain.page_predicate import (
+import cartapacio.domain.pages.header
+from cartapacio.domain.pages.header import HeaderProblem, PageHeader
+from cartapacio.domain.pages.predicate import (
     PagePredicate,
     PageStatus,
     PageVerdict,
     PathProblem,
 )
-from cartapacio.domain.slug import Slug
+from cartapacio.domain.pages.slug import Slug
 
 pytestmark = pytest.mark.domain
 
@@ -32,7 +32,7 @@ class Document:
     def valid(cls, schema_version: str = "1") -> str:
         """Return a complete page document."""
         block = cls.block(
-            f"content-type: {cartapacio.domain.page_header.CONTENT_TYPE}",
+            f"content-type: {cartapacio.domain.pages.header.CONTENT_TYPE}",
             f"schema-version: {schema_version}",
             f"created: {cls.CREATED}",
         )
@@ -80,7 +80,7 @@ class TestPageVerdicts:
             ("# No Header\n", HeaderProblem.MISSING_HEADER),
             (
                 Document.block(
-                    f"content-type: {cartapacio.domain.page_header.CONTENT_TYPE}",
+                    f"content-type: {cartapacio.domain.pages.header.CONTENT_TYPE}",
                     "schema-version: [1",
                     f"created: {Document.CREATED}",
                 ),
@@ -95,11 +95,11 @@ class TestPageVerdicts:
                 HeaderProblem.WRONG_CONTENT_TYPE,
             ),
             (
-                Document.block(f"content-type: {cartapacio.domain.page_header.CONTENT_TYPE}"),
+                Document.block(f"content-type: {cartapacio.domain.pages.header.CONTENT_TYPE}"),
                 HeaderProblem.MISSING_FIELD,
             ),
             (
-                Document.block("custom: " + "a" * cartapacio.domain.page_header.MAX_HEADER_BYTES),
+                Document.block("custom: " + "a" * cartapacio.domain.pages.header.MAX_HEADER_BYTES),
                 HeaderProblem.HEADER_TOO_LARGE,
             ),
         ],

@@ -11,19 +11,19 @@ import urllib.parse
 from collections.abc import Mapping  # noqa: TC003
 from dataclasses import dataclass, field
 
-from cartapacio.domain.link_resolver import (
+from cartapacio.domain.links.resolver import (
     LinkResolver,
     LinkTarget,
     LinkTargetKind,
     VaultIndex,
 )
-from cartapacio.domain.link_scanner import (  # noqa: TC001
+from cartapacio.domain.links.scanner import (  # noqa: TC001
     LinkKind,
     LinkOccurrence,
     LinkStyle,
     MarkdownLinkScanner,
 )
-from cartapacio.domain.slug import Slug, VaultPath
+from cartapacio.domain.pages.slug import Slug, VaultPath
 
 _SAFE_PATH = "/._-~"
 

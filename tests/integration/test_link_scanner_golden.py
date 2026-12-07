@@ -8,7 +8,7 @@ import pathlib
 
 import pytest
 
-from cartapacio.infrastructure.markdown_link_scanner import SourceSpanLinkScanner
+from cartapacio.infrastructure.markdown.scanner import SourceSpanLinkScanner
 from tests.support.vault import FixtureVaults
 
 pytestmark = pytest.mark.integration

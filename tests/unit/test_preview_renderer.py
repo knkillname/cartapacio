@@ -5,7 +5,7 @@
 
 import pytest
 
-from cartapacio.preview_renderer import CONTENT_SECURITY_POLICY, PreviewRenderer
+from cartapacio.preview.renderer import CONTENT_SECURITY_POLICY, PreviewRenderer
 
 pytestmark = pytest.mark.unit
 
