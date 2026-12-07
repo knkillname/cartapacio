@@ -30,6 +30,18 @@ Source = "https://github.com/Mario Abarca/cartapacio"
 [tool.hatch.version]
 path = "src/cartapacio/__about__.py"
 
+[tool.hatch.envs.default]
+system-packages = true
+
+[tool.hatch.envs.hatch-test]
+system-packages = true
+
+[tool.hatch.envs.hatch-check-types]
+installer = "pip"
+post-install-commands = [
+  "python -m pip install --no-deps PyGObject-stubs==2.20.0",
+]
+
 [tool.ruff.lint]
 extend-select = ["C4", "PERF", "D", "C90", "PL", "I"]
 

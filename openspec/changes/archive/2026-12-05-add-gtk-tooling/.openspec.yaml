@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-05
+skip_specs: true
+goal: Make the host GTK stack and GI type information available to Hatch checks
+  and tests.
