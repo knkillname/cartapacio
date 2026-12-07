@@ -5,11 +5,15 @@
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from cartapacio.domain.pages.page import Page  # noqa: TC001
 from cartapacio.domain.pages.slug import Slug, VaultPath  # noqa: TC001
 from cartapacio.domain.vaults.tree import VaultTree  # noqa: TC001
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 
 class RepositoryError(Exception):
@@ -49,6 +53,21 @@ class PageRepository(Protocol):
 
     def delete_page(self, slug: Slug) -> None:
         """Delete only the page's Markdown file."""
+        ...  # pragma: no cover
+
+    def attachment_destination(self, slug: Slug, filename: str) -> VaultPath:
+        """Return a collision-safe attachment path inside a page namespace."""
+        ...  # pragma: no cover
+
+    def add_attachment(
+        self,
+        slug: Slug,
+        source: Path,
+        filename: str | None = None,
+        *,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> VaultPath:
+        """Copy an attachment into a page namespace and return its path."""
         ...  # pragma: no cover
 
     def trash_page(self, slug: Slug) -> None:

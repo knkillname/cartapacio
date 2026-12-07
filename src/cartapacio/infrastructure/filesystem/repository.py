@@ -5,10 +5,13 @@
 
 from __future__ import annotations
 
+import contextlib
 import operator
 import os
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from cartapacio.domain.pages.page import Page, PageDocumentError
 from cartapacio.domain.pages.repository import (
@@ -30,6 +33,9 @@ from cartapacio.infrastructure.atomic import AtomicWriter
 from cartapacio.infrastructure.trash import TrashService
 
 _MARKDOWN_SUFFIX = ".md"
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 @dataclass(slots=True)
@@ -87,6 +93,71 @@ class FileSystemPageRepository:
         path = self._page_path(page.slug)
         path.parent.mkdir(parents=True, exist_ok=True)
         AtomicWriter.atomic_write_text(path, page.to_document())
+
+    def attachment_destination(self, slug: Slug, filename: str) -> VaultPath:
+        """Return a collision-safe attachment path inside a page namespace."""
+        name = filename.strip()
+        if not name or name in {".", ".."}:
+            msg = "attachment name must not be empty"
+            raise ValueError(msg)
+        if "/" in name or "\\" in name:
+            msg = f"attachment name {name!r} must not contain path separators"
+            raise ValueError(msg)
+        if name.startswith("."):
+            msg = f"attachment name {name!r} must not be hidden"
+            raise ValueError(msg)
+        if name.casefold().endswith(_MARKDOWN_SUFFIX):
+            msg = f"attachment name {name!r} must not be a Markdown file"
+            raise ValueError(msg)
+        namespace = self._root / slug.text
+        existing: set[str] = set()
+        if namespace.is_dir():
+            existing = {entry.name.casefold() for entry in self._visible_entries(namespace)}
+        stem, suffix = os.path.splitext(name)
+        candidate = name
+        counter = 2
+        while candidate.casefold() in existing:
+            candidate = f"{stem}-{counter}{suffix}"
+            counter += 1
+        return VaultPath(f"{slug.text}/{candidate}")
+
+    def add_attachment(
+        self,
+        slug: Slug,
+        source: Path,
+        filename: str | None = None,
+        *,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> VaultPath:
+        """Copy an attachment into a page namespace and return its path."""
+        if not source.is_file():
+            raise FileNotFoundError(source)
+        destination = self.attachment_destination(slug, filename or source.name)
+        target = self._root / destination.as_posix()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        total = source.stat().st_size
+        copied = 0
+        descriptor, temporary_name = tempfile.mkstemp(
+            dir=target.parent,
+            prefix=f".{target.name}.",
+            suffix=".tmp",
+        )
+        temporary = Path(temporary_name)
+        try:
+            with os.fdopen(descriptor, "wb") as output, source.open("rb") as input_file:
+                while chunk := input_file.read(1024 * 1024):
+                    output.write(chunk)
+                    copied += len(chunk)
+                    if progress is not None:
+                        progress(copied, total)
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(temporary, target)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                temporary.unlink(missing_ok=True)
+            raise
+        return destination
 
     def move_page(self, source: Slug, destination: Slug) -> None:
         """Move only the source Markdown file to the destination slug."""

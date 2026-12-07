@@ -7,11 +7,13 @@ from __future__ import annotations
 
 import pathlib
 import re
+import threading
 import urllib.parse
 
 from gi.repository import GLib, GObject
 
 from cartapacio import __about__
+from cartapacio.application.attachments import AddAttachment, Attachment
 from cartapacio.application.vault import (
     CreatePage,
     DeletePage,
@@ -50,6 +52,7 @@ _APPEARANCE_SCHEMES = {
     Appearance.DARK: Adw.ColorScheme.FORCE_DARK,
 }
 _APPEARANCES = (Appearance.FOLLOW_SYSTEM, Appearance.LIGHT, Appearance.DARK)
+_ATTACHMENT_PROGRESS_THRESHOLD = 5 * 1024 * 1024
 
 
 class SidebarNode(GObject.Object):
@@ -220,6 +223,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._delete_dialog: Adw.AlertDialog | None = None
         self._delete_mode: str = "page"
         self._delete_source: Slug | VaultPath | None = None
+        self._attachment_progress_used = False
+        self._attachment_dialog: Gtk.FileDialog | None = None
 
     def _build_sidebar_context(self) -> None:
         """Build the sidebar context menu and input controllers."""
@@ -242,8 +247,12 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._build_content_stack()
         self._build_search_bar()
         self._banner = Adw.Banner(title="Could not save page", revealed=False)
+        self._attachment_progress = Gtk.ProgressBar(visible=False)
+        self._attachment_progress.set_margin_start(12)
+        self._attachment_progress.set_margin_end(12)
         content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         content_box.append(self._banner)
+        content_box.append(self._attachment_progress)
         content_box.append(self._toast_overlay)
         content_toolbar = Adw.ToolbarView()
         content_toolbar.add_top_bar(self._content_header)
@@ -311,6 +320,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._page_stack.add_named(self._preview_view, "preview")
         self._page_stack.add_named(self._editor_view, "edit")
         self._page_page = self._page_stack
+        for widget in (self._page_stack, self._editor_view, self._preview_view):
+            widget.add_controller(self._build_attachment_drop())
         self._editor_view.connect_changed(self._on_editor_changed)
         self._autosave = Autosave(
             self._save_document,
@@ -780,6 +791,21 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def delete_dialog(self) -> Adw.AlertDialog | None:
         """Return the delete confirmation dialog."""
         return self._delete_dialog
+
+    @property
+    def attachment_progress(self) -> Gtk.ProgressBar:
+        """Return the large-attachment progress bar."""
+        return self._attachment_progress
+
+    @property
+    def attachment_progress_used(self) -> bool:
+        """Return whether the progress bar was used for the last copy."""
+        return self._attachment_progress_used
+
+    @property
+    def attachment_dialog(self) -> Gtk.FileDialog | None:
+        """Return the last attachment file dialog."""
+        return self._attachment_dialog
 
     @property
     def menu_button(self) -> Gtk.MenuButton:
@@ -1263,6 +1289,12 @@ class CartapacioWindow(Adw.ApplicationWindow):
         key = self._link_key(path)
         node = self._nodes_by_key.get(key)
         if node is None:
+            if path.is_file():
+                try:
+                    Gio.AppInfo.launch_default_for_uri(path.as_uri(), None)
+                except GLib.Error:
+                    self._show_toast("Could not open attachment")
+                return
             self._show_toast("Page not found")
             return
         self._navigate(node)
@@ -1607,12 +1639,14 @@ class CartapacioWindow(Adw.ApplicationWindow):
         delete_section_action = Gio.SimpleAction.new("delete-section", None)
         delete_section_action.connect("activate", self._on_delete_section)
         self.add_action(delete_section_action)
+        attachment_action = Gio.SimpleAction.new("add-attachment", None)
+        attachment_action.connect("activate", self._on_add_attachment)
+        self.add_action(attachment_action)
 
     def _install_placeholder_actions(self) -> None:
         """Register actions reserved for later changes."""
         for name in (
             "help",
-            "add-attachment",
             "copy-link",
         ):
             placeholder = Gio.SimpleAction.new(name, None)
@@ -2607,6 +2641,149 @@ class CartapacioWindow(Adw.ApplicationWindow):
         if node is not None:
             self._navigate(node)
         self._show_toast(message)
+
+    def _on_add_attachment(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Ask for a file to attach to the current page."""
+        del action, parameter
+        node = self._current_node
+        if node is None or node.is_section or node.page is None or self._vault is None:
+            return
+        self._attachment_dialog = Gtk.FileDialog(title="Add Attachment")
+        self._attachment_dialog.open(self, None, self._on_attachment_selected)
+
+    def _on_attachment_selected(
+        self,
+        dialog: Gtk.FileDialog,
+        result: Gio.AsyncResult,
+    ) -> None:
+        """Add the file chosen from the attachment dialog."""
+        try:
+            file = dialog.open_finish(result)
+        except GLib.Error:
+            return
+        path = file.get_path()
+        if path is not None:
+            self.add_attachment(pathlib.Path(path))
+
+    def add_attachment(self, source: pathlib.Path) -> bool:
+        """Copy a file into the current page and insert its Markdown link."""
+        node = self._current_node
+        if node is None or node.is_section or node.page is None or self._vault is None:
+            return False
+        slug = Slug(node.key)
+        try:
+            size = source.stat().st_size
+        except OSError as error:
+            self._show_toast(str(error))
+            return False
+        if size >= _ATTACHMENT_PROGRESS_THRESHOLD:
+            self._start_attachment_copy(slug, source)
+            return True
+        try:
+            attachment = AddAttachment(
+                FileSystemPageRepository(self._vault),
+            ).execute(slug, source)
+        except (OSError, ValueError) as error:
+            self._show_toast(str(error))
+            return False
+        self._finish_attachment(attachment)
+        return True
+
+    def _start_attachment_copy(self, slug: Slug, source: pathlib.Path) -> None:
+        """Copy a large attachment on a worker thread with progress."""
+        vault = self._vault
+        if vault is None:
+            return
+        self._attachment_progress_used = True
+        self._attachment_progress.set_visible(True)
+        self._attachment_progress.set_fraction(0.0)
+
+        def report(copied: int, total: int) -> None:
+            GLib.idle_add(self._set_attachment_progress, copied, total)
+
+        def work() -> None:
+            try:
+                attachment = AddAttachment(
+                    FileSystemPageRepository(vault),
+                ).execute(slug, source, progress=report)
+            except (OSError, ValueError) as error:
+                GLib.idle_add(self._fail_attachment, str(error))
+            else:
+                GLib.idle_add(self._finish_attachment_async, attachment)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _set_attachment_progress(self, copied: int, total: int) -> bool:
+        """Update the attachment progress bar from the main loop."""
+        if total > 0:
+            self._attachment_progress.set_fraction(min(copied / total, 1.0))
+        return False
+
+    def _finish_attachment_async(self, attachment: Attachment) -> bool:
+        """Finish a worker-thread copy on the main loop."""
+        self._attachment_progress.set_visible(False)
+        self._attachment_progress.set_fraction(0.0)
+        self._finish_attachment(attachment)
+        return False
+
+    def _fail_attachment(self, message: str) -> bool:
+        """Report a failed worker-thread copy."""
+        self._attachment_progress.set_visible(False)
+        self._attachment_progress.set_fraction(0.0)
+        self._show_toast(message)
+        return False
+
+    def _finish_attachment(self, attachment: Attachment) -> None:
+        """Insert the link, reload the tree, and confirm the addition."""
+        self._editor_view.insert_markdown_link(
+            attachment.name,
+            attachment.link,
+            image=attachment.is_image,
+        )
+        self._edit_toggle.set_active(True)
+        self._flush_autosave()
+        vault = self._vault
+        if vault is not None:
+            self.set_vault(vault)
+            node = self._nodes_by_key.get(attachment.slug.text)
+            if node is not None:
+                self._navigate(node)
+                self.start_editing()
+        self._show_toast("Attachment Added")
+
+    def _on_attachment_drop(
+        self,
+        _target: Gtk.DropTarget,
+        value: Gdk.FileList,
+        _x: float,
+        _y: float,
+    ) -> bool:
+        """Add files dropped on the page area."""
+        return self.add_dropped_files(value)
+
+    def add_dropped_files(self, value: object) -> bool:
+        """Add every file in a dropped file list."""
+        if self._current_node is None or self._current_node.page is None:
+            return False
+        get_files = getattr(value, "get_files", None)
+        if get_files is None:
+            return False
+        added = False
+        for file in get_files():
+            path = file.get_path()
+            if path is not None:
+                added = self.add_attachment(pathlib.Path(path)) or added
+        return added
+
+    def _build_attachment_drop(self) -> Gtk.DropTarget:
+        """Build a file drop target for the page area."""
+        target = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
+        target.connect("drop", self._on_attachment_drop)
+        return target
 
     def _on_go_back(
         self,

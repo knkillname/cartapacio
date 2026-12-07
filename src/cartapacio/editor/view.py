@@ -64,6 +64,39 @@ class EditorView(Gtk.Box):
         start, end = self._buffer.get_bounds()
         return self._buffer.get_text(start, end, True)
 
+    def insert_markdown_link(
+        self,
+        label: str,
+        target: str,
+        *,
+        image: bool = False,
+    ) -> str:
+        """Insert a Markdown link at the cursor and return the inserted text."""
+        destination = f"<{target}>" if any(char in target for char in " ()<>") else target
+        bounds = self._buffer.get_selection_bounds()
+        if bounds:
+            start, end = bounds
+            selected = self._buffer.get_text(start, end, True).strip()
+            text_label = selected or label
+            snippet = f"![{text_label}]({destination})" if image else f"[{text_label}]({destination})"
+            self._buffer.begin_user_action()
+            self._buffer.delete(start, end)
+            self._buffer.insert(start, snippet)
+            self._buffer.end_user_action()
+            self._highlight_front_matter()
+            return snippet
+        insert = self._buffer.get_iter_at_mark(self._buffer.get_insert())
+        offset = insert.get_offset()
+        document = self.get_text()
+        prefix = "" if offset == 0 or document[offset - 1] == "\n" else "\n"
+        suffix = "" if offset == len(document) or document[offset] == "\n" else "\n"
+        snippet = f"![{label}]({destination})" if image else f"[{label}]({destination})"
+        self._buffer.begin_user_action()
+        self._buffer.insert_at_cursor(f"{prefix}{snippet}{suffix}")
+        self._buffer.end_user_action()
+        self._highlight_front_matter()
+        return snippet
+
     def connect_changed(self, callback: object) -> None:
         """Call callback whenever the buffer changes."""
         self._changed_callback = callback
