@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-06
+skip_specs: true
+goal: Complete and verify the native Ubuntu GNOME stack so GtkSourceView,
+  WebKitGTK, and libspelling are available to later editor and preview work
+  without Flatpak or Meson.
