@@ -58,6 +58,18 @@ _APPEARANCE_SCHEMES = {
 _APPEARANCES = (Appearance.FOLLOW_SYSTEM, Appearance.LIGHT, Appearance.DARK)
 _ATTACHMENT_PROGRESS_THRESHOLD = 5 * 1024 * 1024
 _OPERATION_PROGRESS_DELAY_MS = 3000
+_INVALID_REASONS = {
+    "missing-header": "Missing page header",
+    "malformed-header": "Malformed page header",
+    "header-too-large": "Page header is too large",
+    "wrong-content-type": "Wrong content type",
+    "missing-field": "Missing required header field",
+    "invalid-field": "Invalid header field",
+    "not-markdown": "Not a Markdown page",
+    "invalid-slug": "Invalid page name or path",
+    "invalid-encoding": "File is not valid UTF-8",
+    "unreadable": "File could not be read",
+}
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -184,6 +196,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._context_menu_model: Gio.MenuModel | None = None
         self._ignored_paths: list[str] = []
         self._collision_paths: list[str] = []
+        self._invalid_entries: list[tuple[str, str]] = []
+        self._invalid_dialog: Adw.AlertDialog | None = None
         self._init_dialog_state()
 
     def _init_dialog_state(self) -> None:
@@ -267,6 +281,15 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._watcher: GioFileWatcher | None = None
         self._conflict_path: str | None = None
         self._conflict_dialog: Adw.AlertDialog | None = None
+        self._invalid_banner = Adw.Banner(
+            title="Invalid Files",
+            button_label="Review",
+            revealed=False,
+        )
+        self._invalid_banner.connect(
+            "button-clicked",
+            lambda _banner: self.review_invalid_files(),
+        )
         self._conflict_banner = Adw.Banner(
             title="Page Changed on Disk",
             button_label="Review",
@@ -288,6 +311,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._attachment_progress.set_margin_start(12)
         self._attachment_progress.set_margin_end(12)
         content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        content_box.append(self._invalid_banner)
         content_box.append(self._conflict_banner)
         content_box.append(self._read_only_banner)
         content_box.append(self._banner)
@@ -688,6 +712,26 @@ class CartapacioWindow(Adw.ApplicationWindow):
         return self._invalid_row
 
     @property
+    def invalid_banner(self) -> Adw.Banner:
+        """Return the invalid-files banner."""
+        return self._invalid_banner
+
+    @property
+    def invalid_dialog(self) -> Adw.AlertDialog | None:
+        """Return the invalid-files review dialog."""
+        return self._invalid_dialog
+
+    @property
+    def invalid_entries(self) -> list[tuple[str, str]]:
+        """Return invalid paths and reasons."""
+        return list(self._invalid_entries)
+
+    @property
+    def node_keys(self) -> list[str]:
+        """Return the keys of every current sidebar node."""
+        return sorted(self._nodes_by_key)
+
+    @property
     def about_dialog(self) -> Adw.AboutDialog | None:
         """Return the About dialog."""
         return self._about_dialog
@@ -988,6 +1032,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._pages = [entry.page for entry in tree.iter_pages()]
         self._ignored_paths = [item.path.as_posix() for item in tree.ignored]
         self._collision_paths = [" / ".join(slug.text for slug in collision.slugs) for collision in tree.collisions]
+        self._invalid_entries = self._collect_invalid_entries(tree)
+        self._update_invalid_banner()
         self._preferences_dialog = None
         self._search_index = None
         self._search_open = False
@@ -1659,7 +1705,12 @@ class CartapacioWindow(Adw.ApplicationWindow):
         if current_path is not None and any(event.path.as_posix() == current_path for event in events):
             self._handle_current_page_change()
             return
-        if any(event.kind in {FileEventKind.CREATED, FileEventKind.DELETED, FileEventKind.MOVED} for event in events):
+        invalid_paths = {path for path, _reason in self._invalid_entries}
+        if any(
+            event.kind in {FileEventKind.CREATED, FileEventKind.DELETED, FileEventKind.MOVED}
+            or event.path.as_posix() in invalid_paths
+            for event in events
+        ):
             self._refresh_tree_preserving()
 
     def _handle_current_page_change(self) -> None:
@@ -3451,13 +3502,73 @@ class CartapacioWindow(Adw.ApplicationWindow):
                 _APPEARANCE_SCHEMES[preference],
             )
 
+    def _collect_invalid_entries(self, tree: VaultTree) -> list[tuple[str, str]]:
+        """Return invalid paths with human-readable reasons."""
+        entries = [
+            (
+                item.path.as_posix(),
+                _INVALID_REASONS.get(str(item.problem), str(item.problem)),
+            )
+            for item in tree.ignored
+        ]
+        entries.extend(
+            (
+                " / ".join(slug.text for slug in collision.slugs),
+                "Case-insensitive page name collision",
+            )
+            for collision in tree.collisions
+        )
+        return entries
+
+    def _update_invalid_banner(self) -> None:
+        """Show the invalid-file banner with the current count."""
+        count = len(self._invalid_entries)
+        if count == 0:
+            self._invalid_banner.set_revealed(False)
+            return
+        title = "1 File Is Not a Valid Page" if count == 1 else f"{count} Files Are Not Valid Pages"
+        self._invalid_banner.set_title(title)
+        self._invalid_banner.set_revealed(True)
+
+    def review_invalid_files(self) -> None:
+        """List invalid files and reasons, with a copy action."""
+        if not self._invalid_entries:
+            self._show_toast("No invalid files")
+            return
+        body = "\n".join(f"{path}\n    {reason}" for path, reason in self._invalid_entries[:50])
+        dialog = Adw.AlertDialog(heading="Invalid Files", body=body)
+        dialog.add_response("close", "Close")
+        dialog.add_response("copy", "Copy Paths")
+        dialog.set_close_response("close")
+        dialog.connect("response", self._on_invalid_response)
+        self._invalid_dialog = dialog
+        dialog.present(self)
+
+    def _on_invalid_response(
+        self,
+        _dialog: Adw.AlertDialog,
+        response: str,
+    ) -> None:
+        """Copy the invalid paths when requested."""
+        if response != "copy":
+            return
+        text = "\n".join(path for path, _reason in self._invalid_entries)
+        provider = Gdk.ContentProvider.new_for_bytes(
+            "text/plain",
+            GLib.Bytes.new(text.encode("utf-8")),
+        )
+        clipboard = Gdk.Display.get_default()
+        if clipboard is not None:
+            clipboard.get_clipboard().set_content(provider)
+        self._show_toast("Copied paths")
+
     def _invalid_items(self) -> list[str]:
         """Return ignored and colliding paths."""
         return [*self._ignored_paths, *self._collision_paths]
 
     def _invalid_summary(self) -> str:
         """Return a short description of invalid files."""
-        count = len(self._invalid_items())
+        count = len(self._invalid_entries)
         if count == 0:
             return "No invalid files"
         return f"{count} ignored or colliding file(s)"
