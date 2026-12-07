@@ -5,6 +5,7 @@
 
 import datetime
 import os
+from pathlib import Path
 
 import pytest
 
@@ -12,7 +13,7 @@ import cartapacio.domain.page_header
 from cartapacio.domain.page import Page, PageDocumentError
 from cartapacio.domain.page_header import HeaderProblem
 from cartapacio.domain.page_repository import DestinationExistsError
-from cartapacio.domain.slug import Slug
+from cartapacio.domain.slug import Slug, VaultPath
 from cartapacio.infrastructure.filesystem_page_repository import (
     FileSystemPageRepository,
 )
@@ -23,6 +24,10 @@ pytestmark = pytest.mark.integration
 
 class WriteError(OSError):
     """Raised by the test double when replacement should fail."""
+
+
+class MoveError(OSError):
+    """Raised by the test double when a directory rename should fail."""
 
 
 class Documents:
@@ -213,3 +218,107 @@ class TestDeletePage:
         """Deleting a page without a file fails."""
         with pytest.raises(FileNotFoundError):
             FileSystemPageRepository(vault.root).delete_page(Slug("Missing"))
+
+
+class TestNamespaceMove:
+    """Namespace moves are atomic and refuse collisions."""
+
+    def test_rejects_a_missing_source(self, vault: VaultBuilder) -> None:
+        """A namespace move needs a page or directory."""
+        with pytest.raises(FileNotFoundError):
+            FileSystemPageRepository(vault.root).move_namespace(
+                Slug("Missing"),
+                Slug("Other"),
+            )
+
+    def test_refuses_an_existing_destination(self, vault: VaultBuilder) -> None:
+        """An existing destination page is not overwritten."""
+        vault.add_page("w")
+        vault.add_page("W")
+        with pytest.raises(DestinationExistsError):
+            FileSystemPageRepository(vault.root).move_namespace(
+                Slug("w"),
+                Slug("W"),
+            )
+
+    def test_moves_a_page_without_a_namespace(self, vault: VaultBuilder) -> None:
+        """A page file moves when no directory shares its name."""
+        vault.add_page("w")
+        FileSystemPageRepository(vault.root).move_namespace(Slug("w"), Slug("W"))
+        assert (vault.root / "W.md").is_file()
+
+    def test_moves_a_namespace_without_a_page(self, vault: VaultBuilder) -> None:
+        """A namespace directory moves when no page shares its name."""
+        vault.add_page("w/Child")
+        FileSystemPageRepository(vault.root).move_namespace(Slug("w"), Slug("W"))
+        assert (vault.root / "W" / "Child.md").is_file()
+
+    def test_rolls_back_when_the_directory_move_fails(
+        self,
+        vault: VaultBuilder,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A failed directory move restores the already moved page file."""
+        vault.add_page("w")
+        vault.add_page("w/Child")
+        original = Path.rename
+        calls = 0
+
+        def fail_second(self: Path, target: Path) -> Path:
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise MoveError
+            return original(self, target)
+
+        monkeypatch.setattr(Path, "rename", fail_second)
+        with pytest.raises(MoveError):
+            FileSystemPageRepository(vault.root).move_namespace(
+                Slug("w"),
+                Slug("W"),
+            )
+        assert (vault.root / "w.md").is_file()
+        assert (vault.root / "w" / "Child.md").is_file()
+        assert not (vault.root / "W.md").exists()
+
+    def test_rolls_back_nothing_when_the_directory_never_moves(
+        self,
+        vault: VaultBuilder,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A directory failure leaves the original namespace intact."""
+        vault.add_page("w/Child")
+
+        def fail_first(_self: Path, _target: Path) -> Path:
+            raise MoveError
+
+        monkeypatch.setattr(Path, "rename", fail_first)
+        with pytest.raises(MoveError):
+            FileSystemPageRepository(vault.root).move_namespace(
+                Slug("w"),
+                Slug("W"),
+            )
+        assert (vault.root / "w" / "Child.md").is_file()
+        assert not (vault.root / "W").exists()
+
+
+class TestSectionMove:
+    """Section moves refuse missing sources and collisions."""
+
+    def test_rejects_a_missing_source(self, vault: VaultBuilder) -> None:
+        """A directory must exist before it can move."""
+        with pytest.raises(FileNotFoundError):
+            FileSystemPageRepository(vault.root).move_section(
+                VaultPath("Missing"),
+                VaultPath("Other"),
+            )
+
+    def test_refuses_an_existing_destination(self, vault: VaultBuilder) -> None:
+        """An existing destination directory is not merged."""
+        vault.add_section("Projects")
+        vault.add_section("Archive")
+        with pytest.raises(DestinationExistsError):
+            FileSystemPageRepository(vault.root).move_section(
+                VaultPath("Projects"),
+                VaultPath("Archive"),
+            )

@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Protocol
 
 from cartapacio.domain.page import Page  # noqa: TC001
-from cartapacio.domain.slug import Slug  # noqa: TC001
+from cartapacio.domain.slug import Slug, VaultPath  # noqa: TC001
 from cartapacio.domain.vault_tree import VaultTree  # noqa: TC001
 
 
@@ -45,4 +45,12 @@ class PageRepository(Protocol):
 
     def delete_page(self, slug: Slug) -> None:
         """Delete only the page's Markdown file."""
+        ...  # pragma: no cover
+
+    def move_namespace(self, source: Slug, destination: Slug) -> None:
+        """Move a page file and its same-named namespace directory."""
+        ...  # pragma: no cover
+
+    def move_section(self, source: VaultPath, destination: VaultPath) -> None:
+        """Move a section directory."""
         ...  # pragma: no cover

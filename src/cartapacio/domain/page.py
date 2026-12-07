@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import typing
 from dataclasses import dataclass
@@ -12,7 +13,7 @@ from dataclasses import dataclass
 import cartapacio.domain.page_header
 from cartapacio.domain.page_header import HeaderProblem, PageHeader
 from cartapacio.domain.page_predicate import PagePredicate, PathProblem
-from cartapacio.domain.slug import Slug
+from cartapacio.domain.slug import PageName, Slug
 
 
 class PageDocumentError(ValueError):
@@ -45,6 +46,17 @@ class Page:
     def to_document(self) -> str:
         """Serialize the page by combining its raw header and untouched body."""
         return f"{self.header.raw}{self.body}"
+
+    def rename_display(self, name: PageName) -> typing.Self:
+        """Replace the first ATX H1 in the body with a new display name."""
+        lines = self.body.splitlines(keepends=True)
+        for index, line in enumerate(lines):
+            if line.startswith("# "):
+                content = line.rstrip("\r\n")
+                ending = line[len(content) :]
+                lines[index] = f"# {name}{ending}"
+                break
+        return dataclasses.replace(self, body="".join(lines))
 
     @classmethod
     def from_document(cls, relative_path: str, document: str) -> typing.Self:

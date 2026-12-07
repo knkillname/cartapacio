@@ -96,6 +96,41 @@ class FileSystemPageRepository:
         """Delete only the page Markdown file."""
         self._page_path(slug).unlink()
 
+    def move_namespace(self, source: Slug, destination: Slug) -> None:
+        """Move a page file and its namespace directory, rolling back on failure."""
+        source_file = self._page_path(source)
+        destination_file = self._page_path(destination)
+        source_directory = self._root / source.text
+        destination_directory = self._root / destination.text
+        if not source_file.is_file() and not source_directory.is_dir():
+            raise FileNotFoundError(source_file)
+        if destination_file.exists() or destination_directory.exists():
+            msg = f"destination page {destination} already exists"
+            raise DestinationExistsError(msg)
+
+        moved_directory = False
+        try:
+            if source_directory.is_dir():
+                source_directory.rename(destination_directory)
+                moved_directory = True
+            if source_file.is_file():
+                source_file.rename(destination_file)
+        except BaseException:
+            if moved_directory:
+                destination_directory.rename(source_directory)
+            raise
+
+    def move_section(self, source: VaultPath, destination: VaultPath) -> None:
+        """Move a section directory without merging namespaces."""
+        source_path = self._root / source.as_posix()
+        destination_path = self._root / destination.as_posix()
+        if not source_path.is_dir():
+            raise FileNotFoundError(source_path)
+        if destination_path.exists():
+            msg = f"destination directory {destination} already exists"
+            raise DestinationExistsError(msg)
+        source_path.rename(destination_path)
+
     def _scan_section(
         self,
         directory: Path,

@@ -57,6 +57,7 @@ class TestDomainImportBoundary:
             "import cartapacio.domain.link_scanner\n"
             "import cartapacio.domain.link_resolver\n"
             "import cartapacio.domain.link_rewriter\n"
+            "import cartapacio.application.vault_operations\n"
             "import cartapacio.infrastructure.atomic_write\n"
             "import cartapacio.infrastructure.filesystem_page_repository\n"
             "import cartapacio.infrastructure.markdown_link_scanner\n"

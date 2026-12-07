@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Domain tests for the Cartapacio page document model."""
 
+import dataclasses
 import datetime
 
 import pytest
@@ -11,7 +12,7 @@ import cartapacio.domain.page_header
 from cartapacio.domain.page import Page, PageDocumentError
 from cartapacio.domain.page_header import HeaderProblem
 from cartapacio.domain.page_predicate import PathProblem
-from cartapacio.domain.slug import Slug
+from cartapacio.domain.slug import PageName, Slug
 
 pytestmark = pytest.mark.domain
 
@@ -110,6 +111,23 @@ class TestPageSerialization:
         """The body is not given a newline the source did not have."""
         document = Document.header() + "\n# Notes"
         assert Page.from_document("Notes.md", document).to_document() == document
+
+
+class TestPageDisplayRename:
+    """Renaming the display updates only the first H1."""
+
+    def test_replaces_the_first_h1(self) -> None:
+        """The H1 text changes while the rest of the body is preserved."""
+        page = Page.create(Slug("Notes"), datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC))
+        renamed = page.rename_display(PageName("Ideas"))
+        assert "# Ideas\n" in renamed.body
+        assert "# Notes\n" not in renamed.body
+
+    def test_leaves_a_body_without_an_h1(self) -> None:
+        """A body without an H1 is unchanged."""
+        page = Page.create(Slug("Notes"), datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC))
+        without_h1 = dataclasses.replace(page, body="Just text\n")
+        assert without_h1.rename_display(PageName("Ideas")).body == "Just text\n"
 
 
 class TestPageCreation:
