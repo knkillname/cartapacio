@@ -91,6 +91,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         factory.connect("bind", self._bind_sidebar_item)
         self._sidebar_list.set_factory(factory)
         self._sidebar_selection = Gtk.SingleSelection()
+        self._sidebar_selection.set_autoselect(False)
         self._sidebar_selection.connect("selection-changed", self._on_selection_changed)
         self._sidebar_list.set_model(self._sidebar_selection)
         self._sidebar_stack = Gtk.Stack()
@@ -102,6 +103,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._sidebar_root = Gio.ListStore.new(SidebarNode)
         self._tree_model: Gtk.TreeListModel | None = None
         self._watched_rows: set[int] = set()
+        self._history: list[SidebarNode] = []
+        self._history_index = -1
+        self._current_node: SidebarNode | None = None
         sidebar_toolbar = Adw.ToolbarView()
         sidebar_toolbar.add_top_bar(self._sidebar_header)
         sidebar_toolbar.set_content(self._sidebar_stack)
@@ -112,13 +116,36 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._content_title = Adw.WindowTitle(title="Cartapacio")
         self._content_header = Adw.HeaderBar()
         self._content_header.set_title_widget(self._content_title)
-        self._sidebar_toggle = Gtk.Button(icon_name="sidebar-show-symbolic")
-        self._sidebar_toggle.set_tooltip_text("Show sidebar")
-        self._sidebar_toggle.update_property(
-            [Gtk.AccessibleProperty.LABEL],
-            ["Show sidebar"],
+        self._sidebar_toggle = self._icon_button(
+            "sidebar-show-symbolic",
+            "Show sidebar",
         )
+        self._back_button = self._icon_button("go-previous-symbolic", "Go back")
+        self._back_button.connect("clicked", lambda _button: self._go_back())
+        self._forward_button = self._icon_button("go-next-symbolic", "Go forward")
+        self._forward_button.connect("clicked", lambda _button: self._go_forward())
         self._content_header.pack_start(self._sidebar_toggle)
+        self._content_header.pack_start(self._back_button)
+        self._content_header.pack_start(self._forward_button)
+        self._back_button.set_sensitive(False)
+        self._forward_button.set_sensitive(False)
+        self._edit_toggle = Gtk.ToggleButton(icon_name="text-editor-symbolic")
+        self._edit_toggle.set_tooltip_text("Edit")
+        self._edit_toggle.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            ["Edit"],
+        )
+        self._search_button = self._icon_button("system-search-symbolic", "Search")
+        self._menu_button = Gtk.MenuButton(icon_name="open-menu-symbolic")
+        self._menu_button.set_tooltip_text("Page menu")
+        self._menu_button.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            ["Page menu"],
+        )
+        self._menu_button.set_menu_model(self._build_page_menu())
+        self._content_header.pack_end(self._menu_button)
+        self._content_header.pack_end(self._search_button)
+        self._content_header.pack_end(self._edit_toggle)
 
         self._content_stack = Gtk.Stack()
         self._welcome_page = self._build_welcome_page()
@@ -149,6 +176,22 @@ class CartapacioWindow(Adw.ApplicationWindow):
         content_toolbar.add_top_bar(self._content_header)
         content_toolbar.set_content(self._content_stack)
         return Adw.NavigationPage(child=content_toolbar, title="Content")
+
+    @staticmethod
+    def _icon_button(icon_name: str, tooltip: str) -> Gtk.Button:
+        """Build an icon button with a tooltip and accessible name."""
+        button = Gtk.Button(icon_name=icon_name)
+        button.set_tooltip_text(tooltip)
+        button.update_property([Gtk.AccessibleProperty.LABEL], [tooltip])
+        return button
+
+    @staticmethod
+    def _build_page_menu() -> Gio.Menu:
+        """Build the placeholder page menu."""
+        menu = Gio.Menu()
+        menu.append("New Page", "win.new-page")
+        menu.append("Go to Parent", "win.go-parent")
+        return menu
 
     def _build_section_view(self) -> Gtk.Stack:
         """Build the section overview stack."""
@@ -245,6 +288,41 @@ class CartapacioWindow(Adw.ApplicationWindow):
         return self._content_title
 
     @property
+    def back_button(self) -> Gtk.Button:
+        """Return the history back button."""
+        return self._back_button
+
+    @property
+    def forward_button(self) -> Gtk.Button:
+        """Return the history forward button."""
+        return self._forward_button
+
+    @property
+    def edit_toggle(self) -> Gtk.ToggleButton:
+        """Return the edit/preview toggle."""
+        return self._edit_toggle
+
+    @property
+    def search_button(self) -> Gtk.Button:
+        """Return the search button."""
+        return self._search_button
+
+    @property
+    def menu_button(self) -> Gtk.MenuButton:
+        """Return the page menu button."""
+        return self._menu_button
+
+    @property
+    def current_node(self) -> SidebarNode | None:
+        """Return the node currently shown."""
+        return self._current_node
+
+    @property
+    def history_index(self) -> int:
+        """Return the current history position."""
+        return self._history_index
+
+    @property
     def sidebar_list(self) -> Gtk.ListView:
         """Return the sidebar list view."""
         return self._sidebar_list
@@ -329,10 +407,10 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._new_page_button.set_visible(False)
         self._content_stack.set_visible_child_name(_PAGE)
 
-    def _breadcrumb(self, node: SidebarNode) -> str:
+    def _breadcrumb(self, node: SidebarNode | None = None) -> str:
         """Return the section path shown in the content subtitle."""
         names: list[str] = []
-        current: SidebarNode | None = node
+        current = node
         while current is not None:
             names.append(current.name)
             current = current.parent
@@ -347,10 +425,64 @@ class CartapacioWindow(Adw.ApplicationWindow):
         node = self._section_rows.get(row.get_name())
         if node is None:
             return
+        self._navigate(node)
+
+    def _navigate(self, node: SidebarNode, *, record: bool = True) -> None:
+        """Show a node and record it in page history."""
+        if record:
+            if self._history_index + 1 < len(self._history):
+                del self._history[self._history_index + 1 :]
+            if not self._history or self._history[-1] is not node:
+                self._history.append(node)
+            self._history_index = len(self._history) - 1
+        self._render_node(node)
+        self._update_history_buttons()
+
+    def _render_node(self, node: SidebarNode) -> None:
+        """Render a section or page node."""
+        self._current_node = node
         if node.is_section:
             self.show_section_overview(node)
         else:
-            self.show_page_placeholder(node.name)
+            self._show_page_node(node)
+
+    def _show_page_node(self, node: SidebarNode) -> None:
+        """Show the page placeholder with its breadcrumb."""
+        self._content_title.set_title(node.name)
+        subtitle = self._breadcrumb(node.parent)
+        if not subtitle and self._vault is not None:
+            subtitle = self._vault.name
+        self._content_title.set_subtitle(subtitle)
+        self._new_page_button.set_visible(False)
+        self._content_stack.set_visible_child_name(_PAGE)
+
+    def _go_back(self) -> None:
+        """Move one entry back in history."""
+        if self._history_index <= 0:
+            return
+        self._history_index -= 1
+        self._render_node(self._history[self._history_index])
+        self._update_history_buttons()
+
+    def _go_forward(self) -> None:
+        """Move one entry forward in history."""
+        if self._history_index + 1 >= len(self._history):
+            return
+        self._history_index += 1
+        self._render_node(self._history[self._history_index])
+        self._update_history_buttons()
+
+    def _go_parent(self) -> None:
+        """Open the current node's parent."""
+        if self._current_node is not None and self._current_node.parent is not None:
+            self._navigate(self._current_node.parent)
+
+    def _update_history_buttons(self) -> None:
+        """Enable back and forward only when history allows."""
+        self._back_button.set_sensitive(self._history_index > 0)
+        self._forward_button.set_sensitive(
+            self._history_index + 1 < len(self._history),
+        )
 
     def _build_sidebar_model(self, tree: VaultTree) -> None:
         """Build the tree model from a scanned vault."""
@@ -475,10 +607,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         node = row.get_item()
         if not isinstance(node, SidebarNode):
             return
-        if node.is_section:
-            self.show_section_overview(node)
-        else:
-            self.show_page_placeholder(node.name)
+        self._navigate(node)
 
     def _watch_row(self, row: Gtk.TreeListRow) -> None:
         """Connect the expansion handler once per row."""
@@ -585,9 +714,24 @@ class CartapacioWindow(Adw.ApplicationWindow):
         new_page_action = Gio.SimpleAction.new("new-page", None)
         new_page_action.connect("activate", self._on_new_page)
         self.add_action(new_page_action)
+        back_action = Gio.SimpleAction.new("go-back", None)
+        back_action.connect("activate", self._on_go_back)
+        self.add_action(back_action)
+        forward_action = Gio.SimpleAction.new("go-forward", None)
+        forward_action.connect("activate", self._on_go_forward)
+        self.add_action(forward_action)
+        parent_action = Gio.SimpleAction.new("go-parent", None)
+        parent_action.connect("activate", self._on_go_parent)
+        self.add_action(parent_action)
+        search_action = Gio.SimpleAction.new("search", None)
+        search_action.connect("activate", self._on_search)
+        self.add_action(search_action)
         application = self.get_application()
         if application is not None:
             application.set_accels_for_action("win.toggle-sidebar", ["F9"])
+            application.set_accels_for_action("win.go-back", ["<Alt>Left"])
+            application.set_accels_for_action("win.go-forward", ["<Alt>Right"])
+            application.set_accels_for_action("win.go-parent", ["<Alt>Up"])
 
     def _on_close(
         self,
@@ -623,6 +767,41 @@ class CartapacioWindow(Adw.ApplicationWindow):
         parameter: object,
     ) -> None:
         """Reserve the New Page dialog for a later change."""
+        del action, parameter
+
+    def _on_go_back(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Navigate back."""
+        del action, parameter
+        self._go_back()
+
+    def _on_go_forward(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Navigate forward."""
+        del action, parameter
+        self._go_forward()
+
+    def _on_go_parent(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Navigate to the parent."""
+        del action, parameter
+        self._go_parent()
+
+    def _on_search(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Reserve the search UI for a later change."""
         del action, parameter
 
     def _on_folder_selected(
