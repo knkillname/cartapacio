@@ -9,16 +9,43 @@
   <project_license>MIT</project_license>
   <description>
     <p>Cartapacio is a local-first Markdown wiki for people who keep their notes in plain files and want to read and edit them in a focused GNOME application.</p>
-    <p>It opens a Wiki Folder of Markdown documents, keeps the reading view clean, and later adds an editor, search, and link navigation without hiding the files from other tools.</p>
+    <p>It opens a Wiki Folder of Markdown documents, keeps the reading view clean, and lets you search, edit, and follow links without hiding the files from other tools.</p>
+    <p>Pages stay portable: every file is ordinary Markdown with a small front-matter header, so you can keep using your favorite editor alongside Cartapacio.</p>
   </description>
   <launchable type="desktop-id">io.github.knkillname.Cartapacio.desktop</launchable>
   <url type="homepage">https://github.com/knkillname/cartapacio</url>
   <url type="bugtracker">https://github.com/knkillname/cartapacio/issues</url>
+  <url type="vcs-browser">https://github.com/knkillname/cartapacio</url>
   <developer id="io.github.knkillname">
     <name>Mario Abarca</name>
   </developer>
+  <categories>
+    <category>Utility</category>
+    <category>TextEditor</category>
+  </categories>
+  <keywords>
+    <keyword>wiki</keyword>
+    <keyword>markdown</keyword>
+    <keyword>notes</keyword>
+    <keyword>editor</keyword>
+    <keyword>knowledge base</keyword>
+  </keywords>
+  <screenshots>
+    <screenshot type="default">
+      <image type="source">https://raw.githubusercontent.com/knkillname/cartapacio/main/data/screenshots/cartapacio-main.png</image>
+      <caption>Read a Wiki Folder with clean Markdown rendering</caption>
+    </screenshot>
+    <screenshot>
+      <image type="source">https://raw.githubusercontent.com/knkillname/cartapacio/main/data/screenshots/cartapacio-editor.png</image>
+      <caption>Edit Markdown with autosave and syntax highlighting</caption>
+    </screenshot>
+  </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.0.1" date="2026-12-07"/>
+    <release version="0.0.1" date="2026-12-07">
+      <description>
+        <p>Initial development release with reading, editing, search, links, attachments, and recovery features.</p>
+      </description>
+    </release>
   </releases>
 </component>

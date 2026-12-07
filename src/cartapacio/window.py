@@ -4006,7 +4006,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
                 license_type=Gtk.License.MIT_X11,
                 website="https://github.com/knkillname/cartapacio",
                 issue_url="https://github.com/knkillname/cartapacio/issues",
-                comments="A native GNOME Markdown wiki reader and editor.",
+                comments="Browse and edit a local Markdown wiki",
             )
         self._about_dialog.present(self)
 
