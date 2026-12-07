@@ -205,6 +205,58 @@ class _OperationEngine:
             unmanaged_links=unmanaged,
         )
 
+    def preview_section(
+        self,
+        source: VaultPath,
+        destination: VaultPath,
+    ) -> OperationSummary:
+        """Compute the summary of a section move without changing the vault."""
+        tree = self._repository.scan()
+        index = VaultIndex(tree)
+        self._require_section(index, source)
+        self._require_section_parent(index, destination)
+        self._require_free_section(index, destination)
+        pages: dict[Slug, Slug] = {}
+        assets: dict[VaultPath, VaultPath] = {}
+        directories: dict[VaultPath, VaultPath] = {}
+        source_text = source.as_posix()
+        destination_text = destination.as_posix()
+        for entry in tree.iter_pages():
+            slug = entry.page.slug
+            if slug.text.startswith(f"{source_text}/"):
+                suffix = slug.text[len(source_text) :]
+                pages[slug] = Slug(f"{destination_text}{suffix}")
+        self._collect_moved_paths(
+            tree.root,
+            source_text,
+            destination_text,
+            assets,
+            directories,
+        )
+        rewriter = LinkRewriter(
+            self._scanner,
+            index,
+            LinkTargetMap(pages=pages, assets=assets, directories=directories),
+        )
+        links = 0
+        unmanaged = 0
+        for entry in tree.iter_pages():
+            old_slug = entry.page.slug
+            new_slug = pages.get(old_slug, old_slug)
+            result = rewriter.rewrite(
+                old_slug,
+                new_slug,
+                entry.page.to_document(),
+            )
+            links += len(result.changes)
+            unmanaged += len(result.unmanaged)
+        return OperationSummary(
+            pages_moved=len(pages),
+            files_moved=len(pages) + len(assets),
+            links_updated=links,
+            unmanaged_links=unmanaged,
+        )
+
     def move_section(
         self,
         source: VaultPath,
@@ -498,6 +550,12 @@ class RenameSection:
         destination = parent.child(name.text) if parent is not None else VaultPath(name.text)
         return self._engine.move_section(source, destination)
 
+    def preview(self, source: VaultPath, name: PageName) -> OperationSummary:
+        """Return the section rename summary without changing the vault."""
+        parent = source.parent
+        destination = parent.child(name.text) if parent is not None else VaultPath(name.text)
+        return self._engine.preview_section(source, destination)
+
 
 class MoveSection:
     """Move a section directory and update links to its contents."""
@@ -519,6 +577,16 @@ class MoveSection:
         name = source.path.name
         destination = destination_parent.child(name) if destination_parent is not None else VaultPath(name)
         return self._engine.move_section(source, destination)
+
+    def preview(
+        self,
+        source: VaultPath,
+        destination_parent: VaultPath | None,
+    ) -> OperationSummary:
+        """Return the section move summary without changing the vault."""
+        name = source.path.name
+        destination = destination_parent.child(name) if destination_parent is not None else VaultPath(name)
+        return self._engine.preview_section(source, destination)
 
 
 class CreatePage:

@@ -12,13 +12,20 @@ import urllib.parse
 from gi.repository import GLib, GObject
 
 from cartapacio import __about__
-from cartapacio.application.vault_operations import CreatePage, MovePage, RenamePage
+from cartapacio.application.vault_operations import (
+    CreatePage,
+    MovePage,
+    MoveSection,
+    OperationSummary,
+    RenamePage,
+    RenameSection,
+)
 from cartapacio.autosave import Autosave
 from cartapacio.bindings import Adw, Gdk, Gio, Gtk
 from cartapacio.domain.page import Page
 from cartapacio.domain.page_repository import RepositoryError
 from cartapacio.domain.search_index import SearchResult  # noqa: TC001
-from cartapacio.domain.slug import PageName, Slug
+from cartapacio.domain.slug import PageName, Slug, VaultPath
 from cartapacio.domain.vault_tree import VaultPageEntry, VaultSection, VaultTree  # noqa: TC001
 from cartapacio.editor_view import EditorView
 from cartapacio.infrastructure.filesystem_page_repository import (
@@ -164,6 +171,10 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._context_menu_model: Gio.MenuModel | None = None
         self._ignored_paths: list[str] = []
         self._collision_paths: list[str] = []
+        self._init_dialog_state()
+
+    def _init_dialog_state(self) -> None:
+        """Initialize preferences, About, and document dialog state."""
         self._preferences_dialog: Adw.PreferencesDialog | None = None
         self._appearance_combo: Adw.ComboRow | None = None
         self._wiki_path_row: Adw.ActionRow | None = None
@@ -194,6 +205,16 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._move_page_button: Gtk.Button | None = None
         self._move_page_source: Slug | None = None
         self._move_page_destinations: list[Slug | None] = []
+        self._section_dialog: Adw.Dialog | None = None
+        self._section_dialog_mode: str = "rename"
+        self._section_dialog_source: VaultPath | None = None
+        self._section_name_entry: Gtk.Entry | None = None
+        self._section_location_combo: Adw.ComboRow | None = None
+        self._section_preview: Gtk.Label | None = None
+        self._section_impact: Gtk.Label | None = None
+        self._section_error: Gtk.Label | None = None
+        self._section_button: Gtk.Button | None = None
+        self._section_destinations: list[VaultPath | None] = []
 
     def _build_sidebar_context(self) -> None:
         """Build the sidebar context menu and input controllers."""
@@ -714,6 +735,41 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def move_page_button(self) -> Gtk.Button | None:
         """Return the Move Page Move button."""
         return self._move_page_button
+
+    @property
+    def section_dialog(self) -> Adw.Dialog | None:
+        """Return the section rename or move dialog."""
+        return self._section_dialog
+
+    @property
+    def section_name_entry(self) -> Gtk.Entry | None:
+        """Return the section name entry."""
+        return self._section_name_entry
+
+    @property
+    def section_location_combo(self) -> Adw.ComboRow | None:
+        """Return the section destination picker."""
+        return self._section_location_combo
+
+    @property
+    def section_preview(self) -> Gtk.Label | None:
+        """Return the section path preview."""
+        return self._section_preview
+
+    @property
+    def section_impact(self) -> Gtk.Label | None:
+        """Return the section impact summary."""
+        return self._section_impact
+
+    @property
+    def section_error(self) -> Gtk.Label | None:
+        """Return the section validation message."""
+        return self._section_error
+
+    @property
+    def section_button(self) -> Gtk.Button | None:
+        """Return the section Rename or Move button."""
+        return self._section_button
 
     @property
     def menu_button(self) -> Gtk.MenuButton:
@@ -1477,6 +1533,13 @@ class CartapacioWindow(Adw.ApplicationWindow):
 
     def _install_actions(self) -> None:
         """Register window actions."""
+        self._install_core_actions()
+        self._install_document_actions()
+        self._install_placeholder_actions()
+        self._install_accels()
+
+    def _install_core_actions(self) -> None:
+        """Register navigation and window actions."""
         close_action = Gio.SimpleAction.new("close", None)
         close_action.connect("activate", self._on_close)
         self.add_action(close_action)
@@ -1501,6 +1564,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
         search_action = Gio.SimpleAction.new("search", None)
         search_action.connect("activate", self._on_search)
         self.add_action(search_action)
+
+    def _install_document_actions(self) -> None:
+        """Register preferences and document actions."""
         preferences_action = Gio.SimpleAction.new("preferences", None)
         preferences_action.connect("activate", self._on_preferences)
         self.add_action(preferences_action)
@@ -1519,8 +1585,12 @@ class CartapacioWindow(Adw.ApplicationWindow):
         move_page_action = Gio.SimpleAction.new("move-page", None)
         move_page_action.connect("activate", self._on_move_page)
         self.add_action(move_page_action)
-        self._install_placeholder_actions()
-        self._install_accels()
+        rename_section_action = Gio.SimpleAction.new("rename-section", None)
+        rename_section_action.connect("activate", self._on_rename_section)
+        self.add_action(rename_section_action)
+        move_section_action = Gio.SimpleAction.new("move-section", None)
+        move_section_action.connect("activate", self._on_move_section)
+        self.add_action(move_section_action)
 
     def _install_placeholder_actions(self) -> None:
         """Register actions reserved for later changes."""
@@ -1529,8 +1599,6 @@ class CartapacioWindow(Adw.ApplicationWindow):
             "add-attachment",
             "copy-link",
             "delete-page",
-            "rename-section",
-            "move-section",
             "delete-section",
         ):
             placeholder = Gio.SimpleAction.new(name, None)
@@ -2104,6 +2172,320 @@ class CartapacioWindow(Adw.ApplicationWindow):
         if node is not None:
             self._navigate(node)
         message = f"Moved: {summary.pages_moved} page(s), {summary.links_updated} link(s)"
+        if summary.unmanaged_links:
+            message += f"; {summary.unmanaged_links} unmanaged HTML link(s)"
+        self._show_toast(message)
+
+    def _on_rename_section(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Open the Rename Section dialog for the current section."""
+        del action, parameter
+        node = self._current_node
+        if node is None or not node.is_section:
+            return
+        self._open_section_dialog("rename", VaultPath(node.key))
+
+    def _on_move_section(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Open the Move Section dialog for the current section."""
+        del action, parameter
+        node = self._current_node
+        if node is None or not node.is_section:
+            return
+        self._open_section_dialog("move", VaultPath(node.key))
+
+    def _open_section_dialog(self, mode: str, source: VaultPath) -> None:
+        """Build and present a section rename or move dialog."""
+        if self._vault is None:
+            return
+        self._section_dialog_mode = mode
+        self._section_dialog_source = source
+        self._section_dialog = self._build_section_dialog(mode, source)
+        self._section_dialog.present(self)
+        if mode == "rename" and self._section_name_entry is not None:
+            self._section_name_entry.grab_focus()
+            self._section_name_entry.select_region(0, -1)
+        self._update_section_dialog_state()
+
+    def _build_section_dialog(self, mode: str, source: VaultPath) -> Adw.Dialog:
+        """Build the section rename or move dialog."""
+        title = "Rename Section" if mode == "rename" else "Move Section"
+        label = "Rename" if mode == "rename" else "Move"
+        dialog = Adw.Dialog(title=title)
+        toolbar = Adw.ToolbarView()
+        toolbar.add_top_bar(self._section_dialog_header(dialog, label))
+        toolbar.set_content(self._section_dialog_content(mode, source))
+        dialog.set_child(toolbar)
+        return dialog
+
+    def _section_dialog_header(
+        self,
+        dialog: Adw.Dialog,
+        label: str,
+    ) -> Gtk.HeaderBar:
+        """Build the Cancel/confirm header for a section dialog."""
+        header = Gtk.HeaderBar()
+        cancel = Gtk.Button(label="Cancel")
+        cancel.connect("clicked", lambda _button: dialog.close())
+        action_button = Gtk.Button(label=label)
+        action_button.add_css_class("suggested-action")
+        action_button.set_sensitive(False)
+        action_button.connect("clicked", self._on_execute_section)
+        header.pack_start(cancel)
+        header.pack_end(action_button)
+        self._section_button = action_button
+        return header
+
+    def _section_dialog_content(
+        self,
+        mode: str,
+        source: VaultPath,
+    ) -> Gtk.Box:
+        """Build the fields and feedback for a section dialog."""
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_margin_top(24)
+        content.set_margin_bottom(24)
+        content.set_margin_start(24)
+        content.set_margin_end(24)
+        if mode == "rename":
+            self._add_section_name_field(content, source)
+        else:
+            self._add_section_location_field(content, source)
+        self._add_section_feedback(content)
+        return content
+
+    def _add_section_name_field(
+        self,
+        content: Gtk.Box,
+        source: VaultPath,
+    ) -> None:
+        """Add the section name entry."""
+        self._section_name_entry = Gtk.Entry(placeholder_text="Section name")
+        self._section_name_entry.set_text(source.path.name)
+        self._section_name_entry.connect(
+            "changed",
+            self._update_section_dialog_state,
+        )
+        self._section_name_entry.connect("activate", self._on_section_activate)
+        content.append(self._section_name_entry)
+        self._section_location_combo = None
+
+    def _add_section_location_field(
+        self,
+        content: Gtk.Box,
+        source: VaultPath,
+    ) -> None:
+        """Add the section destination picker."""
+        self._section_name_entry = None
+        self._section_destinations = []
+        current_parent = source.parent
+        if current_parent is not None and not current_parent.is_root:
+            self._section_destinations.append(None)
+        source_text = source.as_posix()
+        for key in sorted(self._nodes_by_key):
+            node = self._nodes_by_key[key]
+            if not node.is_section:
+                continue
+            if current_parent is not None and key == current_parent.as_posix():
+                continue
+            if key == source_text or key.startswith(f"{source_text}/"):
+                continue
+            self._section_destinations.append(VaultPath(key))
+        labels = [
+            "Wiki Folder" if destination is None else destination.as_posix()
+            for destination in self._section_destinations
+        ]
+        self._section_location_combo = Adw.ComboRow(title="Destination")
+        self._section_location_combo.set_model(Gtk.StringList.new(labels))
+        self._section_location_combo.set_selected(0)
+        self._section_location_combo.connect(
+            "notify::selected",
+            self._update_section_dialog_state,
+        )
+        location_list = Gtk.ListBox()
+        location_list.add_css_class("boxed-list")
+        location_list.append(self._section_location_combo)
+        content.append(location_list)
+
+    def _add_section_feedback(self, content: Gtk.Box) -> None:
+        """Add the path preview, impact summary, and error label."""
+        self._section_preview = Gtk.Label(xalign=0)
+        self._section_preview.add_css_class("dim-label")
+        content.append(self._section_preview)
+        self._section_impact = Gtk.Label(xalign=0)
+        self._section_impact.add_css_class("dim-label")
+        self._section_impact.set_wrap(True)
+        content.append(self._section_impact)
+        self._section_error = Gtk.Label(xalign=0)
+        self._section_error.add_css_class("error")
+        self._section_error.set_wrap(True)
+        content.append(self._section_error)
+
+    def _selected_section_destination(self) -> VaultPath | None:
+        """Return the selected section destination, or none for the root."""
+        if self._section_location_combo is None:
+            return None
+        index = self._section_location_combo.get_selected()
+        if 0 <= index < len(self._section_destinations):
+            return self._section_destinations[index]
+        return None
+
+    @staticmethod
+    def _section_rename_path(source: VaultPath, name: str) -> VaultPath:
+        """Return the destination path for a section rename."""
+        parent = source.parent
+        return parent.child(name) if parent is not None else VaultPath(name)
+
+    def _section_collides(self, source: VaultPath, destination: VaultPath) -> bool:
+        """Return whether a section destination collides with another row."""
+        key = destination.as_posix().casefold()
+        if key == source.as_posix().casefold():
+            return False
+        return key in {existing.casefold() for existing in self._nodes_by_key}
+
+    def _update_section_dialog_state(self, *_args: object) -> None:
+        """Validate the section dialog and update the impact summary."""
+        if (
+            self._vault is None
+            or self._section_dialog_source is None
+            or self._section_button is None
+            or self._section_preview is None
+            or self._section_impact is None
+            or self._section_error is None
+        ):
+            return
+        if self._section_dialog_mode == "rename":
+            self._update_section_rename_state()
+        else:
+            self._update_section_move_state()
+
+    def _update_section_rename_state(self) -> None:
+        """Validate a section rename and show its impact."""
+        source = self._section_dialog_source
+        entry = self._section_name_entry
+        preview = self._section_preview
+        vault = self._vault
+        if source is None or entry is None or preview is None or vault is None:
+            return
+        name = entry.get_text().strip()
+        try:
+            PageName(name)
+        except ValueError as error:
+            self._fail_section(str(error))
+            return
+        destination = self._section_rename_path(source, name)
+        preview.set_label(f"{destination.as_posix()}/")
+        if name == source.path.name:
+            self._fail_section("Enter a different section name")
+            return
+        if self._section_collides(source, destination):
+            self._fail_section("A section with that name already exists")
+            return
+        try:
+            summary = RenameSection(
+                FileSystemPageRepository(vault),
+                SourceSpanLinkScanner(),
+            ).preview(source, PageName(name))
+        except (OSError, ValueError) as error:
+            self._fail_section(str(error))
+            return
+        self._show_section_summary(summary)
+
+    def _update_section_move_state(self) -> None:
+        """Validate a section move and show its impact."""
+        source = self._section_dialog_source
+        preview = self._section_preview
+        vault = self._vault
+        if source is None or preview is None or vault is None:
+            return
+        destination = self._selected_section_destination()
+        label = f"{source.path.name}/" if destination is None else f"{destination.as_posix()}/{source.path.name}/"
+        preview.set_label(label)
+        if destination is None and source.parent is None:
+            self._fail_section("Choose another location")
+            return
+        try:
+            summary = MoveSection(
+                FileSystemPageRepository(vault),
+                SourceSpanLinkScanner(),
+            ).preview(source, destination)
+        except (OSError, ValueError) as error:
+            self._fail_section(str(error))
+            return
+        self._show_section_summary(summary)
+
+    def _fail_section(self, message: str) -> None:
+        """Show a section validation failure."""
+        if self._section_error is None or self._section_impact is None or self._section_button is None:
+            return
+        self._section_error.set_label(message)
+        self._section_impact.set_label("")
+        self._section_button.set_sensitive(False)
+
+    def _show_section_summary(self, summary: OperationSummary) -> None:
+        """Show the section impact summary and enable the action."""
+        if self._section_error is None or self._section_impact is None or self._section_button is None:
+            return
+        self._section_error.set_label("")
+        impact = f"{summary.pages_moved} page(s), {summary.links_updated} link(s) will update"
+        if summary.unmanaged_links:
+            impact += f"; {summary.unmanaged_links} unmanaged HTML link(s)"
+        self._section_impact.set_label(impact)
+        self._section_button.set_sensitive(True)
+
+    def _on_section_activate(self, _entry: Gtk.Entry) -> None:
+        """Run the section action when Return is pressed and valid."""
+        if self._section_button is not None and self._section_button.get_sensitive():
+            self._on_execute_section(self._section_button)
+
+    def _on_execute_section(self, _button: Gtk.Button) -> None:
+        """Execute the section rename or move and report the summary."""
+        if (
+            self._vault is None
+            or self._section_dialog_source is None
+            or self._section_button is None
+            or not self._section_button.get_sensitive()
+        ):
+            return
+        source = self._section_dialog_source
+        mode = self._section_dialog_mode
+        destination = self._selected_section_destination()
+        try:
+            if mode == "rename":
+                if self._section_name_entry is None:
+                    return
+                name = PageName(self._section_name_entry.get_text().strip())
+                summary = RenameSection(
+                    FileSystemPageRepository(self._vault),
+                    SourceSpanLinkScanner(),
+                ).execute(source, name)
+                new_path = self._section_rename_path(source, name.text)
+            else:
+                summary = MoveSection(
+                    FileSystemPageRepository(self._vault),
+                    SourceSpanLinkScanner(),
+                ).execute(source, destination)
+                new_path = (
+                    destination.child(source.path.name) if destination is not None else VaultPath(source.path.name)
+                )
+        except (OSError, ValueError) as error:
+            if self._section_error is not None:
+                self._section_error.set_label(str(error))
+            return
+        if self._section_dialog is not None:
+            self._section_dialog.close()
+        self.set_vault(self._vault)
+        node = self._nodes_by_key.get(new_path.as_posix())
+        if node is not None:
+            self._navigate(node)
+        verb = "Renamed" if mode == "rename" else "Moved"
+        message = f"{verb} section: {summary.pages_moved} page(s), {summary.links_updated} link(s)"
         if summary.unmanaged_links:
             message += f"; {summary.unmanaged_links} unmanaged HTML link(s)"
         self._show_toast(message)
