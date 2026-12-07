@@ -12,7 +12,7 @@ import urllib.parse
 from gi.repository import GLib, GObject
 
 from cartapacio import __about__
-from cartapacio.application.vault_operations import CreatePage
+from cartapacio.application.vault_operations import CreatePage, RenamePage
 from cartapacio.autosave import Autosave
 from cartapacio.bindings import Adw, Gdk, Gio, Gtk
 from cartapacio.domain.page import Page
@@ -24,6 +24,7 @@ from cartapacio.editor_view import EditorView
 from cartapacio.infrastructure.filesystem_page_repository import (
     FileSystemPageRepository,
 )
+from cartapacio.infrastructure.markdown_link_scanner import SourceSpanLinkScanner
 from cartapacio.infrastructure.sqlite_search_index import SqliteSearchIndex
 from cartapacio.preview_view import PreviewView
 from cartapacio.settings import Appearance, CartapacioSettings
@@ -143,6 +144,10 @@ class CartapacioWindow(Adw.ApplicationWindow):
         scrolled.set_child(self._sidebar_list)
         self._sidebar_stack.add_named(scrolled, "list")
         self._sidebar_stack.set_visible_child_name("empty")
+        self._init_sidebar_state()
+
+    def _init_sidebar_state(self) -> None:
+        """Initialize the sidebar, history, search, and dialog state."""
         self._sidebar_root = Gio.ListStore.new(SidebarNode)
         self._tree_model: Gtk.TreeListModel | None = None
         self._watched_rows: set[int] = set()
@@ -174,6 +179,13 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._new_page_error: Gtk.Label | None = None
         self._new_page_parent: Slug | None = None
         self._new_page_locations: list[Slug | None] = []
+        self._rename_page_dialog: Adw.Dialog | None = None
+        self._rename_page_name_entry: Gtk.Entry | None = None
+        self._rename_page_preview: Gtk.Label | None = None
+        self._rename_page_impact: Gtk.Label | None = None
+        self._rename_page_error: Gtk.Label | None = None
+        self._rename_page_button: Gtk.Button | None = None
+        self._rename_page_source: Slug | None = None
 
     def _build_sidebar_context(self) -> None:
         """Build the sidebar context menu and input controllers."""
@@ -634,6 +646,36 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def new_page_error(self) -> Gtk.Label | None:
         """Return the New Page validation message."""
         return self._new_page_error
+
+    @property
+    def rename_page_dialog(self) -> Adw.Dialog | None:
+        """Return the Rename Page dialog."""
+        return self._rename_page_dialog
+
+    @property
+    def rename_page_name_entry(self) -> Gtk.Entry | None:
+        """Return the Rename Page name entry."""
+        return self._rename_page_name_entry
+
+    @property
+    def rename_page_preview(self) -> Gtk.Label | None:
+        """Return the Rename Page path preview."""
+        return self._rename_page_preview
+
+    @property
+    def rename_page_impact(self) -> Gtk.Label | None:
+        """Return the Rename Page impact summary."""
+        return self._rename_page_impact
+
+    @property
+    def rename_page_error(self) -> Gtk.Label | None:
+        """Return the Rename Page validation message."""
+        return self._rename_page_error
+
+    @property
+    def rename_page_button(self) -> Gtk.Button | None:
+        """Return the Rename Page Rename button."""
+        return self._rename_page_button
 
     @property
     def menu_button(self) -> Gtk.MenuButton:
@@ -1433,9 +1475,16 @@ class CartapacioWindow(Adw.ApplicationWindow):
         child_page_action = Gio.SimpleAction.new("new-child-page", None)
         child_page_action.connect("activate", self._on_new_child_page)
         self.add_action(child_page_action)
+        rename_page_action = Gio.SimpleAction.new("rename-page", None)
+        rename_page_action.connect("activate", self._on_rename_page)
+        self.add_action(rename_page_action)
+        self._install_placeholder_actions()
+        self._install_accels()
+
+    def _install_placeholder_actions(self) -> None:
+        """Register actions reserved for later changes."""
         for name in (
             "help",
-            "rename-page",
             "move-page",
             "add-attachment",
             "copy-link",
@@ -1447,16 +1496,20 @@ class CartapacioWindow(Adw.ApplicationWindow):
             placeholder = Gio.SimpleAction.new(name, None)
             placeholder.connect("activate", self._on_placeholder)
             self.add_action(placeholder)
+
+    def _install_accels(self) -> None:
+        """Register the application accelerators."""
         application = self.get_application()
-        if application is not None:
-            application.set_accels_for_action("win.toggle-sidebar", ["F9"])
-            application.set_accels_for_action("win.go-back", ["<Alt>Left"])
-            application.set_accels_for_action("win.go-forward", ["<Alt>Right"])
-            application.set_accels_for_action("win.go-parent", ["<Alt>Up"])
-            application.set_accels_for_action("win.search", ["<Control>f"])
-            application.set_accels_for_action("win.preferences", ["<Control>comma"])
-            application.set_accels_for_action("win.shortcuts", ["<Control>question"])
-            application.set_accels_for_action("win.new-page", ["<Control>n"])
+        if application is None:
+            return
+        application.set_accels_for_action("win.toggle-sidebar", ["F9"])
+        application.set_accels_for_action("win.go-back", ["<Alt>Left"])
+        application.set_accels_for_action("win.go-forward", ["<Alt>Right"])
+        application.set_accels_for_action("win.go-parent", ["<Alt>Up"])
+        application.set_accels_for_action("win.search", ["<Control>f"])
+        application.set_accels_for_action("win.preferences", ["<Control>comma"])
+        application.set_accels_for_action("win.shortcuts", ["<Control>question"])
+        application.set_accels_for_action("win.new-page", ["<Control>n"])
 
     def _on_close(
         self,
@@ -1667,6 +1720,186 @@ class CartapacioWindow(Adw.ApplicationWindow):
             self._navigate(node)
             self.start_editing()
         self._show_toast("Page Created")
+
+    def _on_rename_page(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Open the Rename Page dialog for the current page."""
+        del action, parameter
+        node = self._current_node
+        if node is None or node.is_section or node.page is None:
+            return
+        self._open_rename_page_dialog(Slug(node.key))
+
+    def _open_rename_page_dialog(self, source: Slug) -> None:
+        """Build and present the Rename Page dialog."""
+        if self._vault is None:
+            return
+        self._rename_page_source = source
+        self._rename_page_dialog = self._build_rename_page_dialog(source)
+        self._rename_page_dialog.present(self)
+        if self._rename_page_name_entry is not None:
+            self._rename_page_name_entry.grab_focus()
+            self._rename_page_name_entry.select_region(0, -1)
+        self._update_rename_page_state()
+
+    def _build_rename_page_dialog(self, source: Slug) -> Adw.Dialog:
+        """Build the Rename Page dialog and its fields."""
+        dialog = Adw.Dialog(title="Rename Page")
+        toolbar = Adw.ToolbarView()
+        header = Adw.HeaderBar()
+        cancel = Gtk.Button(label="Cancel")
+        cancel.connect("clicked", lambda _button: dialog.close())
+        rename = Gtk.Button(label="Rename")
+        rename.add_css_class("suggested-action")
+        rename.set_sensitive(False)
+        rename.connect("clicked", self._on_execute_rename)
+        header.pack_start(cancel)
+        header.pack_end(rename)
+        toolbar.add_top_bar(header)
+
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_margin_top(24)
+        content.set_margin_bottom(24)
+        content.set_margin_start(24)
+        content.set_margin_end(24)
+        self._rename_page_name_entry = Gtk.Entry(placeholder_text="Page name")
+        self._rename_page_name_entry.set_text(source.leaf.text)
+        self._rename_page_name_entry.connect(
+            "changed",
+            self._update_rename_page_state,
+        )
+        self._rename_page_name_entry.connect(
+            "activate",
+            self._on_rename_activate,
+        )
+        content.append(self._rename_page_name_entry)
+        self._rename_page_preview = Gtk.Label(xalign=0)
+        self._rename_page_preview.add_css_class("dim-label")
+        content.append(self._rename_page_preview)
+        self._rename_page_impact = Gtk.Label(xalign=0)
+        self._rename_page_impact.add_css_class("dim-label")
+        self._rename_page_impact.set_wrap(True)
+        content.append(self._rename_page_impact)
+        self._rename_page_error = Gtk.Label(xalign=0)
+        self._rename_page_error.add_css_class("error")
+        self._rename_page_error.set_wrap(True)
+        content.append(self._rename_page_error)
+        toolbar.set_content(content)
+        dialog.set_child(toolbar)
+        self._rename_page_button = rename
+        return dialog
+
+    def _rename_destination(self, source: Slug, name: str) -> Slug:
+        """Return the destination slug for a rename."""
+        parent = source.parent
+        if parent is None:
+            return Slug(name)
+        return parent.child(PageName(name))
+
+    def _rename_collides(self, source: Slug, name: str) -> bool:
+        """Return whether a rename would collide with another row."""
+        destination = self._rename_destination(source, name)
+        key = destination.text.casefold()
+        if key == source.text.casefold():
+            return False
+        return key in {existing.casefold() for existing in self._nodes_by_key}
+
+    def _update_rename_page_state(self, *_args: object) -> None:
+        """Validate the rename fields and update the impact summary."""
+        if (
+            self._vault is None
+            or self._rename_page_source is None
+            or self._rename_page_name_entry is None
+            or self._rename_page_button is None
+            or self._rename_page_preview is None
+            or self._rename_page_impact is None
+            or self._rename_page_error is None
+        ):
+            return
+        source = self._rename_page_source
+        name = self._rename_page_name_entry.get_text().strip()
+        if name:
+            parent = source.parent
+            preview = f"{parent.text}/{name}.md" if parent is not None else f"{name}.md"
+        else:
+            preview = ""
+        self._rename_page_preview.set_label(preview)
+        try:
+            PageName(name)
+        except ValueError as error:
+            self._rename_page_error.set_label(str(error))
+            self._rename_page_impact.set_label("")
+            self._rename_page_button.set_sensitive(False)
+            return
+        if name == source.leaf.text:
+            self._rename_page_error.set_label("Enter a different page name")
+            self._rename_page_impact.set_label("")
+            self._rename_page_button.set_sensitive(False)
+            return
+        if self._rename_collides(source, name):
+            self._rename_page_error.set_label(
+                "A page with that name already exists",
+            )
+            self._rename_page_impact.set_label("")
+            self._rename_page_button.set_sensitive(False)
+            return
+        try:
+            summary = RenamePage(
+                FileSystemPageRepository(self._vault),
+                SourceSpanLinkScanner(),
+            ).preview(source, PageName(name))
+        except (OSError, ValueError) as error:
+            self._rename_page_error.set_label(str(error))
+            self._rename_page_impact.set_label("")
+            self._rename_page_button.set_sensitive(False)
+            return
+        self._rename_page_error.set_label("")
+        impact = f"{summary.pages_moved} page(s), {summary.links_updated} link(s) will update"
+        if summary.unmanaged_links:
+            impact += f"; {summary.unmanaged_links} unmanaged HTML link(s)"
+        self._rename_page_impact.set_label(impact)
+        self._rename_page_button.set_sensitive(True)
+
+    def _on_rename_activate(self, _entry: Gtk.Entry) -> None:
+        """Rename when Return is pressed and valid."""
+        if self._rename_page_button is not None and self._rename_page_button.get_sensitive():
+            self._on_execute_rename(self._rename_page_button)
+
+    def _on_execute_rename(self, _button: Gtk.Button) -> None:
+        """Execute the rename, reload the vault, and report the summary."""
+        if (
+            self._vault is None
+            or self._rename_page_source is None
+            or self._rename_page_name_entry is None
+            or self._rename_page_button is None
+            or not self._rename_page_button.get_sensitive()
+        ):
+            return
+        source = self._rename_page_source
+        name = PageName(self._rename_page_name_entry.get_text().strip())
+        try:
+            summary = RenamePage(
+                FileSystemPageRepository(self._vault),
+                SourceSpanLinkScanner(),
+            ).execute(source, name)
+        except (OSError, ValueError) as error:
+            if self._rename_page_error is not None:
+                self._rename_page_error.set_label(str(error))
+            return
+        if self._rename_page_dialog is not None:
+            self._rename_page_dialog.close()
+        self.set_vault(self._vault)
+        destination = self._rename_destination(source, name.text)
+        node = self._nodes_by_key.get(destination.text)
+        if node is not None:
+            self._navigate(node)
+        message = f"Renamed: {summary.pages_moved} page(s), {summary.links_updated} link(s)"
+        if summary.unmanaged_links:
+            message += f"; {summary.unmanaged_links} unmanaged HTML link(s)"
+        self._show_toast(message)
 
     def _on_go_back(
         self,
