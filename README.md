@@ -8,6 +8,7 @@
 ## Table of Contents
 
 - [Installation](#installation)
+- [Example Wiki](#example-wiki)
 - [Development](#development)
 - [Test Fixtures](#test-fixtures)
 - [Debug Commands](#debug-commands)
@@ -20,6 +21,44 @@
 ```console
 pip install cartapacio
 ```
+
+## Example Wiki
+
+`examples/quixote` is a complete Wiki Folder written in the voice of Don
+Quixote, with 22 pages and one attachment. It is meant to be opened, browsed,
+and edited, so you can see how pages, sections, page namespaces, attachments,
+links, tables, and task lists work together. See
+[`examples/README.md`](examples/README.md) for a guided tour.
+
+Open a disposable copy:
+
+```console
+hatch run example
+```
+
+The task copies the example to `/tmp/cartapacio-example` and starts Cartapacio
+with that copy, so experiments never modify the repository. Run it again to
+reset the example.
+
+A short tour:
+
+- Start at **Home**, the dashboard with the state of the house, open projects,
+  and the week's duties.
+- Follow **Projects** to see decision pages, status tables, and checklists.
+- Open **People → Sancho Panza** to see a page namespace: Sancho's daily log,
+  his letter to Teresa, and a plain-text proverb collection attached to him.
+- Browse **Books** for reading notes and a reading queue, then **Chronicles**
+  and **Places** for the narrative pages that tie the links together.
+- Switch to edit mode to change a page, add a child page, or attach a file. The
+  disposable copy makes it safe to try.
+
+Open the checked-in copy instead when you want to read the source directly:
+
+```console
+hatch run cartapacio --vault examples/quixote
+```
+
+The timestamps are fictional and fixed so the example stays deterministic.
 
 ## Development
 
@@ -74,20 +113,11 @@ It prints `5 6.0 True` when the native stack is complete.
 
 ## Test Fixtures
 
-The checked-in Wiki Folders live at `tests/fixtures/vaults/basic`,
-`tests/fixtures/vaults/links`, and `tests/fixtures/vaults/quixote`. They use
-fixed front-matter timestamps and cover valid pages, sections, page namespaces,
-attachments, invalid files, Unicode names, leading digits, case variants, and
-Markdown link forms. The case-variant fixture expects a case-sensitive
-filesystem. The `quixote` vault is a narrative demo written in the voice of Don
-Quixote, with projects, a squire's private pages, book notes, chronicles, and
-places.
-
-Open the narrative demo directly:
-
-```console
-hatch run cartapacio --vault tests/fixtures/vaults/quixote
-```
+The checked-in test fixtures live at `tests/fixtures/vaults/basic` and
+`tests/fixtures/vaults/links`. They use fixed front-matter timestamps and cover
+valid pages, sections, page namespaces, attachments, invalid files, Unicode
+names, leading digits, case variants, and Markdown link forms. The case-variant
+fixture expects a case-sensitive filesystem.
 
 Refresh the disposable vault used by manual recipes:
 
@@ -175,13 +205,13 @@ Launch the Adwaita shell from the repository root:
 hatch run python -m cartapacio
 ```
 
-The window currently shows the welcome placeholder; vault loading and page
-browsing arrive in later changes. It restores its last size and maximized state
-on relaunch, and its appearance follows the system by default.
+Use **Open Folder** or pass `--vault PATH` to load a Wiki Folder. Cartapacio
+restores the last Wiki Folder, window size, maximized state, and appearance on
+relaunch. To explore the bundled example instead, run `hatch run example`.
 
 Options:
 
-- `--vault PATH` — record a Wiki Folder to open.
+- `--vault PATH` — open a Wiki Folder.
 - `--debug` — enable debug diagnostics.
 - `--version` — print the application version and exit.
 - `--help` — print usage and exit.

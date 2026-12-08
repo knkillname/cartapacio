@@ -32,5 +32,5 @@ A knight may be conquered without being dishonoured. A friend may defeat you for
 ## Related
 
 - [Don Quixote](../People/DonQuixote.md)
-- [Home](../Home.md)
+- [Home](/Home.md)
 - [Rocinante](../People/Rocinante.md)

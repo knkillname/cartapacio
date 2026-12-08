@@ -62,6 +62,7 @@ class TestConsoleScript:
         assert callable(getattr(module, attribute))
         scripts = project["tool"]["hatch"]["envs"]["default"]["scripts"]
         assert scripts["cartapacio"] == "python -m cartapacio {args}"
+        assert "examples/quixote" in scripts["example"]
 
     def test_module_main_delegates_to_the_entry_point(
         self,

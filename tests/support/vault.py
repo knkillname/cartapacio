@@ -116,3 +116,18 @@ class FixtureVaults:
         """Copy a checked-in fixture vault into a fresh destination."""
         shutil.copytree(cls.path(name), destination)
         return destination
+
+
+class ExampleVaults:
+    """Locate the checked-in user-facing example Wiki Folders."""
+
+    ROOT = pathlib.Path(__file__).resolve().parents[2] / "examples"
+
+    @classmethod
+    def path(cls, name: str) -> pathlib.Path:
+        """Return the path of a checked-in example Wiki Folder."""
+        path = cls.ROOT / name
+        if not path.is_dir():
+            msg = f"unknown example vault {name!r}"
+            raise FileNotFoundError(msg)
+        return path

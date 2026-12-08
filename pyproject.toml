@@ -45,6 +45,7 @@ cartapacio = "python -m cartapacio {args}"
 schemas = "glib-compile-schemas --strict data"
 icons = "python tools/icons.py"
 fixture = "rm -rf /tmp/cartapacio-test && cp -a tests/fixtures/vaults/basic /tmp/cartapacio-test"
+example = "rm -rf /tmp/cartapacio-example && cp -a examples/quixote /tmp/cartapacio-example && python -m cartapacio --vault /tmp/cartapacio-example {args}"
 
 [tool.hatch.envs.hatch-test]
 system-packages = true
