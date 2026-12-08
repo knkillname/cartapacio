@@ -2,6 +2,11 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-11-15T08:00:00Z"
+description: The knight's patient steed and his opinions about care and lions
+categories: [People]
+tags: [horse, steed, care]
+aliases: [My Steed]
+toc: false
 ---
 
 # Rocinante, My Steed

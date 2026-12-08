@@ -2,6 +2,10 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-11-16T10:00:00Z"
+description: The winter reading plan, its rules, and its nightly pace
+categories: [Books]
+tags: [reading, winter, library]
+toc: true
 ---
 
 # Reading Queue for the Coming Winter
@@ -19,6 +23,16 @@ created: "1614-11-16T10:00:00Z"
 | 5 | Belianis de Grecia | Unknown | Read | Borrowed, never returned |
 | 6 | Palmerín de Inglaterra | Unknown | Read | Lisbon, if the war permits |
 | 7 | Lazarillo de Tormes | Anonymous | Read | A forbidden pleasure |
+
+## The reading pace
+
+With `N` pages to read and `D` days of winter, the nightly allowance is:
+
+```math
+P = \frac{N}{D}
+```
+
+A book of four hundred pages in ninety days needs <span class="math">\(P = \frac{400}{90} \approx 4.4\)</span> pages a night, which is less than one chapter and more than the housekeeper allows by candlelight.
 
 ## Rules for the queue
 

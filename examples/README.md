@@ -45,18 +45,31 @@ hatch run cartapacio --vault examples/quixote
    the findings table, and the task list. Follow the chronicle link at the
    bottom to see the same event told as a story.
 3. Open **Projects → A Second, Better Island for Sancho**. It shows how a page
-   can hold a decision table, a curriculum, and a checklist.
-4. Open **People → Sancho Panza**. This is a page with a namespace: it owns the
+   can hold a decision table, a curriculum, a checklist, and the governor's
+   ledger. The ledger uses display equations for the treasury and bread, inline
+   equations in the prose, and two diagrams of the Barataria administration.
+4. Open **Projects → The Disenchantment of Dulcinea**. Its clerk also keeps the
+   lash arithmetic, including the daily rate and the unfortunate denominator.
+5. Open **People → Sancho Panza**. This is a page with a namespace: it owns the
    `SanchoPanza/` directory. Open **Sancho's daily log**, **Letter to Teresa
    Panza**, and the **Proverbs** attachment.
-5. Browse **Books** and then **Chronicles** and **Places**. The pages link to
-   each other with relative links; one page uses a root-style `/Home.md` link.
-6. Switch to edit mode and change a sentence. Add a child page, rename a page,
-   or attach a file. Because `hatch run example` works on a copy, nothing you do
-   touches the repository.
-7. Search for `windmill` or `Sancho` to see title and body results.
-8. Open **Preferences** to change the appearance, or resize the window to see
-   the narrow layout.
+6. Notice the generated **Contents** list on the longer pages, including Home,
+   Sancho's page, the governor's project, and the chronicles.
+7. Browse **Books**, **Chronicles**, and **Places**. The pages link to each
+   other with relative links; one page uses a root-style `/Home.md` link. Home,
+   the windmill chronicle, the first sally, and La Mancha each include a Mermaid
+   diagram. Use **Expand** for a resizable viewer with zoom, fit, and
+   drag-to-pan controls.
+8. Open the **Categories** menu, or use the category filter in search. Pages
+   carry descriptions, categories, tags, and aliases in their front matter, and
+   the category views are built without writing files into the Wiki Folder.
+9. Search for `windmill`, `Sancho`, or a word that appears only in a page's
+   description to see metadata in results.
+10. Switch to edit mode and change a sentence. Add a child page, rename a page,
+    or attach a file. Because `hatch run example` works on a copy, nothing you do
+    touches the repository.
+11. Open **Preferences** to change the appearance, or resize the window to see
+    the narrow layout.
 
 ## What it demonstrates
 
@@ -71,6 +84,11 @@ hatch run cartapacio --vault examples/quixote
 | Task lists | `Home.md`, `Projects/`, `People/SanchoPanza/DailyLog.md` |
 | Blockquotes | `People/DonQuixote.md`, `Books/AmadisDeGaula.md` |
 | Long-form narrative | `Chronicles/` |
+| Display and inline equations | `Projects/SanchoGovernorship.md`, `Projects/DulcineaDisenchantment.md`, `Books/ReadingQueue.md` |
+| Mermaid diagrams | `Home.md`, `Projects/SanchoGovernorship.md`, `Chronicles/Windmills.md`, `Chronicles/FirstSally.md`, `Places/LaMancha.md` |
+| Table of contents | Long pages with `toc: true`, such as `Home.md` and `Projects/SanchoGovernorship.md` |
+| Descriptions, categories, and tags | Every page; browse them from **Categories** and search |
+| Aliases | `People/SanchoPanza.md`, `People/DulcineaDelToboso.md`, `Places/LaMancha.md` |
 
 The front-matter timestamps use 1605 and 1614 to fit the fiction, but they are
 fixed so the example stays deterministic. The text is original and written for

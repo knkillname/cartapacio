@@ -2,6 +2,11 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1605-07-18T06:00:00Z"
+description: The disputed truth about the giants who turned out to be windmills
+categories: [Chronicles, Adventures]
+tags: [windmills, giants, evidence]
+aliases: [The Windmill Affair]
+toc: true
 ---
 
 # The Truth About the Windmills
@@ -11,6 +16,19 @@ created: "1605-07-18T06:00:00Z"
 ## The sighting
 
 Across the plain stood thirty or forty giants, each with long arms, turning in the wind. I pointed them out to Sancho. He said they were windmills. I explained that fear had clouded his vision. He explained that wind had clouded mine. We charged.
+
+## The shape of the dispute
+
+```mermaid
+flowchart LR
+  Sight["👀 Sighting at dawn"] --> Charge["🐴 The charge"]
+  Charge --> Fall["💥 The fall"]
+  Fall --> Evidence["🧾 Evidence"]
+  Evidence --> Miller["🌾 Miller's testimony"]
+  Evidence --> Enchanters["✨ Enchanter theory"]
+  Miller --> Verdict["⚖️ Verdict: windmills"]
+  Enchanters --> Dispute["❓ Verdict disputed"]
+```
 
 ## The charge
 

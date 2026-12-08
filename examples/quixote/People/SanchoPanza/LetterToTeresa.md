@@ -2,6 +2,10 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-11-09T20:00:00Z"
+description: Sancho's letter home from the house where the paper is winning
+categories: [People]
+tags: [teresa, family, letter]
+toc: false
 ---
 
 # Letter from Sancho Panza to Teresa Panza

@@ -2,6 +2,10 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1605-07-17T05:00:00Z"
+description: The first ride out, the inn, the merchants, and the lessons
+categories: [Chronicles, Adventures]
+tags: [first sally, inn, merchants]
+toc: true
 ---
 
 # Chronicle of the First Sally
@@ -11,6 +15,17 @@ created: "1605-07-17T05:00:00Z"
 ## Before dawn
 
 I rose before the sun, as knights do, and armed myself with the care of a man who has read too many manuals and practiced too little. The helmet was a basin. The armor was my great-grandfather's. Rocinante was patient. I named myself Don Quixote, and the name fit better than the armor.
+
+## The day at a glance
+
+```mermaid
+flowchart LR
+  Dawn["🌅 Before dawn"] --> Arming["🛡️ Arming"]
+  Arming --> Inn["🏨 The inn"]
+  Inn --> Farmer["🌾 The farmer and the boy"]
+  Farmer --> Merchants["🧳 The merchants"]
+  Merchants --> Ballad["🎼 A ballad in the road"]
+```
 
 ## The inn
 

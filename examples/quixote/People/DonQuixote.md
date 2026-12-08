@@ -2,6 +2,11 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-11-12T06:00:00Z"
+description: The knight's own account of his names, estate, virtues, and failings
+categories: [People]
+tags: [knight, chivalry, la mancha]
+aliases: [The Knight of the Lions, Alonso Quixano]
+toc: true
 ---
 
 # Don Quixote de la Mancha
@@ -21,6 +26,17 @@ created: "1614-11-12T06:00:00Z"
 ## Lineage and estate
 
 A gentleman of La Mancha, of modest means and immoderate reading. I possess a house, a niece, a housekeeper, a horse, a hound, and a suit of armor inherited from a great-grandfather who never wore it in battle. I have added a basin, which I maintain is a helmet of the finest workmanship.
+
+## The household at a glance
+
+```mermaid
+flowchart TD
+  DQ["Don Quixote"] --- S["Sancho Panza"]
+  DQ --- D["Dulcinea del Toboso"]
+  DQ --- R["Rocinante"]
+  S --- Dapple["Dapple"]
+  DQ --- N["Niece and housekeeper"]
+```
 
 ## Virtues
 

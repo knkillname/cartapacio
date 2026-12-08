@@ -2,6 +2,11 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-11-17T07:00:00Z"
+description: The wide plain of windmills, villages, and proverbs
+categories: [Places]
+tags: [la mancha, windmills, villages]
+aliases: [The Plain]
+toc: false
 ---
 
 # La Mancha
@@ -11,6 +16,16 @@ created: "1614-11-17T07:00:00Z"
 ## The land
 
 La Mancha is a plain so wide that a man can see his whole life at once and still have time to regret it. The sun is hot, the earth is dry, and the villages are spaced at the exact distance required for a knight to arrive hungry. I will not name my own village; let the envious search. It is somewhere in this plain, near a road, behind a hill, and beside a house with a broken door.
+
+## The plain at a glance
+
+```mermaid
+flowchart LR
+  Village["🏘️ The village"] --> Campo["🌾 Campo de Montiel"]
+  Campo --> Inn["🏨 The inn"]
+  Inn --> Road["🛣️ The road"]
+  Road --> Sierra["⛰️ Sierra Morena"]
+```
 
 ## Places of note
 

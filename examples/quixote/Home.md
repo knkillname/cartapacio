@@ -2,6 +2,11 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-11-12T07:00:00Z"
+description: A knight's index to people, places, books, projects, and chronicles
+categories: [Overview]
+tags: [index, household, projects]
+aliases: [Start, Index]
+toc: true
 ---
 
 # Cartapacio de Don Quijote de la Mancha
@@ -11,6 +16,17 @@ created: "1614-11-12T07:00:00Z"
 I, Don Quixote of La Mancha, Knight of the Lions, defender of the distressed and, since the affair at Barcelona, a man with a great deal of time for correspondence, have resolved to set down my own history in this cartapacio. Not because the world lacks histories, but because it lacks true ones.
 
 My squire Sancho Panza says a wiki is a contraption for losing papers in an orderly fashion. I have explained that it is a castle of memory with many rooms, each door a link. He has agreed to carry the keys, provided there is food.
+
+## Map of this cartapacio
+
+```mermaid
+flowchart LR
+  Home["🏠 Home"] --> People["👥 People"]
+  Home --> Places["🗺️ Places"]
+  Home --> Books["📚 Books"]
+  Home --> Projects["🛠️ Projects"]
+  Home --> Chronicles["📜 Chronicles"]
+```
 
 ## The state of the house
 

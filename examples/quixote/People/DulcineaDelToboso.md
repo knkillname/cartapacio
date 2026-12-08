@@ -2,6 +2,11 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-11-15T07:00:00Z"
+description: The lady of the knight's thoughts, enchanted and addressed with courtesy
+categories: [People]
+tags: [dulcinea, love, enchantment]
+aliases: [Dulcinea, Aldonza Lorenzo]
+toc: true
 ---
 
 # Dulcinea del Toboso

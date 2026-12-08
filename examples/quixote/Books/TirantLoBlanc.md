@@ -2,6 +2,10 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-11-16T08:00:00Z"
+description: A knight who wins by intelligence, missing only the last quire
+categories: [Books]
+tags: [chivalry, tirant, library]
+toc: false
 ---
 
 # Tirant lo Blanc

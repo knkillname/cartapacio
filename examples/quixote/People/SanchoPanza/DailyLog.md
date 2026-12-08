@@ -2,6 +2,10 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-11-10T21:00:00Z"
+description: Sancho's dictated record of bread, lashes, and the master's papers
+categories: [People, Governance]
+tags: [log, lashes, bread]
+toc: true
 ---
 
 # Sancho's Daily Log

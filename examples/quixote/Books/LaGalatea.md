@@ -2,6 +2,10 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-11-16T09:00:00Z"
+description: A pastoral interlude by a friend who is a better writer than he admits
+categories: [Books]
+tags: [pastoral, cervantes, library]
+toc: false
 ---
 
 # La Galatea

@@ -2,6 +2,10 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1605-07-20T07:00:00Z"
+description: Two armies that were, on closer counting, sheep and rams
+categories: [Chronicles, Adventures]
+tags: [sheep, armies, enchantment]
+toc: false
 ---
 
 # The Flocks and the Armies

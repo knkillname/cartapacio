@@ -2,6 +2,10 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-11-14T09:00:00Z"
+description: The plan to recover the burned library, one saved volume at a time
+categories: [Projects]
+tags: [library, books, recovery]
+toc: true
 ---
 
 # Project: The Recovery of the Library

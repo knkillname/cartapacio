@@ -2,6 +2,10 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-11-17T09:00:00Z"
+description: The city by the sea where a friend won a duel and taught humility
+categories: [Places]
+tags: [barcelona, sea, defeat]
+toc: false
 ---
 
 # Barcelona

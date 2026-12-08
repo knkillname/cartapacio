@@ -2,6 +2,10 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-08-20T10:00:00Z"
+description: A descent into a cave, a palace, and a company of enchanted figures
+categories: [Chronicles, Adventures]
+tags: [cave, vision, montesinos]
+toc: false
 ---
 
 # The Cave of Montesinos

@@ -2,6 +2,10 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-11-16T07:00:00Z"
+description: The north star of chivalry, saved from the pyre with scorched covers
+categories: [Books]
+tags: [chivalry, amadis, library]
+toc: false
 ---
 
 # Amadis de Gaula

@@ -2,6 +2,10 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-11-17T08:00:00Z"
+description: The mountains of penance, goatherds, and sudden rain
+categories: [Places]
+tags: [mountains, penance, cardenio]
+toc: false
 ---
 
 # The Sierra Morena

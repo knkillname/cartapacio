@@ -2,6 +2,10 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-11-13T06:30:00Z"
+description: The inquiry into whether the mills were windmills or enchanted giants
+categories: [Projects, Adventures]
+tags: [windmills, inspection, evidence]
+toc: true
 ---
 
 # Project: Inspection of the Windmills of Campo de Montiel

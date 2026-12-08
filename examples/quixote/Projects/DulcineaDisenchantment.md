@@ -2,6 +2,10 @@
 content-type: text/vnd.cartapacio.page+markdown
 schema-version: 1
 created: "1614-11-14T06:00:00Z"
+description: The project, the arithmetic, and the three thousand three hundred lashes
+categories: [Projects, Governance]
+tags: [disenchantment, arithmetic, dulcinea]
+toc: true
 ---
 
 # Project: The Disenchantment of Dulcinea del Toboso
@@ -11,6 +15,22 @@ created: "1614-11-14T06:00:00Z"
 ## The problem
 
 Dulcinea appears to me not as the lady I serve but as a peasant girl who smells of garlic and speaks of turnips. Merlin has declared that she will recover her true form when Sancho Panza receives three thousand three hundred lashes upon his broad and unwilling back. I have examined the arithmetic. It is not favourable.
+
+## The arithmetic of the lashes
+
+Merlin's sentence is fixed at three thousand three hundred lashes. Spread over a year, the daily rate is:
+
+```math
+\frac{3300}{365} \approx 9.04
+```
+
+At the rate Sancho actually accepts, which is zero, the time required is:
+
+```math
+\frac{3300}{0} \quad \text{undefined}
+```
+
+The clerk has been asked to find a more encouraging denominator.
 
 ## Schemes considered
 
