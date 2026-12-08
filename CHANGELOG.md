@@ -20,10 +20,11 @@ and this project adheres to
 - Each Wiki Folder now has its own plugin switches, so built-in extras can be
   turned on or off without affecting other folders. Any plugin problem is shown
   in plain language in the same dialog.
-- Pages can now show equations. Put LaTeX in a `math` fenced block or an
-  existing `span.math` wrapper and it appears as accessible MathML. If the
-  notation is outside the supported set, the page shows the source and a
-  readable error.
+- Pages can now show equations with familiar Markdown syntax. Write inline math
+  as `$...$` or `\(...\)`, and display math as `$$...$$` or `\[...\]`. A `math`
+  fenced block and an existing `span.math` wrapper still work. Equations appear
+  as accessible MathML, and notation outside the supported set shows the source
+  with a readable error.
 - A safe pane is now ready for future diagram and interactive extras, with an
   open-larger view and a readable fallback when a widget cannot load.
 - Pages can now show Mermaid flowcharts and sequence diagrams from a `mermaid`

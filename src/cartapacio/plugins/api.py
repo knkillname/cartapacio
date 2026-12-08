@@ -3,9 +3,9 @@
 # SPDX-License-Identifier: MIT
 """Stable, GTK-free contract for Cartapacio plugin contributions.
 
-The kernel only decorates or claims constructs that CommonMark already
-produces. It never adds page syntax, executes page scripts, or loads remote
-assets.
+The kernel decorates or claims constructs that CommonMark already produces and
+installs explicitly registered inline syntax when a plugin needs it. It never
+executes page scripts or loads remote assets.
 """
 
 from __future__ import annotations
@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
+
+    from markdown_it import MarkdownIt
 
     from cartapacio.domain.pages.page import Page
 
@@ -177,6 +179,17 @@ class PanelContribution:
     """Sort position; lower values appear first."""
 
 
+class MarkdownExtension(Protocol):
+    """Install explicitly registered inline syntax into the Markdown parser."""
+
+    name: str
+    """Stable extension name used in diagnostics."""
+
+    def install(self, markdown: MarkdownIt) -> None:
+        """Register parser and render rules on a Markdown-it instance."""
+        ...  # pragma: no cover
+
+
 class FencedBlockRenderer(Protocol):
     """Render a fenced block whose info string the plugin claims."""
 
@@ -286,6 +299,9 @@ class Plugin:
 
     manifest: PluginManifest
     """Identity and compatibility information."""
+
+    markdown_extensions: tuple[MarkdownExtension, ...] = ()
+    """Explicit inline-syntax extensions for the Markdown parser."""
 
     fenced_blocks: tuple[FencedBlockRenderer, ...] = ()
     """Renderers for standard fenced info strings."""

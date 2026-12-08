@@ -14,8 +14,18 @@ import html
 import re
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from cartapacio.plugins.api import FencedBlock, HtmlFragment, Plugin, PluginContext, PluginManifest
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+
+    from markdown_it import MarkdownIt
+    from markdown_it.renderer import RendererHTML
+    from markdown_it.rules_inline.state_inline import StateInline
+    from markdown_it.token import Token
+    from markdown_it.utils import EnvType, OptionsDict
 
 MAX_EQUATION_BYTES = 16 * 1024
 """Maximum equation source size in UTF-8 bytes."""
@@ -486,6 +496,155 @@ class MathErrorRenderer:
         )
 
 
+class MathDelimiterExtension:
+    r"""Claim inline and display math delimiters before CommonMark consumes them.
+
+    The inline rule runs before the backslash escape rule, so `\(...\)` and
+    `\[...\]` survive as equation delimiters. Code spans are consumed by the
+    backtick rule first, so their contents never become equations.
+    """
+
+    name = "math-delimiters"
+
+    def __init__(self) -> None:
+        """Create the converter and error renderer."""
+        self._converter = MathConverter()
+        self._errors = MathErrorRenderer()
+
+    def install(self, markdown: MarkdownIt) -> None:
+        """Register the math inline rule and its render rules."""
+        markdown.inline.ruler.before("escape", self.name, self._parse)
+        markdown.add_render_rule("math_inline", self._render_rule(display=False))
+        markdown.add_render_rule("math_display", self._render_rule(display=True))
+
+    def _parse(self, state: StateInline, silent: bool) -> bool:  # noqa: FBT001
+        """Create a math token when the next characters start an equation."""
+        match = self._match(state.src, state.pos, state.posMax)
+        if match is None:
+            return False
+        source, delimiter, display, end = match
+        if not silent:
+            token = state.push(
+                "math_display" if display else "math_inline",
+                "math",
+                0,
+            )
+            token.content = source
+            token.markup = delimiter
+        state.pos = end
+        return True
+
+    @classmethod
+    def _match(
+        cls,
+        source: str,
+        start: int,
+        limit: int,
+    ) -> tuple[str, str, bool, int] | None:
+        """Return the equation body, delimiter, display mode, and end index."""
+        if start >= limit:
+            return None
+        if source[start] == "$":
+            return cls._dollar(source, start, limit)
+        if source[start] == "\\" and start + 1 < limit and source[start + 1] in "([":
+            return cls._backslash(source, start, limit)
+        return None
+
+    @classmethod
+    def _dollar(
+        cls,
+        source: str,
+        start: int,
+        limit: int,
+    ) -> tuple[str, str, bool, int] | None:
+        """Match `$$...$$` or `$...$` with simple currency guards."""
+        if source.startswith("$$", start):
+            closing = source.find("$$", start + 2, limit)
+            if closing == -1:
+                return None
+            return source[start + 2 : closing], "$$", True, closing + 2
+        content_start = start + 1
+        closing = cls._closing_dollar(source, content_start, limit)
+        if closing is None:
+            return None
+        content = source[content_start:closing]
+        if not content or content[0].isspace() or content[-1].isspace():
+            return None
+        return content, "$", False, closing + 1
+
+    @classmethod
+    def _closing_dollar(
+        cls,
+        source: str,
+        start: int,
+        limit: int,
+    ) -> int | None:
+        """Find the first unescaped single dollar sign."""
+        index = start
+        while index < limit:
+            found = source.find("$", index, limit)
+            if found == -1:
+                return None
+            if not cls._escaped(source, found):
+                return found
+            index = found + 1
+        return None
+
+    @staticmethod
+    def _escaped(source: str, index: int) -> bool:
+        """Return whether the character at an index has an odd backslash run."""
+        backslashes = 0
+        index -= 1
+        while index >= 0 and source[index] == "\\":
+            backslashes += 1
+            index -= 1
+        return backslashes % 2 == 1
+
+    @staticmethod
+    def _backslash(
+        source: str,
+        start: int,
+        limit: int,
+    ) -> tuple[str, str, bool, int] | None:
+        r"""Match `\(...\)` or `\[...\]`."""
+        closing = "\\)" if source[start + 1] == "(" else "\\]"
+        end = source.find(closing, start + 2, limit)
+        if end == -1:
+            return None
+        return (
+            source[start + 2 : end],
+            source[start : start + 2],
+            source[start + 1] == "[",
+            end + 2,
+        )
+
+    def _render_rule(
+        self,
+        *,
+        display: bool,
+    ) -> Callable[[RendererHTML, Sequence[Token], int, OptionsDict, EnvType], str]:
+        """Return a Markdown-it render rule for one display mode."""
+
+        def render(
+            renderer: RendererHTML,
+            tokens: Sequence[Token],
+            idx: int,
+            options: OptionsDict,
+            env: EnvType,
+        ) -> str:
+            del renderer, options, env
+            return self._render(tokens[idx].content, display=display)
+
+        return render
+
+    def _render(self, source: str, *, display: bool) -> str:
+        """Convert one equation or return its readable error."""
+        try:
+            return self._converter.convert(source, display=display)
+        except MathSyntaxError as error:
+            return self._errors.render(source, error, display=display)
+
+
 class MathFenceRenderer:
     """Render a `math` fenced block as a display equation."""
 
@@ -530,11 +689,11 @@ class MathHtmlTransformer:
             nonlocal changed
             if _CLASS_ATTRIBUTE.search(match.group("attrs")) is None:
                 return match.group(0)
+            body = html.unescape(match.group("body"))
+            if "<math" in body or 'class="math-error"' in body:
+                return match.group(0)
             changed = True
-            source, display = self._unwrap(
-                html.unescape(match.group("body")),
-                match.group("tag").casefold(),
-            )
+            source, display = self._unwrap(body, match.group("tag").casefold())
             try:
                 return self._converter.convert(source, display=display)
             except MathSyntaxError as error:
@@ -546,10 +705,15 @@ class MathHtmlTransformer:
     @staticmethod
     def _unwrap(body: str, tag: str) -> tuple[str, bool]:
         text = body.strip()
-        if text.startswith("\\(") and text.endswith("\\)"):
-            return text[2:-2], False
-        if text.startswith("\\[") and text.endswith("\\]"):
-            return text[2:-2], True
+        for opener, closer, display in (
+            ("$$", "$$", True),
+            ("\\[", "\\]", True),
+            ("\\(", "\\)", False),
+            ("$", "$", False),
+        ):
+            has_delimiters = text.startswith(opener) and text.endswith(closer)
+            if has_delimiters and len(text) > len(opener) + len(closer):
+                return text[len(opener) : -len(closer)], display
         return text, tag == "div"
 
 
@@ -567,6 +731,7 @@ class EquationsPlugin:
                 description="Render a bounded LaTeX subset as accessible MathML.",
                 capabilities=frozenset({"preview"}),
             ),
+            markdown_extensions=(MathDelimiterExtension(),),
             fenced_blocks=(MathFenceRenderer(),),
             html_classes=(MathHtmlTransformer(),),
             styles=(_STYLE,),

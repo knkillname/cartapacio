@@ -4,7 +4,8 @@
 Cartapacio exposes a small, GTK-free plugin contract for built-in extensions. A
 plugin can claim an existing fenced info string, decorate raw HTML, links, and
 headings, describe front-matter fields, provide indexes, panels, and styles. It
-cannot add Markdown syntax, run page scripts, or load remote assets.
+can add inline syntax only through an explicit parser extension, and it cannot
+run page scripts or load remote assets.
 :::
 
 ## 🎯 What the kernel is for
@@ -14,8 +15,9 @@ the wiki. Equations, diagrams, tables of contents, backlinks, categories, and
 special pages all use the same contract instead of editing the Markdown parser
 or the window directly.
 
-The page format does not change. Plugins work with constructs CommonMark and GFM
-already produce.
+Plugins normally work with constructs CommonMark and GFM already produce. A
+plugin may register explicit inline syntax when a feature cannot be expressed
+with those constructs.
 
 ```{mermaid}
 flowchart LR
@@ -31,6 +33,7 @@ flowchart LR
 
 | Contribution | What it does | Syntax impact |
 | --- | --- | --- |
+| Inline syntax | Registers delimiter rules on the preview parser | Adds explicit syntax, such as math delimiters |
 | Fenced block | Renders a claimed info string such as `math` | Reuses an existing fence |
 | HTML class | Replaces raw HTML carrying a claimed class | Reuses existing HTML |
 | Link decorator | Adds attributes to a standard link | Reuses standard links |
@@ -40,8 +43,9 @@ flowchart LR
 | Style contribution | Adds CSS to the preview | No page syntax |
 | Panel provider | Offers a UI panel or dialog | No page syntax |
 
-An unknown fenced info string still renders as an ordinary code block. A plugin
-never changes how unclaimed Markdown parses.
+An unknown fenced info string still renders as an ordinary code block. Only an
+inline-syntax extension adds a new construct; every other contribution leaves
+unclaimed Markdown parsing unchanged.
 
 ## ⚙️ Registration and ordering
 
@@ -94,5 +98,7 @@ hatch test -- tests/unit/test_plugin_kernel.py tests/unit/test_preview_renderer.
 :::{admonition} 📌 Remember
 The kernel is an extension surface, not a second document format. If a feature
 cannot be expressed with an existing fenced block, HTML class, link, heading, or
-front-matter key, it needs a separate design decision before it becomes syntax.
+front-matter key, prefer keeping it out of the page syntax. Registering a new
+inline construct needs an explicit parser extension and a separate design
+decision.
 :::

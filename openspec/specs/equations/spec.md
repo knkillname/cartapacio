@@ -2,8 +2,9 @@
 
 ## Purpose
 
-Render a documented subset of LaTeX as accessible MathML without page scripts,
-remote assets, or a new Markdown syntax.
+Render a documented subset of LaTeX as accessible MathML without page scripts
+or remote assets, using the delimiters readers already know from Google
+Colaboratory and similar Markdown tools.
 
 ## Requirements
 
@@ -22,12 +23,36 @@ MathML equation. An unknown fence info string SHALL stay an ordinary code block.
 - **WHEN** a page contains a `python` fenced block
 - **THEN** it still renders as a code block
 
+### Requirement: Equations from Colaboratory-style delimiters
+
+The preview SHALL render `$...$` and `\(...\)` as inline MathML and `$$...$$`
+and `\[...\]` as display MathML. A single-dollar span SHALL NOT include leading
+or trailing whitespace. Inline code spans, fenced code blocks, and escaped
+dollar signs SHALL keep their literal text.
+
+#### Scenario: Rendering inline math
+
+- **WHEN** a page contains `The mass is $E = mc^2$` or `The mass is \(E = mc^2\)`
+- **THEN** the preview contains inline MathML without the delimiters
+
+#### Scenario: Rendering display math
+
+- **WHEN** a page contains `$$x^2$$` or `\[x^2\]`
+- **THEN** the preview contains a display MathML equation
+
+#### Scenario: Keeping code and currency literal
+
+- **WHEN** a page contains `$x$` inside a code span, a fenced code block, an
+  escaped `\$x\$`, or a price such as `$5 today`
+- **THEN** the preview shows the original text instead of an equation
+
 ### Requirement: Inline equations from raw HTML wrappers
 
 The existing raw HTML `span.math` and `div.math` wrappers SHALL render as MathML.
-The wrapper body MAY include `\(...\)` or `\[...\]` delimiters, which SHALL be
-removed before conversion. A `span` SHALL render inline and a `div` SHALL render
-as a display equation.
+The wrapper body MAY include `$...$`, `$$...$$`, `\(...\)`, or `\[...\]`
+delimiters, which SHALL be removed before conversion. A `span` SHALL render
+inline and a `div` SHALL render as a display equation. An already-rendered
+equation inside a wrapper SHALL NOT be converted a second time.
 
 #### Scenario: Rendering inline math
 

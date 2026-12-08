@@ -9,6 +9,7 @@ from cartapacio.plugins.api import FencedBlock, HtmlFragment, PluginContext
 from cartapacio.plugins.builtin import BuiltInPlugins
 from cartapacio.plugins.equations import (
     EquationsPlugin,
+    MathDelimiterExtension,
     MathFenceRenderer,
     MathHtmlTransformer,
 )
@@ -92,6 +93,99 @@ class TestMathHtmlTransformer:
         assert "Unsupported command" in output
 
 
+class TestMathDelimiters:
+    """Google Colaboratory-style delimiters render without HTML wrappers."""
+
+    def test_renders_inline_dollar_math(self) -> None:
+        """A dollar-delimited expression becomes inline MathML."""
+        html = PreviewRenderer(BuiltInPlugins.host()).render("Mass is $E = mc^2$.\n")
+        assert "<math" in html
+        assert 'display="inline"' in html
+        assert "$E = mc^2$" not in html
+
+    def test_renders_inline_backslash_math(self) -> None:
+        """A backslash-delimited expression becomes inline MathML."""
+        html = PreviewRenderer(BuiltInPlugins.host()).render(r"Mass is \(E = mc^2\)." + "\n")
+        assert "<math" in html
+        assert 'display="inline"' in html
+        assert "\\(" not in html
+
+    def test_renders_display_dollar_math(self) -> None:
+        """A double-dollar expression becomes block MathML."""
+        html = PreviewRenderer(BuiltInPlugins.host()).render("$$x^2$$\n")
+        assert "<math" in html
+        assert 'display="block"' in html
+        assert "$$" not in html
+
+    def test_renders_display_backslash_math(self) -> None:
+        """A bracket-delimited expression becomes block MathML."""
+        html = PreviewRenderer(BuiltInPlugins.host()).render("\\[x^2\\]\n")
+        assert "<math" in html
+        assert 'display="block"' in html
+        assert "\\[" not in html
+
+    def test_leaves_code_alone(self) -> None:
+        """Inline code and fenced code keep their literal delimiters."""
+        html = PreviewRenderer(BuiltInPlugins.host()).render(
+            "`$x$` and `\\(y\\)`\n\n```text\n$$z$$\n```\n",
+        )
+        assert "<math" not in html
+        assert "$x$" in html
+        assert "$$z$$" in html
+
+    def test_leaves_currency_alone(self) -> None:
+        """A dollar amount without a closing delimiter stays text."""
+        html = PreviewRenderer(BuiltInPlugins.host()).render("It costs $5 today.\n")
+        assert "<math" not in html
+        assert "$5" in html
+
+    def test_leaves_whitespace_padded_dollars_alone(self) -> None:
+        """A single-dollar span cannot start or end with whitespace."""
+        html = PreviewRenderer(BuiltInPlugins.host()).render("$ x$ and $x $\n")
+        assert "<math" not in html
+        assert "$ x$" in html
+        assert "$x $" in html
+
+    def test_leaves_unclosed_delimiters_alone(self) -> None:
+        """An unmatched display or backslash delimiter stays text."""
+        html = PreviewRenderer(BuiltInPlugins.host()).render("$$x and \\(y\n")
+        assert "<math" not in html
+        assert "$$x" in html
+
+    def test_renders_math_inside_link_text(self) -> None:
+        """Inline math works in a link label without breaking the link."""
+        html = PreviewRenderer(BuiltInPlugins.host()).render("[link $x$](https://example.com)\n")
+        assert '<a href="https://example.com">' in html
+        assert 'display="inline"' in html
+
+    def test_skips_escaped_closing_dollar(self) -> None:
+        """An escaped dollar inside math does not close the expression."""
+        html = PreviewRenderer(BuiltInPlugins.host()).render(r"$a\$b$" + "\n")
+        assert "<math" in html
+        assert "<mo>$</mo>" in html
+
+    def test_leaves_escaped_dollars_alone(self) -> None:
+        """Escaped dollar signs render as literal text."""
+        html = PreviewRenderer(BuiltInPlugins.host()).render(r"Literal \$x\$ here." + "\n")
+        assert "<math" not in html
+        assert "$x$" in html
+
+    def test_reports_bad_delimited_source(self) -> None:
+        """A bad delimited equation shows a readable error in place."""
+        html = PreviewRenderer(BuiltInPlugins.host()).render(r"$\unknown{x}$" + "\n")
+        assert "<math" not in html
+        assert 'class="math-error"' in html
+        assert "Unsupported command" in html
+
+    def test_wrapper_with_delimiters_is_not_converted_twice(self) -> None:
+        """The inline rule and the HTML wrapper cooperate without an error."""
+        html = PreviewRenderer(BuiltInPlugins.host()).render(
+            '<span class="math">\\(E = mc^2\\)</span>\n',
+        )
+        assert html.count("<math") == 1
+        assert 'class="math-error"' not in html
+
+
 class TestEquationsPlugin:
     """The plugin is registered and works through the preview pipeline."""
 
@@ -104,8 +198,9 @@ class TestEquationsPlugin:
         )
 
     def test_package_creates_contributions(self) -> None:
-        """The factory returns both adapters and a stylesheet."""
+        """The factory returns the parser extension, adapters, and a stylesheet."""
         plugin = EquationsPlugin.create()
+        assert isinstance(plugin.markdown_extensions[0], MathDelimiterExtension)
         assert plugin.fenced_blocks
         assert plugin.html_classes
         assert plugin.styles

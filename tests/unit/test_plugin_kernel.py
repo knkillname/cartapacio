@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
+from markdown_it import MarkdownIt
 
 from cartapacio.plugins.api import (
     PLUGIN_API_VERSION,
@@ -64,6 +65,33 @@ class ExplodingRenderer:
     def render(self, block: FencedBlock, context: PluginContext) -> str:
         """Raise to exercise failure isolation."""
         del block, context
+        message = "<bad>"
+        raise RuntimeError(message)
+
+
+class RecordingExtension:
+    """Record that the host installed the extension."""
+
+    name = "recording"
+
+    def __init__(self) -> None:
+        """Start uninstalled."""
+        self.installed = False
+
+    def install(self, markdown: MarkdownIt) -> None:
+        """Remember the parser it received."""
+        del markdown
+        self.installed = True
+
+
+class ExplodingExtension:
+    """Fail while installing inline syntax."""
+
+    name = "boom"
+
+    def install(self, markdown: MarkdownIt) -> None:
+        """Raise to exercise installation isolation."""
+        del markdown
         message = "<bad>"
         raise RuntimeError(message)
 
@@ -263,6 +291,16 @@ class TestBuiltInSelection:
 class TestContributions:
     """Each contribution kind is dispatched deterministically."""
 
+    def test_installs_markdown_extensions(self) -> None:
+        """Inline syntax extensions are installed on the parser."""
+        extension = RecordingExtension()
+        host = PluginHost(
+            (Plugin(manifest=manifest(), markdown_extensions=(extension,)),),
+        )
+        assert host.has_markdown_extensions
+        host.install_markdown_extensions(MarkdownIt("commonmark"))
+        assert extension.installed
+
     def test_renders_a_claimed_fence_with_context(self) -> None:
         """A claimed fence uses the plugin renderer and receives page context."""
         host = PluginHost((Plugin(manifest=manifest(), fenced_blocks=(DiceRenderer(),)),))
@@ -335,6 +373,14 @@ class TestContributions:
 
 class TestFailureIsolation:
     """A broken contribution cannot stop the page or the host."""
+
+    def test_markdown_extension_failure_is_reported(self) -> None:
+        """A failing inline syntax extension leaves the parser usable."""
+        host = PluginHost(
+            (Plugin(manifest=manifest("broken"), markdown_extensions=(ExplodingExtension(),)),),
+        )
+        host.install_markdown_extensions(MarkdownIt("commonmark"))
+        assert host.diagnostics[0].message == "failed to install 'boom' syntax: <bad>"
 
     def test_fence_failure_becomes_an_escaped_callout(self) -> None:
         """A failing fence renderer returns a visible, escaped error callout."""

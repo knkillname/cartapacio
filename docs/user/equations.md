@@ -1,14 +1,51 @@
 # 🧮 Equations
 
 :::{admonition} ⚡ TL;DR
-Write a display equation in a fenced block labelled `math`. Write an inline
-equation inside an existing `span.math` wrapper. Cartapacio turns the LaTeX into
-MathML in the page, without scripts or remote fonts.
+Write inline math between `$...$` or `\(...\)`, and display math between
+`$$...$$` or `\[...\]`. Cartapacio turns the LaTeX into MathML in the page,
+without scripts or remote fonts.
 :::
+
+## ✍️ Inline equations
+
+Put an inline equation directly in the sentence:
+
+```markdown
+The mass-energy relation is $E = mc^2$.
+```
+
+The backslash form works too:
+
+```markdown
+The mass-energy relation is \(E = mc^2\).
+```
+
+Write a literal dollar sign as `\$`. Inline code spans and fenced code blocks
+keep their text unchanged, so a price or a code sample never becomes an
+equation.
 
 ## 📐 Display equations
 
-Use a standard fenced code block:
+Put a display equation between two dollar signs or between `\[` and `\]`:
+
+```markdown
+$$
+E = mc^2
+$$
+```
+
+```markdown
+\[
+E = mc^2
+\]
+```
+
+The equation is centred and can scroll sideways when it is wider than the page.
+Keep the opening and closing delimiters in the same paragraph. A blank line
+inside the delimiters ends the paragraph and leaves the equation unrendered.
+
+A fenced block labelled `math` still works and is handy when the equation is
+long:
 
 ````markdown
 ```math
@@ -16,24 +53,18 @@ E = mc^2
 ```
 ````
 
-The block becomes a centred display equation. The page format stays ordinary
-CommonMark; no new delimiter is introduced.
+## 🧱 Raw HTML wrappers
 
-## ✍️ Inline equations
-
-Use the raw HTML wrapper that the preview already supports:
+Existing pages can keep their wrappers. The delimiters are optional inside
+them, so both of these forms render as before:
 
 ```html
 The mass-energy relation is <span class="math">\(E = mc^2\)</span>.
 ```
 
-The `\(...\)` delimiters are optional. For a display equation in raw HTML, use
-`<div class="math">\[x^2\]</div>`.
-
-:::{warning}
-`$...$` and `$$...$$` are not Cartapacio syntax. Use the fence or the wrapper
-instead.
-:::
+```html
+<div class="math">\[x^2\]</div>
+```
 
 ## 🔤 Supported notation
 

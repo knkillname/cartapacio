@@ -25,6 +25,8 @@ from cartapacio.plugins.api import (
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
+    from markdown_it import MarkdownIt
+
     from cartapacio.plugins.api import (
         IndexProvider,
         MetadataField,
@@ -182,6 +184,11 @@ class PluginHost:
         self._report(plugin_id, level, message)
 
     @property
+    def has_markdown_extensions(self) -> bool:
+        """Return whether any plugin registers inline Markdown syntax."""
+        return any(plugin.markdown_extensions for plugin in self._plugins)
+
+    @property
     def has_fenced_blocks(self) -> bool:
         """Return whether any plugin claims a fenced info string."""
         return any(plugin.fenced_blocks for plugin in self._plugins)
@@ -229,6 +236,19 @@ class PluginHost:
             return False
         self._plugins.append(plugin)
         return True
+
+    def install_markdown_extensions(self, markdown: MarkdownIt) -> None:
+        """Install inline syntax extensions supplied by active plugins."""
+        for plugin in self.plugins:
+            for extension in plugin.markdown_extensions:
+                try:
+                    extension.install(markdown)
+                except Exception as error:  # noqa: BLE001
+                    self._report_failure(
+                        plugin.manifest,
+                        f"failed to install '{extension.name}' syntax",
+                        error,
+                    )
 
     def render_widget_fence(
         self,

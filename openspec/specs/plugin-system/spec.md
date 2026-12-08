@@ -39,13 +39,21 @@ and SHALL reject a second plugin that reuses an existing identifier.
 - **WHEN** plugins are registered in different input orders
 - **THEN** the host exposes their contributions in the same deterministic order
 
-### Requirement: Syntax-neutral contributions
+### Requirement: Syntax-neutral contributions by default
 
-The host SHALL expose only hooks that decorate or claim existing CommonMark
+The host SHALL expose hooks that decorate or claim existing CommonMark
 constructs: fenced-block renderers, widget-fence renderers, HTML-class
 transformers, link decorators, heading decorators, document decorators, metadata
-fields, index providers, style contributions, and UI panel providers. It SHALL
-NOT add or alter Markdown syntax.
+fields, index providers, style contributions, and UI panel providers. These
+contributions SHALL NOT change how unclaimed Markdown parses. A plugin MAY add
+inline syntax only through an explicit Markdown-extension contribution that the
+host installs on the preview parser.
+
+#### Scenario: Registering inline syntax
+
+- **WHEN** a plugin registers an inline-syntax extension
+- **THEN** the preview parser uses its delimiter rules while code spans and
+  fenced blocks keep their literal text
 
 #### Scenario: Claiming a fenced info string
 
