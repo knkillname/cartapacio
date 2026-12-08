@@ -3,18 +3,9 @@
 # SPDX-License-Identifier: MIT
 """Persistent settings for the Cartapacio shell."""
 
-from enum import StrEnum
-
 from cartapacio import __about__
+from cartapacio.appearance import Appearance
 from cartapacio.bindings import Gio
-
-
-class Appearance(StrEnum):
-    """Supported colour-scheme preferences."""
-
-    FOLLOW_SYSTEM = "follow-system"
-    LIGHT = "light"
-    DARK = "dark"
 
 
 class CartapacioSettings:

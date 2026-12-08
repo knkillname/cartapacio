@@ -11,7 +11,8 @@ pages, search your notes, and understand how the preview stays safe.
 | --- | --- |
 | 1. Install Cartapacio | [🚀 Installation](installation.md) |
 | 2. Learn the everyday actions | [🧭 Usage](usage.md) |
-| 3. Understand the preview boundary | [🔒 Preview security](preview-security.md) |
+| 3. Set up a vault | [⚙️ Vault settings](vault-settings.md) |
+| 4. Understand the preview boundary | [🔒 Preview security](preview-security.md) |
 
 ## 🧭 What you can do
 
@@ -33,5 +34,6 @@ complete Wiki Folder you can browse, edit, and reset at any time.
 :maxdepth: 2
 installation
 usage
+vault-settings
 preview-security
 ```

@@ -14,6 +14,9 @@ and this project adheres to
   find installation, everyday tasks, security details, and contributor
   workflows in one place.
 - A changelog now records each release in plain language.
+- A Wiki Folder can now include a `cartapacio.yaml` file to choose its own
+  colour scheme. If the file has a problem, the folder still opens with a
+  warning and safe defaults.
 
 ### 🔧 Changed
 

@@ -32,6 +32,7 @@ flowchart TD
 | --- | --- |
 | [🛠️ Development](development.md) | Environment, Hatch tasks, debugging, fixtures |
 | [🧩 Plugin kernel](plugins.md) | Contribution kinds, ordering, diagnostics, and security |
+| [⚙️ Vault settings](vault-settings.md) | Settings file, loader, and precedence |
 | [🧪 Verification](verification.md) | Checks, tests, coverage, end-to-end, performance |
 | [📦 Packaging](packaging.md) | Debian build, installed files, validation |
 | [🔄 Maintenance](maintaining.md) | Apply/archive rhythm and changelog style |
@@ -45,6 +46,7 @@ flowchart TD
 :maxdepth: 2
 development
 plugins
+vault-settings
 verification
 packaging
 maintaining

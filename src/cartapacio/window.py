@@ -48,6 +48,11 @@ from cartapacio.infrastructure.markdown.scanner import SourceSpanLinkScanner
 from cartapacio.infrastructure.sqlite.search import SqliteSearchIndex
 from cartapacio.preview.view import PreviewView
 from cartapacio.settings import Appearance, CartapacioSettings
+from cartapacio.vault_settings import (
+    VaultSettings,
+    VaultSettingsFile,
+    VaultSettingsWarning,
+)
 
 _WELCOME = "welcome"
 _NO_SELECTION = "no-selection"
@@ -218,6 +223,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._search_rows: dict[str, SearchResult] = {}
         self._context_menu_model: Gio.MenuModel | None = None
         self._ignored_paths: list[str] = []
+        self._vault_settings: VaultSettings | None = None
+        self._vault_settings_warnings: tuple[VaultSettingsWarning, ...] = ()
         self._collision_paths: list[str] = []
         self._invalid_entries: list[tuple[str, str]] = []
         self._invalid_dialog: Adw.AlertDialog | None = None
@@ -1181,6 +1188,10 @@ class CartapacioWindow(Adw.ApplicationWindow):
             tree = FileSystemPageRepository(self._vault).scan()
         except (OSError, RepositoryError):
             return False
+        loaded_settings = VaultSettingsFile.for_vault(self._vault).load()
+        self._vault_settings = loaded_settings.settings
+        self._vault_settings_warnings = loaded_settings.warnings
+        self._apply_effective_appearance()
         self._build_sidebar_model(tree)
         self._pages = [entry.page for entry in tree.iter_pages()]
         self._ignored_paths = [item.path.as_posix() for item in tree.ignored]
@@ -1205,6 +1216,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._edit_toggle.set_sensitive(False)
         self._content_stack.set_visible_child_name(_NO_SELECTION)
         self._sidebar_title.set_subtitle(self._vault.name)
+        self._warn_about_vault_settings()
         self._watcher = GioFileWatcher(self._vault)
         self._watcher.start(self._on_file_events)
         return True
@@ -1666,6 +1678,38 @@ class CartapacioWindow(Adw.ApplicationWindow):
                 ).lower()
             )
         return dark, high_contrast
+
+    @property
+    def vault_settings(self) -> VaultSettings | None:
+        """Return the loaded per-vault settings, if a vault is open."""
+        return self._vault_settings
+
+    @property
+    def vault_settings_warnings(self) -> tuple[VaultSettingsWarning, ...]:
+        """Return warnings produced while loading the vault settings."""
+        return self._vault_settings_warnings
+
+    @property
+    def effective_appearance(self) -> Appearance:
+        """Return the vault override or the app-wide appearance default."""
+        if self._vault_settings is not None and self._vault_settings.appearance is not None:
+            return self._vault_settings.appearance
+        return self._settings.appearance
+
+    def _apply_effective_appearance(self) -> None:
+        """Apply the appearance that wins for the current vault."""
+        Adw.StyleManager.get_default().set_color_scheme(
+            _APPEARANCE_SCHEMES[self.effective_appearance],
+        )
+
+    def _warn_about_vault_settings(self) -> None:
+        """Show the first settings warning after a vault opens."""
+        if not self._vault_settings_warnings:
+            return
+        first = self._vault_settings_warnings[0]
+        remaining = len(self._vault_settings_warnings) - 1
+        suffix = f" (+{remaining} more)" if remaining else ""
+        self._show_toast(f"Wiki Folder settings: {first.message}{suffix}")
 
     def _base_uri(self, node: SidebarNode) -> str:
         """Return the file URI used to resolve a page's relative links."""
@@ -3905,9 +3949,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         if 0 <= index < len(_APPEARANCES):
             preference = _APPEARANCES[index]
             self._settings.appearance = preference
-            Adw.StyleManager.get_default().set_color_scheme(
-                _APPEARANCE_SCHEMES[preference],
-            )
+            self._apply_effective_appearance()
 
     def _collect_invalid_entries(self, tree: VaultTree) -> list[tuple[str, str]]:
         """Return invalid paths with human-readable reasons."""
