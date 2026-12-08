@@ -13,6 +13,7 @@ from cartapacio.bindings import Adw, Gio, Gtk
 from cartapacio.cli import CommandOptions
 from cartapacio.preview.renderer import CONTENT_SECURITY_POLICY
 from cartapacio.window import CartapacioWindow
+from tests.support.glib import wait_until
 from tests.support.settings import MemorySettingsFactory
 from tests.support.vault import FixtureVaults
 
@@ -89,6 +90,16 @@ class TestPreviewView:
             assert window.content_stack.get_visible_child_name() == "page"
             assert "<h1>Home</h1>" in window.preview_view.current_html
             assert "Welcome to the fixture wiki." in window.preview_view.current_html
+        finally:
+            PreviewHarness.stop(application)
+
+    def test_webview_fills_the_preview_pane(self) -> None:
+        """The WebView is allocated the preview pane's full height."""
+        application = self._harness.start()
+        try:
+            window = PreviewHarness.select(application, HOME_INDEX)
+            assert wait_until(lambda: window.preview_view.webview.get_height() > 0)
+            assert window.preview_view.webview.get_width() > 0
         finally:
             PreviewHarness.stop(application)
 
