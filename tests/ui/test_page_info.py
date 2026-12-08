@@ -13,7 +13,7 @@ from cartapacio.bindings import Adw, Gtk
 from cartapacio.cli import CommandOptions
 from cartapacio.domain.pages.outline import PageOutline
 from cartapacio.domain.pages.page import Page
-from cartapacio.pageinfodialog import PageInfoDialog
+from cartapacio.pageinfodialog import PageInfoDetails, PageInfoDialog
 from cartapacio.settings import Appearance
 from cartapacio.window import CartapacioWindow
 from tests.support.settings import MemorySettingsFactory
@@ -56,9 +56,7 @@ class DialogHarness:
         self.dialog = PageInfoDialog(
             page,
             outline,
-            modified=MODIFIED,
-            inbound=inbound,
-            outbound=outbound,
+            PageInfoDetails(modified=MODIFIED, inbound=inbound, outbound=outbound),
         )
         self.dialog.present(self.window)
 

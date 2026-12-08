@@ -67,6 +67,7 @@ hatch run python -m cartapacio
 | `python -m cartapacio.debug scan --vault PATH` | Sections, pages, assets, ignored files, and collisions |
 | `python -m cartapacio.debug links --vault PATH` | Resolved, external, broken, and unmanaged links |
 | `python -m cartapacio.debug graph --vault PATH` | Backlinks with context, wanted paths, and orphaned pages |
+| `python -m cartapacio.debug aliases --vault PATH` | Alias targets, collisions, redirects, and redirect problems |
 | `python -m cartapacio.debug search --vault PATH --query WORD` | Search results from the disposable index |
 
 Example:

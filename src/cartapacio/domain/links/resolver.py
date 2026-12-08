@@ -11,6 +11,7 @@ import urllib.parse
 from dataclasses import dataclass
 from enum import StrEnum
 
+from cartapacio.domain.pages.page import Page  # noqa: TC001
 from cartapacio.domain.pages.slug import (
     Slug,
     VaultPath,
@@ -103,16 +104,42 @@ class LinkTarget:
                 raise ValueError(msg)
 
 
+@dataclass(frozen=True, slots=True)
+class AliasCollision:
+    """Pages that claim the same normalized alias."""
+
+    alias: str
+    """First spelling of the alias in slug order."""
+
+    slugs: tuple[Slug, ...]
+    """Every page that claims the alias, in stable order."""
+
+
+class AliasKey:
+    """Normalize alias names for case-insensitive matching."""
+
+    @staticmethod
+    def normalize(alias: str) -> str:
+        """Return a stable lookup key for an alias."""
+        text = " ".join(alias.split()).removeprefix("./").casefold()
+        return text.removesuffix(".md").rstrip("/")
+
+
 class VaultIndex:
     """Lookup tables built from a scanned vault tree."""
 
     def __init__(self, tree: VaultTree) -> None:
-        """Index every page, asset, and directory in a tree."""
+        """Index every page, asset, directory, and alias in a tree."""
         self._pages: dict[str, Slug] = {}
         self._slugs: dict[str, Slug] = {}
         self._assets: set[str] = set()
         self._directories: set[str] = {VaultPath.root().as_posix()}
+        self._alias_claims: dict[str, dict[str, tuple[str, Slug]]] = {}
+        self._aliases: dict[str, Slug] = {}
+        self._alias_display: dict[str, str] = {}
+        self._alias_collisions: tuple[AliasCollision, ...] = ()
         self._collect_section(tree.root)
+        self._finalize_aliases()
 
     def page_for_path(self, path: str) -> Slug | None:
         """Return the page whose Markdown file has this path."""
@@ -121,6 +148,36 @@ class VaultIndex:
     def page_for_slug(self, slug: str) -> Slug | None:
         """Return the page whose slug matches an extensionless path."""
         return self._slugs.get(slug)
+
+    def alias_for(self, path: str) -> Slug | None:
+        """Return the page that owns an alias matching a normalized path."""
+        key = AliasKey.normalize(path)
+        if not key:
+            return None
+        slug = self._aliases.get(key)
+        if slug is not None:
+            return slug
+        leaf = pathlib.PurePosixPath(key).name
+        return self._aliases.get(leaf) if leaf != key else None
+
+    @property
+    def alias_collisions(self) -> tuple[AliasCollision, ...]:
+        """Return duplicate alias claims in stable order."""
+        return self._alias_collisions
+
+    def alias_entries(self) -> tuple[tuple[str, Slug], ...]:
+        """Return each winning alias and its page in stable order."""
+        entries = ((self._alias_display[key], self._aliases[key]) for key in self._aliases)
+        return tuple(sorted(entries, key=lambda entry: (entry[1].text, entry[0].casefold(), entry[0])))
+
+    def update_page(self, page: Page) -> None:
+        """Replace one page's path and alias claims after a save."""
+        self._remove_page(page.slug)
+        self._pages[VaultPath.from_slug(page.slug).as_posix()] = page.slug
+        self._slugs[page.slug.text] = page.slug
+        if page.is_supported:
+            self._collect_aliases(page)
+        self._finalize_aliases()
 
     def has_asset(self, path: str) -> bool:
         """Return whether an asset exists at a path."""
@@ -144,6 +201,8 @@ class VaultIndex:
         slug = entry.page.slug
         self._pages[VaultPath.from_slug(slug).as_posix()] = slug
         self._slugs[slug.text] = slug
+        if entry.page.is_supported:
+            self._collect_aliases(entry.page)
         if entry.has_namespace:
             self._directories.add(slug.text)
         self._assets.update(asset.path.as_posix() for asset in entry.assets)
@@ -151,6 +210,40 @@ class VaultIndex:
             self._collect_section(section)
         for page in entry.pages:
             self._collect_page(page)
+
+    def _collect_aliases(self, page: Page) -> None:
+        """Record every alias claim for one page."""
+        for alias in page.header.metadata.aliases:
+            key = AliasKey.normalize(alias)
+            if key:
+                self._alias_claims.setdefault(key, {})[page.slug.text] = (alias, page.slug)
+
+    def _remove_page(self, slug: Slug) -> None:
+        """Remove one page's path and alias claims before reindexing it."""
+        self._pages.pop(VaultPath.from_slug(slug).as_posix(), None)
+        self._slugs.pop(slug.text, None)
+        for key in list(self._alias_claims):
+            self._alias_claims[key].pop(slug.text, None)
+            if not self._alias_claims[key]:
+                del self._alias_claims[key]
+
+    def _finalize_aliases(self) -> None:
+        """Pick a deterministic owner for each alias and record collisions."""
+        self._aliases = {}
+        self._alias_display = {}
+        collisions: list[AliasCollision] = []
+        for key in sorted(self._alias_claims):
+            claims = sorted(self._alias_claims[key].values(), key=lambda claim: claim[1].text)
+            self._aliases[key] = claims[0][1]
+            self._alias_display[key] = claims[0][0]
+            if len(claims) > 1:
+                collisions.append(
+                    AliasCollision(
+                        alias=claims[0][0],
+                        slugs=tuple(slug for _alias, slug in claims),
+                    ),
+                )
+        self._alias_collisions = tuple(collisions)
 
 
 class LinkResolver:
@@ -215,6 +308,9 @@ class LinkResolver:
             return self._asset(destination, vault_path, fragment, query)
         if self._index.has_directory(normalized):
             return self._directory(destination, vault_path, fragment, query)
+        alias = self._index.alias_for(normalized)
+        if alias is not None:
+            return self._page(alias, destination, fragment, query)
         return self._broken(destination, LinkProblem.MISSING, vault_path)
 
     def _directory_or_broken(

@@ -40,6 +40,9 @@ and this project adheres to
   title, word count, headings, timestamps, and link counts, and reports an
   invalid value as a warning instead of rejecting the page. Metadata is also
   searchable.
+- Pages can now be reached by case-insensitive aliases, and a page with a
+  `redirect` opens its canonical target. Duplicate aliases and broken or looping
+  redirects are reported in plain language without changing the page source.
 
 ### 🔧 Changed
 

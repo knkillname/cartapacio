@@ -27,6 +27,8 @@ class BacklinksDialog(Adw.Dialog):
         page_title: str,
         backlinks: Sequence[Backlink],
         on_open: Callable[[Slug], None],
+        *,
+        aliases: Sequence[str] = (),
     ) -> None:
         """Build the dialog for one page."""
         super().__init__(title="What Links Here")
@@ -34,9 +36,11 @@ class BacklinksDialog(Adw.Dialog):
         self.set_content_height(480)
         self._page_title = page_title
         self._backlinks = tuple(backlinks)
+        self._aliases = tuple(aliases)
         self._on_open = on_open
         self._rows: list[Adw.ActionRow] = []
         self._sources: list[Slug] = []
+        self._alias_label: Gtk.Label | None = None
         toolbar = Adw.ToolbarView()
         header = Adw.HeaderBar()
         close = Gtk.Button(label="Close")
@@ -56,6 +60,11 @@ class BacklinksDialog(Adw.Dialog):
         """Return the page title shown in the dialog."""
         return self._page_title
 
+    @property
+    def alias_label(self) -> Gtk.Label | None:
+        """Return the alias line for tests, or none when there are no aliases."""
+        return self._alias_label
+
     def open_backlink(self, index: int) -> None:
         """Close the dialog and open the selected source page."""
         source = self._sources[index]
@@ -63,7 +72,21 @@ class BacklinksDialog(Adw.Dialog):
         self._on_open(source)
 
     def _build_content(self) -> Gtk.Widget:
-        """Return the list or an explicit empty state."""
+        """Return the list or an explicit empty state, plus any aliases."""
+        body = self._build_list()
+        if not self._aliases:
+            return body
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        label = Gtk.Label(label=f"Also known as: {', '.join(self._aliases)}", xalign=0)
+        label.set_wrap(True)
+        label.add_css_class("dim-label")
+        self._alias_label = label
+        box.append(label)
+        box.append(body)
+        return box
+
+    def _build_list(self) -> Gtk.Widget:
+        """Return the backlink list or an explicit empty state."""
         if not self._backlinks:
             return Adw.StatusPage(
                 icon_name="insert-link-symbolic",

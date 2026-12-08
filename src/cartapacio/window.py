@@ -35,6 +35,7 @@ from cartapacio.autosave import Autosave
 from cartapacio.backlinksdialog import BacklinksDialog
 from cartapacio.bindings import Adw, Gdk, Gio, Gtk
 from cartapacio.domain.links.graph import LinkGraph
+from cartapacio.domain.links.navigation import NavigationIndex, Redirect, RedirectProblem
 from cartapacio.domain.pages.header import SUPPORTED_SCHEMA_VERSION
 from cartapacio.domain.pages.outline import PageOutline
 from cartapacio.domain.pages.page import Page
@@ -50,7 +51,7 @@ from cartapacio.infrastructure.filesystem.repository import (
 from cartapacio.infrastructure.gio.watcher import GioFileWatcher
 from cartapacio.infrastructure.markdown.scanner import SourceSpanLinkScanner
 from cartapacio.infrastructure.sqlite.search import SqliteSearchIndex
-from cartapacio.pageinfodialog import PageInfoDialog
+from cartapacio.pageinfodialog import PageInfoDetails, PageInfoDialog
 from cartapacio.plugins.builtin import BuiltInPlugins
 from cartapacio.preview.view import PreviewOptions, PreviewView
 from cartapacio.settings import Appearance, CartapacioSettings
@@ -225,6 +226,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._nodes_by_key: dict[str, SidebarNode] = {}
         self._pages: list[Page] = []
         self._link_graph: LinkGraph | None = None
+        self._navigation: NavigationIndex | None = None
         self._search_index: SqliteSearchIndex | None = None
         self._search_timeout_id = 0
         self._search_open = False
@@ -284,12 +286,17 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._delete_dialog: Adw.AlertDialog | None = None
         self._delete_mode: str = "page"
         self._delete_source: Slug | VaultPath | None = None
-        self._links_dialog: BacklinksDialog | None = None
-        self._page_info_dialog: PageInfoDialog | None = None
         self._attachment_progress_used = False
         self._attachment_dialog: Gtk.FileDialog | None = None
+        self._init_link_state()
         self._init_plugin_dialog_state()
         self._init_operation_state()
+
+    def _init_link_state(self) -> None:
+        """Initialize the link and navigation dialogs."""
+        self._links_dialog: BacklinksDialog | None = None
+        self._page_info_dialog: PageInfoDialog | None = None
+        self._redirect_dialog: Adw.AlertDialog | None = None
 
     def _init_plugin_dialog_state(self) -> None:
         """Initialize the per-vault plugin settings state."""
@@ -873,6 +880,16 @@ class CartapacioWindow(Adw.ApplicationWindow):
         return self._link_graph
 
     @property
+    def navigation(self) -> NavigationIndex | None:
+        """Return alias and redirect lookups for the current vault."""
+        return self._navigation
+
+    @property
+    def redirect_dialog(self) -> Adw.AlertDialog | None:
+        """Return the last redirect problem dialog."""
+        return self._redirect_dialog
+
+    @property
     def plugin_switch_rows(self) -> dict[str, Adw.SwitchRow]:
         """Return the plugin switches keyed by plugin identifier."""
         return self._plugin_switch_rows
@@ -1261,6 +1278,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._apply_plugin_selection()
         self._build_sidebar_model(tree)
         self._link_graph = LinkGraph(tree)
+        self._navigation = NavigationIndex(tree)
         self._pages = [entry.page for entry in tree.iter_pages()]
         self._ignored_paths = [item.path.as_posix() for item in tree.ignored]
         self._collision_paths = [" / ".join(slug.text for slug in collision.slugs) for collision in tree.collisions]
@@ -1270,6 +1288,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._vault_settings_dialog = None
         self._links_dialog = None
         self._page_info_dialog = None
+        self._redirect_dialog = None
         self._search_index = None
         self._search_open = False
         self._search_previous_state = None
@@ -1527,16 +1546,30 @@ class CartapacioWindow(Adw.ApplicationWindow):
         popover.set_pointing_to(rectangle)
 
     def open_key(self, key: str) -> bool:
-        """Open a sidebar node by key and return whether it exists."""
-        node = self._nodes_by_key.get(key)
+        """Open a sidebar node by key or alias and report whether it exists."""
+        node = self._node_for_key(key)
         if node is None:
             return False
         self._navigate(node)
         return True
 
+    def _node_for_key(self, key: str) -> SidebarNode | None:
+        """Return the node for a key, following page aliases when needed."""
+        node = self._nodes_by_key.get(key)
+        if node is not None:
+            return node
+        if self._navigation is None:
+            return None
+        alias = self._navigation.alias_target(key)
+        return None if alias is None else self._nodes_by_key.get(alias.text)
+
     def _navigate(self, node: SidebarNode, *, record: bool = True) -> None:
-        """Show a node and record it in page history."""
+        """Flush pending edits, follow redirects, and record page history."""
         if not self._flush_autosave():
+            return
+        node, problem = self._redirect_target(node)
+        if problem is not None:
+            self._show_redirect_problem(problem)
             return
         if record:
             if self._history_index + 1 < len(self._history):
@@ -1546,6 +1579,28 @@ class CartapacioWindow(Adw.ApplicationWindow):
             self._history_index = len(self._history) - 1
         self._render_node(node)
         self._update_history_buttons()
+
+    def _redirect_target(self, node: SidebarNode) -> tuple[SidebarNode, Redirect | None]:
+        """Return the page to show and a redirect problem when one exists."""
+        if self._navigation is None or node.page is None:
+            return node, None
+        redirect = self._navigation.redirect_for(node.page.slug)
+        if redirect is None:
+            return node, None
+        if redirect.problem is not None:
+            return node, redirect
+        target = self._nodes_by_key.get(redirect.target.text) if redirect.target is not None else None
+        return (target if target is not None else node), None
+
+    def _show_redirect_problem(self, redirect: Redirect) -> None:
+        """Explain why a redirect cannot reach a page."""
+        heading = "Redirect Loop" if redirect.problem is RedirectProblem.CYCLE else "Redirect Problem"
+        message = self._navigation.message_for(redirect) if self._navigation is not None else "Redirect problem"
+        dialog = Adw.AlertDialog(heading=heading, body=message)
+        dialog.add_response("close", "Close")
+        dialog.set_close_response("close")
+        self._redirect_dialog = dialog
+        dialog.present(self)
 
     def _render_node(self, node: SidebarNode) -> None:
         """Render a section or page node."""
@@ -1713,6 +1768,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         if self._current_node is not None and self._current_node.page is not None:
             if self._link_graph is not None:
                 self._link_graph.update_page(self._current_node.page)
+            if self._navigation is not None:
+                self._navigation.update_page(self._current_node.page)
             if self._page_stack.get_visible_child_name() == "preview":
                 self._render_current_preview()
         return False
@@ -1837,7 +1894,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
             return
         path = pathlib.Path(urllib.parse.unquote(urllib.parse.urlsplit(uri).path))
         key = self._link_key(path)
-        node = self._nodes_by_key.get(key)
+        node = self._node_for_key(key)
         if node is None:
             if path.is_file():
                 try:
@@ -4016,6 +4073,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
             node.name,
             self._link_graph.backlinks(node.page.slug),
             self._open_backlink_source,
+            aliases=(self._navigation.aliases_for(node.page.slug) if self._navigation is not None else ()),
         )
         self._links_dialog = dialog
         dialog.present(self)
@@ -4038,9 +4096,12 @@ class CartapacioWindow(Adw.ApplicationWindow):
         dialog = PageInfoDialog(
             node.page,
             PageOutline.from_body(node.page.body, node.name),
-            modified=self._page_modified(node),
-            inbound=graph.inbound_count(node.page.slug) if graph is not None else 0,
-            outbound=graph.outbound_count(node.page.slug) if graph is not None else 0,
+            PageInfoDetails(
+                modified=self._page_modified(node),
+                inbound=graph.inbound_count(node.page.slug) if graph is not None else 0,
+                outbound=graph.outbound_count(node.page.slug) if graph is not None else 0,
+                warnings=(self._navigation.warnings_for(node.page.slug) if self._navigation is not None else ()),
+            ),
         )
         self._page_info_dialog = dialog
         dialog.present(self)

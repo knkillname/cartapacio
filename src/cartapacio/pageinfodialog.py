@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from cartapacio.bindings import Adw, Gtk
@@ -19,6 +20,23 @@ if TYPE_CHECKING:
 _EMPTY = "None"
 
 
+@dataclass(frozen=True, slots=True)
+class PageInfoDetails:
+    """Facts that are not stored on the page itself."""
+
+    modified: datetime.datetime | None = None
+    """Filesystem modification time."""
+
+    inbound: int = 0
+    """Number of pages that link here."""
+
+    outbound: int = 0
+    """Number of graph links that start here."""
+
+    warnings: tuple[str, ...] = ()
+    """Alias and redirect problems for this page."""
+
+
 class PageInfoDialog(Adw.Dialog):
     """Display metadata, statistics, and link counts without editing."""
 
@@ -26,10 +44,7 @@ class PageInfoDialog(Adw.Dialog):
         self,
         page: Page,
         outline: PageOutline,
-        *,
-        modified: datetime.datetime | None = None,
-        inbound: int = 0,
-        outbound: int = 0,
+        details: PageInfoDetails | None = None,
     ) -> None:
         """Build the dialog for one page."""
         super().__init__(title="Page Information")
@@ -37,15 +52,17 @@ class PageInfoDialog(Adw.Dialog):
         self.set_content_height(620)
         self._page = page
         self._outline = outline
+        self._details = details if details is not None else PageInfoDetails()
         self._rows: dict[str, Adw.ActionRow] = {}
         self._warning_rows: list[Adw.ActionRow] = []
+        self._link_warning_rows: list[Adw.ActionRow] = []
         toolbar = Adw.ToolbarView()
         header = Adw.HeaderBar()
         close = Gtk.Button(label="Close")
         close.connect("clicked", self._on_close)
         header.pack_end(close)
         toolbar.add_top_bar(header)
-        toolbar.set_content(self._build_content(modified, inbound, outbound))
+        toolbar.set_content(self._build_content())
         self.set_child(toolbar)
 
     @property
@@ -58,42 +75,39 @@ class PageInfoDialog(Adw.Dialog):
         """Return metadata warning rows."""
         return tuple(self._warning_rows)
 
-    def _build_content(
-        self,
-        modified: datetime.datetime | None,
-        inbound: int,
-        outbound: int,
-    ) -> Gtk.Widget:
+    @property
+    def link_warning_rows(self) -> tuple[Adw.ActionRow, ...]:
+        """Return alias and redirect warning rows."""
+        return tuple(self._link_warning_rows)
+
+    def _build_content(self) -> Gtk.Widget:
         """Return the scrollable list of read-only values."""
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         box.set_margin_top(18)
         box.set_margin_bottom(18)
         box.set_margin_start(18)
         box.set_margin_end(18)
-        box.append(self._group("Page", self._page_rows(modified, inbound, outbound)))
+        box.append(self._group("Page", self._page_rows()))
         box.append(self._group("Metadata", self._metadata_rows()))
         if self._page.header.metadata_diagnostics:
             box.append(self._group("Metadata Warnings", self._diagnostic_rows()))
+        if self._details.warnings:
+            box.append(self._group("Link Warnings", self._link_warnings()))
         scrolled = Gtk.ScrolledWindow(vexpand=True)
         scrolled.set_child(box)
         return scrolled
 
-    def _page_rows(
-        self,
-        modified: datetime.datetime | None,
-        inbound: int,
-        outbound: int,
-    ) -> list[Adw.ActionRow]:
+    def _page_rows(self) -> list[Adw.ActionRow]:
         """Return title, time, word, heading, and link rows."""
         headings = ", ".join(heading.text for heading in self._outline.headings)
         return [
             self._row("Title", self._outline.title),
             self._row("Created", self._format_time(self._page.header.created)),
-            self._row("Modified", self._format_time(modified)),
+            self._row("Modified", self._format_time(self._details.modified)),
             self._row("Words", str(self._outline.word_count)),
             self._row("Headings", self._heading_summary(headings)),
-            self._row("Inbound Links", str(inbound)),
-            self._row("Outbound Links", str(outbound)),
+            self._row("Inbound Links", str(self._details.inbound)),
+            self._row("Outbound Links", str(self._details.outbound)),
         ]
 
     def _metadata_rows(self) -> list[Adw.ActionRow]:
@@ -113,6 +127,16 @@ class PageInfoDialog(Adw.Dialog):
         for diagnostic in self._page.header.metadata_diagnostics:
             row = self._row(self._warning_title(diagnostic), diagnostic.message)
             self._warning_rows.append(row)
+            rows.append(row)
+        return rows
+
+    def _link_warnings(self) -> list[Adw.ActionRow]:
+        """Return one warning row per alias or redirect problem."""
+        rows: list[Adw.ActionRow] = []
+        for message in self._details.warnings:
+            row = Adw.ActionRow(title="Link Warning")
+            row.set_subtitle(message)
+            self._link_warning_rows.append(row)
             rows.append(row)
         return rows
 

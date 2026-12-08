@@ -39,6 +39,7 @@ flowchart TD
 | [🧱 Widget runtime](widgets.md) | Sandbox, fixed pane, themes, and fallback |
 | [🕸️ Link graph](link-graph.md) | Backlinks, wanted paths, orphans, and refresh |
 | [🗂️ Page metadata](page-metadata.md) | Registry, validation, outline, search, and dialog |
+| [🔀 Aliases and redirects](aliases-and-redirects.md) | Alias keys, redirect chains, collisions, and diagnostics |
 | [🧪 Verification](verification.md) | Checks, tests, coverage, end-to-end, performance |
 | [📦 Packaging](packaging.md) | Debian build, installed files, validation |
 | [🔄 Maintenance](maintaining.md) | Apply/archive rhythm and changelog style |
@@ -59,6 +60,7 @@ table-of-contents
 widgets
 link-graph
 page-metadata
+aliases-and-redirects
 verification
 packaging
 maintaining

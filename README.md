@@ -199,6 +199,12 @@ Print the link graph, wanted paths, and orphaned pages:
 hatch run python -m cartapacio.debug graph --vault tests/fixtures/vaults/links
 ```
 
+Inspect alias resolution and redirect problems:
+
+```console
+hatch run python -m cartapacio.debug aliases --vault tests/fixtures/vaults/links
+```
+
 Search page titles and bodies:
 
 ```console

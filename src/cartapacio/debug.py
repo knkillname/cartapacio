@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from cartapacio.domain.links.graph import LinkGraph
+from cartapacio.domain.links.navigation import NavigationIndex
 from cartapacio.domain.links.resolver import LinkResolver, VaultIndex
 from cartapacio.domain.pages.repository import RepositoryError
 from cartapacio.domain.vaults.tree import (  # noqa: TC001
@@ -71,6 +72,8 @@ class DebugCommand:
                 return self._links(arguments.vault)
             case "graph":
                 return self._graph(arguments.vault)
+            case "aliases":
+                return self._aliases(arguments.vault)
             case "search":
                 return self._search(arguments.vault, arguments.query)
         parser.error(f"unknown command {arguments.command!r}")  # pragma: no cover
@@ -101,6 +104,14 @@ class DebugCommand:
         )
         graph = subcommands.add_parser("graph", help="print backlinks, wanted, and orphaned pages")
         graph.add_argument(
+            "--vault",
+            type=Path,
+            metavar="PATH",
+            required=True,
+            help="Wiki Folder to inspect",
+        )
+        aliases = subcommands.add_parser("aliases", help="print alias resolution and redirects")
+        aliases.add_argument(
             "--vault",
             type=Path,
             metavar="PATH",
@@ -185,6 +196,41 @@ class DebugCommand:
         if not orphans:
             lines.append("  (none)")
         lines.extend(f"  {page.text}" for page in orphans)
+        output = "\n".join(lines)
+        sys.stdout.write(f"{output}\n")
+        return 0
+
+    def _aliases(self, vault: Path) -> int:
+        """Print aliases, collisions, redirects, and redirect problems."""
+        try:
+            tree = FileSystemPageRepository(vault).scan()
+        except (OSError, RepositoryError) as error:
+            sys.stderr.write(f"error: {error}\n")
+            return 1
+        navigation = NavigationIndex(tree)
+        aliases = navigation.alias_entries()
+        lines: list[str] = ["Aliases:", *(f"  {slug.text} <- {alias}" for alias, slug in aliases)]
+        if not aliases:
+            lines.append("  (none)")
+        lines.append("Collisions:")
+        collisions = navigation.alias_collisions
+        if not collisions:
+            lines.append("  (none)")
+        lines.extend(
+            f"  {collision.alias}: {', '.join(slug.text for slug in collision.slugs)}" for collision in collisions
+        )
+        lines.append("Redirects:")
+        redirects = tuple(record for record in navigation.redirects() if record.problem is None)
+        if not redirects:
+            lines.append("  (none)")
+        lines.extend(
+            f"  {record.source.text} -> {record.target.text}" for record in redirects if record.target is not None
+        )
+        lines.append("Redirect Problems:")
+        problems = navigation.redirect_problems()
+        if not problems:
+            lines.append("  (none)")
+        lines.extend(f"  {record.source.text}: {navigation.message_for(record)}" for record in problems)
         output = "\n".join(lines)
         sys.stdout.write(f"{output}\n")
         return 0
