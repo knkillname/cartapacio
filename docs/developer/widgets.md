@@ -13,8 +13,9 @@ only there; the page preview remains JavaScript-disabled.
 | `WidgetContent` | Trusted widget HTML, title, identifier, and fixed height |
 | `WidgetDocument` | Complete widget document with its own CSP and theme |
 | `WidgetPane` | Fixed pane, hardened WebView, fallback, larger action |
-| `WidgetDialog` | Larger app-owned view of the same widget |
-| `WidgetHost` | Stacks and clears widget panes below the page |
+| `WidgetWindow` | Resizable app-owned view with zoom and pan |
+| `WidgetInlineRenderer` | Renders a widget to an inert inline SVG image |
+| `WidgetHost` | Stacks and clears whole panes when a caller needs several |
 
 ## 🛡️ Isolation model
 
@@ -34,10 +35,19 @@ page, the vault, or the network.
 
 ## 📐 Pane contract
 
-`WidgetContent.height` is clamped to a safe fixed range. The pane uses that
-height, shows the title, and offers an accessible **Open larger** action. The
-larger dialog uses the same document at a larger fixed size. Nothing measures the
-page or auto-sizes from widget content.
+`WidgetInlineRenderer` renders each widget once in a hidden app-owned WebKit
+view, extracts its SVG, and embeds it in the page as an inert
+`data:image/svg+xml` image. The inline figure carries an **Expand** action.
+Activating it calls `PreviewView.open_widget`, which opens the live widget in the
+resizable `WidgetWindow`. `WidgetContent.height` is clamped to a safe fixed range
+and used as the pane's minimum height. Nothing measures the page or auto-sizes
+from widget content.
+
+The expanded window loads the widget document with the interactive viewer: a
+viewport, a transformed canvas, and app-owned scripts for wheel and keyboard
+zoom, pointer drag-to-pan, and fit-to-window. Its header bar provides Zoom in,
+Zoom out, and Fit to window actions. Resizing the window preserves the current
+zoom and pan; **Fit to window** recentres the content.
 
 ## 🧪 Tests
 

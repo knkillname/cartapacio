@@ -15,8 +15,8 @@ version open read-only.
 | Fenced code | Displayed with syntax highlighting |
 | Built-in plugin output | Rendered as inert HTML inside the page |
 | Equations | Converted to MathML without scripts or remote fonts |
-| Rich widgets | Drawn in a separate app-owned pane, never inside the page |
-| Mermaid diagrams | Rendered offline by the bundled engine inside the widget pane |
+| Rich widgets | An inline inert preview; the live widget opens in a separate app-owned view |
+| Mermaid diagrams | An inline inert image; the bundled engine renders it offline and runs live only on **Expand** |
 | Local images | Loaded from the Wiki Folder |
 | Inline data images | Rendered without network access |
 | Page links | Opened inside Cartapacio |

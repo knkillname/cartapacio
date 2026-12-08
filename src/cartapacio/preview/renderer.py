@@ -210,8 +210,15 @@ class MarkdownPipeline:
                 title = html.escape(widget.title)
                 return (
                     f'<div class="widget-placeholder" data-widget-id="{identifier}">'
+                    '<span class="widget-placeholder-text">'
                     f"<strong>{title}</strong>"
-                    "<span>The widget is shown below the page.</span>"
+                    "<span>Opens in a larger view.</span>"
+                    "</span>"
+                    f'<a class="widget-placeholder-open" '
+                    f'href="cartapacio-widget:{identifier}" '
+                    f'aria-label="Open {title}">'
+                    "Open diagram"
+                    "</a>"
                     "</div>\n"
                 )
             rendered = host.render_fence(

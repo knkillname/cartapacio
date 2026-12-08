@@ -55,7 +55,8 @@ NOT add or alter Markdown syntax.
 #### Scenario: Producing a widget
 
 - **WHEN** a plugin registers a widget-fence renderer for an info string
-- **THEN** a fence carrying that info string becomes an app-owned widget pane
+- **THEN** a fence carrying that info string becomes an app-owned widget with an
+  inert inline preview
 
 #### Scenario: Adding page furniture
 

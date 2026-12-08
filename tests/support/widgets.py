@@ -21,6 +21,7 @@ class WidgetHarness:
         *,
         dark: bool = False,
         high_contrast: bool = False,
+        interactive: bool = False,
     ) -> None:
         """Build the window and pane."""
         self.window = Gtk.Window()
@@ -28,6 +29,7 @@ class WidgetHarness:
             content,
             dark=dark,
             high_contrast=high_contrast,
+            interactive=interactive,
         )
         self.window.set_child(self.pane)
         self.window.present()

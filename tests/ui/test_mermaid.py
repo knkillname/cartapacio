@@ -3,10 +3,14 @@
 # SPDX-License-Identifier: MIT
 """UI tests for real Mermaid rendering in the widget host."""
 
+import re
+
 import pytest
 
+from cartapacio.bindings import Gtk
 from cartapacio.plugins.api import FencedBlock, PluginContext
 from cartapacio.plugins.mermaid import MermaidFenceRenderer
+from cartapacio.preview.view import PreviewLink, PreviewView
 from tests.support.glib import wait_until
 from tests.support.widgets import WidgetHarness
 
@@ -77,3 +81,44 @@ class TestMermaidWidget:
             )
         finally:
             harness.close()
+
+
+class TestInlineDiagram:
+    """A diagram is rendered inline and expands into the live widget view."""
+
+    def test_diagram_is_inlined_with_an_expand_action(self) -> None:
+        """The page shows an inert SVG image and an Expand link."""
+        window = Gtk.Window()
+        preview = PreviewView(lambda _uri: None, lambda _uri: None)
+        window.set_child(preview)
+        window.present()
+        try:
+            preview.show_page(f"```mermaid\n{FLOWCHART}\n```\n", "about:blank")
+            assert 'class="diagram-inline"' in preview.current_html
+            assert "data:image/svg+xml;base64," in preview.current_html
+            assert 'class="diagram-inline-expand"' in preview.current_html
+            assert ">Expand<" in preview.current_html
+            assert "<script" not in preview.current_html
+            match = re.search(r'data-widget-id="([^"]+)"', preview.current_html)
+            assert match is not None
+            result = preview.handle_uri(f"cartapacio-widget:{match.group(1)}")
+            assert result is PreviewLink.WIDGET
+            dialog = preview.last_widget_dialog
+            assert dialog is not None
+            assert dialog.get_title() == "Mermaid diagram"
+            assert dialog.get_resizable()
+            dialog.close()
+        finally:
+            window.destroy()
+
+    def test_unknown_widget_id_opens_nothing(self) -> None:
+        """A stale expand link does not create a dialog."""
+        window = Gtk.Window()
+        preview = PreviewView(lambda _uri: None, lambda _uri: None)
+        window.set_child(preview)
+        window.present()
+        try:
+            assert preview.open_widget("missing-widget") is None
+            assert preview.last_widget_dialog is None
+        finally:
+            window.destroy()

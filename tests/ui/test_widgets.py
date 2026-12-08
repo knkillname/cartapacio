@@ -71,13 +71,37 @@ class TestWidgetPane:
             harness.close()
 
     def test_larger_view_opens(self) -> None:
-        """The larger-view action creates a dialog for the same content."""
+        """The larger-view action creates a resizable window for the content."""
         harness = WidgetHarness(WidgetContent("demo", "Demo", "<p>x</p>"))
         try:
-            dialog = harness.pane.open_larger()
-            assert harness.pane.last_dialog is dialog
-            assert dialog.get_title() == "Demo"
-            dialog.close()
+            window = harness.pane.open_larger()
+            assert harness.pane.last_dialog is window
+            assert window.get_title() == "Demo"
+            assert window.get_resizable()
+            window.close()
+        finally:
+            harness.close()
+
+    def test_interactive_view_supports_zoom(self) -> None:
+        """The expanded view exposes the zoom and fit script."""
+        content = WidgetContent(
+            "demo",
+            "Demo",
+            '<svg viewBox="0 0 100 100" width="100" height="100"><rect width="100" height="100"/></svg>',
+        )
+        harness = WidgetHarness(content, interactive=True)
+        try:
+            assert wait_until(
+                lambda: harness.evaluate(
+                    'document.querySelector("#diagram-canvas svg") ? "yes" : "no"',
+                )
+                == "yes",
+            )
+            harness.evaluate("window.__cartapacioZoom(2)")
+            transform = harness.evaluate(
+                'document.getElementById("diagram-canvas").style.transform',
+            )
+            assert "scale(" in transform
         finally:
             harness.close()
 

@@ -112,7 +112,10 @@ class TestMermaidPlugin:
         )
         assert 'class="widget-placeholder"' in document.html
         assert len(document.widgets) == 1
-        assert document.widgets[0].widget_id.startswith("mermaid-")
+        widget_id = document.widgets[0].widget_id
+        assert widget_id.startswith("mermaid-")
+        assert f'href="cartapacio-widget:{widget_id}"' in document.html
+        assert "Open diagram" in document.html
         assert len(document.widgets[0].user_scripts) == 1
 
     def test_preview_keeps_other_fences_as_code(self) -> None:

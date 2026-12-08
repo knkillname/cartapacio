@@ -36,7 +36,7 @@ flowchart TD
 | [🧮 Equations](equations.md) | Converter, supported subset, and adapters |
 | [🧜 Mermaid](mermaid.md) | Bundled engine, widget fence, and security |
 | [🪧 Table of contents](table-of-contents.md) | Anchors, document decorators, and accessibility |
-| [🧱 Widget runtime](widgets.md) | Sandbox, fixed pane, themes, and fallback |
+| [🧱 Widget runtime](widgets.md) | Sandbox, inline preview, viewer, themes, and fallback |
 | [🕸️ Link graph](link-graph.md) | Backlinks, wanted paths, orphans, and refresh |
 | [🗂️ Page metadata](page-metadata.md) | Registry, validation, outline, search, and dialog |
 | [🔀 Aliases and redirects](aliases-and-redirects.md) | Alias keys, redirect chains, collisions, and diagnostics |

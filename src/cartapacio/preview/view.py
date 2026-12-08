@@ -14,11 +14,12 @@ from urllib.parse import urlsplit
 from cartapacio.bindings import Gtk, WebKit
 from cartapacio.categorychips import CategoryChips
 from cartapacio.plugins.builtin import BuiltInPlugins
-from cartapacio.preview.renderer import PreviewRenderer
-from cartapacio.preview.widgets import WidgetContent, WidgetHost
+from cartapacio.preview.inline import WidgetInlineRenderer
+from cartapacio.preview.renderer import PreviewDocument, PreviewRenderer
+from cartapacio.preview.widgets import WidgetContent, WidgetWindow
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Sequence
+    from collections.abc import Callable, Sequence
 
     from cartapacio.plugins.host import PluginHost
 
@@ -28,6 +29,7 @@ class PreviewLink(StrEnum):
 
     INTERNAL = "internal"
     EXTERNAL = "external"
+    WIDGET = "widget"
     IGNORED = "ignored"
 
 
@@ -73,8 +75,12 @@ class PreviewView(Gtk.Box):
         settings.set_enable_webrtc(False)
         self._webview.connect("decide-policy", self._on_decide_policy)
         self.append(self._webview)
-        self._widget_host = WidgetHost()
-        self.append(self._widget_host)
+        self._widgets: dict[str, WidgetContent] = {}
+        self._appearance = (False, False)
+        self._last_widget_dialog: WidgetWindow | None = None
+        self._inline = WidgetInlineRenderer()
+        self._inline_busy = False
+        self._pending_page: tuple[str, str, PreviewOptions | None] | None = None
         self._category_footer = self._build_category_footer(on_category)
 
     @property
@@ -98,9 +104,9 @@ class PreviewView(Gtk.Box):
         self._renderer = PreviewRenderer(host)
 
     @property
-    def widget_host(self) -> WidgetHost:
-        """Return the app-owned widget host below the page."""
-        return self._widget_host
+    def last_widget_dialog(self) -> WidgetWindow | None:
+        """Return the last diagram window opened from the page."""
+        return self._last_widget_dialog
 
     @property
     def category_footer(self) -> Gtk.Box:
@@ -117,20 +123,6 @@ class PreviewView(Gtk.Box):
         self._category_chips.show_categories(names)
         self._category_footer.set_visible(bool(names))
 
-    def show_widgets(
-        self,
-        widgets: Iterable[WidgetContent],
-        *,
-        dark: bool = False,
-        high_contrast: bool = False,
-    ) -> None:
-        """Show trusted widget panes below the page."""
-        self._widget_host.show_widgets(
-            widgets,
-            dark=dark,
-            high_contrast=high_contrast,
-        )
-
     def render(
         self,
         body: str,
@@ -141,12 +133,17 @@ class PreviewView(Gtk.Box):
         toc: bool = False,
     ) -> str:
         """Return the rendered preview document for a body."""
-        return self._renderer.render(
+        document = self._renderer.render_document(
             body,
             dark=dark,
             high_contrast=high_contrast,
             page_path=page_path,
             toc=toc,
+        )
+        return self._inline_document(
+            document,
+            dark=dark,
+            high_contrast=high_contrast,
         )
 
     def show_page(
@@ -156,6 +153,25 @@ class PreviewView(Gtk.Box):
         options: PreviewOptions | None = None,
     ) -> None:
         """Render and display one page body."""
+        if self._inline_busy:
+            self._pending_page = (body, base_uri, options)
+            return
+        self._inline_busy = True
+        try:
+            self._show_page(body, base_uri, options)
+        finally:
+            self._inline_busy = False
+        if self._pending_page is not None:
+            pending = self._pending_page
+            self._pending_page = None
+            self.show_page(*pending)
+
+    def _show_page(
+        self,
+        body: str,
+        base_uri: str,
+        options: PreviewOptions | None,
+    ) -> None:
         selected = options if options is not None else PreviewOptions()
         document = self._renderer.render_document(
             body,
@@ -164,18 +180,58 @@ class PreviewView(Gtk.Box):
             page_path=selected.page_path,
             toc=selected.toc,
         )
-        self._html = document.html
-        self.show_categories(())
-        self._webview.load_html(self._html, base_uri)
-        self.show_widgets(
-            document.widgets,
+        self._html = self._inline_document(
+            document,
             dark=selected.dark,
             high_contrast=selected.high_contrast,
         )
+        self._widgets = {widget.widget_id: widget for widget in document.widgets}
+        self._appearance = (selected.dark, selected.high_contrast)
+        self.show_categories(())
+        self._webview.load_html(self._html, base_uri)
+
+    def _inline_document(
+        self,
+        document: PreviewDocument,
+        *,
+        dark: bool,
+        high_contrast: bool,
+    ) -> str:
+        html = document.html
+        for widget in document.widgets:
+            figure = self._inline.render(
+                widget,
+                dark=dark,
+                high_contrast=high_contrast,
+            )
+            if figure is not None:
+                html = WidgetInlineRenderer.replace_card(html, widget, figure)
+        return html
+
+    def open_widget(self, widget_id: str) -> WidgetWindow | None:
+        """Open one rendered widget in the larger app-owned window."""
+        content = self._widgets.get(widget_id)
+        if content is None:
+            return None
+        dark, high_contrast = self._appearance
+        window = WidgetWindow(
+            content,
+            dark=dark,
+            high_contrast=high_contrast,
+        )
+        self._last_widget_dialog = window
+        root = self.get_root()
+        if isinstance(root, Gtk.Window):
+            window.set_transient_for(root)
+        window.present()
+        return window
 
     def handle_uri(self, uri: str) -> PreviewLink:
         """Classify and dispatch an activated URI."""
         parts = urlsplit(uri)
+        if parts.scheme == "cartapacio-widget":
+            self.open_widget(parts.path)
+            return PreviewLink.WIDGET
         if parts.scheme in {"http", "https", "mailto"}:
             self._on_external(uri)
             return PreviewLink.EXTERNAL

@@ -47,3 +47,20 @@ class TestWidgetDocument:
         assert WidgetContent("demo", "Demo", "", height=1).pane_height == 120
         assert WidgetContent("demo", "Demo", "", height=9999).pane_height == 640
         assert WidgetContent("demo", "Demo", "", height=300).pane_height == 300
+
+    def test_default_document_has_no_viewer_chrome(self) -> None:
+        """A normal pane document does not include the interactive viewer."""
+        document = WidgetDocument.render(WidgetContent("demo", "Demo", "<p>x</p>"))
+        assert 'id="diagram-viewport"' not in document
+        assert "__cartapacioZoom" not in document
+
+    def test_interactive_document_wraps_the_viewer(self) -> None:
+        """The expanded document adds the viewport, canvas, and zoom script."""
+        document = WidgetDocument.render(
+            WidgetContent("demo", "Demo", '<pre class="mermaid"></pre>'),
+            interactive=True,
+        )
+        assert 'class="rich-widget interactive"' in document
+        assert 'id="diagram-viewport"' in document
+        assert 'id="diagram-canvas"' in document
+        assert "__cartapacioZoom" in document

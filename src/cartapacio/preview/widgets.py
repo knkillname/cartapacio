@@ -13,7 +13,7 @@ from cartapacio.bindings import Adw, Gtk, WebKit
 from cartapacio.plugins.api import WidgetDefinition as WidgetContent  # noqa: TC001
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
 
 WIDGET_CONTENT_SECURITY_POLICY = (
     "default-src 'none'; "
@@ -30,8 +30,8 @@ WIDGET_CONTENT_SECURITY_POLICY = (
 )
 """Policy for the isolated widget document."""
 
-_LARGE_WIDTH = 900
-_LARGE_HEIGHT = 600
+_LARGE_WIDTH = 1000
+_LARGE_HEIGHT = 700
 
 _WIDGET_STYLE = """
 :root {
@@ -68,6 +68,145 @@ html, body {
 main { padding: 12px; }
 """
 
+_INTERACTIVE_STYLE = """
+html, body { height: 100%; }
+body.interactive main {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+}
+.diagram-viewport {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+.diagram-viewport.dragging { cursor: grabbing; }
+.diagram-canvas { transform-origin: 0 0; will-change: transform; }
+.diagram-canvas svg { display: block; max-width: none !important; }
+"""
+
+_INTERACTIVE_SCRIPT = """
+(function () {
+  var viewport = document.getElementById("diagram-viewport");
+  var canvas = document.getElementById("diagram-canvas");
+  if (!viewport || !canvas) { return; }
+  var scale = 1;
+  var offsetX = 0;
+  var offsetY = 0;
+  var minScale = 0.15;
+  var maxScale = 12;
+  function apply() {
+    canvas.style.transform =
+      "translate(" + offsetX + "px, " + offsetY + "px) scale(" + scale + ")";
+  }
+  function dimensions(svg) {
+    var viewBox = svg.getAttribute("viewBox");
+    if (viewBox) {
+      var parts = viewBox.split(/[ ,]+/).map(Number);
+      if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+        return { width: parts[2], height: parts[3] };
+      }
+    }
+    var box = svg.getBoundingClientRect();
+    return { width: box.width || 1, height: box.height || 1 };
+  }
+  function prepare(svg) {
+    var size = dimensions(svg);
+    svg.setAttribute("width", size.width);
+    svg.setAttribute("height", size.height);
+    svg.style.maxWidth = "none";
+    svg.style.display = "block";
+    return size;
+  }
+  function fit() {
+    var svg = canvas.querySelector("svg");
+    if (!svg) { return; }
+    var size = prepare(svg);
+    var width = viewport.clientWidth;
+    var height = viewport.clientHeight;
+    if (!width || !height) { return; }
+    scale = Math.min(width / size.width, height / size.height) * 0.92;
+    scale = Math.max(minScale, Math.min(maxScale, scale));
+    offsetX = (width - size.width * scale) / 2;
+    offsetY = (height - size.height * scale) / 2;
+    apply();
+  }
+  function zoom(factor, centerX, centerY) {
+    var next = Math.max(minScale, Math.min(maxScale, scale * factor));
+    if (next === scale) { return; }
+    var x = centerX === undefined ? viewport.clientWidth / 2 : centerX;
+    var y = centerY === undefined ? viewport.clientHeight / 2 : centerY;
+    offsetX = x - (x - offsetX) * (next / scale);
+    offsetY = y - (y - offsetY) * (next / scale);
+    scale = next;
+    apply();
+  }
+  window.__cartapacioZoom = function (factor) { zoom(factor); };
+  window.__cartapacioFit = fit;
+  window.__cartapacioReset = function () {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    fit();
+  };
+  var dragging = false;
+  var previousX = 0;
+  var previousY = 0;
+  viewport.addEventListener("pointerdown", function (event) {
+    if (event.button !== 0) { return; }
+    dragging = true;
+    previousX = event.clientX;
+    previousY = event.clientY;
+    viewport.classList.add("dragging");
+    viewport.setPointerCapture(event.pointerId);
+  });
+  viewport.addEventListener("pointermove", function (event) {
+    if (!dragging) { return; }
+    offsetX += event.clientX - previousX;
+    offsetY += event.clientY - previousY;
+    previousX = event.clientX;
+    previousY = event.clientY;
+    apply();
+  });
+  function stop(event) {
+    dragging = false;
+    viewport.classList.remove("dragging");
+    if (event && event.pointerId !== undefined && viewport.hasPointerCapture(event.pointerId)) {
+      viewport.releasePointerCapture(event.pointerId);
+    }
+  }
+  viewport.addEventListener("pointerup", stop);
+  viewport.addEventListener("pointercancel", stop);
+  viewport.addEventListener("wheel", function (event) {
+    event.preventDefault();
+    var rect = viewport.getBoundingClientRect();
+    zoom(event.deltaY < 0 ? 1.1 : 1 / 1.1, event.clientX - rect.left, event.clientY - rect.top);
+  }, { passive: false });
+  window.addEventListener("keydown", function (event) {
+    if (event.key === "+" || event.key === "=") {
+      zoom(1.2);
+      event.preventDefault();
+    } else if (event.key === "-") {
+      zoom(1 / 1.2);
+      event.preventDefault();
+    } else if (event.key === "0") {
+      fit();
+      event.preventDefault();
+    }
+  });
+  var observer = new MutationObserver(function () {
+    if (canvas.querySelector("svg")) {
+      observer.disconnect();
+      fit();
+    }
+  });
+  observer.observe(canvas, { childList: true, subtree: true });
+  if (canvas.querySelector("svg")) { fit(); }
+})();
+"""
+
 
 class WidgetDocument:
     """Build the isolated HTML document loaded into a widget view."""
@@ -78,6 +217,7 @@ class WidgetDocument:
         *,
         dark: bool = False,
         high_contrast: bool = False,
+        interactive: bool = False,
     ) -> str:
         """Return a complete widget document with its own CSP and theme."""
         classes = ["rich-widget"]
@@ -85,8 +225,24 @@ class WidgetDocument:
             classes.append("dark")
         if high_contrast:
             classes.append("high-contrast")
+        if interactive:
+            classes.append("interactive")
         title = html.escape(content.title)
         class_attribute = " ".join(classes)
+        styles = _WIDGET_STYLE
+        if interactive:
+            styles = f"{styles}{_INTERACTIVE_STYLE}"
+            body = (
+                "<main>\n"
+                '<div id="diagram-viewport" class="diagram-viewport">'
+                '<div id="diagram-canvas" class="diagram-canvas">'
+                f"{content.html}"
+                "</div></div>"
+                "</main>\n"
+                f"<script>\n{_INTERACTIVE_SCRIPT}</script>\n"
+            )
+        else:
+            body = f"<main>\n{content.html}</main>\n"
         return (
             "<!DOCTYPE html>\n"
             '<html lang="en">\n'
@@ -96,11 +252,11 @@ class WidgetDocument:
             f'<meta http-equiv="Content-Security-Policy" content="{WIDGET_CONTENT_SECURITY_POLICY}">\n'
             f"<title>{title}</title>\n"
             "<style>\n"
-            f"{_WIDGET_STYLE}"
+            f"{styles}"
             "</style>\n"
             "</head>\n"
             f'<body class="{class_attribute}">\n'
-            f"<main>\n{content.html}</main>\n"
+            f"{body}"
             "</body>\n"
             "</html>\n"
         )
@@ -115,14 +271,16 @@ class WidgetPane(Gtk.Box):
         *,
         dark: bool = False,
         high_contrast: bool = False,
-        show_open_button: bool = True,
+        show_header: bool = True,
+        interactive: bool = False,
     ) -> None:
-        """Build the title row, widget view, and fallback."""
+        """Build the optional header, widget view, and fallback."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self._content = content
         self._dark = dark
         self._high_contrast = high_contrast
-        self._last_dialog: WidgetDialog | None = None
+        self._interactive = interactive
+        self._last_dialog: WidgetWindow | None = None
         self._webview = WebKit.WebView()
         self._webview.set_hexpand(True)
         self._webview.set_vexpand(True)
@@ -163,13 +321,13 @@ class WidgetPane(Gtk.Box):
         self._stack.add_named(self._webview, "content")
         self._stack.add_named(self._fallback, "fallback")
         self._stack.set_visible_child_name("content")
-        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        title = Gtk.Label(label=content.title, xalign=0)
-        title.add_css_class("heading")
-        title.set_hexpand(True)
-        header.append(title)
         self._open_button: Gtk.Button | None = None
-        if show_open_button:
+        if show_header:
+            header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            title = Gtk.Label(label=content.title, xalign=0)
+            title.add_css_class("heading")
+            title.set_hexpand(True)
+            header.append(title)
             self._open_button = Gtk.Button(icon_name="view-fullscreen-symbolic")
             self._open_button.set_tooltip_text("Open larger")
             self._open_button.update_property(
@@ -178,7 +336,7 @@ class WidgetPane(Gtk.Box):
             )
             self._open_button.connect("clicked", self._on_open_larger)
             header.append(self._open_button)
-        self.append(header)
+            self.append(header)
         self.append(self._stack)
         self._load()
 
@@ -186,6 +344,10 @@ class WidgetPane(Gtk.Box):
     def webview(self) -> WebKit.WebView:
         """Return the widget WebView."""
         return self._webview
+
+    def run_script(self, script: str) -> None:
+        """Run one app-owned script in the widget view."""
+        self._webview.evaluate_javascript(script, -1, None, None, None, None, None)
 
     @property
     def content(self) -> WidgetContent:
@@ -198,8 +360,8 @@ class WidgetPane(Gtk.Box):
         return self._stack.get_visible_child_name() == "fallback"
 
     @property
-    def last_dialog(self) -> WidgetDialog | None:
-        """Return the last opened larger dialog."""
+    def last_dialog(self) -> WidgetWindow | None:
+        """Return the last opened larger window."""
         return self._last_dialog
 
     def show_fallback(self, reason: str) -> None:
@@ -213,23 +375,26 @@ class WidgetPane(Gtk.Box):
         self._high_contrast = high_contrast
         self._load()
 
-    def open_larger(self) -> WidgetDialog:
-        """Open the same widget in a larger dialog."""
-        dialog = WidgetDialog(
+    def open_larger(self) -> WidgetWindow:
+        """Open the same widget in a larger, resizable window."""
+        window = WidgetWindow(
             self._content,
             dark=self._dark,
             high_contrast=self._high_contrast,
         )
-        self._last_dialog = dialog
+        self._last_dialog = window
         root = self.get_root()
-        dialog.present(typing.cast("Gtk.Widget | None", root))
-        return dialog
+        if isinstance(root, Gtk.Window):
+            window.set_transient_for(root)
+        window.present()
+        return window
 
     def _load(self) -> None:
         document = WidgetDocument.render(
             self._content,
             dark=self._dark,
             high_contrast=self._high_contrast,
+            interactive=self._interactive,
         )
         self._stack.set_visible_child_name("content")
         self._webview.load_html(document, "about:blank")
@@ -290,8 +455,8 @@ class WidgetPane(Gtk.Box):
         self.show_fallback("The widget stopped unexpectedly.")
 
 
-class WidgetDialog(Adw.Dialog):
-    """Show one widget in a larger app-owned dialog."""
+class WidgetWindow(Adw.Window):
+    """Show one widget in a resizable, zoomable app-owned window."""
 
     def __init__(
         self,
@@ -300,29 +465,75 @@ class WidgetDialog(Adw.Dialog):
         dark: bool = False,
         high_contrast: bool = False,
     ) -> None:
-        """Build the larger view."""
+        """Build the resizable viewer with zoom and fit controls."""
         super().__init__(title=content.title)
-        self.set_content_width(_LARGE_WIDTH)
-        self.set_content_height(_LARGE_HEIGHT)
+        self.set_default_size(_LARGE_WIDTH, _LARGE_HEIGHT)
+        self.set_resizable(True)
         toolbar = Adw.ToolbarView()
         header = Adw.HeaderBar()
+        header.pack_start(
+            self._action_button(
+                "zoom-out-symbolic",
+                "Zoom out",
+                lambda _button: self._zoom(1 / 1.25),
+            ),
+        )
+        header.pack_start(
+            self._action_button(
+                "zoom-in-symbolic",
+                "Zoom in",
+                lambda _button: self._zoom(1.25),
+            ),
+        )
+        header.pack_start(
+            self._action_button(
+                "zoom-fit-best-symbolic",
+                "Fit to window",
+                lambda _button: self._fit(),
+            ),
+        )
         close = Gtk.Button(label="Close")
-        close.connect("clicked", self._on_close)
+        close.connect("clicked", lambda _button: self.close())
         header.pack_end(close)
         toolbar.add_top_bar(header)
-        pane = WidgetPane(
+        self._pane = WidgetPane(
             content,
             dark=dark,
             high_contrast=high_contrast,
-            show_open_button=False,
+            show_header=False,
+            interactive=True,
         )
-        pane.set_size_request(_LARGE_WIDTH, _LARGE_HEIGHT)
-        toolbar.set_content(pane)
-        self.set_child(toolbar)
-        self._pane = pane
+        toolbar.set_content(self._pane)
+        self.set_content(toolbar)
+        self.connect("map", self._on_map)
 
-    def _on_close(self, _button: Gtk.Button) -> None:
-        self.close()
+    @property
+    def pane(self) -> WidgetPane:
+        """Return the widget pane in this window."""
+        return self._pane
+
+    def _zoom(self, factor: float) -> None:
+        self._pane.run_script(
+            f"window.__cartapacioZoom && window.__cartapacioZoom({factor})",
+        )
+
+    def _fit(self) -> None:
+        self._pane.run_script("window.__cartapacioFit && window.__cartapacioFit()")
+
+    @staticmethod
+    def _action_button(
+        icon_name: str,
+        label: str,
+        callback: Callable[[Gtk.Button], None],
+    ) -> Gtk.Button:
+        button = Gtk.Button(icon_name=icon_name)
+        button.set_tooltip_text(label)
+        button.update_property([Gtk.AccessibleProperty.LABEL], [label])
+        button.connect("clicked", callback)
+        return button
+
+    def _on_map(self, _window: Gtk.Window) -> None:
+        self._pane.webview.grab_focus()
 
 
 class WidgetHost(Gtk.Box):
