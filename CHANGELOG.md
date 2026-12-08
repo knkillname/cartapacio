@@ -48,6 +48,10 @@ and this project adheres to
   lists every category with its pages, and search results can be filtered by
   category. Matching ignores case and never writes category pages into the
   Wiki Folder.
+- A new **Special Pages** surface gathers All pages, Categories, Wanted pages,
+  Orphaned pages, and a Random page in one dialog. It shows counts, marks itself
+  stale after an edit, and can refresh without creating files in the Wiki
+  Folder. Keyboard shortcuts open the surface and jump to a random page.
 
 ### 🔧 Changed
 

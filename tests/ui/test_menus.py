@@ -128,6 +128,8 @@ class TestPrimaryMenu:
             items = labels(window.primary_menu)
             assert items == [
                 "Categories",
+                "Special Pages",
+                "Random Page",
                 "Wiki Folder Settings",
                 "Preferences",
                 "Keyboard Shortcuts",

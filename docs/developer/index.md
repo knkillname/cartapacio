@@ -41,6 +41,7 @@ flowchart TD
 | [🗂️ Page metadata](page-metadata.md) | Registry, validation, outline, search, and dialog |
 | [🔀 Aliases and redirects](aliases-and-redirects.md) | Alias keys, redirect chains, collisions, and diagnostics |
 | [🏷️ Categories](categories.md) | Grouping, stable spelling, chips, browser, and search filter |
+| [🧭 Special pages](special-pages.md) | Snapshot, discovery views, random selection, and stale refresh |
 | [🧪 Verification](verification.md) | Checks, tests, coverage, end-to-end, performance |
 | [📦 Packaging](packaging.md) | Debian build, installed files, validation |
 | [🔄 Maintenance](maintaining.md) | Apply/archive rhythm and changelog style |
@@ -63,6 +64,7 @@ link-graph
 page-metadata
 aliases-and-redirects
 categories
+special-pages
 verification
 packaging
 maintaining

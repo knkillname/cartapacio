@@ -43,6 +43,7 @@ from cartapacio.domain.pages.outline import PageOutline
 from cartapacio.domain.pages.page import Page
 from cartapacio.domain.pages.repository import RepositoryError
 from cartapacio.domain.pages.slug import PageName, Slug, VaultPath
+from cartapacio.domain.pages.special import SpecialPages
 from cartapacio.domain.search.index import SearchResult  # noqa: TC001
 from cartapacio.domain.vaults.tree import VaultPageEntry, VaultSection, VaultTree  # noqa: TC001
 from cartapacio.domain.watch import FileEvent, FileEventKind
@@ -57,6 +58,7 @@ from cartapacio.pageinfodialog import PageInfoDetails, PageInfoDialog
 from cartapacio.plugins.builtin import BuiltInPlugins
 from cartapacio.preview.view import PreviewOptions, PreviewView
 from cartapacio.settings import Appearance, CartapacioSettings
+from cartapacio.specialpagesdialog import SpecialPagesDialog
 from cartapacio.vaultsettings import (
     VaultSettings,
     VaultSettingsFile,
@@ -231,6 +233,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._navigation: NavigationIndex | None = None
         self._categories: CategoryIndex | None = None
         self._categories_dialog: CategoryBrowserDialog | None = None
+        self._special_pages_dialog: SpecialPagesDialog | None = None
         self._search_index: SqliteSearchIndex | None = None
         self._search_timeout_id = 0
         self._search_open = False
@@ -628,6 +631,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Build the primary menu shown above the sidebar."""
         menu = Gio.Menu()
         menu.append("Categories", "win.categories")
+        menu.append("Special Pages", "win.special-pages")
+        menu.append("Random Page", "win.random-page")
         menu.append("Wiki Folder Settings", "win.wiki-settings")
         menu.append("Preferences", "win.preferences")
         menu.append("Keyboard Shortcuts", "win.shortcuts")
@@ -936,6 +941,11 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def categories_dialog(self) -> CategoryBrowserDialog | None:
         """Return the last category browser dialog."""
         return self._categories_dialog
+
+    @property
+    def special_pages_dialog(self) -> SpecialPagesDialog | None:
+        """Return the last Special pages dialog."""
+        return self._special_pages_dialog
 
     @property
     def search_category_filter(self) -> Gtk.DropDown:
@@ -1343,12 +1353,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._collision_paths = [" / ".join(slug.text for slug in collision.slugs) for collision in tree.collisions]
         self._invalid_entries = self._collect_invalid_entries(tree)
         self._update_invalid_banner()
-        self._preferences_dialog = None
-        self._vault_settings_dialog = None
-        self._links_dialog = None
-        self._page_info_dialog = None
-        self._redirect_dialog = None
-        self._categories_dialog = None
+        self._reset_vault_dialogs()
         self._search_index = None
         self._search_open = False
         self._search_previous_state = None
@@ -1371,6 +1376,18 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._watcher = GioFileWatcher(self._vault)
         self._watcher.start(self._on_file_events)
         return True
+
+    def _reset_vault_dialogs(self) -> None:
+        """Close and forget dialogs tied to the previous vault."""
+        if self._special_pages_dialog is not None:
+            self._special_pages_dialog.close()
+        self._preferences_dialog = None
+        self._vault_settings_dialog = None
+        self._links_dialog = None
+        self._page_info_dialog = None
+        self._redirect_dialog = None
+        self._categories_dialog = None
+        self._special_pages_dialog = None
 
     def show_section_placeholder(self, title: str | None = None) -> None:
         """Show an empty section placeholder."""
@@ -1835,6 +1852,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
             if self._categories is not None:
                 self._categories.update_page(self._current_node.page)
                 self._refresh_search_categories()
+            self._remember_page(self._current_node.page)
+            if self._special_pages_dialog is not None:
+                self._special_pages_dialog.mark_stale()
             if self._page_stack.get_visible_child_name() == "preview":
                 self._render_current_preview()
         return False
@@ -1862,6 +1882,14 @@ class CartapacioWindow(Adw.ApplicationWindow):
         if self._categories is None:
             return ()
         return tuple(category.name for category in self._categories.for_page(slug))
+
+    def _remember_page(self, page: Page) -> None:
+        """Keep the page list current for snapshots and the search rebuild."""
+        for index, existing in enumerate(self._pages):
+            if existing.slug.text == page.slug.text:
+                self._pages[index] = page
+                return
+        self._pages.append(page)
 
     def _flush_autosave(self) -> bool:
         """Write any pending edit, returning whether it succeeded."""
@@ -2298,9 +2326,16 @@ class CartapacioWindow(Adw.ApplicationWindow):
             self._handle_invalid_current_page()
             return
         current.page = page
+        self._remember_page(page)
+        if self._link_graph is not None:
+            self._link_graph.update_page(page)
+        if self._navigation is not None:
+            self._navigation.update_page(page)
         if self._categories is not None:
             self._categories.update_page(page)
             self._refresh_search_categories()
+        if self._special_pages_dialog is not None:
+            self._special_pages_dialog.mark_stale()
         self._editor_view.set_text(page.to_document())
         self._show_page_node(current, edit=self._edit_toggle.get_active())
         self._conflict_banner.set_revealed(False)
@@ -2487,51 +2522,33 @@ class CartapacioWindow(Adw.ApplicationWindow):
 
     def _install_document_actions(self) -> None:
         """Register preferences and document actions."""
-        preferences_action = Gio.SimpleAction.new("preferences", None)
-        preferences_action.connect("activate", self._on_preferences)
-        self.add_action(preferences_action)
-        vault_settings_action = Gio.SimpleAction.new("wiki-settings", None)
-        vault_settings_action.connect("activate", self._on_vault_settings)
-        self.add_action(vault_settings_action)
-        shortcuts_action = Gio.SimpleAction.new("shortcuts", None)
-        shortcuts_action.connect("activate", self._on_shortcuts)
-        self.add_action(shortcuts_action)
-        about_action = Gio.SimpleAction.new("about", None)
-        about_action.connect("activate", self._on_about)
-        self.add_action(about_action)
-        child_page_action = Gio.SimpleAction.new("new-child-page", None)
-        child_page_action.connect("activate", self._on_new_child_page)
-        self.add_action(child_page_action)
-        rename_page_action = Gio.SimpleAction.new("rename-page", None)
-        rename_page_action.connect("activate", self._on_rename_page)
-        self.add_action(rename_page_action)
-        move_page_action = Gio.SimpleAction.new("move-page", None)
-        move_page_action.connect("activate", self._on_move_page)
-        self.add_action(move_page_action)
-        rename_section_action = Gio.SimpleAction.new("rename-section", None)
-        rename_section_action.connect("activate", self._on_rename_section)
-        self.add_action(rename_section_action)
-        move_section_action = Gio.SimpleAction.new("move-section", None)
-        move_section_action.connect("activate", self._on_move_section)
-        self.add_action(move_section_action)
-        delete_page_action = Gio.SimpleAction.new("delete-page", None)
-        delete_page_action.connect("activate", self._on_delete_page)
-        self.add_action(delete_page_action)
-        delete_section_action = Gio.SimpleAction.new("delete-section", None)
-        delete_section_action.connect("activate", self._on_delete_section)
-        self.add_action(delete_section_action)
-        attachment_action = Gio.SimpleAction.new("add-attachment", None)
-        attachment_action.connect("activate", self._on_add_attachment)
-        self.add_action(attachment_action)
-        backlinks_action = Gio.SimpleAction.new("what-links-here", None)
-        backlinks_action.connect("activate", self._on_what_links_here)
-        self.add_action(backlinks_action)
-        page_info_action = Gio.SimpleAction.new("page-info", None)
-        page_info_action.connect("activate", self._on_page_info)
-        self.add_action(page_info_action)
-        categories_action = Gio.SimpleAction.new("categories", None)
-        categories_action.connect("activate", self._on_categories)
-        self.add_action(categories_action)
+        self._add_action("preferences", self._on_preferences)
+        self._add_action("wiki-settings", self._on_vault_settings)
+        self._add_action("shortcuts", self._on_shortcuts)
+        self._add_action("about", self._on_about)
+        self._add_action("new-child-page", self._on_new_child_page)
+        self._add_action("rename-page", self._on_rename_page)
+        self._add_action("move-page", self._on_move_page)
+        self._add_action("rename-section", self._on_rename_section)
+        self._add_action("move-section", self._on_move_section)
+        self._add_action("delete-page", self._on_delete_page)
+        self._add_action("delete-section", self._on_delete_section)
+        self._add_action("add-attachment", self._on_add_attachment)
+        self._add_action("what-links-here", self._on_what_links_here)
+        self._add_action("page-info", self._on_page_info)
+        self._add_action("categories", self._on_categories)
+        self._add_action("special-pages", self._on_special_pages)
+        self._add_action("random-page", self._on_random_page)
+
+    def _add_action(
+        self,
+        name: str,
+        handler: Callable[[Gio.SimpleAction, object], None],
+    ) -> None:
+        """Create and register one window action."""
+        action = Gio.SimpleAction.new(name, None)
+        action.connect("activate", handler)
+        self.add_action(action)
 
     def _install_placeholder_actions(self) -> None:
         """Register actions reserved for later changes."""
@@ -2560,6 +2577,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         application.set_accels_for_action("win.rename-page", ["F2"])
         application.set_accels_for_action("win.move-page", ["<Control><Shift>m"])
         application.set_accels_for_action("win.add-attachment", ["<Control><Shift>a"])
+        application.set_accels_for_action("win.special-pages", ["<Control><Shift>p"])
+        application.set_accels_for_action("win.random-page", ["<Control><Shift>r"])
 
     def _on_close(
         self,
@@ -4285,6 +4304,59 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Open a page selected in a category view."""
         self.open_key(slug.text)
 
+    def _on_special_pages(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Open the Special pages surface."""
+        del action, parameter
+        self._present_special_pages()
+
+    def _present_special_pages(self) -> None:
+        """Present a snapshot of the current discovery views."""
+        snapshot = self._special_pages_snapshot()
+        if snapshot is None:
+            return
+        dialog = SpecialPagesDialog(
+            snapshot,
+            self._open_special_page,
+            self._show_category,
+            refresh=self._refresh_special_pages,
+        )
+        self._special_pages_dialog = dialog
+        dialog.present(self)
+
+    def _special_pages_snapshot(self) -> SpecialPages | None:
+        """Return a snapshot when both indexes are available."""
+        if self._link_graph is None or self._categories is None:
+            return None
+        return SpecialPages(self._pages, self._link_graph, self._categories)
+
+    def _refresh_special_pages(self) -> SpecialPages | None:
+        """Return a fresh snapshot for an open dialog when indexes exist."""
+        return self._special_pages_snapshot()
+
+    def _open_special_page(self, slug: Slug) -> None:
+        """Open a page selected in a discovery view."""
+        self.open_key(slug.text)
+
+    def _on_random_page(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Open a supported page chosen at random."""
+        del action, parameter
+        snapshot = self._special_pages_snapshot()
+        if snapshot is None:
+            return
+        slug = snapshot.random_page()
+        if slug is None:
+            self._show_toast("No pages to choose from")
+            return
+        self.open_key(slug.text)
+
     def _page_modified(self, node: SidebarNode) -> datetime.datetime | None:
         """Return the filesystem modification time for a page node."""
         if self._vault is None:
@@ -4596,6 +4668,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
                     ("Forward", "<Alt>Right"),
                     ("Parent", "<Alt>Up"),
                     ("Toggle Sidebar", "F9"),
+                    ("Special Pages", "<Control><Shift>p"),
+                    ("Random Page", "<Control><Shift>r"),
                 ),
             ),
             (
