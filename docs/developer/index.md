@@ -34,6 +34,7 @@ flowchart TD
 | [🧩 Plugin kernel](plugins.md) | Contribution kinds, ordering, diagnostics, and security |
 | [⚙️ Vault settings](vault-settings.md) | Settings file, loader, and precedence |
 | [🧮 Equations](equations.md) | Converter, supported subset, and adapters |
+| [🧱 Widget runtime](widgets.md) | Sandbox, fixed pane, themes, and fallback |
 | [🧪 Verification](verification.md) | Checks, tests, coverage, end-to-end, performance |
 | [📦 Packaging](packaging.md) | Debian build, installed files, validation |
 | [🔄 Maintenance](maintaining.md) | Apply/archive rhythm and changelog style |
@@ -49,6 +50,7 @@ development
 plugins
 vault-settings
 equations
+widgets
 verification
 packaging
 maintaining

@@ -13,7 +13,8 @@ pages, search your notes, and understand how the preview stays safe.
 | 2. Learn the everyday actions | [🧭 Usage](usage.md) |
 | 3. Set up a vault | [⚙️ Vault settings](vault-settings.md) |
 | 4. Write equations | [🧮 Equations](equations.md) |
-| 5. Understand the preview boundary | [🔒 Preview security](preview-security.md) |
+| 5. Understand widgets | [🧱 Rich widgets](rich-widgets.md) |
+| 6. Understand the preview boundary | [🔒 Preview security](preview-security.md) |
 
 ## 🧭 What you can do
 
@@ -37,5 +38,6 @@ installation
 usage
 vault-settings
 equations
+rich-widgets
 preview-security
 ```

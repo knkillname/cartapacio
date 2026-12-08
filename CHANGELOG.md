@@ -24,6 +24,8 @@ and this project adheres to
   existing `span.math` wrapper and it appears as accessible MathML. If the
   notation is outside the supported set, the page shows the source and a
   readable error.
+- A safe pane is now ready for future diagram and interactive extras, with an
+  open-larger view and a readable fallback when a widget cannot load.
 
 ### 🔧 Changed
 

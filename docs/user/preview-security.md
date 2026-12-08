@@ -15,6 +15,7 @@ version open read-only.
 | Fenced code | Displayed with syntax highlighting |
 | Built-in plugin output | Rendered as inert HTML inside the page |
 | Equations | Converted to MathML without scripts or remote fonts |
+| Rich widgets | Drawn in a separate app-owned pane, never inside the page |
 | Local images | Loaded from the Wiki Folder |
 | Inline data images | Rendered without network access |
 | Page links | Opened inside Cartapacio |

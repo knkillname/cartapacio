@@ -13,9 +13,10 @@ from urllib.parse import urlsplit
 from cartapacio.bindings import Gtk, WebKit
 from cartapacio.plugins.builtin import BuiltInPlugins
 from cartapacio.preview.renderer import PreviewRenderer
+from cartapacio.preview.widgets import WidgetContent, WidgetHost
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
 
     from cartapacio.plugins.host import PluginHost
 
@@ -59,6 +60,8 @@ class PreviewView(Gtk.Box):
         settings.set_enable_webrtc(False)
         self._webview.connect("decide-policy", self._on_decide_policy)
         self.append(self._webview)
+        self._widget_host = WidgetHost()
+        self.append(self._widget_host)
 
     @property
     def webview(self) -> WebKit.WebView:
@@ -79,6 +82,25 @@ class PreviewView(Gtk.Box):
         """Replace the plugin host and rebuild the renderer."""
         self._host = host
         self._renderer = PreviewRenderer(host)
+
+    @property
+    def widget_host(self) -> WidgetHost:
+        """Return the app-owned widget host below the page."""
+        return self._widget_host
+
+    def show_widgets(
+        self,
+        widgets: Iterable[WidgetContent],
+        *,
+        dark: bool = False,
+        high_contrast: bool = False,
+    ) -> None:
+        """Show trusted widget panes below the page."""
+        self._widget_host.show_widgets(
+            widgets,
+            dark=dark,
+            high_contrast=high_contrast,
+        )
 
     def render(
         self,
@@ -106,6 +128,7 @@ class PreviewView(Gtk.Box):
         page_path: str = "",
     ) -> None:
         """Render and display one page body."""
+        self._widget_host.clear()
         self._html = self._renderer.render(
             body,
             dark=dark,
