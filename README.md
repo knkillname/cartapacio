@@ -15,6 +15,7 @@
 - [Debug Commands](#debug-commands)
 - [Settings and Metadata](#settings-and-metadata)
 - [Packaging](#packaging)
+- [Release](#release)
 - [Running](#running)
 - [License](#license)
 
@@ -154,10 +155,10 @@ Measured on the release machine (12 logical CPUs, 14 GiB RAM, Wayland, Ubuntu
 
 | Measurement | Budget | Measured |
 | --- | --- | --- |
-| 5,000-page scan | < 3 s | 1.200 s |
+| 5,000-page scan | < 3 s | 1.248 s |
 | Search query | < 300 ms | 1 ms |
 | Preview render | < 150 ms | 0.2 ms |
-| Bulk rename/rewrite | < 30 s | 3.169 s |
+| Bulk rename/rewrite | < 30 s | 3.313 s |
 
 `hatch run ci` excludes the `performance` marker; the full performance run is
 always explicit through `hatch run perf`.
@@ -259,6 +260,15 @@ cartapacio --version
 The package installs the `cartapacio` command, desktop entry, AppStream
 metadata, hicolor icons, and the GSettings schema in their standard system
 locations.
+
+## Release
+
+- [Cartapacio 0.1.0 release notes](docs/release-notes-0.1.0.md)
+- [Signed-off release checklist](docs/release-checklist.md)
+
+The checklist records the HIG, accessibility, adaptive, feedback, dialog,
+menu, writing, icon, packaging, and performance evidence, including explicit
+waivers for manual screen-reader and OSK passes.
 
 ## Running
 

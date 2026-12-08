@@ -159,6 +159,7 @@ class TestBuildWiring:
         assert "--with python3" in rules
         assert "--buildsystem=pybuild" in rules
         assert "override_dh_auto_test:" in rules
+        assert "SOURCE_DATE_EPOCH" in rules
         assert (DEBIAN / "rules").stat().st_mode & 0o111
         for hook in ("cartapacio.postinst", "cartapacio.postrm"):
             text = (DEBIAN / hook).read_text(encoding="utf-8")
