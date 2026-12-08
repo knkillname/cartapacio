@@ -42,13 +42,28 @@ env-vars = { GSETTINGS_SCHEMA_DIR = "{root}/data" }
 
 [tool.hatch.envs.default.scripts]
 cartapacio = "python -m cartapacio {args}"
-ci = "hatch check && hatch test --cover"
+ci = "hatch check && hatch test --cover && hatch run docs:build"
+docs = "hatch run docs:build"
 perf = "hatch test -- tests/performance -q -m performance -s"
 package = "rm -rf dist && dpkg-buildpackage -us -uc -b && mkdir -p dist && mv ../cartapacio_* dist/"
 schemas = "glib-compile-schemas --strict data"
 icons = "python tools/icons.py"
 fixture = "rm -rf /tmp/cartapacio-test && cp -a tests/fixtures/vaults/basic /tmp/cartapacio-test"
 example = "rm -rf /tmp/cartapacio-example && cp -a examples/quixote /tmp/cartapacio-example && python -m cartapacio --vault /tmp/cartapacio-example {args}"
+
+[tool.hatch.envs.docs]
+detached = true
+dependencies = [
+  "sphinx>=8.2",
+  "myst-parser>=4.0",
+  "sphinxcontrib-mermaid>=1.0",
+  "furo>=2024.8.6",
+]
+
+[tool.hatch.envs.docs.scripts]
+build = "sphinx-build -W --keep-going -b html docs docs/_build/html"
+serve = "sphinx-build -W --keep-going -b html docs docs/_build/html && python -m http.server {args:8000} --bind 127.0.0.1 --directory docs/_build/html"
+clean = "rm -rf docs/_build"
 
 [tool.hatch.envs.hatch-test]
 system-packages = true

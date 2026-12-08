@@ -35,9 +35,13 @@ operations:
   apply:
     guidance:
       - "After implementing a change, refactor the code to simplify it as much as possible, then re-run `hatch check` and `hatch test --cover`."
+      - "After implementing a change, update the Sphinx documentation under `docs/` for any new or changed user or developer behavior, then run `hatch run docs` before archiving."
       - "Use modern Python 3.13 syntax: type unions, `Self`, `match`, list comprehensions, and generators."
       - "Prefer `itertools`, `functools`, and `operator` over manual loops when it simplifies the code."
       - "Write pure object-oriented Python following SOLID principles. Put behavior in classes, including tests and entry points; module-level code is limited to imports, constants, and the `if __name__ == \"__main__\"` dispatch."
       - "Import CamelCased types and classes directly (`from pathlib import Path`). Never import functions or constants directly; import their module (`import math; math.sin`)."
       - "A leading underscore marks an implementation detail subject to change, not a stable public API. Ruff's private-access rules still apply."
       - "Do not use underscores in regular module names; express hierarchy with directories and dots. Dunder modules (`__init__.py`, `__about__.py`) and pytest `test_*.py` files are exceptions."
+  archive:
+    guidance:
+      - "After archiving a change, add its user-visible changes to `CHANGELOG.md` under `Unreleased`, written for non-technical end users."

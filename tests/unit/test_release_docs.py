@@ -11,8 +11,8 @@ import re
 from cartapacio import __about__
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-CHECKLIST = ROOT / "docs" / "release-checklist.md"
-NOTES = ROOT / "docs" / "release-notes-0.1.0.md"
+CHECKLIST = ROOT / "docs" / "developer" / "release-checklist.md"
+NOTES = ROOT / "docs" / "developer" / "release-notes-0.1.0.md"
 
 
 class TestReleaseChecklist:
@@ -38,16 +38,17 @@ class TestReleaseChecklist:
     def test_checklist_covers_every_gate(self) -> None:
         """The required HIG, accessibility, adaptive, and release areas exist."""
         text = CHECKLIST.read_text(encoding="utf-8")
+        headings = {line.split(maxsplit=2)[2] for line in text.splitlines() if line.startswith("## ")}
         for heading in (
-            "## HIG gate",
-            "## Accessibility",
-            "## Adaptive layout",
-            "## Feedback, dialogs, and menus",
-            "## Package and verification",
-            "## Security model and known limitations",
-            "## Sign-off",
+            "HIG gate",
+            "Accessibility",
+            "Adaptive layout",
+            "Feedback, dialogs, and menus",
+            "Package and verification",
+            "Security model and known limitations",
+            "Sign-off",
         ):
-            assert heading in text
+            assert heading in headings
 
     def test_checklist_records_checksum_and_commands(self) -> None:
         """The checklist records a SHA256 and the verification commands."""
@@ -65,7 +66,9 @@ class TestReleaseNotes:
         """The notes exist and carry the current version."""
         assert NOTES.is_file()
         text = NOTES.read_text(encoding="utf-8")
-        assert f"# Cartapacio {__about__.__version__}" in text
+        heading = text.splitlines()[0]
+        assert heading.startswith("# ")
+        assert f"Cartapacio {__about__.__version__}" in heading
 
     def test_notes_document_security_model(self) -> None:
         """The WebKit security model is explicit."""
@@ -81,12 +84,13 @@ class TestReleaseNotes:
     def test_notes_document_limitations_and_install(self) -> None:
         """Known limitations and the native install command are present."""
         text = NOTES.read_text(encoding="utf-8")
-        assert "## Known limitations" in text
+        assert "Known limitations" in text
         assert "sudo apt install ./dist/cartapacio_" in text
         assert "English-only" in text
         assert "Undo is session-scoped" in text
 
     def test_readme_links_release_documentation(self) -> None:
-        """The README points at both release documents."""
+        """The README points at the moved release documents."""
         text = (ROOT / "README.md").read_text(encoding="utf-8")
-        assert "docs/release-notes-0.1.0.md" in text or "docs/release-checklist.md" in text
+        assert "docs/developer/release-notes-0.1.0.md" in text
+        assert "docs/developer/release-checklist.md" in text

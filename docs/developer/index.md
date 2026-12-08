@@ -1,0 +1,52 @@
+# 🛠️ Developer Guide
+
+:::{admonition} ⚡ TL;DR
+This guide covers the development environment, checks and performance budgets,
+the Debian package, and the maintenance rhythm for the documentation and
+changelog.
+:::
+
+## 🧱 Architecture at a glance
+
+```{mermaid}
+flowchart TD
+  UI["🖥️ GTK 4 / libadwaita UI"] --> App["⚙️ Application services"]
+  App --> Domain["🧠 Domain model"]
+  App --> Ports["🔌 Repository and service ports"]
+  Infra["📁 Infrastructure adapters"] --> Ports
+  Infra --> Files["📄 Markdown files"]
+  Infra --> Search["🔎 SQLite search index"]
+  Infra --> Watch["👀 Gio file watcher"]
+```
+
+| Layer | Responsibility |
+| --- | --- |
+| 🖥️ UI | Windows, editor, preview, dialogs, and actions |
+| ⚙️ Application | Page lifecycle, vault operations, and undo |
+| 🧠 Domain | Pages, slugs, links, and vault rules |
+| 📁 Infrastructure | Filesystem, Markdown scanning, SQLite search, and file watching |
+
+## 🧭 What is in this guide
+
+| Page | What it covers |
+| --- | --- |
+| [🛠️ Development](development.md) | Environment, Hatch tasks, debugging, fixtures |
+| [🧪 Verification](verification.md) | Checks, tests, coverage, end-to-end, performance |
+| [📦 Packaging](packaging.md) | Debian build, installed files, validation |
+| [🔄 Maintenance](maintaining.md) | Apply/archive rhythm and changelog style |
+| [🎉 Release notes](release-notes-0.1.0.md) | What shipped in 0.1.0 |
+| [✅ Release checklist](release-checklist.md) | Signed-off release evidence |
+| [📝 Changelog](changelog.md) | Release history for end users |
+
+## 📚 Contents
+
+```{toctree}
+:maxdepth: 2
+development
+verification
+packaging
+maintaining
+release-notes-0.1.0
+release-checklist
+changelog
+```

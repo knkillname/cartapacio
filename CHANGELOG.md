@@ -1,0 +1,50 @@
+# 📝 Changelog
+
+All notable changes to Cartapacio are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 📦 [Unreleased]
+
+### ✨ Added
+
+- The documentation now has a user guide and a developer guide, so you can
+  find installation, everyday tasks, security details, and contributor
+  workflows in one place.
+- A changelog now records each release in plain language.
+
+### 🔧 Changed
+
+- The release notes and release checklist now live in the developer guide.
+
+## 🎉 [0.1.0] - 2026-12-07
+
+### ✨ Added
+
+- Browse a Wiki Folder as sections and pages, with breadcrumbs and history.
+- Read Markdown pages in a clean preview with tables, task lists, and fenced
+  code.
+- Edit Markdown with syntax highlighting and automatic saving.
+- Create, rename, move, and delete pages and sections, with links updated for
+  you and undo available after an operation.
+- Attach files to a page namespace and link them from Markdown.
+- Search page titles and bodies without leaving the application.
+- Use the keyboard for the main actions, and switch between light, dark, and
+  high-contrast appearances.
+- Install Cartapacio on Ubuntu and Debian systems with a native package.
+
+### 🔧 Changed
+
+- A page written by a newer version of Cartapacio opens read-only instead of
+  being edited unsafely.
+
+### 🐛 Fixed
+
+- The preview now fills the page pane instead of collapsing.
+
+### 🔒 Security
+
+- The preview cannot run scripts or load remote resources. Pages with raw HTML
+  remain readable but inert.

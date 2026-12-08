@@ -8,6 +8,7 @@
 ## Table of Contents
 
 - [Installation](#installation)
+- [Documentation](#documentation)
 - [Example Wiki](#example-wiki)
 - [Development](#development)
 - [Test Fixtures](#test-fixtures)
@@ -24,6 +25,13 @@
 ```console
 pip install cartapacio
 ```
+
+## Documentation
+
+- [Documentation home](docs/index.md)
+- [User guide](docs/user/index.md)
+- [Developer guide](docs/developer/index.md)
+- [Changelog](CHANGELOG.md)
 
 ## Example Wiki
 
@@ -263,8 +271,8 @@ locations.
 
 ## Release
 
-- [Cartapacio 0.1.0 release notes](docs/release-notes-0.1.0.md)
-- [Signed-off release checklist](docs/release-checklist.md)
+- [Cartapacio 0.1.0 release notes](docs/developer/release-notes-0.1.0.md)
+- [Signed-off release checklist](docs/developer/release-checklist.md)
 
 The checklist records the HIG, accessibility, adaptive, feedback, dialog,
 menu, writing, icon, packaging, and performance evidence, including explicit

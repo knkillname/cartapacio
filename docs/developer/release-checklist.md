@@ -1,4 +1,10 @@
-# Cartapacio 0.1.0 release checklist
+# ✅ Cartapacio 0.1.0 release checklist
+
+:::{admonition} ⚡ TL;DR
+This checklist records the HIG, accessibility, adaptive, feedback, packaging,
+and performance evidence used to sign off the Cartapacio 0.1.0 native package.
+Every item is checked or explicitly waived.
+:::
 
 - **Release:** 0.1.0
 - **Date:** 2026-12-07
@@ -7,7 +13,7 @@
 - **SHA256:** `d5cc3df7e0b87f903ee2a99bd0fa1404a0a074226623183dd6a21641ed0457c4`
 - **Size:** 75,804 bytes
 
-## HIG gate
+## 🎨 HIG gate
 
 - [x] Standard GTK 4 / libadwaita widgets and style classes; no custom CSS
   beyond the approved standard classes — `tests/unit/test_strings.py`,
@@ -40,7 +46,7 @@
 - [x] Domain and application layers do not import `gi` — 
   `tests/domain/test_import_boundary.py`.
 
-## Accessibility
+## ♿ Accessibility
 
 - [x] Keyboard-only operation — `tests/ui/test_keyboard.py`.
 - [x] Accessible names for icon-only controls — code audit and
@@ -55,7 +61,7 @@
 - [x] **Waived:** on-screen keyboard (OSK) pass — no OSK session is available;
   every core action has a keyboard accelerator and focusable control.
 
-## Adaptive layout
+## 📐 Adaptive layout
 
 - [x] 360×294 narrow layout collapses the sidebar and keeps actions reachable —
   `test_narrow_layout_collapses_the_sidebar`,
@@ -68,7 +74,7 @@
   window manager; the app uses a standard `Adw.NavigationSplitView` and the
   resize sequence completes without errors.
 
-## Feedback, dialogs, and menus
+## 💬 Feedback, dialogs, and menus
 
 - [x] Banner for persistent state, toast for transient events, dialog for
   decisions, placeholder for empty states — feedback audit across the UI suite.
@@ -82,7 +88,7 @@
   `tests/unit/test_strings.py`, `tests/unit/test_metadata.py`,
   `tests/ui/test_about_identity.py`, and package contents.
 
-## Package and verification
+## 📦 Package and verification
 
 - [x] `hatch check` passes with 0 errors.
 - [x] `hatch test --cover` passes: 640 passed, 4 performance tests deselected,
@@ -101,7 +107,7 @@
 - [x] Package contents include the command, Python package, desktop entry,
   AppStream metadata, hicolor icons, GSettings schema, changelog, and copyright.
 
-## Security model and known limitations
+## 🔒 Security model and known limitations
 
 - [x] Preview security documented: JavaScript disabled, CSP `default-src
   'none'`, remote resources blocked, local file/data images only, raw HTML
@@ -111,8 +117,8 @@
   encryption, no Flatpak packaging, no translations in 0.1.0, session-scoped
   undo, and the WebKitGTK preview is the only renderer.
 
-## Sign-off
+## ✍️ Sign-off
 
-- [x] Release notes updated: `docs/release-notes-0.1.0.md`.
+- [x] Release notes updated: `docs/developer/release-notes-0.1.0.md`.
 - [x] Checklist has no open items and every waiver has a reason.
 - [x] Signed off by Mario Abarca on 2026-12-07.

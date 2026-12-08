@@ -1,0 +1,37 @@
+# 👤 User Guide
+
+:::{admonition} ⚡ TL;DR
+This guide helps you install Cartapacio, open a Wiki Folder, read and edit
+pages, search your notes, and understand how the preview stays safe.
+:::
+
+## 🚀 Start here
+
+| Step | Page |
+| --- | --- |
+| 1. Install Cartapacio | [🚀 Installation](installation.md) |
+| 2. Learn the everyday actions | [🧭 Usage](usage.md) |
+| 3. Understand the preview boundary | [🔒 Preview security](preview-security.md) |
+
+## 🧭 What you can do
+
+- Browse sections, pages, and page children from the sidebar.
+- Read Markdown in a clean preview with tables, task lists, and code blocks.
+- Edit with syntax highlighting and automatic saving.
+- Create, rename, move, and delete pages and sections.
+- Attach files to a page namespace and link them from Markdown.
+- Search page titles and bodies from the header.
+
+:::{admonition} 💡 Tip
+New to the application? Open the bundled Don Quixote example first. It is a
+complete Wiki Folder you can browse, edit, and reset at any time.
+:::
+
+## 📚 Contents
+
+```{toctree}
+:maxdepth: 2
+installation
+usage
+preview-security
+```
