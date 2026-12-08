@@ -57,10 +57,23 @@ and this project adheres to
   folder. Every plugin starts off and needs explicit consent per vault, with a
   dialog naming its author, version, capabilities, and in-process privileges.
   Enable, disable, remove, and diagnostics flows are included.
+- Clicking a link to a page that does not exist yet now creates the page at that
+  path and opens it for editing. The same works from the Wanted pages list. A
+  new **Discard** button can undo the whole edit session, and discarding a page
+  you just created deletes it.
 
 ### 🔧 Changed
 
 - The release notes and release checklist now live in the developer guide.
+
+### 🐛 Fixed
+
+- The sidebar now follows links, history, and other navigation instead of
+  keeping the old page highlighted.
+- Links between sections and same-page table-of-contents links now open or
+  scroll to the right place.
+- Inline diagrams stay matched to their own page, and expanded diagrams stay
+  sharp at every zoom level.
 
 ## 🎉 [0.1.0] - 2026-12-07
 
