@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026-present Mario Abarca <knkillname@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+"""Static registry of plugins shipped with Cartapacio.
+
+Later changes append their plugin objects to the tuple. Nothing is discovered
+from the filesystem or from installed packages in the first kernel.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, ClassVar
+
+if TYPE_CHECKING:
+    from cartapacio.plugins.api import Plugin
+
+from cartapacio.plugins.host import PluginHost
+
+
+class BuiltInPlugins:
+    """The plugin set that ships inside the application package."""
+
+    _PLUGINS: ClassVar[tuple[Plugin, ...]] = ()
+
+    @classmethod
+    def plugins(cls) -> tuple[Plugin, ...]:
+        """Return every built-in plugin in registration order."""
+        return cls._PLUGINS
+
+    @classmethod
+    def host(cls) -> PluginHost:
+        """Build a host over the built-in plugin set."""
+        return PluginHost(cls._PLUGINS)

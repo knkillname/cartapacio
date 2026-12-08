@@ -52,21 +52,21 @@ class Attachment:
         return f"[{text}]({self.link})"
 
 
-def relative_link(slug: Slug, path: VaultPath) -> str:
-    """Return a target relative to the page file's directory."""
-    parent = PurePosixPath(slug.text).parent.as_posix()
-    if parent == ".":
-        return path.as_posix()
-    prefix = f"{parent}/"
-    return path.as_posix().removeprefix(prefix)
-
-
 class AddAttachment:
     """Copy a file into a page namespace."""
 
     def __init__(self, repository: PageRepository) -> None:
         """Store the repository."""
         self._repository = repository
+
+    @staticmethod
+    def relative_link(slug: Slug, path: VaultPath) -> str:
+        """Return a target relative to the page file's directory."""
+        parent = PurePosixPath(slug.text).parent.as_posix()
+        if parent == ".":
+            return path.as_posix()
+        prefix = f"{parent}/"
+        return path.as_posix().removeprefix(prefix)
 
     def execute(
         self,
@@ -89,5 +89,5 @@ class AddAttachment:
             slug=slug,
             source=source,
             path=path,
-            link=relative_link(slug, path),
+            link=self.relative_link(slug, path),
         )

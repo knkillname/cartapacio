@@ -5,12 +5,21 @@
 
 import pathlib
 import uuid
+from collections.abc import Mapping
 
 import pytest
 
 from cartapacio.app import CartapacioApplication
 from cartapacio.bindings import Adw, Gio, Gtk
 from cartapacio.cli import CommandOptions
+from cartapacio.plugins.api import (
+    Heading,
+    Plugin,
+    PluginContext,
+    PluginManifest,
+)
+from cartapacio.plugins.builtin import BuiltInPlugins
+from cartapacio.plugins.host import PluginHost
 from cartapacio.preview.renderer import CONTENT_SECURITY_POLICY
 from cartapacio.window import CartapacioWindow
 from tests.support.glib import wait_until
@@ -242,5 +251,72 @@ class TestPreviewLinks:
                 pathlib.Path("/Projects/Roadmap.md").as_uri(),
             )
             assert window.content_title.get_title() == "Roadmap"
+        finally:
+            PreviewHarness.stop(application)
+
+
+class PagePathProbe:
+    """Record the page path passed to a heading decoration."""
+
+    def __init__(self) -> None:
+        """Start with no observations."""
+        self.page_paths: list[str] = []
+
+    def decorate(
+        self,
+        heading: Heading,
+        context: PluginContext,
+    ) -> Mapping[str, str]:
+        """Record the path and leave the heading unchanged."""
+        del heading
+        self.page_paths.append(context.page_path)
+        return {}
+
+
+class TestPluginPreviewIntegration:
+    """The window builds the preview with the built-in plugin host."""
+
+    def setup_method(self) -> None:
+        """Create isolated settings."""
+        self._harness = PreviewHarness()
+
+    def teardown_method(self) -> None:
+        """Remove the temporary schema."""
+        self._harness.close()
+
+    def test_preview_uses_the_built_in_host(self) -> None:
+        """The preview exposes the built-in registry and keeps scripts off."""
+        application = self._harness.start()
+        try:
+            window = self._harness.window(application)
+            assert window.preview_view.plugin_host.plugins == BuiltInPlugins.plugins()
+            settings = window.preview_view.webview.get_settings()
+            assert not settings.get_enable_javascript()
+        finally:
+            PreviewHarness.stop(application)
+
+    def test_preview_passes_the_selected_page_path(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A preview refresh sends the current page key to plugin hooks."""
+        probe = PagePathProbe()
+        host = PluginHost(
+            (
+                Plugin(
+                    manifest=PluginManifest(
+                        plugin_id="probe",
+                        name="Probe",
+                        version="1.0",
+                    ),
+                    heading_decorators=(probe,),
+                ),
+            ),
+        )
+        monkeypatch.setattr("cartapacio.preview.view.BuiltInPlugins.host", lambda: host)
+        application = self._harness.start()
+        try:
+            PreviewHarness.select(application, HOME_INDEX)
+            assert "Home" in probe.page_paths
         finally:
             PreviewHarness.stop(application)

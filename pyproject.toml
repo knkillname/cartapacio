@@ -26,7 +26,7 @@ dependencies = [
 ]
 
 [project.scripts]
-cartapacio = "cartapacio.__main__:main"
+cartapacio = "cartapacio.__main__:CommandModule.main"
 
 [project.urls]
 Documentation = "https://github.com/knkillname/cartapacio#readme"
@@ -42,8 +42,9 @@ env-vars = { GSETTINGS_SCHEMA_DIR = "{root}/data" }
 
 [tool.hatch.envs.default.scripts]
 cartapacio = "python -m cartapacio {args}"
-ci = "hatch check && hatch test --cover && hatch run docs:build"
+ci = "hatch check && hatch run oo && hatch test --cover && hatch run docs:build"
 docs = "hatch run docs:build"
+oo = "python tools/oo_lint.py src tools"
 perf = "hatch test -- tests/performance -q -m performance -s"
 package = "rm -rf dist && dpkg-buildpackage -us -uc -b && mkdir -p dist && mv ../cartapacio_* dist/"
 schemas = "glib-compile-schemas --strict data"

@@ -11,10 +11,18 @@ from typing import TYPE_CHECKING
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
+from cartapacio.plugins.api import Heading, LinkTarget, PluginContext
+from cartapacio.plugins.host import PluginHost
+
 if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+
+    from markdown_it.renderer import RendererHTML
     from markdown_it.rules_core.state_core import StateCore
+    from markdown_it.utils import EnvType, OptionsDict
 
 _TASK_ITEM = re.compile(r"^\[([ xX])\]\s+")
+_PLUGIN_CONTEXT = "cartapacio_plugin_context"
 
 CONTENT_SECURITY_POLICY = (
     "default-src 'none'; "
@@ -113,41 +121,156 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 2em 0; }
 """
 
 
-def _task_list_rule(state: StateCore) -> None:
-    """Turn GFM task-list markers into disabled checkboxes."""
-    for token in state.tokens:
-        if token.type != "inline" or not token.children:
-            continue
-        first = token.children[0]
-        if first.type != "text":
-            continue
-        match = _TASK_ITEM.match(first.content)
-        if match is None:
-            continue
-        checked = match.group(1).lower() == "x"
-        first.content = first.content[match.end() :]
-        checkbox = Token("html_inline", "", 0)
-        suffix = " checked" if checked else ""
-        checkbox.content = f'<input class="task" type="checkbox" disabled{suffix}>'
-        token.children.insert(0, checkbox)
+class MarkdownPipeline:
+    """Build the Markdown parser and apply syntax-neutral plugin hooks."""
 
+    def __init__(self, host: PluginHost | None = None) -> None:
+        """Store the plugin host used by render rules."""
+        self._host = host if host is not None else PluginHost()
 
-def build_markdown() -> MarkdownIt:
-    """Build the Markdown parser with GFM features and task lists."""
-    markdown = MarkdownIt(
-        "gfm-like",
-        {"html": True, "linkify": True, "typographer": False},
-    )
-    markdown.core.ruler.push("cartapacio_task_lists", _task_list_rule)
-    return markdown
+    def build(self) -> MarkdownIt:
+        """Build the Markdown parser with GFM features and plugin hooks."""
+        markdown = MarkdownIt(
+            "gfm-like",
+            {"html": True, "linkify": True, "typographer": False},
+        )
+        markdown.core.ruler.push("cartapacio_task_lists", self._task_list_rule)
+        if self._host.has_fenced_blocks:
+            markdown.add_render_rule("fence", self._fence_rule())
+        if self._host.has_token_contributions:
+            markdown.core.ruler.push("cartapacio_plugins", self._apply_plugin_tokens)
+        return markdown
+
+    @staticmethod
+    def _task_list_rule(state: StateCore) -> None:
+        """Turn GFM task-list markers into disabled checkboxes."""
+        for token in state.tokens:
+            if token.type != "inline" or not token.children:
+                continue
+            first = token.children[0]
+            if first.type != "text":
+                continue
+            match = _TASK_ITEM.match(first.content)
+            if match is None:
+                continue
+            checked = match.group(1).lower() == "x"
+            first.content = first.content[match.end() :]
+            checkbox = Token("html_inline", "", 0)
+            suffix = " checked" if checked else ""
+            checkbox.content = f'<input class="task" type="checkbox" disabled{suffix}>'
+            token.children.insert(0, checkbox)
+
+    @staticmethod
+    def _plugin_context(env: EnvType) -> PluginContext:
+        """Return the render context carried through the Markdown environment."""
+        context = env.get(_PLUGIN_CONTEXT)
+        return context if isinstance(context, PluginContext) else PluginContext()
+
+    def _fence_rule(
+        self,
+    ) -> Callable[[RendererHTML, Sequence[Token], int, OptionsDict, EnvType], str]:
+        """Build a fence renderer that defers unknown info strings to Markdown-it."""
+        host = self._host
+
+        def render_fence(
+            renderer: RendererHTML,
+            tokens: Sequence[Token],
+            idx: int,
+            options: OptionsDict,
+            env: EnvType,
+        ) -> str:
+            token = tokens[idx]
+            info = token.info.strip().split(maxsplit=1)[0] if token.info.strip() else ""
+            rendered = host.render_fence(
+                info,
+                token.content,
+                self._plugin_context(env),
+            )
+            if rendered is not None:
+                return rendered
+            return renderer.fence(tokens, idx, options, env)
+
+        return render_fence
+
+    @staticmethod
+    def _decorate_link(
+        token: Token,
+        host: PluginHost,
+        context: PluginContext,
+    ) -> None:
+        """Merge link decorators into one link-open token."""
+        target = LinkTarget(
+            destination=str(token.attrGet("href") or ""),
+            title=str(token.attrGet("title") or ""),
+        )
+        for name, value in host.decorate_link(target, context).items():
+            token.attrSet(name, value)
+
+    @staticmethod
+    def _heading_text(source: Sequence[Token], index: int) -> str:
+        """Return the inline source text for a heading-open token."""
+        inline = source[index + 1] if index + 1 < len(source) else None
+        return inline.content if inline is not None and inline.type == "inline" else ""
+
+    @staticmethod
+    def _decorate_heading(
+        token: Token,
+        text: str,
+        ordinal: int,
+        host: PluginHost,
+        context: PluginContext,
+    ) -> None:
+        """Merge heading decorators into one heading-open token."""
+        heading = Heading(level=int(token.tag[1:]), text=text, ordinal=ordinal)
+        for name, value in host.decorate_heading(heading, context).items():
+            token.attrSet(name, value)
+
+    @classmethod
+    def _apply_inline_children(
+        cls,
+        children: Sequence[Token],
+        host: PluginHost,
+        context: PluginContext,
+    ) -> None:
+        """Transform inline HTML and decorate links inside an inline token."""
+        for child in children:
+            if child.type == "html_inline":
+                child.content = host.transform_html(child.content, context)
+            elif child.type == "link_open":
+                cls._decorate_link(child, host, context)
+
+    def _apply_plugin_tokens(self, state: StateCore) -> None:
+        """Decorate existing parsed tokens without changing their parsing."""
+        context = self._plugin_context(state.env)
+        heading_ordinal = 0
+        for index, token in enumerate(state.tokens):
+            if token.type == "html_block":
+                token.content = self._host.transform_html(token.content, context)
+            elif token.type == "inline" and token.children:
+                self._apply_inline_children(token.children, self._host, context)
+            elif token.type == "heading_open":
+                self._decorate_heading(
+                    token,
+                    self._heading_text(state.tokens, index),
+                    heading_ordinal,
+                    self._host,
+                    context,
+                )
+                heading_ordinal += 1
 
 
 class PreviewRenderer:
     """Render page bodies to a sandboxed HTML preview document."""
 
-    def __init__(self) -> None:
-        """Build the Markdown parser once."""
-        self._markdown = build_markdown()
+    def __init__(self, host: PluginHost | None = None) -> None:
+        """Build the Markdown parser once for an optional plugin host."""
+        self._host = host if host is not None else PluginHost()
+        self._markdown = MarkdownPipeline(self._host).build()
+
+    @property
+    def plugin_host(self) -> PluginHost:
+        """Return the plugin host used by this renderer."""
+        return self._host
 
     def render(
         self,
@@ -155,15 +278,23 @@ class PreviewRenderer:
         *,
         dark: bool = False,
         high_contrast: bool = False,
+        page_path: str = "",
     ) -> str:
         """Return a complete HTML document for one page body."""
-        content = self._markdown.render(body)
+        context = PluginContext(
+            page_path=page_path,
+            dark=dark,
+            high_contrast=high_contrast,
+        )
+        content = self._markdown.render(body, {_PLUGIN_CONTEXT: context})
         classes = ["markdown-body"]
         if dark:
             classes.append("dark")
         if high_contrast:
             classes.append("high-contrast")
         class_attribute = " ".join(classes)
+        plugin_styles = self._host.style_sheet()
+        styles = _STYLE if not plugin_styles else f"{_STYLE}{plugin_styles}"
         return (
             "<!DOCTYPE html>\n"
             '<html lang="en">\n'
@@ -172,7 +303,7 @@ class PreviewRenderer:
             '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
             f'<meta http-equiv="Content-Security-Policy" content="{CONTENT_SECURITY_POLICY}">\n'
             "<style>\n"
-            f"{_STYLE}"
+            f"{styles}"
             "</style>\n"
             "</head>\n"
             f'<body class="{class_attribute}">\n'

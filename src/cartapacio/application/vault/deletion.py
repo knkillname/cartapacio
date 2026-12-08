@@ -64,51 +64,54 @@ class _DeletionTree:
         for child in section.sections:
             _DeletionTree.collect_section(child, pages, assets, directories)
 
+    @staticmethod
+    def find_page(tree: VaultTree, slug: Slug) -> VaultPageEntry:
+        """Return the page entry for a slug or raise when it is missing."""
+        for entry in tree.iter_pages():
+            if entry.page.slug == slug:
+                return entry
+        msg = f"page {slug} does not exist"
+        raise FileNotFoundError(msg)
 
-def _find_page(tree: VaultTree, slug: Slug) -> VaultPageEntry:
-    for entry in tree.iter_pages():
-        if entry.page.slug == slug:
-            return entry
-    msg = f"page {slug} does not exist"
-    raise FileNotFoundError(msg)
-
-
-def _find_section(section: VaultSection, path: VaultPath) -> VaultSection | None:
-    if section.path == path:
-        return section
-    for page in section.pages:
-        for child in page.sections:
-            found = _find_section(child, path)
+    @staticmethod
+    def find_section(section: VaultSection, path: VaultPath) -> VaultSection | None:
+        """Return the section with a matching path, if any."""
+        if section.path == path:
+            return section
+        for page in section.pages:
+            for child in page.sections:
+                found = _DeletionTree.find_section(child, path)
+                if found is not None:
+                    return found
+        for child in section.sections:
+            found = _DeletionTree.find_section(child, path)
             if found is not None:
                 return found
-    for child in section.sections:
-        found = _find_section(child, path)
-        if found is not None:
-            return found
-    return None
+        return None
 
-
-def _count_deleted_links(
-    tree: VaultTree,
-    scanner: MarkdownLinkScanner,
-    slugs: set[Slug],
-    assets: set[VaultPath],
-    directories: set[VaultPath],
-) -> int:
-    resolver = LinkResolver(VaultIndex(tree))
-    count = 0
-    for entry in tree.iter_pages():
-        for occurrence in scanner.scan(entry.page.to_document()):
-            if not occurrence.is_managed:
-                continue
-            target = resolver.resolve(entry.page.slug, occurrence.destination)
-            if (
-                (target.kind is LinkTargetKind.PAGE and target.slug in slugs)
-                or (target.kind is LinkTargetKind.ASSET and target.vault_path in assets)
-                or (target.kind is LinkTargetKind.DIRECTORY and target.vault_path in directories)
-            ):
-                count += 1
-    return count
+    @staticmethod
+    def count_links(
+        tree: VaultTree,
+        scanner: MarkdownLinkScanner,
+        slugs: set[Slug],
+        assets: set[VaultPath],
+        directories: set[VaultPath],
+    ) -> int:
+        """Count managed links that point at the deleted targets."""
+        resolver = LinkResolver(VaultIndex(tree))
+        count = 0
+        for entry in tree.iter_pages():
+            for occurrence in scanner.scan(entry.page.to_document()):
+                if not occurrence.is_managed:
+                    continue
+                target = resolver.resolve(entry.page.slug, occurrence.destination)
+                if (
+                    (target.kind is LinkTargetKind.PAGE and target.slug in slugs)
+                    or (target.kind is LinkTargetKind.ASSET and target.vault_path in assets)
+                    or (target.kind is LinkTargetKind.DIRECTORY and target.vault_path in directories)
+                ):
+                    count += 1
+        return count
 
 
 class DeletePage:
@@ -122,12 +125,12 @@ class DeletePage:
     def preview(self, slug: Slug) -> DeletionSummary:
         """Return the consequences of deleting a page."""
         tree = self._repository.scan()
-        entry = _find_page(tree, slug)
+        entry = _DeletionTree.find_page(tree, slug)
         pages: list[VaultPageEntry] = []
         assets: list[VaultAsset] = []
         directories: list[VaultPath] = []
         _DeletionTree.collect_entry(entry, pages, assets, directories)
-        links = _count_deleted_links(
+        links = _DeletionTree.count_links(
             tree,
             self._scanner,
             {page.page.slug for page in pages},
@@ -158,7 +161,7 @@ class DeleteSection:
     def preview(self, path: VaultPath) -> DeletionSummary:
         """Return the consequences of deleting a section."""
         tree = self._repository.scan()
-        section = _find_section(tree.root, path)
+        section = _DeletionTree.find_section(tree.root, path)
         if section is None:
             msg = f"section {path} does not exist"
             raise FileNotFoundError(msg)
@@ -166,7 +169,7 @@ class DeleteSection:
         assets: list[VaultAsset] = []
         directories: list[VaultPath] = []
         _DeletionTree.collect_section(section, pages, assets, directories)
-        links = _count_deleted_links(
+        links = _DeletionTree.count_links(
             tree,
             self._scanner,
             {page.page.slug for page in pages},

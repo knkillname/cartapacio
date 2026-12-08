@@ -8,10 +8,14 @@ import sys
 from cartapacio.entrypoint import EntryPoint
 
 
-def main() -> int:
-    """Parse arguments and run the application."""
-    return EntryPoint().run(sys.argv[1:])
+class CommandModule:
+    """Module and console-script entry point."""
+
+    @staticmethod
+    def main() -> int:
+        """Parse arguments and run the application."""
+        return EntryPoint().run(sys.argv[1:])
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(CommandModule.main())

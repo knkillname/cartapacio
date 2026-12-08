@@ -1,0 +1,243 @@
+# SPDX-FileCopyrightText: 2026-present Mario Abarca <knkillname@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+"""Stable, GTK-free contract for Cartapacio plugin contributions.
+
+The kernel only decorates or claims constructs that CommonMark already
+produces. It never adds page syntax, executes page scripts, or loads remote
+assets.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
+    from cartapacio.domain.pages.page import Page
+
+PLUGIN_API_VERSION = 1
+"""Plugin API major version implemented by this build."""
+
+
+class DiagnosticLevel(StrEnum):
+    """Severity of a plugin diagnostic."""
+
+    WARNING = "warning"
+    ERROR = "error"
+
+
+@dataclass(frozen=True, slots=True)
+class PluginManifest:
+    """Identity and compatibility information for one plugin."""
+
+    plugin_id: str
+    """Stable identifier used in diagnostics and preferences."""
+
+    name: str
+    """Human-readable plugin name."""
+
+    version: str
+    """Plugin version string."""
+
+    api_version: int = PLUGIN_API_VERSION
+    """Plugin API major version the plugin implements."""
+
+    description: str = ""
+    """Short explanation shown in plugin surfaces."""
+
+    capabilities: frozenset[str] = frozenset()
+    """Declared capability labels for consent and diagnostics."""
+
+
+@dataclass(frozen=True, slots=True)
+class PluginContext:
+    """Per-render information shared with plugin contributions."""
+
+    page_path: str = ""
+    """Vault-relative path of the page being rendered."""
+
+    dark: bool = False
+    """Whether the preview uses the dark appearance."""
+
+    high_contrast: bool = False
+    """Whether the preview uses the high-contrast appearance."""
+
+
+@dataclass(frozen=True, slots=True)
+class FencedBlock:
+    """A standard fenced code block claimed by a plugin."""
+
+    info: str
+    """First word of the fence info string."""
+
+    content: str
+    """Fence body without the surrounding fence markers."""
+
+
+@dataclass(frozen=True, slots=True)
+class HtmlFragment:
+    """A raw HTML fragment emitted by the Markdown parser."""
+
+    text: str
+    """Original fragment text."""
+
+
+@dataclass(frozen=True, slots=True)
+class LinkTarget:
+    """A standard Markdown link about to be rendered."""
+
+    destination: str
+    """Link destination as written in the page."""
+
+    title: str = ""
+    """Optional link title."""
+
+
+@dataclass(frozen=True, slots=True)
+class Heading:
+    """A standard Markdown heading about to be rendered."""
+
+    level: int
+    """Heading level from 1 to 6."""
+
+    text: str
+    """Heading source text."""
+
+    ordinal: int
+    """Zero-based position among the page headings."""
+
+
+@dataclass(frozen=True, slots=True)
+class PanelContribution:
+    """A UI panel or dialog a plugin makes available."""
+
+    panel_id: str
+    """Stable panel identifier."""
+
+    title: str
+    """Panel title shown to the user."""
+
+    description: str = ""
+    """Short explanation of the panel."""
+
+    icon_name: str = ""
+    """Optional icon name for the panel entry."""
+
+    position: int = 100
+    """Sort position; lower values appear first."""
+
+
+class FencedBlockRenderer(Protocol):
+    """Render a fenced block whose info string the plugin claims."""
+
+    info_strings: frozenset[str]
+    """Info strings claimed by this renderer."""
+
+    def render(self, block: FencedBlock, context: PluginContext) -> str:
+        """Return safe HTML for the block."""
+        ...  # pragma: no cover
+
+
+class HtmlClassTransformer(Protocol):
+    """Replace raw HTML that carries classes the plugin claims."""
+
+    class_names: frozenset[str]
+    """HTML classes claimed by this transformer."""
+
+    def transform(
+        self,
+        fragment: HtmlFragment,
+        context: PluginContext,
+    ) -> str | None:
+        """Return replacement HTML, or none to leave the fragment unchanged."""
+        ...  # pragma: no cover
+
+
+class LinkDecorator(Protocol):
+    """Add attributes to a standard Markdown link."""
+
+    def decorate(
+        self,
+        link: LinkTarget,
+        context: PluginContext,
+    ) -> Mapping[str, str]:
+        """Return attributes to merge into the link token."""
+        ...  # pragma: no cover
+
+
+class HeadingDecorator(Protocol):
+    """Add attributes to a standard Markdown heading."""
+
+    def decorate(
+        self,
+        heading: Heading,
+        context: PluginContext,
+    ) -> Mapping[str, str]:
+        """Return attributes to merge into the heading token."""
+        ...  # pragma: no cover
+
+
+class MetadataField(Protocol):
+    """Describe a front-matter field accepted by semantic page data."""
+
+    name: str
+    """Front-matter key."""
+
+    def accepts(self, value: object) -> bool:
+        """Return whether the field value is valid."""
+        ...  # pragma: no cover
+
+
+class IndexProvider(Protocol):
+    """Build a derived index from the vault's pages."""
+
+    name: str
+    """Stable index name."""
+
+    def build(self, pages: Iterable[Page]) -> object:
+        """Return the provider's index data."""
+        ...  # pragma: no cover
+
+
+class PanelProvider(Protocol):
+    """Expose UI panels for the current application state."""
+
+    def panels(self) -> Iterable[PanelContribution]:
+        """Return the panels this plugin contributes."""
+        ...  # pragma: no cover
+
+
+@dataclass(frozen=True, slots=True)
+class Plugin:
+    """A plugin manifest and every contribution it makes."""
+
+    manifest: PluginManifest
+    """Identity and compatibility information."""
+
+    fenced_blocks: tuple[FencedBlockRenderer, ...] = ()
+    """Renderers for standard fenced info strings."""
+
+    html_classes: tuple[HtmlClassTransformer, ...] = ()
+    """Transformers for raw HTML carrying claimed classes."""
+
+    link_decorators: tuple[LinkDecorator, ...] = ()
+    """Decorators for standard Markdown links."""
+
+    heading_decorators: tuple[HeadingDecorator, ...] = ()
+    """Decorators for standard Markdown headings."""
+
+    metadata_fields: tuple[MetadataField, ...] = ()
+    """Front-matter fields the plugin understands."""
+
+    index_providers: tuple[IndexProvider, ...] = ()
+    """Derived indexes the plugin builds."""
+
+    styles: tuple[str, ...] = ()
+    """CSS fragments scoped to preview content."""
+
+    panels: tuple[PanelProvider, ...] = ()
+    """UI panels the plugin contributes."""

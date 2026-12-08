@@ -7,7 +7,7 @@ import pathlib
 
 import pytest
 
-from cartapacio.application.attachments import AddAttachment, relative_link
+from cartapacio.application.attachments import AddAttachment
 from cartapacio.domain.pages.slug import Slug, VaultPath
 from cartapacio.infrastructure.filesystem.repository import (
     FileSystemPageRepository,
@@ -144,5 +144,5 @@ class TestAddAttachment:
 
     def test_relative_link_for_root_and_nested(self) -> None:
         """Relative targets strip the page directory prefix."""
-        assert relative_link(Slug("Home"), VaultPath("Home/pic.png")) == "Home/pic.png"
-        assert relative_link(Slug("Projects/Notes"), VaultPath("Projects/Notes/x")) == "Notes/x"
+        assert AddAttachment.relative_link(Slug("Home"), VaultPath("Home/pic.png")) == "Home/pic.png"
+        assert AddAttachment.relative_link(Slug("Projects/Notes"), VaultPath("Projects/Notes/x")) == "Notes/x"

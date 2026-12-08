@@ -13,6 +13,7 @@ version open read-only.
 | Markdown text | Rendered with CommonMark and GFM features |
 | Tables and task lists | Rendered in the page |
 | Fenced code | Displayed with syntax highlighting |
+| Built-in plugin output | Rendered as inert HTML inside the page |
 | Local images | Loaded from the Wiki Folder |
 | Inline data images | Rendered without network access |
 | Page links | Opened inside Cartapacio |
@@ -34,6 +35,11 @@ reader with a deliberately narrow security boundary.
 
 Raw HTML is rendered as markup, but scripts cannot execute because JavaScript
 is disabled and the content policy blocks them.
+
+Built-in plugins can claim an existing fenced info string or an existing raw HTML
+class, but they cannot add Markdown syntax, enable scripts, change the content
+policy, or load remote assets. A failing plugin shows a small inline warning
+instead of hiding the rest of the page.
 
 A page written by a newer version of Cartapacio stays readable. Editing is
 disabled so an older application cannot damage a format it does not understand.

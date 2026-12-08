@@ -59,7 +59,10 @@ class TestConsoleScript:
         target = project["project"]["scripts"]["cartapacio"]
         module_name, attribute = target.split(":", 1)
         module = importlib.import_module(module_name)
-        assert callable(getattr(module, attribute))
+        resolved: object = module
+        for part in attribute.split("."):
+            resolved = getattr(resolved, part)
+        assert callable(resolved)
         scripts = project["tool"]["hatch"]["envs"]["default"]["scripts"]
         assert scripts["cartapacio"] == "python -m cartapacio {args}"
         assert "examples/quixote" in scripts["example"]
@@ -78,5 +81,5 @@ class TestConsoleScript:
 
         monkeypatch.setattr(module, "EntryPoint", FakeEntryPoint)
         monkeypatch.setattr(sys, "argv", ["cartapacio", "--debug"])
-        assert module.main() == 5
+        assert module.CommandModule.main() == 5
         assert recorded == [["--debug"]]

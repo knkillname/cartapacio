@@ -49,6 +49,7 @@ hatch run python -m cartapacio
 | --- | --- |
 | `hatch run cartapacio` | Runs the application module |
 | `hatch check` | Runs Ruff and Pyrefly |
+| `hatch run oo` | Checks the object-oriented module conventions |
 | `hatch test --cover` | Runs the tests and the coverage gate |
 | `hatch run ci` | Runs checks, tests, and the documentation build |
 | `hatch run docs` | Builds the Sphinx site with warnings as errors |

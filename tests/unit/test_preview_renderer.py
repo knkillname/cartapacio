@@ -3,11 +3,87 @@
 # SPDX-License-Identifier: MIT
 """Unit tests for the GTK-free Markdown preview renderer."""
 
+from collections.abc import Mapping
+
 import pytest
 
+from cartapacio.plugins.api import (
+    FencedBlock,
+    FencedBlockRenderer,
+    Heading,
+    HeadingDecorator,
+    LinkDecorator,
+    LinkTarget,
+    Plugin,
+    PluginContext,
+    PluginManifest,
+)
+from cartapacio.plugins.host import PluginHost
 from cartapacio.preview.renderer import CONTENT_SECURITY_POLICY, PreviewRenderer
 
 pytestmark = pytest.mark.unit
+
+
+class PreviewFence:
+    """Render a `note` fence with the page path."""
+
+    info_strings = frozenset({"note"})
+
+    def render(self, block: FencedBlock, context: PluginContext) -> str:
+        """Return a marked block."""
+        return f'<aside class="note" data-page="{context.page_path}">{block.content}</aside>'
+
+
+class PreviewLink:
+    """Mark standard links."""
+
+    def decorate(self, link: LinkTarget, context: PluginContext) -> Mapping[str, str]:
+        """Return a link class."""
+        del link, context
+        return {"class": "decorated"}
+
+
+class PreviewHeading:
+    """Add an identifier to headings."""
+
+    def decorate(self, heading: Heading, context: PluginContext) -> Mapping[str, str]:
+        """Return the heading identifier."""
+        del context
+        return {"id": f"section-{heading.ordinal}"}
+
+
+class PreviewFailure:
+    """Fail while rendering a `broken` fence."""
+
+    info_strings = frozenset({"broken"})
+
+    def render(self, block: FencedBlock, context: PluginContext) -> str:
+        """Raise to exercise preview isolation."""
+        del block, context
+        message = "preview failed"
+        raise RuntimeError(message)
+
+
+def plugin(
+    plugin_id: str = "demo",
+    *,
+    fences: tuple[FencedBlockRenderer, ...] = (),
+    links: tuple[LinkDecorator, ...] = (),
+    headings: tuple[HeadingDecorator, ...] = (),
+    styles: tuple[str, ...] = (),
+) -> Plugin:
+    """Build a test plugin with the supplied contributions."""
+    return Plugin(
+        manifest=PluginManifest(
+            plugin_id=plugin_id,
+            name=plugin_id.title(),
+            version="1.0",
+        ),
+        fenced_blocks=fences,
+        link_decorators=links,
+        heading_decorators=headings,
+        styles=styles,
+    )
 
 
 class TestGfmRendering:
@@ -91,3 +167,56 @@ class TestSandbox:
         html = PreviewRenderer().render("")
         assert "<!DOCTYPE html>" in html
         assert "<main>" in html
+
+
+class TestPluginPipeline:
+    """The preview applies plugin contributions without changing the sandbox."""
+
+    def test_renders_a_claimed_fence_with_page_context(self) -> None:
+        """A claimed info string uses the plugin renderer and receives the page path."""
+        host = PluginHost((plugin(fences=(PreviewFence(),)),))
+        html = PreviewRenderer(host).render("```note\nhello\n```\n", page_path="Notes/Demo")
+        assert '<aside class="note" data-page="Notes/Demo">hello\n</aside>' in html
+
+    def test_unknown_fence_stays_a_code_block(self) -> None:
+        """A plugin host does not claim unrelated info strings."""
+        host = PluginHost((plugin(fences=(PreviewFence(),)),))
+        html = PreviewRenderer(host).render("```python\nprint(1)\n```\n")
+        assert '<pre><code class="language-python">' in html
+
+    def test_decorates_links_and_headings(self) -> None:
+        """Link and heading decorators reach the rendered tokens."""
+        host = PluginHost(
+            (plugin(links=(PreviewLink(),), headings=(PreviewHeading(),)),),
+        )
+        html = PreviewRenderer(host).render("[Roadmap](Projects/Roadmap.md)\n\n## Details\n")
+        assert 'class="decorated"' in html
+        assert 'id="section-0"' in html
+
+    def test_failure_is_visible_and_does_not_stop_the_page(self) -> None:
+        """A failing plugin renders a callout while other content survives."""
+        host = PluginHost((plugin("broken", fences=(PreviewFailure(),)),))
+        html = PreviewRenderer(host).render(
+            "# Kept\n\n```broken\nsource\n```\n\nAfter\n",
+        )
+        assert "<h1>Kept</h1>" in html
+        assert "After" in html
+        assert 'class="plugin-error"' in html
+        assert "Plugin error: broken" in html
+        assert "preview failed" in html
+
+    def test_plugin_styles_are_scoped_to_plugins(self) -> None:
+        """Plugin CSS appears only when a plugin contributes it."""
+        without = PreviewRenderer().render("# Title\n")
+        with_plugin = PreviewRenderer(
+            PluginHost((plugin(styles=(".note { color: red; }",)),)),
+        ).render("# Title\n")
+        assert ".note { color: red; }" not in without
+        assert ".note { color: red; }" in with_plugin
+
+    def test_plugin_output_does_not_change_the_csp(self) -> None:
+        """Plugin rendering keeps the strict content security policy."""
+        host = PluginHost((plugin(fences=(PreviewFence(),)),))
+        html = PreviewRenderer(host).render("```note\nhello\n```\n")
+        assert CONTENT_SECURITY_POLICY in html
+        assert "script-src" not in html

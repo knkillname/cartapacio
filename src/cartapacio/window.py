@@ -1493,6 +1493,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
                 self._base_uri(node),
                 dark=dark,
                 high_contrast=high_contrast,
+                page_path=node.key,
             )
         if edit:
             self._editor_view.grab_editor_focus()
@@ -1640,6 +1641,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
             self._base_uri(node),
             dark=dark,
             high_contrast=high_contrast,
+            page_path=node.key,
         )
 
     def _flush_autosave(self) -> bool:

@@ -11,10 +11,13 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from cartapacio.bindings import Gtk, WebKit
+from cartapacio.plugins.builtin import BuiltInPlugins
 from cartapacio.preview.renderer import PreviewRenderer
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from cartapacio.plugins.host import PluginHost
 
 
 class PreviewLink(StrEnum):
@@ -32,12 +35,14 @@ class PreviewView(Gtk.Box):
         self,
         on_internal: Callable[[str], None],
         on_external: Callable[[str], None],
+        host: PluginHost | None = None,
     ) -> None:
         """Create the WebView and connect link policy handling."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self._on_internal = on_internal
         self._on_external = on_external
-        self._renderer = PreviewRenderer()
+        self._host = host if host is not None else BuiltInPlugins.host()
+        self._renderer = PreviewRenderer(self._host)
         self._html = ""
         self._webview = WebKit.WebView()
         self._webview.set_focusable(True)
@@ -65,18 +70,25 @@ class PreviewView(Gtk.Box):
         """Return the last rendered HTML document."""
         return self._html
 
+    @property
+    def plugin_host(self) -> PluginHost:
+        """Return the plugin host used by this preview."""
+        return self._host
+
     def render(
         self,
         body: str,
         *,
         dark: bool = False,
         high_contrast: bool = False,
+        page_path: str = "",
     ) -> str:
         """Return the rendered preview document for a body."""
         return self._renderer.render(
             body,
             dark=dark,
             high_contrast=high_contrast,
+            page_path=page_path,
         )
 
     def show_page(
@@ -86,12 +98,14 @@ class PreviewView(Gtk.Box):
         *,
         dark: bool = False,
         high_contrast: bool = False,
+        page_path: str = "",
     ) -> None:
         """Render and display one page body."""
         self._html = self._renderer.render(
             body,
             dark=dark,
             high_contrast=high_contrast,
+            page_path=page_path,
         )
         self._webview.load_html(self._html, base_uri)
 
