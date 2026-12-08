@@ -38,6 +38,7 @@ class SpecialPagesDialog(Adw.Dialog):
         on_category: Callable[[str], None],
         *,
         refresh: Callable[[], SpecialPages | None] | None = None,
+        on_wanted: Callable[[str], bool] | None = None,
     ) -> None:
         """Build the dialog from one snapshot."""
         super().__init__(title="Special Pages")
@@ -46,6 +47,7 @@ class SpecialPagesDialog(Adw.Dialog):
         self._snapshot = snapshot
         self._on_open = on_open
         self._on_category = on_category
+        self._on_wanted = on_wanted
         self._refresh = refresh
         self._view_keys = [key for key, _label in _VIEWS]
         self._selected_key = "all"
@@ -259,8 +261,7 @@ class SpecialPagesDialog(Adw.Dialog):
         """Return the Wanted pages list."""
         rows: list[Adw.ActionRow] = []
         for wanted in self._snapshot.wanted_pages:
-            row = Adw.ActionRow(title=wanted.path)
-            row.set_subtitle(self._sources_label(wanted.sources))
+            row = self._wanted_row(wanted.path, wanted.sources)
             self._wanted_rows[wanted.path] = row
             rows.append(row)
         return self._list_view(
@@ -352,6 +353,27 @@ class SpecialPagesDialog(Adw.Dialog):
         row.connect("activated", self._on_page_row)
         return row
 
+    def _wanted_row(
+        self,
+        path: str,
+        sources: Sequence[Slug],
+    ) -> Adw.ActionRow:
+        """Return a wanted row, activatable when creation is available."""
+        row = Adw.ActionRow(title=path)
+        row.set_subtitle(self._sources_label(sources))
+        row.set_name(path)
+        if self._on_wanted is None:
+            return row
+        row.set_activatable(True)
+        row.add_prefix(Gtk.Image.new_from_icon_name("list-add-symbolic"))
+        row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        row.update_property(
+            [Gtk.AccessibleProperty.DESCRIPTION],
+            ["Activate to create this missing page"],
+        )
+        row.connect("activated", self._on_wanted_row)
+        return row
+
     def _category_row(self, category: Category) -> Adw.ActionRow:
         """Return an activatable category row."""
         row = Adw.ActionRow(title=category.name)
@@ -396,6 +418,13 @@ class SpecialPagesDialog(Adw.Dialog):
         """Close the dialog and open the selected page."""
         self.close()
         self._on_open(Slug(row.get_name()))
+
+    def _on_wanted_row(self, row: Adw.ActionRow) -> None:
+        """Create the missing page for a wanted row."""
+        if self._on_wanted is None:
+            return
+        if not self._on_wanted(row.get_name()):
+            self.close()
 
     def _on_category_row(self, row: Adw.ActionRow, name: str) -> None:
         """Close the dialog and open the selected category."""

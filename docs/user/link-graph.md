@@ -31,7 +31,8 @@ so the list should stay accurate.
 Cartapacio also tracks missing internal link targets and pages that nothing
 points to. A missing target is grouped by its normalized path, so several pages
 that want the same page appear together. Orphaned pages have no inbound links
-from another page.
+from another page. Open **Special Pages** and select a wanted page to create it
+at that path and start editing it.
 
 :::{admonition} 📌 Remember
 The graph is built from the Wiki Folder that is open. It refreshes as pages are

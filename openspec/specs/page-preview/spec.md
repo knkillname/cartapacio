@@ -63,18 +63,34 @@ content security policy.
 ### Requirement: Navigate internal links
 
 Activating a local page link SHALL open the matching page in the same window
-and SHALL record it in navigation history. Root-style links SHALL resolve
-inside the Wiki Folder.
+and SHALL record it in navigation history. Relative destinations SHALL resolve
+from the page's directory and root-style destinations from the Wiki Folder root,
+and both SHALL remain inside the Wiki Folder.
 
 #### Scenario: Opening a relative page link
 
 - **WHEN** a link resolves to the `Projects/Roadmap` page
 - **THEN** the window shows the Roadmap page and updates its history
 
+#### Scenario: Opening a link to another section
+
+- **WHEN** a page in `Chronicles` links to `../Projects/Roadmap.md`
+- **THEN** the window shows the Roadmap page
+
 #### Scenario: Opening a root-style link
 
 - **WHEN** a link resolves to `/Projects/Roadmap.md`
 - **THEN** the window shows the Roadmap page
+
+### Requirement: Scroll to same-page anchors
+
+Activating a link that targets a fragment of the current page SHALL scroll the
+preview to the matching element and SHALL NOT open another page.
+
+#### Scenario: Following a table-of-contents entry
+
+- **WHEN** a TOC link points to a heading on the current page
+- **THEN** the preview scrolls to that heading and keeps the page visible
 
 ### Requirement: Open external links
 

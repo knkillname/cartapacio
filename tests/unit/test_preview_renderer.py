@@ -152,10 +152,68 @@ class TestSandbox:
         html = PreviewRenderer().render("# Title\n")
         assert 'class="markdown-body"' in html
 
-    def test_keeps_internal_links_relative(self) -> None:
-        """Internal destinations are left for WebKit to resolve."""
+    def test_leaves_links_alone_without_a_page_path(self) -> None:
+        """Without a page path, destinations are left for WebKit to resolve."""
         html = PreviewRenderer().render("[Roadmap](Projects/Roadmap.md)\n")
         assert 'href="Projects/Roadmap.md"' in html
+
+    def test_resolves_links_relative_to_the_page_directory(self) -> None:
+        """A parent-relative link becomes a Wiki Folder relative link."""
+        html = PreviewRenderer().render(
+            "[Dulcinea](../Projects/DulcineaDisenchantment.md)\n",
+            page_path="Chronicles/CaveOfMontesinos",
+        )
+        assert 'href="Projects/DulcineaDisenchantment.md"' in html
+
+    def test_resolves_root_style_links_inside_the_vault(self) -> None:
+        """A root-style link becomes a Wiki Folder relative link."""
+        html = PreviewRenderer().render(
+            "[Roadmap](/Projects/Roadmap.md)\n",
+            page_path="Home",
+        )
+        assert 'href="Projects/Roadmap.md"' in html
+
+    def test_resolves_relative_images(self) -> None:
+        """Relative image sources follow the page directory."""
+        html = PreviewRenderer().render(
+            "![Picture](diagram.png)\n",
+            page_path="People/DonQuixote",
+        )
+        assert 'src="People/diagram.png"' in html
+
+    def test_resolves_raw_html_urls(self) -> None:
+        """Raw HTML links and images follow the page directory."""
+        html = PreviewRenderer().render(
+            '<a href="../Projects/Roadmap.md">Roadmap</a><img src="diagram.png" alt="Picture">\n',
+            page_path="People/DonQuixote",
+        )
+        assert 'href="Projects/Roadmap.md"' in html
+        assert 'src="People/diagram.png"' in html
+
+    def test_keeps_fragments_and_external_urls(self) -> None:
+        """Fragments and absolute URLs are not rewritten."""
+        html = PreviewRenderer().render(
+            "[Top](#top) [Site](https://example.com/x.md)\n",
+            page_path="People/DonQuixote",
+        )
+        assert 'href="#top"' in html
+        assert 'href="https://example.com/x.md"' in html
+
+    def test_keeps_directory_targets(self) -> None:
+        """A trailing slash stays a directory target."""
+        html = PreviewRenderer().render(
+            "[Section](../Projects/)\n",
+            page_path="Chronicles/Cave",
+        )
+        assert 'href="Projects/"' in html
+
+    def test_ignores_attributes_that_merely_contain_href(self) -> None:
+        """Only the href and src attributes are rewritten."""
+        html = PreviewRenderer().render(
+            '<a data-href="../Projects/Roadmap.md">Roadmap</a>\n',
+            page_path="People/DonQuixote",
+        )
+        assert 'data-href="../Projects/Roadmap.md"' in html
 
     def test_keeps_external_links(self) -> None:
         """External destinations remain absolute."""

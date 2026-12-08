@@ -272,6 +272,115 @@ class TestAutosaveWiring:
             EditorHarness.stop(application)
 
 
+class TestEditDiscard:
+    """The Discard control restores the edit-session baseline."""
+
+    def setup_method(self) -> None:
+        """Create isolated settings."""
+        self._harness = EditorHarness()
+
+    def teardown_method(self) -> None:
+        """Remove the temporary schema."""
+        self._harness.close()
+
+    @staticmethod
+    def append(window: CartapacioWindow, text: str) -> None:
+        """Append text to the editor buffer."""
+        buffer = window.editor_view.buffer
+        buffer.insert(buffer.get_end_iter(), text)
+
+    def test_discard_button_follows_edit_mode(self) -> None:
+        """The Discard button is visible only while editing."""
+        application = self._harness.start()
+        try:
+            window = self._harness.open_home(application)
+            assert not window.discard_button.get_visible()
+            window.edit_toggle.set_active(True)
+            assert window.discard_button.get_visible()
+            assert window._edit_baseline is not None  # noqa: SLF001
+            window.edit_toggle.set_active(False)
+            assert not window.discard_button.get_visible()
+            assert window._edit_baseline is None  # noqa: SLF001
+        finally:
+            EditorHarness.stop(application)
+
+    def test_discard_restores_the_saved_document(self) -> None:
+        """Discard writes the baseline back and returns to preview."""
+        application = self._harness.start()
+        try:
+            window = self._harness.open_home(application)
+            path = self._harness.vault / "Home.md"
+            before = path.read_text(encoding="utf-8")
+            window.edit_toggle.set_active(True)
+            self.append(window, "\nDiscard me.\n")
+            assert window.autosave.flush()
+            assert path.read_text(encoding="utf-8") != before
+            assert window.discard_edits()
+            assert path.read_text(encoding="utf-8") == before
+            assert window.editor_view.get_text() == before
+            assert window.page_page.get_visible_child_name() == "preview"
+            assert "Discard me." not in window.preview_view.current_html
+            assert window.last_toast == "Changes Discarded"
+        finally:
+            EditorHarness.stop(application)
+
+    def test_discard_cancels_pending_autosave(self) -> None:
+        """A pending edit is dropped instead of written."""
+        application = self._harness.start()
+        try:
+            window = self._harness.open_home(application)
+            path = self._harness.vault / "Home.md"
+            before = path.read_text(encoding="utf-8")
+            window.edit_toggle.set_active(True)
+            self.append(window, "\nPending only.\n")
+            assert window.autosave.pending is not None
+            assert window.discard_edits()
+            assert window.autosave.pending is None
+            assert path.read_text(encoding="utf-8") == before
+        finally:
+            EditorHarness.stop(application)
+
+    def test_discard_keeps_editor_on_failure(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A failed baseline write keeps the editor open."""
+
+        def fail(_repository: FileSystemPageRepository, _page: object) -> None:
+            raise ReadOnlyError
+
+        monkeypatch.setattr(FileSystemPageRepository, "write_page", fail)
+        application = self._harness.start()
+        try:
+            window = self._harness.open_home(application)
+            window.edit_toggle.set_active(True)
+            self.append(window, "\nKeep this text.\n")
+            assert not window.discard_edits()
+            assert window.page_page.get_visible_child_name() == "edit"
+            assert window.banner.get_revealed()
+            assert "Keep this text." in window.editor_view.get_text()
+        finally:
+            EditorHarness.stop(application)
+
+    def test_discard_defers_to_an_external_conflict(self) -> None:
+        """Discard does not overwrite a page changed on disk."""
+        application = self._harness.start()
+        try:
+            window = self._harness.open_home(application)
+            path = self._harness.vault / "Home.md"
+            before = path.read_text(encoding="utf-8")
+            window.edit_toggle.set_active(True)
+            self.append(window, "\nLocal edit.\n")
+            external = before.replace("# Home", "# Home\n\nExternal edit.\n")
+            path.write_text(external, encoding="utf-8")
+            window._show_conflict()  # noqa: SLF001
+            assert not window.discard_edits()
+            assert path.read_text(encoding="utf-8") == external
+            assert window.conflict_banner.get_revealed()
+        finally:
+            EditorHarness.stop(application)
+
+
 class TestEditorOperations:
     """Editing operations behave like a source editor."""
 

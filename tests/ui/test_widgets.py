@@ -98,10 +98,17 @@ class TestWidgetPane:
                 == "yes",
             )
             harness.evaluate("window.__cartapacioZoom(2)")
+            width = float(
+                harness.evaluate(
+                    'document.querySelector("#diagram-canvas svg").getAttribute("width")',
+                ),
+            )
+            assert width > 100
             transform = harness.evaluate(
                 'document.getElementById("diagram-canvas").style.transform',
             )
-            assert "scale(" in transform
+            assert "translate(" in transform
+            assert "scale(" not in transform
         finally:
             harness.close()
 

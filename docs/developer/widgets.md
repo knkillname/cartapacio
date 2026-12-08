@@ -37,17 +37,22 @@ page, the vault, or the network.
 
 `WidgetInlineRenderer` renders each widget once in a hidden app-owned WebKit
 view, extracts its SVG, and embeds it in the page as an inert
-`data:image/svg+xml` image. The inline figure carries an **Expand** action.
-Activating it calls `PreviewView.open_widget`, which opens the live widget in the
-resizable `WidgetWindow`. `WidgetContent.height` is clamped to a safe fixed range
-and used as the pane's minimum height. Nothing measures the page or auto-sizes
-from widget content.
+`data:image/svg+xml` image. The widget document carries a render marker for the
+widget id and appearance; extraction ignores any SVG until that marker matches,
+so a reused sandbox never returns the previous page's diagram or theme. The
+inline figure carries an **Expand** action. Activating it calls
+`PreviewView.open_widget`, which opens the live widget in the resizable
+`WidgetWindow`. `WidgetContent.height` is clamped to a safe fixed range and used
+as the pane's minimum height. Nothing measures the page or auto-sizes from
+widget content.
 
 The expanded window loads the widget document with the interactive viewer: a
-viewport, a transformed canvas, and app-owned scripts for wheel and keyboard
-zoom, pointer drag-to-pan, and fit-to-window. Its header bar provides Zoom in,
-Zoom out, and Fit to window actions. Resizing the window preserves the current
-zoom and pan; **Fit to window** recentres the content.
+viewport, a translated canvas whose SVG dimensions follow the zoom level, and
+app-owned scripts for wheel and keyboard zoom, pointer drag-to-pan, and
+fit-to-window. Its header bar provides Zoom in, Zoom out, and Fit to window
+actions. Resizing the window preserves the current zoom and pan; **Fit to
+window** recentres the content. Resizing the SVG instead of scaling a
+composited layer keeps diagram text and strokes vector-crisp at every zoom.
 
 ## 🧪 Tests
 

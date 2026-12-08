@@ -163,7 +163,7 @@ class TestSurface:
             assert dialog is not None
             row = dialog.wanted_rows["Gone.md"]
             assert row.get_subtitle() == "Linked from: Alpha, GoneLink"
-            assert not row.get_activatable()
+            assert row.get_activatable()
         finally:
             SpecialHarness.stop(application)
 
@@ -232,6 +232,26 @@ class TestNavigation:
             dialog.orphaned_rows["Orphan"].activate()
             assert window.current_node is not None
             assert window.current_node.key == "Orphan"
+        finally:
+            SpecialHarness.stop(application)
+
+    def test_wanted_row_creates_and_opens_a_page(self) -> None:
+        """Activating a Wanted pages row creates the missing page."""
+        application = self._harness.start()
+        try:
+            window = self._harness.window(application)
+            assert window.activate_action("win.special-pages", None)
+            dialog = window.special_pages_dialog
+            assert dialog is not None
+            dialog.wanted_rows["Gone.md"].activate()
+            created = self._harness.builder.root / "Gone.md"
+            assert wait_until(created.is_file)
+            assert wait_until(
+                lambda: window.current_node is not None and window.current_node.key == "Gone",
+            )
+            assert window.page_page.get_visible_child_name() == "edit"
+            assert window.last_toast == "Page Created"
+            assert window.special_pages_dialog is None
         finally:
             SpecialHarness.stop(application)
 

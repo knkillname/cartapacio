@@ -95,11 +95,17 @@ _INTERACTIVE_SCRIPT = """
   var scale = 1;
   var offsetX = 0;
   var offsetY = 0;
+  var size = null;
   var minScale = 0.15;
   var maxScale = 12;
   function apply() {
+    var svg = canvas.querySelector("svg");
+    if (svg && size) {
+      svg.setAttribute("width", size.width * scale);
+      svg.setAttribute("height", size.height * scale);
+    }
     canvas.style.transform =
-      "translate(" + offsetX + "px, " + offsetY + "px) scale(" + scale + ")";
+      "translate(" + offsetX + "px, " + offsetY + "px)";
   }
   function dimensions(svg) {
     var viewBox = svg.getAttribute("viewBox");
@@ -113,7 +119,7 @@ _INTERACTIVE_SCRIPT = """
     return { width: box.width || 1, height: box.height || 1 };
   }
   function prepare(svg) {
-    var size = dimensions(svg);
+    size = dimensions(svg);
     svg.setAttribute("width", size.width);
     svg.setAttribute("height", size.height);
     svg.style.maxWidth = "none";
@@ -123,17 +129,18 @@ _INTERACTIVE_SCRIPT = """
   function fit() {
     var svg = canvas.querySelector("svg");
     if (!svg) { return; }
-    var size = prepare(svg);
+    var current = prepare(svg);
     var width = viewport.clientWidth;
     var height = viewport.clientHeight;
     if (!width || !height) { return; }
-    scale = Math.min(width / size.width, height / size.height) * 0.92;
+    scale = Math.min(width / current.width, height / current.height) * 0.92;
     scale = Math.max(minScale, Math.min(maxScale, scale));
-    offsetX = (width - size.width * scale) / 2;
-    offsetY = (height - size.height * scale) / 2;
+    offsetX = (width - current.width * scale) / 2;
+    offsetY = (height - current.height * scale) / 2;
     apply();
   }
   function zoom(factor, centerX, centerY) {
+    if (!size) { fit(); }
     var next = Math.max(minScale, Math.min(maxScale, scale * factor));
     if (next === scale) { return; }
     var x = centerX === undefined ? viewport.clientWidth / 2 : centerX;
@@ -229,6 +236,7 @@ class WidgetDocument:
             classes.append("interactive")
         title = html.escape(content.title)
         class_attribute = " ".join(classes)
+        marker = f"{content.widget_id}:{int(dark)}:{int(high_contrast)}"
         styles = _WIDGET_STYLE
         if interactive:
             styles = f"{styles}{_INTERACTIVE_STYLE}"
@@ -250,6 +258,7 @@ class WidgetDocument:
             '<meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
             f'<meta http-equiv="Content-Security-Policy" content="{WIDGET_CONTENT_SECURITY_POLICY}">\n'
+            f'<meta name="cartapacio-widget-marker" content="{html.escape(marker, quote=True)}">\n'
             f"<title>{title}</title>\n"
             "<style>\n"
             f"{styles}"

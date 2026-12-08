@@ -31,6 +31,7 @@ flowchart TD
 | Page | What it covers |
 | --- | --- |
 | [🛠️ Development](development.md) | Environment, Hatch tasks, debugging, fixtures |
+| [✏️ Editor](editor.md) | Edit sessions, autosave, and Discard |
 | [🧩 Plugin kernel](plugins.md) | Contribution kinds, ordering, diagnostics, and security |
 | [⚙️ Vault settings](vault-settings.md) | Settings file, loader, and precedence |
 | [🧮 Equations](equations.md) | Converter, supported subset, and adapters |
@@ -55,6 +56,7 @@ flowchart TD
 ```{toctree}
 :maxdepth: 2
 development
+editor
 plugins
 vault-settings
 equations

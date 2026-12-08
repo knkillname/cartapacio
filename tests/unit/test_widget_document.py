@@ -42,6 +42,16 @@ class TestWidgetDocument:
         assert "&lt;Demo&gt;" in document
         assert '<div id="out">ok</div>' in document
 
+    def test_exposes_a_render_marker(self) -> None:
+        """The document identifies the widget and appearance being rendered."""
+        document = WidgetDocument.render(
+            WidgetContent("demo", "Demo", "<p>x</p>"),
+            dark=True,
+            high_contrast=False,
+        )
+        assert 'name="cartapacio-widget-marker"' in document
+        assert 'content="demo:1:0"' in document
+
     def test_clamps_the_pane_height(self) -> None:
         """A widget cannot request an unbounded pane."""
         assert WidgetContent("demo", "Demo", "", height=1).pane_height == 120

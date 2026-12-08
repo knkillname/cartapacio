@@ -6,9 +6,11 @@
 from __future__ import annotations
 
 import html
+import posixpath
 import re
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit, urlunsplit
 
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
@@ -29,6 +31,9 @@ if TYPE_CHECKING:
     from markdown_it.utils import EnvType, OptionsDict
 
 _TASK_ITEM = re.compile(r"^\[([ xX])\]\s+")
+_HTML_URL_ATTRIBUTE = re.compile(
+    r'(?P<prefix>(?<=\s)(?:href|src)\s*=\s*)(?P<quote>["\'])(?P<url>.*?)(?P=quote)',
+)
 _PLUGIN_CONTEXT = "cartapacio_plugin_context"
 _PLUGIN_WIDGETS = "cartapacio_plugin_widgets"
 _PLUGIN_HEADINGS = "cartapacio_plugin_headings"
@@ -153,11 +158,14 @@ class MarkdownPipeline:
             "gfm-like",
             {"html": True, "linkify": True, "typographer": False},
         )
+        if self._host.has_markdown_extensions:
+            self._host.install_markdown_extensions(markdown)
         markdown.core.ruler.push("cartapacio_task_lists", self._task_list_rule)
         if self._host.has_fenced_blocks or self._host.has_widget_fences:
             markdown.add_render_rule("fence", self._fence_rule())
         if self._host.has_token_contributions:
             markdown.core.ruler.push("cartapacio_plugins", self._apply_plugin_tokens)
+        markdown.core.ruler.push("cartapacio_urls", self._apply_url_resolution)
         return markdown
 
     @staticmethod
@@ -331,6 +339,69 @@ class MarkdownPipeline:
                     self._decorate_heading(token, heading, self._host, context),
                 )
                 heading_ordinal += 1
+
+    @classmethod
+    def _apply_url_resolution(cls, state: StateCore) -> None:
+        """Resolve relative link and image URLs against the page directory."""
+        page_path = cls._plugin_context(state.env).page_path
+        if not page_path:
+            return
+        for token in state.tokens:
+            if token.type == "inline" and token.children:
+                for child in token.children:
+                    if child.type == "link_open":
+                        cls._resolve_token_url(child, "href", page_path)
+                    elif child.type == "image":
+                        cls._resolve_token_url(child, "src", page_path)
+                    elif child.type == "html_inline":
+                        child.content = cls._resolve_html_urls(
+                            child.content,
+                            page_path,
+                        )
+            elif token.type == "html_block":
+                token.content = cls._resolve_html_urls(token.content, page_path)
+
+    @classmethod
+    def _resolve_token_url(
+        cls,
+        token: Token,
+        attribute: str,
+        page_path: str,
+    ) -> None:
+        """Resolve one URL attribute on a token when it is relative."""
+        url = token.attrGet(attribute)
+        if isinstance(url, str):
+            token.attrSet(attribute, cls._resolve_url(url, page_path))
+
+    @classmethod
+    def _resolve_html_urls(cls, content: str, page_path: str) -> str:
+        """Resolve relative URLs in raw HTML attributes."""
+        return _HTML_URL_ATTRIBUTE.sub(
+            lambda match: (
+                f"{match.group('prefix')}{match.group('quote')}"
+                f"{cls._resolve_url(match.group('url'), page_path)}"
+                f"{match.group('quote')}"
+            ),
+            content,
+        )
+
+    @staticmethod
+    def _resolve_url(url: str, page_path: str) -> str:
+        """Resolve a page-relative URL into a Wiki Folder relative URL."""
+        if not url or url.startswith(("#", "//")):
+            return url
+        parts = urlsplit(url)
+        if parts.scheme or not parts.path:
+            return url
+        if parts.path.startswith("/"):
+            path = posixpath.normpath(parts.path.lstrip("/"))
+        else:
+            path = posixpath.normpath(
+                posixpath.join(posixpath.dirname(page_path), parts.path),
+            )
+        if parts.path.endswith("/") and not path.endswith("/"):
+            path = f"{path}/"
+        return urlunsplit(("", "", path, parts.query, parts.fragment))
 
 
 class PreviewRenderer:

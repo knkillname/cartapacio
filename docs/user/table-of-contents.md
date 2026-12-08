@@ -19,7 +19,8 @@ toc: true
 ```
 
 The contents block appears at the top of the rendered page. It links to stable
-anchors for each heading. The Markdown body and the editor text never gain the
+anchors for each heading, and following a link scrolls the preview to that
+section on the same page. The Markdown body and the editor text never gain the
 generated navigation.
 
 ## 🧭 How it behaves

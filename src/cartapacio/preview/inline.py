@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import base64
 import html
+import json
 import re
 import time
 from typing import TYPE_CHECKING
@@ -42,7 +43,6 @@ _VIEWBOX = re.compile(r'viewBox="([^"]+)"', re.IGNORECASE)
 _VIEWBOX_PARTS = 4
 _SIZE_ATTRIBUTES = re.compile(r'\s(?:width|height|style)="[^"]*"', re.IGNORECASE)
 _CARD = """<div class="widget-placeholder" data-widget-id="{identifier}">.*?</div>"""
-_SVG_SCRIPT = 'document.querySelector("svg") ? document.querySelector("svg").outerHTML : ""'
 _EXPAND_ICON = (
     '<svg class="diagram-inline-expand-icon" viewBox="0 0 16 16" width="14" '
     'height="14" aria-hidden="true" focusable="false">'
@@ -102,7 +102,8 @@ class WidgetInlineRenderer:
             ),
             "about:blank",
         )
-        return self._extract_svg(webview)
+        marker = f"{widget.widget_id}:{int(dark)}:{int(high_contrast)}"
+        return self._extract_svg(webview, marker)
 
     def _sandbox(self, widget: WidgetDefinition) -> WebKit.WebView:
         if self._webview is not None and self._scripts == widget.user_scripts:
@@ -133,8 +134,22 @@ class WidgetInlineRenderer:
         return webview
 
     @staticmethod
-    def _extract_svg(webview: WebKit.WebView) -> str:
+    def _svg_script(marker: str) -> str:
+        """Return a script that reads the SVG only for the expected render."""
+        expected = json.dumps(marker)
+        return (
+            "(function () {"
+            "  var marker = document.querySelector('meta[name=\"cartapacio-widget-marker\"]');"
+            f"  if (!marker || marker.content !== {expected}) {{ return ''; }}"
+            '  var svg = document.querySelector("svg");'
+            '  return svg ? svg.outerHTML : "";'
+            "})()"
+        )
+
+    @staticmethod
+    def _extract_svg(webview: WebKit.WebView, marker: str) -> str:
         results: list[str] = []
+        script = WidgetInlineRenderer._svg_script(marker)
 
         def evaluate() -> None:
             def finished(
@@ -150,7 +165,7 @@ class WidgetInlineRenderer:
                     results.append("")
 
             webview.evaluate_javascript(
-                _SVG_SCRIPT,
+                script,
                 -1,
                 None,
                 None,

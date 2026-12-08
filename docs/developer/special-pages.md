@@ -42,6 +42,13 @@ activation behave the same. Activating a page closes the dialog and calls
 `CartapacioWindow.open_key`; activating a category opens the existing category
 browser.
 
+Wanted rows become activatable when the dialog receives an `on_wanted(path)`
+callback. Activating one calls the window's shared missing-target creation path,
+which validates the path, creates the page, rescans the vault, and opens the
+result in Edit. Because the rescan resets vault-bound dialogs, the Special pages
+surface closes as the new page opens; reopening it rebuilds the list. Without a
+callback, wanted rows stay inert, which keeps the dialog usable in isolation.
+
 The Random view is an `Adw.StatusPage` with **Open Page** and **Pick Another**
 buttons. The window also exposes `win.random-page` for a direct shortcut.
 
@@ -78,5 +85,6 @@ hatch test -- tests/ui/test_special_pages.py
 
 The unit tests cover supported-only filtering, ignored files, wanted sources,
 orphans, empty vaults, and deterministic random selection. The UI tests cover
-counts, view labels, navigation, category delegation, empty states, shortcuts,
-shortcut registration, no vault writes, stale marking, and refresh.
+counts, view labels, navigation, category delegation, wanted-page creation,
+empty states, shortcuts, shortcut registration, vault-write boundaries, stale
+marking, and refresh.

@@ -166,6 +166,24 @@ class TestNewPageDialog:
         finally:
             NewPageHarness.stop(application)
 
+    def test_discard_deletes_a_page_created_from_the_dialog(self) -> None:
+        """Discard deletes a page created by the New Page dialog."""
+        application = self._harness.start()
+        try:
+            window = self.open_dialog(application)
+            assert window.new_page_name_entry is not None
+            window.new_page_name_entry.set_text("Meeting_Notes")
+            assert window.new_page_create_button is not None
+            window.new_page_create_button.emit("clicked")
+            path = self._harness.vault / "Meeting_Notes.md"
+            assert path.is_file()
+            assert window.discard_edits()
+            assert not path.exists()
+            assert window.current_node is None
+            assert window.last_toast == "Page Discarded"
+        finally:
+            NewPageHarness.stop(application)
+
     def test_cancel_does_not_create(self) -> None:
         """Closing the dialog leaves the vault unchanged."""
         application = self._harness.start()

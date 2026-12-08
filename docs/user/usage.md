@@ -34,7 +34,13 @@ flowchart LR
 
 The preview renders CommonMark, tables, task lists, and fenced code. Links to
 other pages open inside Cartapacio; web and mail links open in the default
-application.
+application. Relative links resolve from the page's own folder, so a link such
+as `../Projects/Roadmap.md` reaches a page in another section. Root-style links
+such as `/Projects/Roadmap.md` resolve from the Wiki Folder root.
+
+If a page link points to a page that does not exist yet, activating it creates
+the page at that path with the standard header and an H1, then opens it in
+**Edit**. A broken link to a non-page path still shows a “Page not found” toast.
 
 ## ✏️ Edit a page
 
@@ -42,6 +48,11 @@ application.
 2. Change the Markdown in the editor.
 3. Keep typing; the page saves automatically after a short pause.
 4. Turn the toggle off to return to the preview.
+
+While editing, a **Discard** button appears in the header. It abandons the whole
+edit session: the page returns to the document it had when editing began. If you
+created the page from a missing link during that session, Discard deletes the
+new page and returns to the page you came from.
 
 :::{warning}
 If the file changes on disk while you are editing, Cartapacio warns you before

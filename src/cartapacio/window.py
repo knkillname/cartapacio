@@ -230,6 +230,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._history: list[SidebarNode] = []
         self._history_index = -1
         self._current_node: SidebarNode | None = None
+        self._edit_baseline: str | None = None
+        self._edit_created_slug: Slug | None = None
+        self._edit_origin_key: str | None = None
         self._nodes_by_key: dict[str, SidebarNode] = {}
         self._pages: list[Page] = []
         self._link_graph: LinkGraph | None = None
@@ -452,6 +455,14 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._edit_toggle.update_property([Gtk.AccessibleProperty.LABEL], ["Edit"])
         self._edit_toggle.set_sensitive(False)
         self._edit_toggle.connect("toggled", self._on_edit_toggled)
+        self._discard_button = Gtk.Button(label="Discard")
+        self._discard_button.set_tooltip_text("Discard changes from this edit")
+        self._discard_button.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            ["Discard changes"],
+        )
+        self._discard_button.set_visible(False)
+        self._discard_button.connect("clicked", self._on_discard_clicked)
         self._search_button = self._icon_button("system-search-symbolic", "Search")
         self._search_button.set_action_name("win.search")
         self._menu_button = Gtk.MenuButton(icon_name="open-menu-symbolic")
@@ -483,6 +494,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._content_header.pack_end(self._menu_button)
         self._content_header.pack_end(self._search_button)
         self._content_header.pack_end(self._edit_toggle)
+        self._content_header.pack_end(self._discard_button)
         self._content_header.pack_end(self._new_page_button)
         self._content_header.pack_end(self._content_primary_menu_button)
 
@@ -873,6 +885,11 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def edit_toggle(self) -> Gtk.ToggleButton:
         """Return the edit/preview toggle."""
         return self._edit_toggle
+
+    @property
+    def discard_button(self) -> Gtk.Button:
+        """Return the edit-session Discard button."""
+        return self._discard_button
 
     @property
     def search_button(self) -> Gtk.Button:
@@ -1720,12 +1737,49 @@ class CartapacioWindow(Adw.ApplicationWindow):
         dialog.present(self)
 
     def _render_node(self, node: SidebarNode) -> None:
-        """Render a section or page node."""
+        """Render a section or page node and reveal it in the sidebar."""
         self._current_node = node
         if node.is_section:
             self.show_section_overview(node)
         else:
             self._show_page_node(node)
+        self._select_sidebar_node(node)
+
+    def _select_sidebar_node(self, node: SidebarNode) -> None:
+        """Select a node in the sidebar, expanding its ancestors."""
+        if self._tree_model is None or not self._expand_ancestors(node):
+            return
+        position = self._row_position(node)
+        if position == Gtk.INVALID_LIST_POSITION:
+            return
+        self._sidebar_selection.set_selected(position)
+        self._sidebar_list.scroll_to(position, Gtk.ListScrollFlags.NONE, None)
+
+    def _expand_ancestors(self, node: SidebarNode) -> bool:
+        """Expand every ancestor so the node is visible, or return false."""
+        ancestors: list[SidebarNode] = []
+        parent = node.parent
+        while parent is not None:
+            ancestors.append(parent)
+            parent = parent.parent
+        for ancestor in reversed(ancestors):
+            position = self._row_position(ancestor)
+            if position == Gtk.INVALID_LIST_POSITION:
+                return False
+            row = self._tree_model.get_row(position) if self._tree_model else None
+            if row is not None and not row.get_expanded() and ancestor.children.get_n_items():
+                row.set_expanded(True)
+        return True
+
+    def _row_position(self, node: SidebarNode) -> int:
+        """Return the flattened row position for a sidebar node."""
+        if self._tree_model is None:
+            return Gtk.INVALID_LIST_POSITION
+        for position in range(self._tree_model.get_n_items()):
+            row = self._tree_model.get_row(position)
+            if row is not None and row.get_item() is node:
+                return position
+        return Gtk.INVALID_LIST_POSITION
 
     def _show_page_node(self, node: SidebarNode, *, edit: bool = False) -> None:
         """Show the rendered page with its breadcrumb and editor source."""
@@ -1745,7 +1799,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
             dark, high_contrast = self.preview_appearance
             self._preview_view.show_page(
                 node.page.body,
-                self._base_uri(node),
+                self._base_uri(),
                 PreviewOptions(
                     dark=dark,
                     high_contrast=high_contrast,
@@ -1766,12 +1820,106 @@ class CartapacioWindow(Adw.ApplicationWindow):
         """Switch between the preview and the editor."""
         if not toggle.get_active():
             self._flush_autosave()
+            self._clear_edit_session()
+            self._discard_button.set_visible(False)
             self._page_stack.set_visible_child_name("preview")
             if self._current_node is not None and self._current_node.page is not None:
                 self._render_current_preview()
             return
+        if self._edit_baseline is None:
+            self._edit_baseline = self._editor_view.get_text()
+        self._discard_button.set_visible(True)
         self._page_stack.set_visible_child_name("edit")
         self._editor_view.grab_editor_focus()
+
+    def _clear_edit_session(self) -> None:
+        """Forget the baseline and creation markers of the current edit."""
+        self._edit_baseline = None
+        self._edit_created_slug = None
+        self._edit_origin_key = None
+
+    def _on_discard_clicked(self, _button: Gtk.Button) -> None:
+        """Discard the current edit session from the header button."""
+        self.discard_edits()
+
+    def discard_edits(self) -> bool:
+        """Discard the current edit session and report whether it succeeded."""
+        node = self._current_node
+        if node is None or node.page is None or self._vault is None:
+            return False
+        if self._edit_baseline is None:
+            return False
+        if self._conflict_path is not None:
+            self._conflict_banner.set_revealed(True)
+            self._show_toast("Review the external change before discarding")
+            return False
+        self._autosave.cancel()
+        if self._edit_created_slug is not None and node.key == self._edit_created_slug.text:
+            return self._discard_created_page()
+        return self._restore_edit_baseline(node)
+
+    def _restore_edit_baseline(self, node: SidebarNode) -> bool:
+        """Write the baseline document back over the current edits."""
+        if self._vault is None or self._edit_baseline is None:
+            return False
+        if self._watcher is not None:
+            self._watcher.suppress(VaultPath(f"{node.key}.md"))
+        try:
+            page = Page.from_document(f"{node.key}.md", self._edit_baseline)
+            FileSystemPageRepository(self._vault).write_page(page)
+        except (OSError, ValueError) as error:
+            self._show_save_error(str(error))
+            return False
+        node.page = page
+        self._remember_page(page)
+        if self._link_graph is not None:
+            self._link_graph.update_page(page)
+        if self._navigation is not None:
+            self._navigation.update_page(page)
+        if self._categories is not None:
+            self._categories.update_page(page)
+            self._refresh_search_categories()
+        self._search_index = None
+        if self._special_pages_dialog is not None:
+            self._special_pages_dialog.mark_stale()
+        self._editor_view.set_text(page.to_document())
+        self._clear_edit_session()
+        self._edit_toggle.set_active(False)
+        self._banner.set_revealed(False)
+        self._show_toast("Changes Discarded")
+        return True
+
+    def _discard_created_page(self) -> bool:
+        """Delete a page created during the current edit session."""
+        if self._vault is None or self._edit_created_slug is None:
+            return False
+        slug = self._edit_created_slug
+        origin_key = self._edit_origin_key
+        try:
+            FileSystemPageRepository(self._vault).delete_page(slug)
+        except (OSError, ValueError) as error:
+            self._show_toast(str(error))
+            return False
+        self._autosave.cancel()
+        self._current_node = None
+        self._clear_edit_session()
+        if not self.set_vault(self._vault):
+            self._show_toast("Could not refresh the Wiki Folder")
+            return False
+        self._edit_toggle.set_active(False)
+        self._edit_toggle.set_sensitive(False)
+        target = self._nodes_by_key.get(origin_key) if origin_key else None
+        if target is None:
+            parent = slug.parent
+            target = self._nodes_by_key.get(parent.text) if parent is not None else None
+        if target is not None:
+            self._navigate(target)
+        else:
+            self._content_title.set_title("No Page Selected")
+            self._content_title.set_subtitle("")
+            self._content_stack.set_visible_child_name(_NO_SELECTION)
+        self._show_toast("Page Discarded")
+        return True
 
     def _on_editor_changed(self, text: str) -> None:
         """Schedule an autosave for the changed document."""
@@ -1906,7 +2054,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         dark, high_contrast = self.preview_appearance
         self._preview_view.show_page(
             node.page.body,
-            self._base_uri(node),
+            self._base_uri(),
             PreviewOptions(
                 dark=dark,
                 high_contrast=high_contrast,
@@ -2033,11 +2181,11 @@ class CartapacioWindow(Adw.ApplicationWindow):
         if self._plugin_diagnostics_row is not None:
             self._plugin_diagnostics_row.set_subtitle(self._plugin_diagnostics_summary())
 
-    def _base_uri(self, node: SidebarNode) -> str:
+    def _base_uri(self) -> str:
         """Return the file URI used to resolve a page's relative links."""
         if self._vault is None:
             return "file:///"
-        return (self._vault / f"{node.key}.md").parent.as_uri() + "/"
+        return self._vault.as_uri() + "/"
 
     def refresh_preview_appearance(self) -> None:
         """Re-render the current page for the current theme."""
@@ -2049,22 +2197,79 @@ class CartapacioWindow(Adw.ApplicationWindow):
             self._show_page_node(self._current_node)
 
     def _on_preview_internal(self, uri: str) -> None:
-        """Navigate to an internal preview link or report a broken one."""
+        """Navigate to an internal preview link or create a missing page."""
         if self._vault is None:
             return
-        path = pathlib.Path(urllib.parse.unquote(urllib.parse.urlsplit(uri).path))
+        parts = urllib.parse.urlsplit(uri)
+        path = pathlib.Path(urllib.parse.unquote(parts.path))
         key = self._link_key(path)
         node = self._node_for_key(key)
-        if node is None:
-            if path.is_file():
-                try:
-                    Gio.AppInfo.launch_default_for_uri(path.as_uri(), None)
-                except GLib.Error:
-                    self._show_toast("Could not open attachment")
-                return
-            self._show_toast("Page not found")
+        if node is not None:
+            self._navigate(node)
             return
-        self._navigate(node)
+        if path.is_file():
+            try:
+                Gio.AppInfo.launch_default_for_uri(path.as_uri(), None)
+            except GLib.Error:
+                self._show_toast("Could not open attachment")
+            return
+        if self._is_page_target(parts.path) and path.is_relative_to(self._vault):
+            self._create_page_for_target(key, origin=self._current_node)
+            return
+        self._show_toast("Page not found")
+
+    @staticmethod
+    def _is_page_target(raw_path: str) -> bool:
+        """Return whether a raw URI path names a missing Markdown page."""
+        if not raw_path or raw_path.endswith("/"):
+            return False
+        suffix = pathlib.PurePosixPath(raw_path).suffix.casefold()
+        return suffix in {"", ".md"}
+
+    @staticmethod
+    def _slug_for_target(target: str) -> Slug | None:
+        """Return a page slug for a target, or none for a non-page path."""
+        text = target[:-3] if target.casefold().endswith(".md") else target
+        if not text or pathlib.PurePosixPath(text).suffix:
+            return None
+        return Slug(text)
+
+    def _create_page_for_target(
+        self,
+        target: str,
+        *,
+        origin: SidebarNode | None = None,
+    ) -> bool:
+        """Create and open a page at a resolved missing target path."""
+        if self._vault is None:
+            return False
+        try:
+            slug = self._slug_for_target(target)
+        except ValueError as error:
+            self._show_toast(f"Could not create page: {error}")
+            return False
+        if slug is None:
+            self._show_toast("Page not found")
+            return False
+        try:
+            page = CreatePage(
+                FileSystemPageRepository(self._vault),
+            ).execute(slug.parent, slug.leaf)
+        except (OSError, ValueError) as error:
+            self._show_toast(f"Could not create page: {error}")
+            return False
+        origin_key = origin.key if origin is not None else None
+        if not self.set_vault(self._vault):
+            self._show_toast("Could not refresh the Wiki Folder")
+            return False
+        node = self._nodes_by_key.get(page.slug.text)
+        if node is not None:
+            self._navigate(node)
+            self._edit_created_slug = page.slug
+            self._edit_origin_key = origin_key
+            self.start_editing()
+        self._show_toast("Page Created")
+        return True
 
     def _link_key(self, path: pathlib.Path) -> str:
         """Convert a preview file path to a sidebar node key."""
@@ -2245,6 +2450,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         node = row.get_item()
         if not isinstance(node, SidebarNode):
             return
+        if node is self._current_node:
+            return
         self._navigate(node)
 
     def _watch_row(self, row: Gtk.TreeListRow) -> None:
@@ -2397,6 +2604,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         if self._special_pages_dialog is not None:
             self._special_pages_dialog.mark_stale()
         self._editor_view.set_text(page.to_document())
+        if self._edit_toggle.get_active():
+            self._edit_baseline = page.to_document()
         self._show_page_node(current, edit=self._edit_toggle.get_active())
         self._conflict_banner.set_revealed(False)
         self._conflict_path = None
@@ -2845,10 +3054,13 @@ class CartapacioWindow(Adw.ApplicationWindow):
             return
         if self._new_page_dialog is not None:
             self._new_page_dialog.close()
+        origin_key = self._current_node.key if self._current_node is not None else None
         self.set_vault(self._vault)
         node = self._nodes_by_key.get(page.slug.text)
         if node is not None:
             self._navigate(node)
+            self._edit_created_slug = page.slug
+            self._edit_origin_key = origin_key
             self.start_editing()
         self._show_toast("Page Created")
 
@@ -4383,6 +4595,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
             self._open_special_page,
             self._show_category,
             refresh=self._refresh_special_pages,
+            on_wanted=self._create_wanted_page,
         )
         self._special_pages_dialog = dialog
         dialog.present(self)
@@ -4400,6 +4613,10 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def _open_special_page(self, slug: Slug) -> None:
         """Open a page selected in a discovery view."""
         self.open_key(slug.text)
+
+    def _create_wanted_page(self, target: str) -> bool:
+        """Create and open a page from a Wanted pages row."""
+        return self._create_page_for_target(target, origin=self._current_node)
 
     def _on_random_page(
         self,

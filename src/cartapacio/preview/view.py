@@ -20,6 +20,7 @@ from cartapacio.preview.widgets import WidgetContent, WidgetWindow
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
+    from urllib.parse import SplitResult
 
     from cartapacio.plugins.host import PluginHost
 
@@ -30,6 +31,7 @@ class PreviewLink(StrEnum):
     INTERNAL = "internal"
     EXTERNAL = "external"
     WIDGET = "widget"
+    ANCHOR = "anchor"
     IGNORED = "ignored"
 
 
@@ -229,6 +231,9 @@ class PreviewView(Gtk.Box):
     def handle_uri(self, uri: str) -> PreviewLink:
         """Classify and dispatch an activated URI."""
         parts = urlsplit(uri)
+        if self._is_same_document_fragment(parts):
+            self._webview.load_uri(uri)
+            return PreviewLink.ANCHOR
         if parts.scheme == "cartapacio-widget":
             self.open_widget(parts.path)
             return PreviewLink.WIDGET
@@ -239,6 +244,18 @@ class PreviewView(Gtk.Box):
             self._on_internal(uri)
             return PreviewLink.INTERNAL
         return PreviewLink.IGNORED
+
+    def _is_same_document_fragment(self, target: SplitResult) -> bool:
+        """Return whether a URI only changes the fragment of this page."""
+        if not target.fragment:
+            return False
+        current = urlsplit(self._webview.get_uri() or "")
+        return (
+            target.scheme == current.scheme
+            and target.netloc == current.netloc
+            and target.path == current.path
+            and target.query == current.query
+        )
 
     def _build_category_footer(
         self,

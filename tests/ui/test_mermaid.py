@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 """UI tests for real Mermaid rendering in the widget host."""
 
+import base64
 import re
 
 import pytest
@@ -17,6 +18,13 @@ from tests.support.widgets import WidgetHarness
 pytestmark = pytest.mark.ui
 
 FLOWCHART = "flowchart LR\n  A[Start] --> B[End]"
+
+
+def inline_svg(document: str) -> str:
+    """Decode the inline diagram image from a preview document."""
+    match = re.search(r"data:image/svg\+xml;base64,([^\"]+)", document)
+    assert match is not None
+    return base64.b64decode(match.group(1)).decode("utf-8")
 
 
 class TestMermaidWidget:
@@ -108,6 +116,29 @@ class TestInlineDiagram:
             assert dialog.get_title() == "Mermaid diagram"
             assert dialog.get_resizable()
             dialog.close()
+        finally:
+            window.destroy()
+
+    def test_each_diagram_inlines_its_own_svg(self) -> None:
+        """A new page does not reuse the previous diagram image."""
+        window = Gtk.Window()
+        preview = PreviewView(lambda _uri: None, lambda _uri: None)
+        window.set_child(preview)
+        window.present()
+        try:
+            preview.show_page(
+                "```mermaid\nflowchart LR\n  First[FirstDiagram] --> End[End]\n```\n",
+                "about:blank",
+            )
+            first = inline_svg(preview.current_html)
+            assert "FirstDiagram" in first
+            preview.show_page(
+                "```mermaid\nflowchart LR\n  Second[SecondDiagram] --> End[End]\n```\n",
+                "about:blank",
+            )
+            second = inline_svg(preview.current_html)
+            assert "SecondDiagram" in second
+            assert "FirstDiagram" not in second
         finally:
             window.destroy()
 

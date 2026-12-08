@@ -27,6 +27,14 @@ decorators through `Heading.anchor` and collects the final headings in
 The TOC heading decorator only adds an `id` when `toc_requested` is true. The
 document decorator only prepends the nav when the same switch is true.
 
+## 🔗 Following an entry
+
+TOC links are fragment-only links such as `#rules-of-the-new-library`. The
+preview resolves them against the current document URI. When the target only
+changes the fragment, `PreviewView` lets WebKit scroll the existing document
+instead of routing the link as a local page. Other link clicks remain
+sandboxed and go through the internal, external, or widget dispatchers.
+
 ## 🧩 Document decorators
 
 `DocumentDecorator` is a plugin contribution that receives the rendered content
