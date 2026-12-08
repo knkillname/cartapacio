@@ -206,3 +206,94 @@ class TestPluginSelection:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
         assert "disabled" not in data["plugins"]
         assert data["plugins"]["options"] == {"theme": "forest"}
+
+
+class TestLocalPluginSelection:
+    """Local plugins are enabled per vault and disabled by default."""
+
+    def test_absent_enabled_list_keeps_local_plugins_off(
+        self,
+        tmp_path: pathlib.Path,
+    ) -> None:
+        """A vault without an enabled list has no local plugins enabled."""
+        path = tmp_path / "cartapacio.yaml"
+        path.write_text("schema-version: 1\n", encoding="utf-8")
+        loaded = VaultSettingsFile(path).load()
+        assert loaded.settings.enabled_plugins == frozenset()
+        assert loaded.warnings == ()
+
+    def test_enabled_plugins_load(self, tmp_path: pathlib.Path) -> None:
+        """An enabled list becomes a frozenset."""
+        path = tmp_path / "cartapacio.yaml"
+        path.write_text(
+            "schema-version: 1\nplugins:\n  enabled:\n    - example\n    - extra\n",
+            encoding="utf-8",
+        )
+        loaded = VaultSettingsFile(path).load()
+        assert loaded.settings.enabled_plugins == frozenset({"example", "extra"})
+        assert loaded.warnings == ()
+
+    def test_disabled_and_enabled_lists_coexist(self, tmp_path: pathlib.Path) -> None:
+        """Both plugin lists load from the same section."""
+        path = tmp_path / "cartapacio.yaml"
+        path.write_text(
+            "schema-version: 1\nplugins:\n  disabled: [math]\n  enabled: [example]\n",
+            encoding="utf-8",
+        )
+        loaded = VaultSettingsFile(path).load()
+        assert loaded.settings.disabled_plugins == frozenset({"math"})
+        assert loaded.settings.enabled_plugins == frozenset({"example"})
+
+    def test_non_list_enabled_warns(self, tmp_path: pathlib.Path) -> None:
+        """A scalar enabled value falls back to no local plugins."""
+        path = tmp_path / "cartapacio.yaml"
+        path.write_text(
+            "schema-version: 1\nplugins:\n  enabled: example\n",
+            encoding="utf-8",
+        )
+        loaded = VaultSettingsFile(path).load()
+        assert loaded.settings.enabled_plugins == frozenset()
+        assert loaded.warnings[0].problem is VaultSettingsProblem.INVALID_FIELD
+
+    def test_non_string_enabled_entries_are_ignored(
+        self,
+        tmp_path: pathlib.Path,
+    ) -> None:
+        """Valid identifiers survive while numbers are reported."""
+        path = tmp_path / "cartapacio.yaml"
+        path.write_text(
+            "schema-version: 1\nplugins:\n  enabled:\n    - example\n    - 42\n",
+            encoding="utf-8",
+        )
+        loaded = VaultSettingsFile(path).load()
+        assert loaded.settings.enabled_plugins == frozenset({"example"})
+        assert "must be strings" in loaded.warnings[0].message
+
+    def test_write_enabled_preserves_disabled_and_unknown_keys(
+        self,
+        tmp_path: pathlib.Path,
+    ) -> None:
+        """Writing the enabled list leaves the rest of the file alone."""
+        path = tmp_path / "cartapacio.yaml"
+        path.write_text(
+            "schema-version: 1\nfuture: keep\nplugins:\n  disabled: [math]\n  options:\n    theme: forest\n",
+            encoding="utf-8",
+        )
+        VaultSettingsFile(path).write_enabled_plugins(frozenset({"example"}))
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert data["future"] == "keep"
+        assert data["plugins"]["disabled"] == ["math"]
+        assert data["plugins"]["enabled"] == ["example"]
+        assert data["plugins"]["options"] == {"theme": "forest"}
+
+    def test_clearing_enabled_keeps_disabled(self, tmp_path: pathlib.Path) -> None:
+        """Clearing the enabled list leaves the disabled list intact."""
+        path = tmp_path / "cartapacio.yaml"
+        path.write_text(
+            "schema-version: 1\nplugins:\n  disabled: [math]\n  enabled: [example]\n",
+            encoding="utf-8",
+        )
+        VaultSettingsFile(path).write_enabled_plugins(frozenset())
+        loaded = VaultSettingsFile(path).load()
+        assert loaded.settings.enabled_plugins == frozenset()
+        assert loaded.settings.disabled_plugins == frozenset({"math"})

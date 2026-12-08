@@ -60,14 +60,27 @@ class VaultSettings:
     appearance: Appearance | None = None
     """Colour scheme override, or none to use the app-wide default."""
     disabled_plugins: frozenset[str] = frozenset()
-    """Built-in plugin identifiers the vault switches off."""
+    """Plugin identifiers the vault switches off."""
+
+    enabled_plugins: frozenset[str] = frozenset()
+    """Local plugin identifiers the reader enabled for this vault."""
 
     def with_disabled_plugins(self, disabled: frozenset[str]) -> Self:
-        """Return a copy with a different plugin selection."""
+        """Return a copy with a different disabled plugin list."""
         return VaultSettings(
             schema_version=self.schema_version,
             appearance=self.appearance,
             disabled_plugins=disabled,
+            enabled_plugins=self.enabled_plugins,
+        )
+
+    def with_enabled_plugins(self, enabled: frozenset[str]) -> Self:
+        """Return a copy with a different enabled local plugin list."""
+        return VaultSettings(
+            schema_version=self.schema_version,
+            appearance=self.appearance,
+            disabled_plugins=self.disabled_plugins,
+            enabled_plugins=enabled,
         )
 
 
@@ -145,13 +158,21 @@ class VaultSettingsFile:
 
     def write_disabled_plugins(self, disabled: frozenset[str]) -> None:
         """Store or clear the per-vault disabled plugin list."""
+        self._write_plugin_list("disabled", disabled)
+
+    def write_enabled_plugins(self, enabled: frozenset[str]) -> None:
+        """Store or clear the per-vault enabled local plugin list."""
+        self._write_plugin_list("enabled", enabled)
+
+    def _write_plugin_list(self, name: str, identifiers: frozenset[str]) -> None:
+        """Merge one plugin identifier list into the settings mapping."""
         mapping = self._read_mapping()
         raw_plugins = mapping.get("plugins")
         plugins: dict[object, object] = raw_plugins if isinstance(raw_plugins, dict) else {}
-        if disabled:
-            plugins["disabled"] = sorted(disabled)
+        if identifiers:
+            plugins[name] = sorted(identifiers)
         else:
-            plugins.pop("disabled", None)
+            plugins.pop(name, None)
         if plugins:
             mapping["plugins"] = plugins
         else:
@@ -176,12 +197,13 @@ class VaultSettingsFile:
                 f"The settings file uses schema {version}; this version supports {SUPPORTED_SCHEMA_VERSION}.",
             )
         appearance, appearance_warnings = self._appearance(data.get("appearance"))
-        disabled, plugin_warnings = self._plugins(data.get("plugins"))
+        disabled, enabled, plugin_warnings = self._plugins(data.get("plugins"))
         return VaultSettingsLoad(
             VaultSettings(
                 schema_version=version,
                 appearance=appearance,
                 disabled_plugins=disabled,
+                enabled_plugins=enabled,
             ),
             (*appearance_warnings, *plugin_warnings),
         )
@@ -207,36 +229,44 @@ class VaultSettingsFile:
     def _plugins(
         self,
         raw: object,
-    ) -> tuple[frozenset[str], tuple[VaultSettingsWarning, ...]]:
+    ) -> tuple[frozenset[str], frozenset[str], tuple[VaultSettingsWarning, ...]]:
         if raw is None:
-            return frozenset(), ()
+            return frozenset(), frozenset(), ()
         if not isinstance(raw, dict):
-            return frozenset(), (
-                VaultSettingsWarning(
-                    problem=VaultSettingsProblem.INVALID_FIELD,
-                    message="plugins must be a mapping.",
+            return (
+                frozenset(),
+                frozenset(),
+                (
+                    VaultSettingsWarning(
+                        problem=VaultSettingsProblem.INVALID_FIELD,
+                        message="plugins must be a mapping.",
+                    ),
                 ),
             )
-        disabled = raw.get("disabled")
-        if disabled is None:
-            return frozenset(), ()
-        if not isinstance(disabled, list):
-            return frozenset(), (
-                VaultSettingsWarning(
-                    problem=VaultSettingsProblem.INVALID_FIELD,
-                    message="plugins.disabled must be a list of plugin identifiers.",
-                ),
+        disabled, disabled_warning = self._identifiers(raw.get("disabled"), "plugins.disabled")
+        enabled, enabled_warning = self._identifiers(raw.get("enabled"), "plugins.enabled")
+        warnings = tuple(warning for warning in (disabled_warning, enabled_warning) if warning is not None)
+        return disabled, enabled, warnings
+
+    @staticmethod
+    def _identifiers(
+        raw: object,
+        field: str,
+    ) -> tuple[frozenset[str], VaultSettingsWarning | None]:
+        if raw is None:
+            return frozenset(), None
+        if not isinstance(raw, list):
+            return frozenset(), VaultSettingsWarning(
+                problem=VaultSettingsProblem.INVALID_FIELD,
+                message=f"{field} must be a list of plugin identifiers.",
             )
-        names = {entry for entry in disabled if isinstance(entry, str)}
-        warnings: tuple[VaultSettingsWarning, ...] = ()
-        if len(names) != len(disabled):
-            warnings = (
-                VaultSettingsWarning(
-                    problem=VaultSettingsProblem.INVALID_FIELD,
-                    message="plugins.disabled entries must be strings.",
-                ),
+        names = {entry for entry in raw if isinstance(entry, str)}
+        if len(names) != len(raw):
+            return frozenset(names), VaultSettingsWarning(
+                problem=VaultSettingsProblem.INVALID_FIELD,
+                message=f"{field} entries must be strings.",
             )
-        return frozenset(names), warnings
+        return frozenset(names), None
 
     def _read_text(self) -> tuple[str | None, VaultSettingsWarning | None]:
         try:

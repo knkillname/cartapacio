@@ -56,6 +56,8 @@ from cartapacio.infrastructure.markdown.scanner import SourceSpanLinkScanner
 from cartapacio.infrastructure.sqlite.search import SqliteSearchIndex
 from cartapacio.pageinfodialog import PageInfoDetails, PageInfoDialog
 from cartapacio.plugins.builtin import BuiltInPlugins
+from cartapacio.plugins.host import PluginHost
+from cartapacio.plugins.local import LocalPluginRepository
 from cartapacio.preview.view import PreviewOptions, PreviewView
 from cartapacio.settings import Appearance, CartapacioSettings
 from cartapacio.specialpagesdialog import SpecialPagesDialog
@@ -97,6 +99,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from cartapacio.plugins.api import PluginManifest
+    from cartapacio.plugins.local import LocalPluginRecord
 
 
 @dataclass(slots=True)
@@ -316,6 +319,15 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._plugin_diagnostics_row: Adw.ActionRow | None = None
         self._plugin_diagnostics_button: Gtk.Button | None = None
         self._plugin_diagnostics_dialog: Adw.AlertDialog | None = None
+        self._local_plugins = LocalPluginRepository()
+        self._local_records: tuple[LocalPluginRecord, ...] = ()
+        self._local_loaded: dict[str, LocalPluginRecord] = {}
+        self._local_group: Adw.PreferencesGroup | None = None
+        self._local_switch_rows: dict[str, Adw.SwitchRow] = {}
+        self._local_empty_row: Adw.ActionRow | None = None
+        self._plugin_consent_dialog: Adw.AlertDialog | None = None
+        self._plugin_remove_dialog: Adw.AlertDialog | None = None
+        self._install_dialog: Gtk.FileDialog | None = None
 
     def _init_operation_state(self) -> None:
         """Initialize rewrite progress and feedback state."""
@@ -973,6 +985,31 @@ class CartapacioWindow(Adw.ApplicationWindow):
         return self._plugin_diagnostics_button
 
     @property
+    def local_switch_rows(self) -> dict[str, Adw.SwitchRow]:
+        """Return local plugin switches keyed by plugin identifier."""
+        return self._local_switch_rows
+
+    @property
+    def local_records(self) -> tuple[LocalPluginRecord, ...]:
+        """Return every discovered local plugin record."""
+        return self._local_records
+
+    @property
+    def plugin_consent_dialog(self) -> Adw.AlertDialog | None:
+        """Return the last local plugin consent dialog."""
+        return self._plugin_consent_dialog
+
+    @property
+    def plugin_remove_dialog(self) -> Adw.AlertDialog | None:
+        """Return the last local plugin removal dialog."""
+        return self._plugin_remove_dialog
+
+    @property
+    def install_dialog(self) -> Gtk.FileDialog | None:
+        """Return the last local plugin folder chooser."""
+        return self._install_dialog
+
+    @property
     def plugin_diagnostics_dialog(self) -> Adw.AlertDialog | None:
         """Return the last opened plugin diagnostics dialog."""
         return self._plugin_diagnostics_dialog
@@ -1343,6 +1380,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._vault_settings = loaded_settings.settings
         self._vault_settings_warnings = loaded_settings.warnings
         self._apply_effective_appearance()
+        self._local_records = self._local_plugins.discover()
+        self._local_loaded = {}
         self._apply_plugin_selection()
         self._build_sidebar_model(tree)
         self._link_graph = LinkGraph(tree)
@@ -1947,9 +1986,30 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._show_toast(f"Wiki Folder settings: {first.message}{suffix}")
 
     def _apply_plugin_selection(self) -> None:
-        """Build the host for the current vault's plugin selection."""
+        """Build the host for the current vault's built-in and local selection."""
         disabled = self._vault_settings.disabled_plugins if self._vault_settings is not None else frozenset()
-        self._preview_view.set_plugin_host(BuiltInPlugins.host(disabled))
+        enabled = self._vault_settings.enabled_plugins if self._vault_settings is not None else frozenset()
+        plugins = [plugin for plugin in BuiltInPlugins.plugins() if plugin.manifest.plugin_id not in disabled]
+        for record in self._local_records:
+            if record.plugin_id not in enabled or record.plugin_id in disabled or not record.valid:
+                continue
+            loaded = self._local_loaded.get(record.plugin_id)
+            if loaded is None:
+                loaded = self._local_plugins.load(record)
+                self._local_loaded[record.plugin_id] = loaded
+            if loaded.available and loaded.plugin is not None:
+                plugins.append(loaded.plugin)
+        host = PluginHost(plugins)
+        for record in self._local_records:
+            loaded = self._local_loaded.get(record.plugin_id)
+            source = loaded if loaded is not None else record
+            for diagnostic in source.diagnostics:
+                host.add_diagnostic(
+                    diagnostic.plugin_id,
+                    diagnostic.message,
+                    diagnostic.level,
+                )
+        self._preview_view.set_plugin_host(host)
 
     def _plugin_is_disabled(self, plugin_id: str) -> bool:
         """Return whether the current vault disables a plugin."""
@@ -4411,6 +4471,24 @@ class CartapacioWindow(Adw.ApplicationWindow):
             )
         page.add(plugins_group)
 
+        local_group = Adw.PreferencesGroup(
+            title="Local Plugins",
+            description=(
+                "Installed once for your user. Each Wiki Folder enables them separately after reviewing their capabilities."
+            ),
+        )
+        install = Gtk.Button(label="Install…")
+        install.set_tooltip_text("Install a local plugin folder")
+        install.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            ["Install Local Plugin"],
+        )
+        install.connect("clicked", self._on_install_local_plugin)
+        local_group.set_header_suffix(install)
+        self._local_group = local_group
+        self._rebuild_local_rows()
+        page.add(local_group)
+
         diagnostics_group = Adw.PreferencesGroup(title="Diagnostics")
         self._plugin_diagnostics_row = Adw.ActionRow(
             title="Plugin Errors",
@@ -4424,6 +4502,255 @@ class CartapacioWindow(Adw.ApplicationWindow):
         page.add(diagnostics_group)
         dialog.add(page)
         return dialog
+
+    def _rebuild_local_rows(self) -> None:
+        """Rebuild the local plugin switches from the current records."""
+        group = self._local_group
+        if group is None:
+            return
+        for row in self._local_switch_rows.values():
+            group.remove(row)
+        if self._local_empty_row is not None:
+            group.remove(self._local_empty_row)
+            self._local_empty_row = None
+        self._local_switch_rows = {}
+        for record in self._local_records:
+            row = self._local_row(record)
+            self._local_switch_rows[record.plugin_id] = row
+            group.add(row)
+        if not self._local_records:
+            self._local_empty_row = Adw.ActionRow(
+                title="No local plugins",
+                subtitle="Use Install… to add a plugin folder for this user.",
+            )
+            group.add(self._local_empty_row)
+
+    def _local_row(self, record: LocalPluginRecord) -> Adw.SwitchRow:
+        """Return one local plugin switch row."""
+        title = record.manifest.name if record.manifest is not None else record.directory.name
+        row = Adw.SwitchRow(title=title, subtitle=self._local_subtitle(record))
+        row.set_active(self._local_is_enabled(record.plugin_id))
+        row.set_sensitive(record.valid)
+        row.update_property([Gtk.AccessibleProperty.LABEL], [title])
+        row.connect("notify::active", self._on_local_plugin_toggled, record.plugin_id)
+        remove = Gtk.Button(icon_name="user-trash-symbolic")
+        remove.set_tooltip_text("Remove Local Plugin")
+        remove.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            [f"Remove {title}"],
+        )
+        remove.connect("clicked", self._on_remove_local_plugin, record.plugin_id)
+        row.add_suffix(remove)
+        return row
+
+    def _local_subtitle(self, record: LocalPluginRecord) -> str:
+        """Return identity, state, capabilities, and the first problem."""
+        source = self._local_loaded.get(record.plugin_id, record)
+        manifest = record.manifest
+        if manifest is None:
+            state = "Unavailable"
+            identity = f"Version unknown · API unknown · {state}"
+            capabilities = "None"
+        else:
+            state = "On" if self._local_is_enabled(record.plugin_id) else "Off"
+            identity = f"Version {manifest.version} · API {manifest.api_version} · {state}"
+            capabilities = ", ".join(sorted(manifest.capabilities)) or "None"
+        subtitle = f"{identity} · Capabilities: {capabilities}"
+        if source.problems:
+            subtitle += " · " + source.problems[0]
+        return subtitle
+
+    def _local_is_enabled(self, plugin_id: str) -> bool:
+        """Return whether the vault explicitly enables a local plugin."""
+        if self._vault_settings is None:
+            return False
+        return (
+            plugin_id in self._vault_settings.enabled_plugins and plugin_id not in self._vault_settings.disabled_plugins
+        )
+
+    def _local_record(self, plugin_id: str) -> LocalPluginRecord | None:
+        """Return the discovered record for one local plugin."""
+        return next(
+            (record for record in self._local_records if record.plugin_id == plugin_id),
+            None,
+        )
+
+    def _on_local_plugin_toggled(
+        self,
+        row: Adw.SwitchRow,
+        _parameter: object,
+        plugin_id: str,
+    ) -> None:
+        """Enable only after consent, or persist a disable immediately."""
+        if row.get_active() == self._local_is_enabled(plugin_id):
+            return
+        if not row.get_active():
+            self._set_local_enabled(plugin_id, active=False)
+            self._update_local_row(plugin_id)
+            return
+        record = self._local_record(plugin_id)
+        if record is None or not record.valid:
+            row.set_active(False)
+            return
+        self._present_plugin_consent(record, row)
+
+    def _present_plugin_consent(
+        self,
+        record: LocalPluginRecord,
+        row: Adw.SwitchRow,
+    ) -> None:
+        """Ask for explicit consent before enabling a local plugin."""
+        manifest = record.manifest
+        if manifest is None:
+            row.set_active(False)
+            return
+        capabilities = ", ".join(sorted(manifest.capabilities)) or "None"
+        body = (
+            f"Name: {manifest.name}\n"
+            f"Author: {manifest.author}\n"
+            f"Version: {manifest.version}\n"
+            f"API: {manifest.api_version}\n"
+            f"Capabilities: {capabilities}\n\n"
+            "This plugin runs in-process with Cartapacio and has the same "
+            "privileges as the application. Only enable plugins you trust. "
+            "Process sandboxing is planned for a future version."
+        )
+        dialog = Adw.AlertDialog(heading=f"Enable {manifest.name}?", body=body)
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("enable", "Enable")
+        dialog.set_response_appearance("enable", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_close_response("cancel")
+        dialog.connect("response", self._on_consent_response, row, manifest.plugin_id)
+        self._plugin_consent_dialog = dialog
+        dialog.present(self)
+
+    def _on_consent_response(
+        self,
+        dialog: Adw.AlertDialog,
+        response: str,
+        row: Adw.SwitchRow,
+        plugin_id: str,
+    ) -> None:
+        """Apply or reject the local plugin consent choice."""
+        del dialog
+        if response == "enable":
+            self._set_local_enabled(plugin_id, active=True)
+            self._update_local_row(plugin_id)
+            return
+        row.set_active(self._local_is_enabled(plugin_id))
+
+    def _set_local_enabled(self, plugin_id: str, *, active: bool) -> None:
+        """Persist one local plugin choice for the current vault."""
+        if self._vault is None:
+            return
+        settings = self._vault_settings if self._vault_settings is not None else VaultSettings()
+        enabled = set(settings.enabled_plugins)
+        disabled = set(settings.disabled_plugins)
+        if active:
+            enabled.add(plugin_id)
+            if plugin_id in disabled:
+                disabled.discard(plugin_id)
+                VaultSettingsFile.for_vault(self._vault).write_disabled_plugins(frozenset(disabled))
+        else:
+            enabled.discard(plugin_id)
+        VaultSettingsFile.for_vault(self._vault).write_enabled_plugins(frozenset(enabled))
+        self._vault_settings = settings.with_disabled_plugins(
+            frozenset(disabled),
+        ).with_enabled_plugins(frozenset(enabled))
+        self._apply_plugin_selection()
+        self._update_plugin_diagnostics_row()
+        self._render_current_preview()
+
+    def _update_local_row(self, plugin_id: str) -> None:
+        """Refresh one local row's subtitle and switch state."""
+        row = self._local_switch_rows.get(plugin_id)
+        record = self._local_record(plugin_id)
+        if row is None or record is None:
+            return
+        row.set_active(self._local_is_enabled(plugin_id))
+        row.set_subtitle(self._local_subtitle(record))
+
+    def _on_install_local_plugin(self, _button: Gtk.Button) -> None:
+        """Choose a plugin folder to install for this user."""
+        dialog = Gtk.FileDialog(title="Install Local Plugin")
+        self._install_dialog = dialog
+        dialog.select_folder(self, None, self._on_install_folder_selected)
+
+    def _on_install_folder_selected(
+        self,
+        dialog: Gtk.FileDialog,
+        result: Gio.AsyncResult,
+    ) -> None:
+        """Install the selected plugin folder."""
+        try:
+            folder = dialog.select_folder_finish(result)
+        except GLib.Error:
+            return
+        path = folder.get_path()
+        if path is None:
+            return
+        try:
+            self.install_local_plugin(pathlib.Path(path))
+        except (OSError, ValueError) as error:
+            self._show_toast(f"Could not install plugin: {error}")
+
+    def install_local_plugin(self, source: pathlib.Path) -> LocalPluginRecord:
+        """Install a local plugin directory and refresh the surface."""
+        record = self._local_plugins.install(source)
+        self._refresh_local_plugins()
+        installed = self._local_record(record.plugin_id)
+        return installed if installed is not None else record
+
+    def _on_remove_local_plugin(
+        self,
+        _button: Gtk.Button,
+        plugin_id: str,
+    ) -> None:
+        """Ask before removing a local plugin."""
+        record = self._local_record(plugin_id)
+        name = record.manifest.name if record is not None and record.manifest is not None else plugin_id
+        dialog = Adw.AlertDialog(
+            heading="Remove Local Plugin?",
+            body=f"{name} will be deleted from the per-user plugin folder.",
+        )
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("remove", "Remove")
+        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_close_response("cancel")
+        dialog.connect("response", self._on_remove_response, plugin_id)
+        self._plugin_remove_dialog = dialog
+        dialog.present(self)
+
+    def _on_remove_response(
+        self,
+        dialog: Adw.AlertDialog,
+        response: str,
+        plugin_id: str,
+    ) -> None:
+        """Remove the plugin after confirmation."""
+        del dialog
+        if response != "remove":
+            return
+        try:
+            self.remove_local_plugin(plugin_id)
+        except (OSError, ValueError) as error:
+            self._show_toast(f"Could not remove plugin: {error}")
+
+    def remove_local_plugin(self, plugin_id: str) -> None:
+        """Disable, delete, and refresh one local plugin."""
+        if self._vault_settings is not None and plugin_id in self._vault_settings.enabled_plugins:
+            self._set_local_enabled(plugin_id, active=False)
+        self._local_plugins.remove(plugin_id)
+        self._refresh_local_plugins()
+
+    def _refresh_local_plugins(self) -> None:
+        """Rediscover, rebuild the host, and refresh the settings rows."""
+        self._local_records = self._local_plugins.discover()
+        self._local_loaded = {}
+        self._apply_plugin_selection()
+        self._rebuild_local_rows()
+        self._update_plugin_diagnostics_row()
+        self._render_current_preview()
 
     def _on_plugin_toggled(
         self,

@@ -105,6 +105,15 @@ class PluginHost:
         """Return unique diagnostics in registration and failure order."""
         return tuple(self._diagnostics)
 
+    def add_diagnostic(
+        self,
+        plugin_id: str,
+        message: str,
+        level: DiagnosticLevel = DiagnosticLevel.ERROR,
+    ) -> None:
+        """Attach a diagnostic produced outside normal registration."""
+        self._report(plugin_id, level, message)
+
     @property
     def has_fenced_blocks(self) -> bool:
         """Return whether any plugin claims a fenced info string."""

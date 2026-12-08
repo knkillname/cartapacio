@@ -19,7 +19,6 @@ from cartapacio.plugins.api import (
     PluginManifest,
 )
 from cartapacio.plugins.builtin import BuiltInPlugins
-from cartapacio.plugins.host import PluginHost
 from cartapacio.preview.renderer import CONTENT_SECURITY_POLICY
 from cartapacio.preview.view import PreviewOptions
 from cartapacio.window import CartapacioWindow
@@ -302,22 +301,15 @@ class TestPluginPreviewIntegration:
     ) -> None:
         """A preview refresh sends the current page key to plugin hooks."""
         probe = PagePathProbe()
-        host = PluginHost(
-            (
-                Plugin(
-                    manifest=PluginManifest(
-                        plugin_id="probe",
-                        name="Probe",
-                        version="1.0",
-                    ),
-                    heading_decorators=(probe,),
-                ),
+        plugin = Plugin(
+            manifest=PluginManifest(
+                plugin_id="probe",
+                name="Probe",
+                version="1.0",
             ),
+            heading_decorators=(probe,),
         )
-        monkeypatch.setattr(
-            "cartapacio.preview.view.BuiltInPlugins.host",
-            lambda _disabled=frozenset(): host,
-        )
+        monkeypatch.setattr(BuiltInPlugins, "_PLUGINS", (plugin,))
         application = self._harness.start()
         try:
             PreviewHarness.select(application, HOME_INDEX)

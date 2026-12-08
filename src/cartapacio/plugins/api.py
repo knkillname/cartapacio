@@ -52,6 +52,9 @@ class PluginManifest:
     version: str
     """Plugin version string."""
 
+    author: str = ""
+    """Plugin author shown in consent and diagnostics."""
+
     api_version: int = PLUGIN_API_VERSION
     """Plugin API major version the plugin implements."""
 

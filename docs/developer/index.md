@@ -42,6 +42,7 @@ flowchart TD
 | [🔀 Aliases and redirects](aliases-and-redirects.md) | Alias keys, redirect chains, collisions, and diagnostics |
 | [🏷️ Categories](categories.md) | Grouping, stable spelling, chips, browser, and search filter |
 | [🧭 Special pages](special-pages.md) | Snapshot, discovery views, random selection, and stale refresh |
+| [🔌 Local plugins](local-plugins.md) | Manifest, capabilities, consent, lifecycle, and API policy |
 | [🧪 Verification](verification.md) | Checks, tests, coverage, end-to-end, performance |
 | [📦 Packaging](packaging.md) | Debian build, installed files, validation |
 | [🔄 Maintenance](maintaining.md) | Apply/archive rhythm and changelog style |
@@ -65,6 +66,7 @@ page-metadata
 aliases-and-redirects
 categories
 special-pages
+local-plugins
 verification
 packaging
 maintaining

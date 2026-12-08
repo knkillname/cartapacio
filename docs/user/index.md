@@ -21,7 +21,8 @@ pages, search your notes, and understand how the preview stays safe.
 | 10. Add alternate names | [🔀 Aliases and redirects](aliases-and-redirects.md) |
 | 11. Browse by category | [🏷️ Categories](categories.md) |
 | 12. Discover wiki-wide pages | [🧭 Special pages](special-pages.md) |
-| 13. Understand the preview boundary | [🔒 Preview security](preview-security.md) |
+| 13. Install a local plugin | [🔌 Local plugins](local-plugins.md) |
+| 14. Understand the preview boundary | [🔒 Preview security](preview-security.md) |
 
 ## 🧭 What you can do
 
@@ -53,5 +54,6 @@ page-information
 aliases-and-redirects
 categories
 special-pages
+local-plugins
 preview-security
 ```

@@ -52,6 +52,10 @@ and this project adheres to
   Orphaned pages, and a Random page in one dialog. It shows counts, marks itself
   stale after an edit, and can refresh without creating files in the Wiki
   Folder. Keyboard shortcuts open the surface and jump to a random page.
+- Local plugins can now be installed once for the user from a documented
+  folder. Every plugin starts off and needs explicit consent per vault, with a
+  dialog naming its author, version, capabilities, and in-process privileges.
+  Enable, disable, remove, and diagnostics flows are included.
 
 ### 🔧 Changed
 
