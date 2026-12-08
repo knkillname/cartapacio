@@ -11,6 +11,7 @@
 - [Example Wiki](#example-wiki)
 - [Development](#development)
 - [Test Fixtures](#test-fixtures)
+- [End-to-End and Performance](#end-to-end-and-performance)
 - [Debug Commands](#debug-commands)
 - [Settings and Metadata](#settings-and-metadata)
 - [Packaging](#packaging)
@@ -131,6 +132,35 @@ This replaces `/tmp/cartapacio-test` with a fresh copy of the `basic` fixture:
 ```console
 hatch run python -m cartapacio --vault /tmp/cartapacio-test
 ```
+
+## End-to-End and Performance
+
+The end-to-end suite drives the real UI through create → edit → preview →
+rename → move → search → delete → undo:
+
+```console
+hatch test tests/e2e -q
+```
+
+The performance suite builds a temporary 5,000-page vault with 50 sections,
+assets, and links to a hub:
+
+```console
+hatch run perf
+```
+
+Measured on the release machine (12 logical CPUs, 14 GiB RAM, Wayland, Ubuntu
+26.10):
+
+| Measurement | Budget | Measured |
+| --- | --- | --- |
+| 5,000-page scan | < 3 s | 1.200 s |
+| Search query | < 300 ms | 1 ms |
+| Preview render | < 150 ms | 0.2 ms |
+| Bulk rename/rewrite | < 30 s | 3.169 s |
+
+`hatch run ci` excludes the `performance` marker; the full performance run is
+always explicit through `hatch run perf`.
 
 ## Debug Commands
 

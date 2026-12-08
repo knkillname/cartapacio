@@ -141,6 +141,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
 
         self._install_actions()
         self.connect("close-request", self._on_close_request)
+        self.connect("destroy", self._on_destroy)
         self._show_welcome()
         if vault is not None:
             self.set_vault(vault)
@@ -472,13 +473,14 @@ class CartapacioWindow(Adw.ApplicationWindow):
             on_saved=self._on_autosave_saved,
         )
         self._style_manager = Adw.StyleManager.get_default()
-        self._style_manager.connect(
+        self._style_manager_handler = self._style_manager.connect(
             "notify::dark",
             self._on_preview_appearance_changed,
         )
+        self._gtk_settings_handler = 0
         gtk_settings = Gtk.Settings.get_default()
         if gtk_settings is not None:
-            gtk_settings.connect(
+            self._gtk_settings_handler = gtk_settings.connect(
                 "notify::gtk-theme-name",
                 self._on_preview_appearance_changed,
             )
@@ -4090,6 +4092,25 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def try_close(self) -> bool:
         """Return whether the window may close without losing content."""
         return not self._on_close_request(self)
+
+    def _on_destroy(self, _widget: Gtk.Widget) -> None:
+        """Cancel pending work and global signals before destruction."""
+        if self._save_retry_id:
+            GLib.source_remove(self._save_retry_id)
+            self._save_retry_id = 0
+        self._autosave.cancel()
+        self._cancel_search_timeout()
+        if self._watcher is not None:
+            self._watcher.stop()
+            self._watcher = None
+        if self._style_manager_handler:
+            self._style_manager.disconnect(self._style_manager_handler)
+            self._style_manager_handler = 0
+        if self._gtk_settings_handler:
+            gtk_settings = Gtk.Settings.get_default()
+            if gtk_settings is not None:
+                gtk_settings.disconnect(self._gtk_settings_handler)
+            self._gtk_settings_handler = 0
 
     def _on_close_request(self, window: Adw.ApplicationWindow) -> bool:
         """Flush pending edits, store geometry, and allow the close."""
