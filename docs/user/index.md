@@ -19,7 +19,8 @@ pages, search your notes, and understand how the preview stays safe.
 | 8. See inbound links | [🕸️ What links here](link-graph.md) |
 | 9. Inspect page metadata | [📄 Page information](page-information.md) |
 | 10. Add alternate names | [🔀 Aliases and redirects](aliases-and-redirects.md) |
-| 11. Understand the preview boundary | [🔒 Preview security](preview-security.md) |
+| 11. Browse by category | [🏷️ Categories](categories.md) |
+| 12. Understand the preview boundary | [🔒 Preview security](preview-security.md) |
 
 ## 🧭 What you can do
 
@@ -49,5 +50,6 @@ rich-widgets
 link-graph
 page-information
 aliases-and-redirects
+categories
 preview-security
 ```

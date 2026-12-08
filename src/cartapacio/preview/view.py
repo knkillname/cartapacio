@@ -12,12 +12,13 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from cartapacio.bindings import Gtk, WebKit
+from cartapacio.categorychips import CategoryChips
 from cartapacio.plugins.builtin import BuiltInPlugins
 from cartapacio.preview.renderer import PreviewRenderer
 from cartapacio.preview.widgets import WidgetContent, WidgetHost
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Sequence
 
     from cartapacio.plugins.host import PluginHost
 
@@ -48,6 +49,7 @@ class PreviewView(Gtk.Box):
         on_internal: Callable[[str], None],
         on_external: Callable[[str], None],
         host: PluginHost | None = None,
+        on_category: Callable[[str], None] | None = None,
     ) -> None:
         """Create the WebView and connect link policy handling."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
@@ -73,6 +75,7 @@ class PreviewView(Gtk.Box):
         self.append(self._webview)
         self._widget_host = WidgetHost()
         self.append(self._widget_host)
+        self._category_footer = self._build_category_footer(on_category)
 
     @property
     def webview(self) -> WebKit.WebView:
@@ -98,6 +101,21 @@ class PreviewView(Gtk.Box):
     def widget_host(self) -> WidgetHost:
         """Return the app-owned widget host below the page."""
         return self._widget_host
+
+    @property
+    def category_footer(self) -> Gtk.Box:
+        """Return the compact category footer below the page."""
+        return self._category_footer
+
+    @property
+    def category_chips(self) -> CategoryChips:
+        """Return the category chip row in the footer."""
+        return self._category_chips
+
+    def show_categories(self, names: Sequence[str]) -> None:
+        """Show category chips below the page, or hide the footer."""
+        self._category_chips.show_categories(names)
+        self._category_footer.set_visible(bool(names))
 
     def show_widgets(
         self,
@@ -147,6 +165,7 @@ class PreviewView(Gtk.Box):
             toc=selected.toc,
         )
         self._html = document.html
+        self.show_categories(())
         self._webview.load_html(self._html, base_uri)
         self.show_widgets(
             document.widgets,
@@ -164,6 +183,30 @@ class PreviewView(Gtk.Box):
             self._on_internal(uri)
             return PreviewLink.INTERNAL
         return PreviewLink.IGNORED
+
+    def _build_category_footer(
+        self,
+        on_category: Callable[[str], None] | None,
+    ) -> Gtk.Box:
+        """Build the hidden compact footer with category chips."""
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        footer.add_css_class("category-footer")
+        footer.set_margin_top(6)
+        footer.set_margin_bottom(6)
+        footer.set_margin_start(12)
+        footer.set_margin_end(12)
+        label = Gtk.Label(label="Categories")
+        label.add_css_class("dim-label")
+        label.add_css_class("caption")
+        self._category_chips = CategoryChips(on_category or self._ignore_category)
+        footer.append(label)
+        footer.append(self._category_chips)
+        footer.set_visible(False)
+        self.append(footer)
+        return footer
+
+    def _ignore_category(self, _name: str) -> None:
+        """Ignore a chip activation when no callback was supplied."""
 
     def _on_decide_policy(
         self,

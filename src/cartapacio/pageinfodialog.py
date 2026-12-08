@@ -9,9 +9,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from cartapacio.bindings import Adw, Gtk
+from cartapacio.categorychips import CategoryChips
 
 if TYPE_CHECKING:
     import datetime
+    from collections.abc import Callable
 
     from cartapacio.domain.pages.metadata import MetadataDiagnostic
     from cartapacio.domain.pages.outline import PageOutline
@@ -45,6 +47,8 @@ class PageInfoDialog(Adw.Dialog):
         page: Page,
         outline: PageOutline,
         details: PageInfoDetails | None = None,
+        *,
+        on_category: Callable[[str], None] | None = None,
     ) -> None:
         """Build the dialog for one page."""
         super().__init__(title="Page Information")
@@ -53,6 +57,8 @@ class PageInfoDialog(Adw.Dialog):
         self._page = page
         self._outline = outline
         self._details = details if details is not None else PageInfoDetails()
+        self._on_category = on_category
+        self._category_chips: CategoryChips | None = None
         self._rows: dict[str, Adw.ActionRow] = {}
         self._warning_rows: list[Adw.ActionRow] = []
         self._link_warning_rows: list[Adw.ActionRow] = []
@@ -79,6 +85,11 @@ class PageInfoDialog(Adw.Dialog):
     def link_warning_rows(self) -> tuple[Adw.ActionRow, ...]:
         """Return alias and redirect warning rows."""
         return tuple(self._link_warning_rows)
+
+    @property
+    def category_chips(self) -> CategoryChips | None:
+        """Return the clickable category chips, or none when unavailable."""
+        return self._category_chips
 
     def _build_content(self) -> Gtk.Widget:
         """Return the scrollable list of read-only values."""
@@ -113,13 +124,25 @@ class PageInfoDialog(Adw.Dialog):
     def _metadata_rows(self) -> list[Adw.ActionRow]:
         """Return optional metadata rows."""
         metadata = self._page.header.metadata
+        categories = self._category_row(metadata.categories)
         return [
             self._row("Description", metadata.description),
-            self._row("Categories", self._join(metadata.categories)),
+            categories,
             self._row("Tags", self._join(metadata.tags)),
             self._row("Aliases", self._join(metadata.aliases)),
             self._row("Redirect", metadata.redirect),
         ]
+
+    def _category_row(self, categories: tuple[str, ...]) -> Adw.ActionRow:
+        """Return the categories row with optional clickable chips."""
+        row = self._row("Categories", self._join(categories))
+        if self._on_category is None or not categories:
+            return row
+        chips = CategoryChips(self._on_category)
+        chips.show_categories(categories)
+        row.add_suffix(chips)
+        self._category_chips = chips
+        return row
 
     def _diagnostic_rows(self) -> list[Adw.ActionRow]:
         """Return one warning row per metadata diagnostic."""

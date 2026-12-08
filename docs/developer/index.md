@@ -40,6 +40,7 @@ flowchart TD
 | [🕸️ Link graph](link-graph.md) | Backlinks, wanted paths, orphans, and refresh |
 | [🗂️ Page metadata](page-metadata.md) | Registry, validation, outline, search, and dialog |
 | [🔀 Aliases and redirects](aliases-and-redirects.md) | Alias keys, redirect chains, collisions, and diagnostics |
+| [🏷️ Categories](categories.md) | Grouping, stable spelling, chips, browser, and search filter |
 | [🧪 Verification](verification.md) | Checks, tests, coverage, end-to-end, performance |
 | [📦 Packaging](packaging.md) | Debian build, installed files, validation |
 | [🔄 Maintenance](maintaining.md) | Apply/archive rhythm and changelog style |
@@ -61,6 +62,7 @@ widgets
 link-graph
 page-metadata
 aliases-and-redirects
+categories
 verification
 packaging
 maintaining

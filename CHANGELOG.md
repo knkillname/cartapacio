@@ -43,6 +43,11 @@ and this project adheres to
 - Pages can now be reached by case-insensitive aliases, and a page with a
   `redirect` opens its canonical target. Duplicate aliases and broken or looping
   redirects are reported in plain language without changing the page source.
+- Pages can now be browsed by the categories in their front matter. Category
+  chips appear in Page Information and under the rendered page, the main menu
+  lists every category with its pages, and search results can be filtered by
+  category. Matching ignores case and never writes category pages into the
+  Wiki Folder.
 
 ### 🔧 Changed
 

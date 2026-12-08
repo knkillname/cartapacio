@@ -34,8 +34,10 @@ from cartapacio.application.vault import (
 from cartapacio.autosave import Autosave
 from cartapacio.backlinksdialog import BacklinksDialog
 from cartapacio.bindings import Adw, Gdk, Gio, Gtk
+from cartapacio.categorydialog import CategoryBrowserDialog
 from cartapacio.domain.links.graph import LinkGraph
 from cartapacio.domain.links.navigation import NavigationIndex, Redirect, RedirectProblem
+from cartapacio.domain.pages.categories import CategoryIndex
 from cartapacio.domain.pages.header import SUPPORTED_SCHEMA_VERSION
 from cartapacio.domain.pages.outline import PageOutline
 from cartapacio.domain.pages.page import Page
@@ -227,11 +229,16 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._pages: list[Page] = []
         self._link_graph: LinkGraph | None = None
         self._navigation: NavigationIndex | None = None
+        self._categories: CategoryIndex | None = None
+        self._categories_dialog: CategoryBrowserDialog | None = None
         self._search_index: SqliteSearchIndex | None = None
         self._search_timeout_id = 0
         self._search_open = False
         self._search_previous_state: str | None = None
         self._search_rows: dict[str, SearchResult] = {}
+        self._search_all_results: tuple[SearchResult, ...] = ()
+        self._search_text = ""
+        self._search_category_keys: list[str | None] = [None]
         self._context_menu_model: Gio.MenuModel | None = None
         self._ignored_paths: list[str] = []
         self._vault_settings: VaultSettings | None = None
@@ -481,6 +488,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._preview_view = PreviewView(
             self._on_preview_internal,
             self._on_preview_external,
+            on_category=self._show_category,
         )
         self._editor_view = EditorView()
         self._editor_view.view.update_property(
@@ -524,7 +532,8 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._content_stack.add_named(self._section_page, _SECTION)
         self._content_stack.add_named(self._page_clamp, _PAGE)
         self._search_page = self._build_search_page()
-        self._content_stack.add_named(self._search_page, _SEARCH)
+        self._search_surface = self._build_search_surface()
+        self._content_stack.add_named(self._search_surface, _SEARCH)
         self._toast_overlay = Adw.ToastOverlay()
         self._toast_overlay.set_child(self._content_stack)
         self._last_toast: str | None = None
@@ -578,6 +587,34 @@ class CartapacioWindow(Adw.ApplicationWindow):
         stack.set_visible_child_name("empty")
         return stack
 
+    def _build_search_surface(self) -> Gtk.Widget:
+        """Wrap the search stack with its category filter."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self._search_filter_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self._search_filter_row.set_margin_top(12)
+        self._search_filter_row.set_margin_start(24)
+        self._search_filter_row.set_margin_end(24)
+        label = Gtk.Label(label="Category")
+        label.add_css_class("dim-label")
+        self._search_category_filter = Gtk.DropDown(
+            model=Gtk.StringList.new(["All categories"]),
+        )
+        self._search_category_filter.set_enable_search(False)
+        self._search_category_filter.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            ["Filter by category"],
+        )
+        self._search_filter_handler = self._search_category_filter.connect(
+            "notify::selected",
+            self._on_search_category_changed,
+        )
+        self._search_filter_row.append(label)
+        self._search_filter_row.append(self._search_category_filter)
+        self._search_filter_row.set_visible(False)
+        box.append(self._search_filter_row)
+        box.append(self._search_page)
+        return box
+
     @staticmethod
     def _icon_button(icon_name: str, tooltip: str) -> Gtk.Button:
         """Build an icon button with a tooltip and accessible name."""
@@ -590,6 +627,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def _build_primary_menu() -> Gio.Menu:
         """Build the primary menu shown above the sidebar."""
         menu = Gio.Menu()
+        menu.append("Categories", "win.categories")
         menu.append("Wiki Folder Settings", "win.wiki-settings")
         menu.append("Preferences", "win.preferences")
         menu.append("Keyboard Shortcuts", "win.shortcuts")
@@ -888,6 +926,26 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def redirect_dialog(self) -> Adw.AlertDialog | None:
         """Return the last redirect problem dialog."""
         return self._redirect_dialog
+
+    @property
+    def categories(self) -> CategoryIndex | None:
+        """Return the category index for the current vault."""
+        return self._categories
+
+    @property
+    def categories_dialog(self) -> CategoryBrowserDialog | None:
+        """Return the last category browser dialog."""
+        return self._categories_dialog
+
+    @property
+    def search_category_filter(self) -> Gtk.DropDown:
+        """Return the search category filter."""
+        return self._search_category_filter
+
+    @property
+    def search_filter_row(self) -> Gtk.Box:
+        """Return the row that holds the search category filter."""
+        return self._search_filter_row
 
     @property
     def plugin_switch_rows(self) -> dict[str, Adw.SwitchRow]:
@@ -1280,6 +1338,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._link_graph = LinkGraph(tree)
         self._navigation = NavigationIndex(tree)
         self._pages = [entry.page for entry in tree.iter_pages()]
+        self._categories = CategoryIndex(self._pages)
         self._ignored_paths = [item.path.as_posix() for item in tree.ignored]
         self._collision_paths = [" / ".join(slug.text for slug in collision.slugs) for collision in tree.collisions]
         self._invalid_entries = self._collect_invalid_entries(tree)
@@ -1289,9 +1348,11 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._links_dialog = None
         self._page_info_dialog = None
         self._redirect_dialog = None
+        self._categories_dialog = None
         self._search_index = None
         self._search_open = False
         self._search_previous_state = None
+        self._refresh_search_categories()
         pages = list(tree.iter_pages())
         if pages:
             self._sidebar_stack.set_visible_child_name("list")
@@ -1636,6 +1697,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
                     toc=node.page.header.toc is True,
                 ),
             )
+            self._preview_view.show_categories(self._category_names(node.page.slug))
         if edit:
             self._editor_view.grab_editor_focus()
 
@@ -1770,6 +1832,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
                 self._link_graph.update_page(self._current_node.page)
             if self._navigation is not None:
                 self._navigation.update_page(self._current_node.page)
+            if self._categories is not None:
+                self._categories.update_page(self._current_node.page)
+                self._refresh_search_categories()
             if self._page_stack.get_visible_child_name() == "preview":
                 self._render_current_preview()
         return False
@@ -1790,6 +1855,13 @@ class CartapacioWindow(Adw.ApplicationWindow):
                 toc=node.page.header.toc is True,
             ),
         )
+        self._preview_view.show_categories(self._category_names(node.page.slug))
+
+    def _category_names(self, slug: Slug) -> tuple[str, ...]:
+        """Return the display names of a page's categories."""
+        if self._categories is None:
+            return ()
+        return tuple(category.name for category in self._categories.for_page(slug))
 
     def _flush_autosave(self) -> bool:
         """Write any pending edit, returning whether it succeeded."""
@@ -2226,6 +2298,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
             self._handle_invalid_current_page()
             return
         current.page = page
+        if self._categories is not None:
+            self._categories.update_page(page)
+            self._refresh_search_categories()
         self._editor_view.set_text(page.to_document())
         self._show_page_node(current, edit=self._edit_toggle.get_active())
         self._conflict_banner.set_revealed(False)
@@ -2454,6 +2529,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
         page_info_action = Gio.SimpleAction.new("page-info", None)
         page_info_action.connect("activate", self._on_page_info)
         self.add_action(page_info_action)
+        categories_action = Gio.SimpleAction.new("categories", None)
+        categories_action.connect("activate", self._on_categories)
+        self.add_action(categories_action)
 
     def _install_placeholder_actions(self) -> None:
         """Register actions reserved for later changes."""
@@ -3954,7 +4032,15 @@ class CartapacioWindow(Adw.ApplicationWindow):
         results: tuple[SearchResult, ...],
         text: str,
     ) -> None:
-        """Fill the results list and switch to the search state."""
+        """Store the full result set and render it with the active filter."""
+        self._search_all_results = results
+        self._search_text = text
+        self._render_search_results()
+
+    def _render_search_results(self) -> None:
+        """Fill the results list from the last search and filter."""
+        text = self._search_text
+        results = self._filtered_search_results()
         self._search_results.remove_all()
         self._search_rows.clear()
         for result in results:
@@ -3990,6 +4076,57 @@ class CartapacioWindow(Adw.ApplicationWindow):
             self._search_empty.set_title(f"No Results for \u201c{text}\u201d")
             self._search_page.set_visible_child_name("empty")
         self._content_stack.set_visible_child_name(_SEARCH)
+
+    def _filtered_search_results(self) -> tuple[SearchResult, ...]:
+        """Return the last results restricted to the selected category."""
+        key = self._selected_search_category()
+        if key is None or self._categories is None:
+            return self._search_all_results
+        return tuple(
+            result
+            for result in self._search_all_results
+            if any(category.key == key for category in self._categories.for_page(result.slug))
+        )
+
+    def _selected_search_category(self) -> str | None:
+        """Return the normalized key selected in the search filter."""
+        filter_widget = getattr(self, "_search_category_filter", None)
+        if filter_widget is None:
+            return None
+        selected = filter_widget.get_selected()
+        if selected < 0 or selected >= len(self._search_category_keys):
+            return None
+        return self._search_category_keys[selected]
+
+    def _refresh_search_categories(self) -> None:
+        """Rebuild the filter choices while preserving the selected category."""
+        filter_widget = getattr(self, "_search_category_filter", None)
+        if filter_widget is None:
+            return
+        previous = self._selected_search_category()
+        keys: list[str | None] = [None]
+        names = ["All categories"]
+        if self._categories is not None:
+            for category in self._categories.categories:
+                keys.append(category.key)
+                names.append(category.name)
+        self._search_category_keys = keys
+        filter_widget.handler_block(self._search_filter_handler)
+        filter_widget.set_model(Gtk.StringList.new(names))
+        selected = keys.index(previous) if previous in keys else 0
+        filter_widget.set_selected(selected)
+        filter_widget.handler_unblock(self._search_filter_handler)
+        self._search_filter_row.set_visible(len(keys) > 1)
+        if self._content_stack.get_visible_child_name() == _SEARCH:
+            self._render_search_results()
+
+    def _on_search_category_changed(
+        self,
+        _dropdown: Gtk.DropDown,
+        _parameter: object,
+    ) -> None:
+        """Re-render the last search for the selected category."""
+        self._render_search_results()
 
     def _highlight(self, text: str, term: str) -> str:
         """Escape text and bold query words."""
@@ -4102,9 +4239,51 @@ class CartapacioWindow(Adw.ApplicationWindow):
                 outbound=graph.outbound_count(node.page.slug) if graph is not None else 0,
                 warnings=(self._navigation.warnings_for(node.page.slug) if self._navigation is not None else ()),
             ),
+            on_category=self._on_page_info_category,
         )
         self._page_info_dialog = dialog
         dialog.present(self)
+
+    def _on_categories(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Open the category browser from the primary menu."""
+        del action, parameter
+        self._present_categories()
+
+    def _on_page_info_category(self, name: str) -> None:
+        """Open a category from a Page Information chip."""
+        if self._page_info_dialog is not None:
+            self._page_info_dialog.close()
+        self._show_category(name)
+
+    def _show_category(self, name: str) -> None:
+        """Open the browser focused on one category."""
+        if self._categories is None:
+            return
+        category = self._categories.get(name)
+        if category is None:
+            self._show_toast("Category not found")
+            return
+        self._present_categories(category.key)
+
+    def _present_categories(self, initial: str | None = None) -> None:
+        """Present a category browser snapshot."""
+        if self._categories is None:
+            return
+        dialog = CategoryBrowserDialog(
+            self._categories.categories,
+            self._open_category_page,
+            initial=initial,
+        )
+        self._categories_dialog = dialog
+        dialog.present(self)
+
+    def _open_category_page(self, slug: Slug) -> None:
+        """Open a page selected in a category view."""
+        self.open_key(slug.text)
 
     def _page_modified(self, node: SidebarNode) -> datetime.datetime | None:
         """Return the filesystem modification time for a page node."""
