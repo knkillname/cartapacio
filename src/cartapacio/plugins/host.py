@@ -122,6 +122,11 @@ class PluginHost:
             plugin.html_classes or plugin.link_decorators or plugin.heading_decorators for plugin in self._plugins
         )
 
+    @property
+    def has_document_decorators(self) -> bool:
+        """Return whether any plugin decorates the rendered document."""
+        return any(plugin.document_decorators for plugin in self._plugins)
+
     def register(self, plugin: Plugin) -> bool:
         """Register one plugin, rejecting duplicates and incompatible APIs."""
         manifest = plugin.manifest
@@ -234,6 +239,17 @@ class PluginHost:
                 except Exception as error:  # noqa: BLE001
                     self._report_failure(plugin.manifest, "failed to decorate heading", error)
         return attributes
+
+    def decorate_document(self, html: str, context: PluginContext) -> str:
+        """Apply document decorators while preserving the last good HTML."""
+        current = html
+        for plugin in self.plugins:
+            for decorator in plugin.document_decorators:
+                try:
+                    current = decorator.decorate(current, context)
+                except Exception as error:  # noqa: BLE001
+                    self._report_failure(plugin.manifest, "failed to decorate document", error)
+        return current
 
     def style_sheet(self) -> str:
         """Return plugin CSS, including shared kernel styles."""

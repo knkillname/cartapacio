@@ -29,6 +29,9 @@ and this project adheres to
 - Pages can now show Mermaid flowcharts and sequence diagrams from a `mermaid`
   fenced block. Diagrams work offline, follow the current theme, and open larger
   on demand.
+- Long pages can now opt into a generated contents list with `toc: true` in
+  front matter. The list links to each heading, handles duplicate headings, and
+  stays out of the page source.
 
 ### 🔧 Changed
 

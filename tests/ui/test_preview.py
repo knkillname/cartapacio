@@ -21,6 +21,7 @@ from cartapacio.plugins.api import (
 from cartapacio.plugins.builtin import BuiltInPlugins
 from cartapacio.plugins.host import PluginHost
 from cartapacio.preview.renderer import CONTENT_SECURITY_POLICY
+from cartapacio.preview.view import PreviewOptions
 from cartapacio.window import CartapacioWindow
 from tests.support.glib import wait_until
 from tests.support.settings import MemorySettingsFactory
@@ -153,7 +154,7 @@ class TestPreviewView:
             window.preview_view.show_page(
                 "# Title\n",
                 "file:///vault/",
-                high_contrast=True,
+                PreviewOptions(high_contrast=True),
             )
             assert "high-contrast" in window.preview_view.current_html
         finally:

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import html
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from markdown_it import MarkdownIt
@@ -31,6 +31,8 @@ if TYPE_CHECKING:
 _TASK_ITEM = re.compile(r"^\[([ xX])\]\s+")
 _PLUGIN_CONTEXT = "cartapacio_plugin_context"
 _PLUGIN_WIDGETS = "cartapacio_plugin_widgets"
+_PLUGIN_HEADINGS = "cartapacio_plugin_headings"
+_PLUGIN_ANCHORS = "cartapacio_plugin_anchors"
 
 
 @dataclass(frozen=True, slots=True)
@@ -244,17 +246,48 @@ class MarkdownPipeline:
         return inline.content if inline is not None and inline.type == "inline" else ""
 
     @staticmethod
-    def _decorate_heading(
-        token: Token,
+    def _anchor_text(text: str, ordinal: int) -> str:
+        """Return a stable anchor base for a heading."""
+        normalized = re.sub(r"[^\w\s-]", "", text, flags=re.UNICODE).strip().casefold()
+        normalized = re.sub(r"[\s_]+", "-", normalized).strip("-")
+        return normalized or f"section-{ordinal}"
+
+    @classmethod
+    def _unique_anchor(
+        cls,
         text: str,
         ordinal: int,
+        used: set[str],
+    ) -> str:
+        """Return a unique anchor for a heading."""
+        base = cls._anchor_text(text, ordinal)
+        candidate = base
+        suffix = 2
+        while candidate in used:
+            candidate = f"{base}-{suffix}"
+            suffix += 1
+        used.add(candidate)
+        return candidate
+
+    @staticmethod
+    def _decorate_heading(
+        token: Token,
+        heading: Heading,
         host: PluginHost,
         context: PluginContext,
-    ) -> None:
-        """Merge heading decorators into one heading-open token."""
-        heading = Heading(level=int(token.tag[1:]), text=text, ordinal=ordinal)
+    ) -> Heading:
+        """Merge heading decorators and return the final heading entry."""
         for name, value in host.decorate_heading(heading, context).items():
             token.attrSet(name, value)
+        anchor = str(token.attrGet("id") or heading.anchor)
+        if anchor == heading.anchor:
+            return heading
+        return Heading(
+            level=heading.level,
+            text=heading.text,
+            ordinal=heading.ordinal,
+            anchor=anchor,
+        )
 
     @classmethod
     def _apply_inline_children(
@@ -271,17 +304,24 @@ class MarkdownPipeline:
     def _apply_plugin_tokens(self, state: StateCore) -> None:
         """Decorate existing parsed tokens without changing their parsing."""
         context = self._plugin_context(state.env)
+        raw_headings = state.env.get(_PLUGIN_HEADINGS)
+        headings: list[Heading] = raw_headings if isinstance(raw_headings, list) else []
+        raw_anchors = state.env.get(_PLUGIN_ANCHORS)
+        used: set[str] = raw_anchors if isinstance(raw_anchors, set) else set()
         heading_ordinal = 0
         for index, token in enumerate(state.tokens):
             if token.type == "inline" and token.children:
                 self._apply_inline_children(token.children, self._host, context)
             elif token.type == "heading_open":
-                self._decorate_heading(
-                    token,
-                    self._heading_text(state.tokens, index),
-                    heading_ordinal,
-                    self._host,
-                    context,
+                text = self._heading_text(state.tokens, index)
+                heading = Heading(
+                    level=int(token.tag[1:]),
+                    text=text,
+                    ordinal=heading_ordinal,
+                    anchor=self._unique_anchor(text, heading_ordinal, used),
+                )
+                headings.append(
+                    self._decorate_heading(token, heading, self._host, context),
                 )
                 heading_ordinal += 1
 
@@ -306,6 +346,7 @@ class PreviewRenderer:
         dark: bool = False,
         high_contrast: bool = False,
         page_path: str = "",
+        toc: bool = False,
     ) -> str:
         """Return a complete HTML document for one page body."""
         return self.render_document(
@@ -313,6 +354,7 @@ class PreviewRenderer:
             dark=dark,
             high_contrast=high_contrast,
             page_path=page_path,
+            toc=toc,
         ).html
 
     def render_document(
@@ -322,19 +364,29 @@ class PreviewRenderer:
         dark: bool = False,
         high_contrast: bool = False,
         page_path: str = "",
+        toc: bool = False,
     ) -> PreviewDocument:
         """Return the rendered page and any widgets it requests."""
         context = PluginContext(
             page_path=page_path,
             dark=dark,
             high_contrast=high_contrast,
+            toc_requested=toc,
         )
         widgets: list[WidgetDefinition] = []
+        headings: list[Heading] = []
         content = self._markdown.render(
             body,
-            {_PLUGIN_CONTEXT: context, _PLUGIN_WIDGETS: widgets},
+            {
+                _PLUGIN_CONTEXT: context,
+                _PLUGIN_WIDGETS: widgets,
+                _PLUGIN_HEADINGS: headings,
+                _PLUGIN_ANCHORS: set(),
+            },
         )
-        content = self._host.transform_html(content, context)
+        final_context = replace(context, headings=tuple(headings))
+        content = self._host.transform_html(content, final_context)
+        content = self._host.decorate_document(content, final_context)
         return PreviewDocument(
             html=self._document_html(content, dark=dark, high_contrast=high_contrast),
             widgets=tuple(widgets),
@@ -367,7 +419,7 @@ class PreviewRenderer:
             "</style>\n"
             "</head>\n"
             f'<body class="{class_attribute}">\n'
-            f"<main>\n{content}</main>\n"
+            f'<main id="main-content">\n{content}</main>\n'
             "</body>\n"
             "</html>\n"
         )

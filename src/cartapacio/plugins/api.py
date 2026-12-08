@@ -75,6 +75,12 @@ class PluginContext:
     high_contrast: bool = False
     """Whether the preview uses the high-contrast appearance."""
 
+    toc_requested: bool = False
+    """Whether the page opted into a generated table of contents."""
+
+    headings: tuple[Heading, ...] = ()
+    """Headings collected from the rendered page."""
+
 
 @dataclass(frozen=True, slots=True)
 class FencedBlock:
@@ -143,6 +149,9 @@ class Heading:
 
     ordinal: int
     """Zero-based position among the page headings."""
+
+    anchor: str = ""
+    """Stable identifier for the rendered heading."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,6 +239,14 @@ class HeadingDecorator(Protocol):
         ...  # pragma: no cover
 
 
+class DocumentDecorator(Protocol):
+    """Add generated page furniture around the rendered content."""
+
+    def decorate(self, content: str, context: PluginContext) -> str:
+        """Return the content with any generated furniture."""
+        ...  # pragma: no cover
+
+
 class MetadataField(Protocol):
     """Describe a front-matter field accepted by semantic page data."""
 
@@ -281,6 +298,9 @@ class Plugin:
 
     heading_decorators: tuple[HeadingDecorator, ...] = ()
     """Decorators for standard Markdown headings."""
+
+    document_decorators: tuple[DocumentDecorator, ...] = ()
+    """Decorators for generated page furniture."""
 
     metadata_fields: tuple[MetadataField, ...] = ()
     """Front-matter fields the plugin understands."""

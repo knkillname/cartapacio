@@ -100,6 +100,7 @@ class TestEquationsPlugin:
         assert tuple(plugin.manifest.plugin_id for plugin in BuiltInPlugins.plugins()) == (
             "equations",
             "mermaid",
+            "table-of-contents",
         )
 
     def test_package_creates_contributions(self) -> None:

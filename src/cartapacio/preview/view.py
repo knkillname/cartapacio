@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import typing
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
@@ -27,6 +28,16 @@ class PreviewLink(StrEnum):
     INTERNAL = "internal"
     EXTERNAL = "external"
     IGNORED = "ignored"
+
+
+@dataclass(frozen=True, slots=True)
+class PreviewOptions:
+    """Appearance and page options for one preview render."""
+
+    dark: bool = False
+    high_contrast: bool = False
+    page_path: str = ""
+    toc: bool = False
 
 
 class PreviewView(Gtk.Box):
@@ -109,6 +120,7 @@ class PreviewView(Gtk.Box):
         dark: bool = False,
         high_contrast: bool = False,
         page_path: str = "",
+        toc: bool = False,
     ) -> str:
         """Return the rendered preview document for a body."""
         return self._renderer.render(
@@ -116,30 +128,30 @@ class PreviewView(Gtk.Box):
             dark=dark,
             high_contrast=high_contrast,
             page_path=page_path,
+            toc=toc,
         )
 
     def show_page(
         self,
         body: str,
         base_uri: str,
-        *,
-        dark: bool = False,
-        high_contrast: bool = False,
-        page_path: str = "",
+        options: PreviewOptions | None = None,
     ) -> None:
         """Render and display one page body."""
+        selected = options if options is not None else PreviewOptions()
         document = self._renderer.render_document(
             body,
-            dark=dark,
-            high_contrast=high_contrast,
-            page_path=page_path,
+            dark=selected.dark,
+            high_contrast=selected.high_contrast,
+            page_path=selected.page_path,
+            toc=selected.toc,
         )
         self._html = document.html
         self._webview.load_html(self._html, base_uri)
         self.show_widgets(
             document.widgets,
-            dark=dark,
-            high_contrast=high_contrast,
+            dark=selected.dark,
+            high_contrast=selected.high_contrast,
         )
 
     def handle_uri(self, uri: str) -> PreviewLink:

@@ -60,6 +60,9 @@ class PageHeader:
     raw: str
     """Exact front-matter block, including both fences and original line endings."""
 
+    toc: bool | None = None
+    """Whether the page opts into a generated table of contents."""
+
     @property
     def is_supported(self) -> bool:
         """Return whether this application understands the schema version."""
@@ -91,12 +94,15 @@ class PageHeader:
             msg = "front matter is missing required field 'created'"
             raise PageHeaderError(HeaderProblem.MISSING_FIELD, msg)
         created = cls._parse_created(data["created"])
+        toc_value = data.get("toc")
+        toc = toc_value if isinstance(toc_value, bool) else None
 
         return cls(
             content_type=CONTENT_TYPE,
             schema_version=schema_version,
             created=created,
             raw=raw,
+            toc=toc,
         )
 
     @staticmethod

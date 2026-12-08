@@ -47,7 +47,7 @@ from cartapacio.infrastructure.gio.watcher import GioFileWatcher
 from cartapacio.infrastructure.markdown.scanner import SourceSpanLinkScanner
 from cartapacio.infrastructure.sqlite.search import SqliteSearchIndex
 from cartapacio.plugins.builtin import BuiltInPlugins
-from cartapacio.preview.view import PreviewView
+from cartapacio.preview.view import PreviewOptions, PreviewView
 from cartapacio.settings import Appearance, CartapacioSettings
 from cartapacio.vaultsettings import (
     VaultSettings,
@@ -1544,9 +1544,12 @@ class CartapacioWindow(Adw.ApplicationWindow):
             self._preview_view.show_page(
                 node.page.body,
                 self._base_uri(node),
-                dark=dark,
-                high_contrast=high_contrast,
-                page_path=node.key,
+                PreviewOptions(
+                    dark=dark,
+                    high_contrast=high_contrast,
+                    page_path=node.key,
+                    toc=node.page.header.toc is True,
+                ),
             )
         if edit:
             self._editor_view.grab_editor_focus()
@@ -1692,9 +1695,12 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._preview_view.show_page(
             node.page.body,
             self._base_uri(node),
-            dark=dark,
-            high_contrast=high_contrast,
-            page_path=node.key,
+            PreviewOptions(
+                dark=dark,
+                high_contrast=high_contrast,
+                page_path=node.key,
+                toc=node.page.header.toc is True,
+            ),
         )
 
     def _flush_autosave(self) -> bool:

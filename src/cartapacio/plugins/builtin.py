@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 from cartapacio.plugins.equations import EquationsPlugin
 from cartapacio.plugins.host import PluginHost
 from cartapacio.plugins.mermaid import MermaidPlugin
+from cartapacio.plugins.toc import TocPlugin
 
 
 class BuiltInPlugins:
@@ -27,6 +28,7 @@ class BuiltInPlugins:
     _PLUGINS: ClassVar[tuple[Plugin, ...]] = (
         EquationsPlugin.create(),
         MermaidPlugin.create(),
+        TocPlugin.create(),
     )
 
     @classmethod

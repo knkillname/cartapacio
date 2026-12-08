@@ -166,7 +166,7 @@ class TestSandbox:
         """An empty body still produces a valid document."""
         html = PreviewRenderer().render("")
         assert "<!DOCTYPE html>" in html
-        assert "<main>" in html
+        assert '<main id="main-content">' in html
 
 
 class TestPluginPipeline:

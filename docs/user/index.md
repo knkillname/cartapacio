@@ -14,7 +14,8 @@ pages, search your notes, and understand how the preview stays safe.
 | 3. Set up a vault | [⚙️ Vault settings](vault-settings.md) |
 | 4. Write equations | [🧮 Equations](equations.md) |
 | 5. Draw diagrams | [🧜 Mermaid diagrams](mermaid.md) |
-| 6. Understand widgets | [🧱 Rich widgets](rich-widgets.md) |
+| 6. Add a contents list | [🪧 Table of contents](table-of-contents.md) |
+| 7. Understand widgets | [🧱 Rich widgets](rich-widgets.md) |
 | 6. Understand the preview boundary | [🔒 Preview security](preview-security.md) |
 
 ## 🧭 What you can do
@@ -40,6 +41,7 @@ usage
 vault-settings
 equations
 mermaid
+table-of-contents
 rich-widgets
 preview-security
 ```

@@ -129,6 +129,16 @@ class ExplodingLinkDecorator:
         raise RuntimeError(message)
 
 
+class ExplodingDocumentDecorator:
+    """Fail while decorating the rendered document."""
+
+    def decorate(self, content: str, context: PluginContext) -> str:
+        """Raise to exercise document isolation."""
+        del content, context
+        message = "document failed"
+        raise RuntimeError(message)
+
+
 class TagField:
     """Describe a `tags` front-matter field."""
 
@@ -178,6 +188,7 @@ class TestRegistration:
         assert tuple(plugin.manifest.plugin_id for plugin in host.plugins) == (
             "equations",
             "mermaid",
+            "table-of-contents",
         )
         assert host.diagnostics == ()
 
@@ -360,6 +371,19 @@ class TestFailureIsolation:
         )
         assert host.decorate_link(LinkTarget("Page.md"), PluginContext()) == {}
         assert host.diagnostics[0].message == "failed to decorate link: link failed"
+
+    def test_document_failure_leaves_the_content_unchanged(self) -> None:
+        """A failing document decorator keeps the last good content."""
+        host = PluginHost(
+            (
+                Plugin(
+                    manifest=manifest("broken"),
+                    document_decorators=(ExplodingDocumentDecorator(),),
+                ),
+            ),
+        )
+        assert host.decorate_document("<p>kept</p>", PluginContext()) == "<p>kept</p>"
+        assert host.diagnostics[0].message == "failed to decorate document: document failed"
 
     def test_panel_failure_is_reported(self) -> None:
         """A failing panel provider does not break other contributions."""

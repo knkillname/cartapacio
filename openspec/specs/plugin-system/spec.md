@@ -43,9 +43,9 @@ and SHALL reject a second plugin that reuses an existing identifier.
 
 The host SHALL expose only hooks that decorate or claim existing CommonMark
 constructs: fenced-block renderers, widget-fence renderers, HTML-class
-transformers, link decorators, heading decorators, metadata fields, index
-providers, style contributions, and UI panel providers. It SHALL NOT add or
-alter Markdown syntax.
+transformers, link decorators, heading decorators, document decorators, metadata
+fields, index providers, style contributions, and UI panel providers. It SHALL
+NOT add or alter Markdown syntax.
 
 #### Scenario: Claiming a fenced info string
 
@@ -56,6 +56,11 @@ alter Markdown syntax.
 
 - **WHEN** a plugin registers a widget-fence renderer for an info string
 - **THEN** a fence carrying that info string becomes an app-owned widget pane
+
+#### Scenario: Adding page furniture
+
+- **WHEN** a plugin registers a document decorator
+- **THEN** it can add generated page furniture without changing the Markdown body
 
 #### Scenario: Leaving unknown fences alone
 

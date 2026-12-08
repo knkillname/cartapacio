@@ -35,6 +35,7 @@ flowchart TD
 | [⚙️ Vault settings](vault-settings.md) | Settings file, loader, and precedence |
 | [🧮 Equations](equations.md) | Converter, supported subset, and adapters |
 | [🧜 Mermaid](mermaid.md) | Bundled engine, widget fence, and security |
+| [🪧 Table of contents](table-of-contents.md) | Anchors, document decorators, and accessibility |
 | [🧱 Widget runtime](widgets.md) | Sandbox, fixed pane, themes, and fallback |
 | [🧪 Verification](verification.md) | Checks, tests, coverage, end-to-end, performance |
 | [📦 Packaging](packaging.md) | Debian build, installed files, validation |
@@ -52,6 +53,7 @@ plugins
 vault-settings
 equations
 mermaid
+table-of-contents
 widgets
 verification
 packaging
