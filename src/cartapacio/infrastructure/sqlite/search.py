@@ -49,7 +49,7 @@ class SqliteSearchIndex:
             connection.execute("DELETE FROM pages WHERE slug = ?", (page.slug.text,))
             connection.execute(
                 "INSERT INTO pages(slug, title, body) VALUES (?, ?, ?)",
-                (page.slug.text, page.slug.display_name.text, page.body),
+                (page.slug.text, page.slug.display_name.text, self._index_text(page)),
             )
 
     def remove(self, slug: Slug) -> None:
@@ -63,7 +63,7 @@ class SqliteSearchIndex:
             connection.execute("DELETE FROM pages")
             connection.executemany(
                 "INSERT INTO pages(slug, title, body) VALUES (?, ?, ?)",
-                ((page.slug.text, page.slug.display_name.text, page.body) for page in pages),
+                ((page.slug.text, page.slug.display_name.text, self._index_text(page)) for page in pages),
             )
 
     def query(self, text: str) -> tuple[SearchResult, ...]:
@@ -89,6 +89,12 @@ class SqliteSearchIndex:
             )
             for row in rows
         )
+
+    @staticmethod
+    def _index_text(page: Page) -> str:
+        """Return the body plus optional metadata text for the index."""
+        metadata = page.header.metadata.search_text
+        return page.body if not metadata else f"{page.body}\n{metadata}"
 
     def _connect(self) -> sqlite3.Connection:
         """Open the database and create the FTS5 table when missing."""

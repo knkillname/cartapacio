@@ -120,3 +120,21 @@ class TestPageRefresh:
         wanted = graph.wanted_pages()
         assert [entry.path for entry in wanted] == ["Gone.md"]
         assert [slug.text for slug in wanted[0].sources] == ["Alpha"]
+
+
+class TestLinkCounts:
+    """Page Information can report inbound and outbound link counts."""
+
+    def test_counts_inbound_links(self, tmp_path: Path) -> None:
+        """Inbound counts follow the deduplicated backlink list."""
+        graph = GraphVault(tmp_path).graph()
+        assert graph.inbound_count(Slug("Beta")) == 1
+        assert graph.inbound_count(Slug("Alpha")) == 1
+        assert graph.inbound_count(Slug("Orphan")) == 0
+
+    def test_counts_outbound_links(self, tmp_path: Path) -> None:
+        """Outbound counts include internal page and wanted-page links."""
+        graph = GraphVault(tmp_path).graph()
+        assert graph.outbound_count(Slug("Alpha")) == 2
+        assert graph.outbound_count(Slug("Beta")) == 1
+        assert graph.outbound_count(Slug("Orphan")) == 0

@@ -42,6 +42,7 @@ class VaultBuilder:
         *,
         created: str = CREATED,
         schema_version: int = SCHEMA_VERSION,
+        extra: tuple[str, ...] = (),
     ) -> pathlib.Path:
         """Write a valid page and return its path."""
         path = self._path(f"{slug}.md")
@@ -52,6 +53,7 @@ class VaultBuilder:
             f"content-type: {self.CONTENT_TYPE}",
             f"schema-version: {schema_version}",
             f'created: "{created}"',
+            *extra,
             "---",
             "",
             f"# {leaf}",

@@ -104,6 +104,14 @@ class LinkGraph:
         entries = self._backlinks.get(target.text, ())
         return tuple(sorted(entries, key=lambda entry: entry.sort_key))
 
+    def inbound_count(self, target: Slug) -> int:
+        """Return the number of pages that link to a page."""
+        return len(self._backlinks.get(target.text, ()))
+
+    def outbound_count(self, source: Slug) -> int:
+        """Return the number of graph links that start at a page."""
+        return len(self._outgoing.get(source.text, ()))
+
     def wanted_pages(self) -> tuple[WantedPage, ...]:
         """Return missing internal targets grouped by normalized path."""
         return tuple(

@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import datetime
 import errno
 import os
 import pathlib
@@ -35,6 +36,7 @@ from cartapacio.backlinksdialog import BacklinksDialog
 from cartapacio.bindings import Adw, Gdk, Gio, Gtk
 from cartapacio.domain.links.graph import LinkGraph
 from cartapacio.domain.pages.header import SUPPORTED_SCHEMA_VERSION
+from cartapacio.domain.pages.outline import PageOutline
 from cartapacio.domain.pages.page import Page
 from cartapacio.domain.pages.repository import RepositoryError
 from cartapacio.domain.pages.slug import PageName, Slug, VaultPath
@@ -48,6 +50,7 @@ from cartapacio.infrastructure.filesystem.repository import (
 from cartapacio.infrastructure.gio.watcher import GioFileWatcher
 from cartapacio.infrastructure.markdown.scanner import SourceSpanLinkScanner
 from cartapacio.infrastructure.sqlite.search import SqliteSearchIndex
+from cartapacio.pageinfodialog import PageInfoDialog
 from cartapacio.plugins.builtin import BuiltInPlugins
 from cartapacio.preview.view import PreviewOptions, PreviewView
 from cartapacio.settings import Appearance, CartapacioSettings
@@ -282,6 +285,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._delete_mode: str = "page"
         self._delete_source: Slug | VaultPath | None = None
         self._links_dialog: BacklinksDialog | None = None
+        self._page_info_dialog: PageInfoDialog | None = None
         self._attachment_progress_used = False
         self._attachment_dialog: Gtk.FileDialog | None = None
         self._init_plugin_dialog_state()
@@ -602,6 +606,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         attachment.append("Copy Link", "win.copy-link")
         menu.append_section(None, attachment)
         navigation = Gio.Menu()
+        navigation.append("Page Information", "win.page-info")
         navigation.append("What Links Here", "win.what-links-here")
         menu.append_section(None, navigation)
         danger = Gio.Menu()
@@ -856,6 +861,11 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def links_dialog(self) -> BacklinksDialog | None:
         """Return the last opened What Links Here dialog."""
         return self._links_dialog
+
+    @property
+    def page_info_dialog(self) -> PageInfoDialog | None:
+        """Return the last opened Page Information dialog."""
+        return self._page_info_dialog
 
     @property
     def link_graph(self) -> LinkGraph | None:
@@ -1259,6 +1269,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._preferences_dialog = None
         self._vault_settings_dialog = None
         self._links_dialog = None
+        self._page_info_dialog = None
         self._search_index = None
         self._search_open = False
         self._search_previous_state = None
@@ -2383,6 +2394,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
         backlinks_action = Gio.SimpleAction.new("what-links-here", None)
         backlinks_action.connect("activate", self._on_what_links_here)
         self.add_action(backlinks_action)
+        page_info_action = Gio.SimpleAction.new("page-info", None)
+        page_info_action.connect("activate", self._on_page_info)
+        self.add_action(page_info_action)
 
     def _install_placeholder_actions(self) -> None:
         """Register actions reserved for later changes."""
@@ -4009,6 +4023,37 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def _open_backlink_source(self, source: Slug) -> None:
         """Open the page named by a backlink."""
         self.open_key(source.text)
+
+    def _on_page_info(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Show a read-only summary of the current page."""
+        del action, parameter
+        node = self._current_node
+        if node is None or node.page is None:
+            return
+        graph = self._link_graph
+        dialog = PageInfoDialog(
+            node.page,
+            PageOutline.from_body(node.page.body, node.name),
+            modified=self._page_modified(node),
+            inbound=graph.inbound_count(node.page.slug) if graph is not None else 0,
+            outbound=graph.outbound_count(node.page.slug) if graph is not None else 0,
+        )
+        self._page_info_dialog = dialog
+        dialog.present(self)
+
+    def _page_modified(self, node: SidebarNode) -> datetime.datetime | None:
+        """Return the filesystem modification time for a page node."""
+        if self._vault is None:
+            return None
+        try:
+            stat = (self._vault / f"{node.key}.md").stat()
+        except OSError:
+            return None
+        return datetime.datetime.fromtimestamp(stat.st_mtime, tz=datetime.UTC)
 
     def _on_vault_settings(
         self,

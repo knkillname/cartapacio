@@ -6,10 +6,16 @@
 from __future__ import annotations
 
 import datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 import yaml
+
+from cartapacio.domain.pages.metadata import (
+    MetadataDiagnostic,
+    MetadataParser,
+    PageMetadata,
+)
 
 CONTENT_TYPE = "text/vnd.cartapacio.page+markdown"
 """Content type required in a Cartapacio page header."""
@@ -63,6 +69,12 @@ class PageHeader:
     toc: bool | None = None
     """Whether the page opts into a generated table of contents."""
 
+    metadata: PageMetadata = field(default_factory=PageMetadata)
+    """Validated optional metadata from the same front-matter block."""
+
+    metadata_diagnostics: tuple[MetadataDiagnostic, ...] = ()
+    """Non-fatal problems with optional metadata."""
+
     @property
     def is_supported(self) -> bool:
         """Return whether this application understands the schema version."""
@@ -94,15 +106,16 @@ class PageHeader:
             msg = "front matter is missing required field 'created'"
             raise PageHeaderError(HeaderProblem.MISSING_FIELD, msg)
         created = cls._parse_created(data["created"])
-        toc_value = data.get("toc")
-        toc = toc_value if isinstance(toc_value, bool) else None
+        parsed = MetadataParser().parse(data)
 
         return cls(
             content_type=CONTENT_TYPE,
             schema_version=schema_version,
             created=created,
             raw=raw,
-            toc=toc,
+            toc=parsed.metadata.toc,
+            metadata=parsed.metadata,
+            metadata_diagnostics=parsed.diagnostics,
         )
 
     @staticmethod

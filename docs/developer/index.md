@@ -38,6 +38,7 @@ flowchart TD
 | [🪧 Table of contents](table-of-contents.md) | Anchors, document decorators, and accessibility |
 | [🧱 Widget runtime](widgets.md) | Sandbox, fixed pane, themes, and fallback |
 | [🕸️ Link graph](link-graph.md) | Backlinks, wanted paths, orphans, and refresh |
+| [🗂️ Page metadata](page-metadata.md) | Registry, validation, outline, search, and dialog |
 | [🧪 Verification](verification.md) | Checks, tests, coverage, end-to-end, performance |
 | [📦 Packaging](packaging.md) | Debian build, installed files, validation |
 | [🔄 Maintenance](maintaining.md) | Apply/archive rhythm and changelog style |
@@ -57,6 +58,7 @@ mermaid
 table-of-contents
 widgets
 link-graph
+page-metadata
 verification
 packaging
 maintaining

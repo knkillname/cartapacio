@@ -17,7 +17,8 @@ pages, search your notes, and understand how the preview stays safe.
 | 6. Add a contents list | [🪧 Table of contents](table-of-contents.md) |
 | 7. Understand widgets | [🧱 Rich widgets](rich-widgets.md) |
 | 8. See inbound links | [🕸️ What links here](link-graph.md) |
-| 6. Understand the preview boundary | [🔒 Preview security](preview-security.md) |
+| 9. Inspect page metadata | [📄 Page information](page-information.md) |
+| 10. Understand the preview boundary | [🔒 Preview security](preview-security.md) |
 
 ## 🧭 What you can do
 
@@ -45,5 +46,6 @@ mermaid
 table-of-contents
 rich-widgets
 link-graph
+page-information
 preview-security
 ```

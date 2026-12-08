@@ -35,6 +35,11 @@ and this project adheres to
 - The page menu now has a **What Links Here** dialog. It lists the pages that
   link to the page you are reading, with the link text and a short source line,
   and opens the source page when selected.
+- Front matter can now carry an optional description, categories, tags, aliases,
+  and redirect. The new **Page Information** dialog shows these values with the
+  title, word count, headings, timestamps, and link counts, and reports an
+  invalid value as a warning instead of rejecting the page. Metadata is also
+  searchable.
 
 ### 🔧 Changed
 

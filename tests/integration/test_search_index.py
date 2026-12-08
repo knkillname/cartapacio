@@ -26,6 +26,23 @@ class Pages:
         page = Page.create(Slug(slug), CREATED)
         return Page.from_document(f"{slug}.md", f"{page.header.raw}{body}")
 
+    @classmethod
+    def metadata_page(cls, slug: str, extra: tuple[str, ...], body: str) -> Page:
+        """Return a page whose header also carries metadata lines."""
+        document = "\n".join(
+            [
+                "---",
+                "content-type: text/vnd.cartapacio.page+markdown",
+                "schema-version: 1",
+                'created: "2026-01-01T00:00:00Z"',
+                *extra,
+                "---",
+                "",
+                body,
+            ],
+        )
+        return Page.from_document(f"{slug}.md", document)
+
 
 class TestIndexOperations:
     """Pages are indexed, replaced, removed, and rebuilt."""
@@ -121,3 +138,38 @@ class TestQueryBehavior:
         index = SqliteSearchIndex(vault, cache_dir=tmp_path / "cache")
         index.index(Pages.page("Notes", "\n# Notes\n\nBody\n"))
         assert sorted(path.name for path in vault.iterdir()) == before
+
+
+class TestMetadataSearch:
+    """Optional metadata text participates in search."""
+
+    def test_matches_a_description_absent_from_the_body(self, tmp_path: Path) -> None:
+        """A metadata-only word still returns the page."""
+        index = SqliteSearchIndex(tmp_path / "vault", cache_dir=tmp_path / "cache")
+        index.index(
+            Pages.metadata_page(
+                "Notes",
+                ("description: Quantum entanglement",),
+                "\n# Notes\n\nOrdinary body text.\n",
+            ),
+        )
+        results = index.query("Quantum")
+        assert [result.slug for result in results] == [Slug("Notes")]
+
+    def test_matches_a_tag_absent_from_the_body(self, tmp_path: Path) -> None:
+        """Tags are indexed alongside the body."""
+        index = SqliteSearchIndex(tmp_path / "vault", cache_dir=tmp_path / "cache")
+        index.index(
+            Pages.metadata_page(
+                "Notes",
+                ("tags: [astrophysics]",),
+                "\n# Notes\n\nOrdinary body text.\n",
+            ),
+        )
+        assert [result.slug for result in index.query("astrophysics")] == [Slug("Notes")]
+
+    def test_pages_without_metadata_still_index(self, tmp_path: Path) -> None:
+        """The metadata-free index path is unchanged."""
+        index = SqliteSearchIndex(tmp_path / "vault", cache_dir=tmp_path / "cache")
+        index.index(Pages.page("Plain", "\n# Plain\n\nVisible word.\n"))
+        assert [result.slug for result in index.query("Visible")] == [Slug("Plain")]
