@@ -175,7 +175,10 @@ class TestRegistration:
     def test_built_in_registry_is_valid(self) -> None:
         """The shipped plugin registry registers without diagnostics."""
         host = BuiltInPlugins.host()
-        assert tuple(plugin.manifest.plugin_id for plugin in host.plugins) == ("equations",)
+        assert tuple(plugin.manifest.plugin_id for plugin in host.plugins) == (
+            "equations",
+            "mermaid",
+        )
         assert host.diagnostics == ()
 
     def test_rejects_duplicate_identifiers(self) -> None:

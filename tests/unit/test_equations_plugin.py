@@ -97,7 +97,10 @@ class TestEquationsPlugin:
 
     def test_built_in_registry_contains_equations(self) -> None:
         """The equations plugin ships enabled by default."""
-        assert tuple(plugin.manifest.plugin_id for plugin in BuiltInPlugins.plugins()) == ("equations",)
+        assert tuple(plugin.manifest.plugin_id for plugin in BuiltInPlugins.plugins()) == (
+            "equations",
+            "mermaid",
+        )
 
     def test_package_creates_contributions(self) -> None:
         """The factory returns both adapters and a stylesheet."""

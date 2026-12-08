@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import html
 import typing
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from cartapacio.bindings import Adw, Gtk, WebKit
+from cartapacio.plugins.api import WidgetDefinition as WidgetContent  # noqa: TC001
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -30,9 +30,6 @@ WIDGET_CONTENT_SECURITY_POLICY = (
 )
 """Policy for the isolated widget document."""
 
-_MIN_HEIGHT = 120
-_MAX_HEIGHT = 640
-_DEFAULT_HEIGHT = 320
 _LARGE_WIDTH = 900
 _LARGE_HEIGHT = 600
 
@@ -70,28 +67,6 @@ html, body {
 }
 main { padding: 12px; }
 """
-
-
-@dataclass(frozen=True, slots=True)
-class WidgetContent:
-    """A trusted widget document supplied by a built-in plugin."""
-
-    widget_id: str
-    """Stable identifier used for diagnostics and tests."""
-
-    title: str
-    """Human-readable title and accessible name."""
-
-    html: str
-    """Trusted app-owned HTML, including any inline widget script."""
-
-    height: int = _DEFAULT_HEIGHT
-    """Fixed inline pane height in pixels."""
-
-    @property
-    def pane_height(self) -> int:
-        """Return the clamped fixed height."""
-        return max(_MIN_HEIGHT, min(_MAX_HEIGHT, self.height))
 
 
 class WidgetDocument:
@@ -160,6 +135,17 @@ class WidgetPane(Gtk.Box):
         settings.set_enable_webgl(False)
         settings.set_enable_webrtc(False)
         settings.set_enable_media(False)
+        manager = self._webview.get_user_content_manager()
+        for script in content.user_scripts:
+            manager.add_script(
+                WebKit.UserScript.new(
+                    script,
+                    WebKit.UserContentInjectedFrames.ALL_FRAMES,
+                    WebKit.UserScriptInjectionTime.START,
+                    None,
+                    None,
+                ),
+            )
         self._webview.connect("decide-policy", self._on_decide_policy)
         self._webview.connect("create", self._on_create)
         self._webview.connect("load-failed", self._on_load_failed)

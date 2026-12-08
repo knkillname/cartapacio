@@ -5,13 +5,20 @@
 
 from __future__ import annotations
 
+import html
 import re
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
-from cartapacio.plugins.api import Heading, LinkTarget, PluginContext
+from cartapacio.plugins.api import (
+    Heading,
+    LinkTarget,
+    PluginContext,
+    WidgetDefinition,
+)
 from cartapacio.plugins.host import PluginHost
 
 if TYPE_CHECKING:
@@ -23,6 +30,16 @@ if TYPE_CHECKING:
 
 _TASK_ITEM = re.compile(r"^\[([ xX])\]\s+")
 _PLUGIN_CONTEXT = "cartapacio_plugin_context"
+_PLUGIN_WIDGETS = "cartapacio_plugin_widgets"
+
+
+@dataclass(frozen=True, slots=True)
+class PreviewDocument:
+    """A rendered page and the widgets it wants displayed."""
+
+    html: str
+    widgets: tuple[WidgetDefinition, ...] = ()
+
 
 CONTENT_SECURITY_POLICY = (
     "default-src 'none'; "
@@ -135,7 +152,7 @@ class MarkdownPipeline:
             {"html": True, "linkify": True, "typographer": False},
         )
         markdown.core.ruler.push("cartapacio_task_lists", self._task_list_rule)
-        if self._host.has_fenced_blocks:
+        if self._host.has_fenced_blocks or self._host.has_widget_fences:
             markdown.add_render_rule("fence", self._fence_rule())
         if self._host.has_token_contributions:
             markdown.core.ruler.push("cartapacio_plugins", self._apply_plugin_tokens)
@@ -181,10 +198,24 @@ class MarkdownPipeline:
         ) -> str:
             token = tokens[idx]
             info = token.info.strip().split(maxsplit=1)[0] if token.info.strip() else ""
+            context = self._plugin_context(env)
+            widget = host.render_widget_fence(info, token.content, context)
+            if widget is not None:
+                widgets = env.get(_PLUGIN_WIDGETS)
+                if isinstance(widgets, list):
+                    widgets.append(widget)
+                identifier = html.escape(widget.widget_id, quote=True)
+                title = html.escape(widget.title)
+                return (
+                    f'<div class="widget-placeholder" data-widget-id="{identifier}">'
+                    f"<strong>{title}</strong>"
+                    "<span>The widget is shown below the page.</span>"
+                    "</div>\n"
+                )
             rendered = host.render_fence(
                 info,
                 token.content,
-                self._plugin_context(env),
+                context,
             )
             if rendered is not None:
                 return rendered
@@ -277,13 +308,45 @@ class PreviewRenderer:
         page_path: str = "",
     ) -> str:
         """Return a complete HTML document for one page body."""
+        return self.render_document(
+            body,
+            dark=dark,
+            high_contrast=high_contrast,
+            page_path=page_path,
+        ).html
+
+    def render_document(
+        self,
+        body: str,
+        *,
+        dark: bool = False,
+        high_contrast: bool = False,
+        page_path: str = "",
+    ) -> PreviewDocument:
+        """Return the rendered page and any widgets it requests."""
         context = PluginContext(
             page_path=page_path,
             dark=dark,
             high_contrast=high_contrast,
         )
-        content = self._markdown.render(body, {_PLUGIN_CONTEXT: context})
+        widgets: list[WidgetDefinition] = []
+        content = self._markdown.render(
+            body,
+            {_PLUGIN_CONTEXT: context, _PLUGIN_WIDGETS: widgets},
+        )
         content = self._host.transform_html(content, context)
+        return PreviewDocument(
+            html=self._document_html(content, dark=dark, high_contrast=high_contrast),
+            widgets=tuple(widgets),
+        )
+
+    def _document_html(
+        self,
+        content: str,
+        *,
+        dark: bool,
+        high_contrast: bool,
+    ) -> str:
         classes = ["markdown-body"]
         if dark:
             classes.append("dark")

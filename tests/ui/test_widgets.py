@@ -3,60 +3,13 @@
 # SPDX-License-Identifier: MIT
 """UI tests for the app-owned rich-widget runtime."""
 
-import time
-
 import pytest
 
-from cartapacio.bindings import Gio, Gtk, WebKit
-from cartapacio.preview.widgets import WidgetContent, WidgetHost, WidgetPane
-from tests.support.glib import pump, wait_until
+from cartapacio.preview.widgets import WidgetContent, WidgetHost
+from tests.support.glib import wait_until
+from tests.support.widgets import WidgetHarness
 
 pytestmark = pytest.mark.ui
-
-
-class WidgetHarness:
-    """Host one widget pane in a real GTK window."""
-
-    def __init__(self, content: WidgetContent) -> None:
-        """Build the window and pane."""
-        self.window = Gtk.Window()
-        self.pane = WidgetPane(content)
-        self.window.set_child(self.pane)
-        self.window.present()
-
-    def close(self) -> None:
-        """Destroy the window."""
-        self.window.destroy()
-
-    def evaluate(self, script: str) -> str:
-        """Run a script in the widget and return its string result."""
-        results: list[str] = []
-
-        def finished(
-            webview: WebKit.WebView,
-            result: Gio.AsyncResult,
-            _user_data: object,
-        ) -> None:
-            del webview
-            try:
-                results.append(self.pane.webview.evaluate_javascript_finish(result).to_string())
-            except Exception as error:  # noqa: BLE001
-                results.append(f"error: {error}")
-
-        self.pane.webview.evaluate_javascript(
-            script,
-            -1,
-            None,
-            None,
-            None,
-            finished,
-            None,
-        )
-        deadline = time.monotonic() + 5.0
-        while not results and time.monotonic() < deadline:
-            pump()
-            time.sleep(0.01)
-        return results[0] if results else ""
 
 
 class TestWidgetPane:
@@ -73,6 +26,22 @@ class TestWidgetPane:
         try:
             assert wait_until(
                 lambda: harness.evaluate('document.getElementById("out").textContent') == "after",
+            )
+        finally:
+            harness.close()
+
+    def test_app_owned_user_scripts_are_injected(self) -> None:
+        """A widget can call a global supplied by an app-owned user script."""
+        content = WidgetContent(
+            "demo",
+            "Demo",
+            "<p>ready</p>",
+            user_scripts=("window.__cartapacioInjected = 42;",),
+        )
+        harness = WidgetHarness(content)
+        try:
+            assert wait_until(
+                lambda: harness.evaluate("window.__cartapacioInjected") == "42",
             )
         finally:
             harness.close()

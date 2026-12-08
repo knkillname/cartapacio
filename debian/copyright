@@ -3,6 +3,12 @@ Upstream-Name: cartapacio
 Upstream-Contact: Mario Abarca <knkillname@gmail.com>
 Source: https://github.com/knkillname/cartapacio
 
+Files: src/cartapacio/resources/mermaid.min.js
+Copyright: 2014-2022 Knut Sveidqvist and Mermaid contributors
+License: MIT
+Comment: Bundled Mermaid runtime. The full license text ships next to the asset
+ in src/cartapacio/resources/mermaid-license.txt.
+
 Files: *
 Copyright: 2026-present Mario Abarca <knkillname@gmail.com>
 License: MIT

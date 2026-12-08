@@ -26,6 +26,9 @@ and this project adheres to
   readable error.
 - A safe pane is now ready for future diagram and interactive extras, with an
   open-larger view and a readable fallback when a widget cannot load.
+- Pages can now show Mermaid flowcharts and sequence diagrams from a `mermaid`
+  fenced block. Diagrams work offline, follow the current theme, and open larger
+  on demand.
 
 ### 🔧 Changed
 

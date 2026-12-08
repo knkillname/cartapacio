@@ -128,14 +128,19 @@ class PreviewView(Gtk.Box):
         page_path: str = "",
     ) -> None:
         """Render and display one page body."""
-        self._widget_host.clear()
-        self._html = self._renderer.render(
+        document = self._renderer.render_document(
             body,
             dark=dark,
             high_contrast=high_contrast,
             page_path=page_path,
         )
+        self._html = document.html
         self._webview.load_html(self._html, base_uri)
+        self.show_widgets(
+            document.widgets,
+            dark=dark,
+            high_contrast=high_contrast,
+        )
 
     def handle_uri(self, uri: str) -> PreviewLink:
         """Classify and dispatch an activated URI."""

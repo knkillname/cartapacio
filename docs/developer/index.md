@@ -34,6 +34,7 @@ flowchart TD
 | [🧩 Plugin kernel](plugins.md) | Contribution kinds, ordering, diagnostics, and security |
 | [⚙️ Vault settings](vault-settings.md) | Settings file, loader, and precedence |
 | [🧮 Equations](equations.md) | Converter, supported subset, and adapters |
+| [🧜 Mermaid](mermaid.md) | Bundled engine, widget fence, and security |
 | [🧱 Widget runtime](widgets.md) | Sandbox, fixed pane, themes, and fallback |
 | [🧪 Verification](verification.md) | Checks, tests, coverage, end-to-end, performance |
 | [📦 Packaging](packaging.md) | Debian build, installed files, validation |
@@ -50,6 +51,7 @@ development
 plugins
 vault-settings
 equations
+mermaid
 widgets
 verification
 packaging

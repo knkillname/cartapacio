@@ -22,6 +22,15 @@ if TYPE_CHECKING:
 PLUGIN_API_VERSION = 1
 """Plugin API major version implemented by this build."""
 
+MIN_WIDGET_HEIGHT = 120
+"""Smallest fixed widget pane height in pixels."""
+
+MAX_WIDGET_HEIGHT = 640
+"""Largest fixed widget pane height in pixels."""
+
+DEFAULT_WIDGET_HEIGHT = 320
+"""Default fixed widget pane height in pixels."""
+
 
 class DiagnosticLevel(StrEnum):
     """Severity of a plugin diagnostic."""
@@ -76,6 +85,31 @@ class FencedBlock:
 
     content: str
     """Fence body without the surrounding fence markers."""
+
+
+@dataclass(frozen=True, slots=True)
+class WidgetDefinition:
+    """A trusted widget produced by a fenced-block contribution."""
+
+    widget_id: str
+    """Stable identifier used in diagnostics and tests."""
+
+    title: str
+    """Human-readable title and accessible name."""
+
+    html: str
+    """Trusted app-owned HTML, including any inline widget script."""
+
+    height: int = DEFAULT_WIDGET_HEIGHT
+    """Requested fixed pane height in pixels."""
+
+    user_scripts: tuple[str, ...] = ()
+    """App-owned scripts injected into the widget view."""
+
+    @property
+    def pane_height(self) -> int:
+        """Return the clamped fixed height."""
+        return max(MIN_WIDGET_HEIGHT, min(MAX_WIDGET_HEIGHT, self.height))
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,6 +173,21 @@ class FencedBlockRenderer(Protocol):
 
     def render(self, block: FencedBlock, context: PluginContext) -> str:
         """Return safe HTML for the block."""
+        ...  # pragma: no cover
+
+
+class WidgetFenceRenderer(Protocol):
+    """Render a fenced block as an app-owned widget pane."""
+
+    info_strings: frozenset[str]
+    """Info strings claimed by this widget renderer."""
+
+    def render(
+        self,
+        block: FencedBlock,
+        context: PluginContext,
+    ) -> WidgetDefinition | None:
+        """Return a widget definition, or none to leave the fence alone."""
         ...  # pragma: no cover
 
 
@@ -220,6 +269,9 @@ class Plugin:
 
     fenced_blocks: tuple[FencedBlockRenderer, ...] = ()
     """Renderers for standard fenced info strings."""
+
+    widget_fences: tuple[WidgetFenceRenderer, ...] = ()
+    """Renderers that turn a standard fence into an app-owned widget."""
 
     html_classes: tuple[HtmlClassTransformer, ...] = ()
     """Transformers for raw HTML carrying claimed classes."""

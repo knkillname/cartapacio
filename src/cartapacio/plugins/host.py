@@ -32,6 +32,7 @@ if TYPE_CHECKING:
         Plugin,
         PluginContext,
         PluginManifest,
+        WidgetDefinition,
     )
 
 _FAILURE_STYLE = """
@@ -55,6 +56,18 @@ body.high-contrast .plugin-error {
   background: #000000;
   color: #ffffff;
 }
+"""
+
+_WIDGET_PLACEHOLDER_STYLE = """
+.widget-placeholder {
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  padding: 0.8em 1em;
+  margin: 0 0 1em;
+  color: var(--muted);
+}
+.widget-placeholder strong { color: var(--fg); }
+.widget-placeholder span { display: block; font-size: 0.9em; }
 """
 
 
@@ -98,6 +111,11 @@ class PluginHost:
         return any(plugin.fenced_blocks for plugin in self._plugins)
 
     @property
+    def has_widget_fences(self) -> bool:
+        """Return whether any plugin turns a fence into a widget."""
+        return any(plugin.widget_fences for plugin in self._plugins)
+
+    @property
     def has_token_contributions(self) -> bool:
         """Return whether any plugin decorates parsed tokens."""
         return any(
@@ -130,6 +148,29 @@ class PluginHost:
             return False
         self._plugins.append(plugin)
         return True
+
+    def render_widget_fence(
+        self,
+        info: str,
+        content: str,
+        context: PluginContext,
+    ) -> WidgetDefinition | None:
+        """Render a claimed fence as a widget, if a plugin handles it."""
+        block = FencedBlock(info=info, content=content)
+        for plugin in self.plugins:
+            for renderer in plugin.widget_fences:
+                if info not in renderer.info_strings:
+                    continue
+                try:
+                    return renderer.render(block, context)
+                except Exception as error:  # noqa: BLE001
+                    self._report_failure(
+                        plugin.manifest,
+                        f"failed to render '{info}' widget",
+                        error,
+                    )
+                    return None
+        return None
 
     def render_fence(
         self,
@@ -195,11 +236,13 @@ class PluginHost:
         return attributes
 
     def style_sheet(self) -> str:
-        """Return plugin CSS, including the shared failure-callout styling."""
+        """Return plugin CSS, including shared kernel styles."""
         if not self._plugins:
             return ""
         styles = [style for plugin in self.plugins for style in plugin.styles]
         styles.append(_FAILURE_STYLE)
+        if self.has_widget_fences:
+            styles.append(_WIDGET_PLACEHOLDER_STYLE)
         return "\n".join(style.strip("\n") for style in styles) + "\n"
 
     @property
