@@ -313,7 +313,10 @@ class TestPluginPreviewIntegration:
                 ),
             ),
         )
-        monkeypatch.setattr("cartapacio.preview.view.BuiltInPlugins.host", lambda: host)
+        monkeypatch.setattr(
+            "cartapacio.preview.view.BuiltInPlugins.host",
+            lambda _disabled=frozenset(): host,
+        )
         application = self._harness.start()
         try:
             PreviewHarness.select(application, HOME_INDEX)

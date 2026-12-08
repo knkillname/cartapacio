@@ -62,7 +62,7 @@ class TestDomainImportBoundary:
             "import cartapacio.application.vault\n"
             "import cartapacio.autosave\n"
             "import cartapacio.appearance\n"
-            "import cartapacio.vault_settings\n"
+            "import cartapacio.vaultsettings\n"
             "import cartapacio.plugins.api\n"
             "import cartapacio.plugins.host\n"
             "import cartapacio.plugins.builtin\n"

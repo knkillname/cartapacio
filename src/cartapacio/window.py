@@ -46,9 +46,10 @@ from cartapacio.infrastructure.filesystem.repository import (
 from cartapacio.infrastructure.gio.watcher import GioFileWatcher
 from cartapacio.infrastructure.markdown.scanner import SourceSpanLinkScanner
 from cartapacio.infrastructure.sqlite.search import SqliteSearchIndex
+from cartapacio.plugins.builtin import BuiltInPlugins
 from cartapacio.preview.view import PreviewView
 from cartapacio.settings import Appearance, CartapacioSettings
-from cartapacio.vault_settings import (
+from cartapacio.vaultsettings import (
     VaultSettings,
     VaultSettingsFile,
     VaultSettingsWarning,
@@ -84,6 +85,8 @@ _INVALID_REASONS = {
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from cartapacio.plugins.api import PluginManifest
 
 
 @dataclass(slots=True)
@@ -277,7 +280,17 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._delete_source: Slug | VaultPath | None = None
         self._attachment_progress_used = False
         self._attachment_dialog: Gtk.FileDialog | None = None
+        self._init_plugin_dialog_state()
         self._init_operation_state()
+
+    def _init_plugin_dialog_state(self) -> None:
+        """Initialize the per-vault plugin settings state."""
+        self._vault_settings_dialog: Adw.PreferencesDialog | None = None
+        self._plugin_switch_rows: dict[str, Adw.SwitchRow] = {}
+        self._plugin_manifests: dict[str, PluginManifest] = {}
+        self._plugin_diagnostics_row: Adw.ActionRow | None = None
+        self._plugin_diagnostics_button: Gtk.Button | None = None
+        self._plugin_diagnostics_dialog: Adw.AlertDialog | None = None
 
     def _init_operation_state(self) -> None:
         """Initialize rewrite progress and feedback state."""
@@ -562,6 +575,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def _build_primary_menu() -> Gio.Menu:
         """Build the primary menu shown above the sidebar."""
         menu = Gio.Menu()
+        menu.append("Wiki Folder Settings", "win.wiki-settings")
         menu.append("Preferences", "win.preferences")
         menu.append("Keyboard Shortcuts", "win.shortcuts")
         information = Gio.Menu()
@@ -825,6 +839,31 @@ class CartapacioWindow(Adw.ApplicationWindow):
     def preferences_dialog(self) -> Adw.PreferencesDialog | None:
         """Return the last opened preferences dialog."""
         return self._preferences_dialog
+
+    @property
+    def vault_settings_dialog(self) -> Adw.PreferencesDialog | None:
+        """Return the last opened Wiki Folder Settings dialog."""
+        return self._vault_settings_dialog
+
+    @property
+    def plugin_switch_rows(self) -> dict[str, Adw.SwitchRow]:
+        """Return the plugin switches keyed by plugin identifier."""
+        return self._plugin_switch_rows
+
+    @property
+    def plugin_diagnostics_row(self) -> Adw.ActionRow | None:
+        """Return the diagnostics row from the settings dialog."""
+        return self._plugin_diagnostics_row
+
+    @property
+    def plugin_diagnostics_button(self) -> Gtk.Button | None:
+        """Return the diagnostics action button."""
+        return self._plugin_diagnostics_button
+
+    @property
+    def plugin_diagnostics_dialog(self) -> Adw.AlertDialog | None:
+        """Return the last opened plugin diagnostics dialog."""
+        return self._plugin_diagnostics_dialog
 
     @property
     def appearance_combo(self) -> Adw.ComboRow | None:
@@ -1192,6 +1231,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._vault_settings = loaded_settings.settings
         self._vault_settings_warnings = loaded_settings.warnings
         self._apply_effective_appearance()
+        self._apply_plugin_selection()
         self._build_sidebar_model(tree)
         self._pages = [entry.page for entry in tree.iter_pages()]
         self._ignored_paths = [item.path.as_posix() for item in tree.ignored]
@@ -1199,6 +1239,7 @@ class CartapacioWindow(Adw.ApplicationWindow):
         self._invalid_entries = self._collect_invalid_entries(tree)
         self._update_invalid_banner()
         self._preferences_dialog = None
+        self._vault_settings_dialog = None
         self._search_index = None
         self._search_open = False
         self._search_previous_state = None
@@ -1710,6 +1751,33 @@ class CartapacioWindow(Adw.ApplicationWindow):
         remaining = len(self._vault_settings_warnings) - 1
         suffix = f" (+{remaining} more)" if remaining else ""
         self._show_toast(f"Wiki Folder settings: {first.message}{suffix}")
+
+    def _apply_plugin_selection(self) -> None:
+        """Build the host for the current vault's plugin selection."""
+        disabled = self._vault_settings.disabled_plugins if self._vault_settings is not None else frozenset()
+        self._preview_view.set_plugin_host(BuiltInPlugins.host(disabled))
+
+    def _plugin_is_disabled(self, plugin_id: str) -> bool:
+        """Return whether the current vault disables a plugin."""
+        return self._vault_settings is not None and plugin_id in self._vault_settings.disabled_plugins
+
+    def _plugin_subtitle(self, manifest: PluginManifest) -> str:
+        """Return the version, API, state, and capabilities for a row."""
+        state = "Off" if self._plugin_is_disabled(manifest.plugin_id) else "On"
+        capabilities = ", ".join(sorted(manifest.capabilities)) or "None"
+        return f"Version {manifest.version} · API {manifest.api_version} · {state} · Capabilities: {capabilities}"
+
+    def _plugin_diagnostics_summary(self) -> str:
+        """Return a short count for the diagnostics row."""
+        diagnostics = self._preview_view.plugin_host.diagnostics
+        if not diagnostics:
+            return "No plugin errors were reported."
+        return f"{len(diagnostics)} plugin error(s)."
+
+    def _update_plugin_diagnostics_row(self) -> None:
+        """Refresh the diagnostics row after a plugin change."""
+        if self._plugin_diagnostics_row is not None:
+            self._plugin_diagnostics_row.set_subtitle(self._plugin_diagnostics_summary())
 
     def _base_uri(self, node: SidebarNode) -> str:
         """Return the file URI used to resolve a page's relative links."""
@@ -2253,6 +2321,9 @@ class CartapacioWindow(Adw.ApplicationWindow):
         preferences_action = Gio.SimpleAction.new("preferences", None)
         preferences_action.connect("activate", self._on_preferences)
         self.add_action(preferences_action)
+        vault_settings_action = Gio.SimpleAction.new("wiki-settings", None)
+        vault_settings_action.connect("activate", self._on_vault_settings)
+        self.add_action(vault_settings_action)
         shortcuts_action = Gio.SimpleAction.new("shortcuts", None)
         shortcuts_action.connect("activate", self._on_shortcuts)
         self.add_action(shortcuts_action)
@@ -3887,6 +3958,109 @@ class CartapacioWindow(Adw.ApplicationWindow):
     ) -> None:
         """Reserve a menu action for a later change."""
         del action, parameter
+
+    def _on_vault_settings(
+        self,
+        action: Gio.SimpleAction,
+        parameter: object,
+    ) -> None:
+        """Open the Wiki Folder Settings dialog."""
+        del action, parameter
+        self._vault_settings_dialog = self._build_vault_settings_dialog()
+        self._vault_settings_dialog.present(self)
+
+    def _build_vault_settings_dialog(self) -> Adw.PreferencesDialog:
+        """Build the per-vault plugin settings dialog."""
+        dialog = Adw.PreferencesDialog(title="Wiki Folder Settings")
+        page = Adw.PreferencesPage()
+        plugins_group = Adw.PreferencesGroup(title="Plugins")
+        self._plugin_switch_rows = {}
+        self._plugin_manifests = {}
+        plugins = BuiltInPlugins.plugins()
+        if plugins:
+            for plugin in plugins:
+                manifest = plugin.manifest
+                row = Adw.SwitchRow(
+                    title=manifest.name,
+                    subtitle=self._plugin_subtitle(manifest),
+                )
+                row.set_active(not self._plugin_is_disabled(manifest.plugin_id))
+                row.update_property([Gtk.AccessibleProperty.LABEL], [manifest.name])
+                row.connect(
+                    "notify::active",
+                    self._on_plugin_toggled,
+                    manifest.plugin_id,
+                )
+                plugins_group.add(row)
+                self._plugin_switch_rows[manifest.plugin_id] = row
+                self._plugin_manifests[manifest.plugin_id] = manifest
+        else:
+            plugins_group.add(
+                Adw.ActionRow(
+                    title="No built-in plugins",
+                    subtitle="Built-in plugins will appear here as they are added.",
+                ),
+            )
+        page.add(plugins_group)
+
+        diagnostics_group = Adw.PreferencesGroup(title="Diagnostics")
+        self._plugin_diagnostics_row = Adw.ActionRow(
+            title="Plugin Errors",
+            subtitle=self._plugin_diagnostics_summary(),
+        )
+        show = Gtk.Button(label="Show")
+        show.connect("clicked", self._on_show_plugin_diagnostics)
+        self._plugin_diagnostics_row.add_suffix(show)
+        self._plugin_diagnostics_button = show
+        diagnostics_group.add(self._plugin_diagnostics_row)
+        page.add(diagnostics_group)
+        dialog.add(page)
+        return dialog
+
+    def _on_plugin_toggled(
+        self,
+        row: Adw.SwitchRow,
+        _parameter: object,
+        plugin_id: str,
+    ) -> None:
+        """Persist one plugin switch and refresh the preview."""
+        if self._vault is None:
+            return
+        current = self._vault_settings.disabled_plugins if self._vault_settings is not None else frozenset()
+        disabled = set(current)
+        if row.get_active():
+            disabled.discard(plugin_id)
+        else:
+            disabled.add(plugin_id)
+        frozen = frozenset(disabled)
+        VaultSettingsFile.for_vault(self._vault).write_disabled_plugins(frozen)
+        settings = self._vault_settings if self._vault_settings is not None else VaultSettings()
+        self._vault_settings = settings.with_disabled_plugins(frozen)
+        manifest = self._plugin_manifests.get(plugin_id)
+        if manifest is not None:
+            row.set_subtitle(self._plugin_subtitle(manifest))
+        self._apply_plugin_selection()
+        self._render_current_preview()
+        self._update_plugin_diagnostics_row()
+
+    def _on_show_plugin_diagnostics(
+        self,
+        _button: Gtk.Button,
+    ) -> None:
+        """Show the current plugin diagnostics in a dialog."""
+        diagnostics = self._preview_view.plugin_host.diagnostics
+        if diagnostics:
+            body = "\n".join(
+                f"{diagnostic.level.value.upper()}: {diagnostic.plugin_id}: {diagnostic.message}"
+                for diagnostic in diagnostics
+            )
+        else:
+            body = "No plugin errors were reported."
+        dialog = Adw.AlertDialog(heading="Plugin Errors", body=body)
+        dialog.add_response("close", "Close")
+        dialog.set_close_response("close")
+        self._plugin_diagnostics_dialog = dialog
+        dialog.present(self)
 
     def _on_preferences(
         self,

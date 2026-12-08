@@ -44,7 +44,7 @@ env-vars = { GSETTINGS_SCHEMA_DIR = "{root}/data" }
 cartapacio = "python -m cartapacio {args}"
 ci = "hatch check && hatch run oo && hatch test --cover && hatch run docs:build"
 docs = "hatch run docs:build"
-oo = "python tools/oo_lint.py src tools"
+oo = "python tools/oolint.py src tools"
 perf = "hatch test -- tests/performance -q -m performance -s"
 package = "rm -rf dist && dpkg-buildpackage -us -uc -b && mkdir -p dist && mv ../cartapacio_* dist/"
 schemas = "glib-compile-schemas --strict data"

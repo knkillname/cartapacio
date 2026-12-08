@@ -54,6 +54,14 @@ registration order. A second plugin that reuses an identifier is rejected. A
 plugin that declares a different API major version is rejected as well. Both
 rejections appear as diagnostics instead of stopping the application.
 
+## 🎛️ Per-vault enablement
+
+A vault stores disabled identifiers under `plugins.disabled` in
+`cartapacio.yaml`. Every built-in plugin is enabled by default. The Wiki Folder
+Settings dialog writes the list, rebuilds `BuiltInPlugins.host(disabled)`, and
+refreshes the current preview without a restart. The same dialog shows current
+plugin diagnostics with an explicit empty state.
+
 ## 🛡️ Failure isolation and security
 
 Each contribution is called inside a failure boundary. A failing fenced

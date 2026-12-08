@@ -12,6 +12,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from cartapacio.plugins.api import Plugin
 
 from cartapacio.plugins.host import PluginHost
@@ -28,6 +30,7 @@ class BuiltInPlugins:
         return cls._PLUGINS
 
     @classmethod
-    def host(cls) -> PluginHost:
-        """Build a host over the built-in plugin set."""
-        return PluginHost(cls._PLUGINS)
+    def host(cls, disabled: Iterable[str] = ()) -> PluginHost:
+        """Build a host over the enabled built-in plugins."""
+        excluded = frozenset(disabled)
+        return PluginHost(plugin for plugin in cls._PLUGINS if plugin.manifest.plugin_id not in excluded)

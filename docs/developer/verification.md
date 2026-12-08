@@ -11,7 +11,7 @@ errors.
 | Command | What it verifies |
 | --- | --- |
 | `hatch check` | Ruff formatting and linting, plus Pyrefly types |
-| `hatch run oo` | Application and tooling source keep behavior inside classes |
+| `hatch run oo` | Application and tooling source keep behavior inside classes and use underscore-free module names |
 | `hatch test --cover` | The full suite and the 90% coverage gate |
 | `hatch run docs` | The Sphinx site and its references |
 | `hatch run ci` | All of the above in one local run |

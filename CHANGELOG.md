@@ -17,6 +17,9 @@ and this project adheres to
 - A Wiki Folder can now include a `cartapacio.yaml` file to choose its own
   colour scheme. If the file has a problem, the folder still opens with a
   warning and safe defaults.
+- Each Wiki Folder now has its own plugin switches, so built-in extras can be
+  turned on or off without affecting other folders. Any plugin problem is shown
+  in plain language in the same dialog.
 
 ### 🔧 Changed
 

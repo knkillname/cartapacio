@@ -8,6 +8,9 @@ Module-level code is limited to imports, constants, docstrings, class
 definitions, ``if TYPE_CHECKING`` imports, and the ``if __name__ == "__main__"``
 dispatch. Behavior belongs in classes.
 
+Module names must not contain underscores. Dunder modules such as ``__init__.py``
+and pytest files named ``test_*.py`` are the only exceptions.
+
 Tests are excluded by default because pytest discovers fixtures and some helper
 hooks as module-level functions. Pass paths explicitly to inspect other trees.
 """
@@ -232,6 +235,53 @@ class ObjectOrientationChecker:
         )
 
 
+class ModuleNameChecker:
+    """Reject underscores in module names except dunder and test modules."""
+
+    def check(self, paths: tuple[pathlib.Path, ...]) -> tuple[Violation, ...]:
+        """Return violations for every module and package name below the paths."""
+        violations: list[Violation] = []
+        for path in paths:
+            violations.extend(self._path(path))
+        return tuple(violations)
+
+    def _path(self, path: pathlib.Path) -> list[Violation]:
+        if path.is_file() and path.suffix == ".py":
+            return self._file(path)
+        if not path.is_dir():
+            return []
+        violations: list[Violation] = []
+        for directory in path.rglob("*"):
+            if not directory.is_dir():
+                continue
+            violations.extend(self._directory(directory))
+        for file in sorted(path.rglob("*.py")):
+            violations.extend(self._file(file))
+        return violations
+
+    def _file(self, path: pathlib.Path) -> list[Violation]:
+        if self._allowed(path.stem, is_file=True):
+            return []
+        return [self._violation(path, f"module name '{path.name}' must not contain underscores")]
+
+    def _directory(self, path: pathlib.Path) -> list[Violation]:
+        if self._allowed(path.name, is_file=False):
+            return []
+        return [self._violation(path, f"package name '{path.name}' must not contain underscores")]
+
+    @staticmethod
+    def _allowed(name: str, *, is_file: bool) -> bool:
+        if name.startswith("__") and name.endswith("__"):
+            return True
+        if is_file and name.startswith("test_"):
+            return True
+        return "_" not in name
+
+    @staticmethod
+    def _violation(path: pathlib.Path, message: str) -> Violation:
+        return Violation(path=path, line=1, column=1, message=message)
+
+
 class ObjectOrientationLint:
     """Run the convention checker over a set of source paths."""
 
@@ -266,7 +316,8 @@ class ObjectOrientationLint:
 
     def check(self) -> tuple[Violation, ...]:
         """Return every violation in the configured paths."""
-        return self._violations(self._files())
+        names = ModuleNameChecker().check(self._paths)
+        return (*names, *self._violations(self._files()))
 
     def _files(self) -> tuple[pathlib.Path, ...]:
         found: list[pathlib.Path] = []

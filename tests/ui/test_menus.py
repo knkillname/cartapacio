@@ -127,6 +127,7 @@ class TestPrimaryMenu:
             window = self._harness.window(application)
             items = labels(window.primary_menu)
             assert items == [
+                "Wiki Folder Settings",
                 "Preferences",
                 "Keyboard Shortcuts",
                 "Help",

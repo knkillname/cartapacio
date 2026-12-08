@@ -75,6 +75,11 @@ class PreviewView(Gtk.Box):
         """Return the plugin host used by this preview."""
         return self._host
 
+    def set_plugin_host(self, host: PluginHost) -> None:
+        """Replace the plugin host and rebuild the renderer."""
+        self._host = host
+        self._renderer = PreviewRenderer(host)
+
     def render(
         self,
         body: str,

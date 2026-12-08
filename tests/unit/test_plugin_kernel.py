@@ -217,6 +217,35 @@ class TestRegistration:
         )
 
 
+class TestBuiltInSelection:
+    """The static registry filters disabled identifiers."""
+
+    def test_disabled_plugin_is_excluded(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A disabled built-in does not reach the host."""
+        alpha = Plugin(manifest=manifest("alpha"))
+        beta = Plugin(manifest=manifest("beta"))
+        monkeypatch.setattr(BuiltInPlugins, "_PLUGINS", (alpha, beta))
+        host = BuiltInPlugins.host(frozenset({"alpha"}))
+        assert tuple(plugin.manifest.plugin_id for plugin in host.plugins) == ("beta",)
+
+    def test_all_built_ins_are_enabled_by_default(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """An empty disabled set keeps every built-in."""
+        alpha = Plugin(manifest=manifest("alpha"))
+        beta = Plugin(manifest=manifest("beta"))
+        monkeypatch.setattr(BuiltInPlugins, "_PLUGINS", (alpha, beta))
+        host = BuiltInPlugins.host()
+        assert tuple(plugin.manifest.plugin_id for plugin in host.plugins) == (
+            "alpha",
+            "beta",
+        )
+
+
 class TestContributions:
     """Each contribution kind is dispatched deterministically."""
 

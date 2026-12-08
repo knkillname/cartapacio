@@ -20,10 +20,30 @@ appearance: dark
 | --- | --- | --- |
 | `schema-version` | `1` | Version of the settings format |
 | `appearance` | `follow-system`, `light`, `dark` | Colour scheme for this vault |
+| `plugins.disabled` | List of plugin identifiers | Built-in plugins switched off for this vault |
 
 The file is yours to edit and version with the rest of the notes. Leave
 `schema-version` in place so future Cartapacio versions can read the file
 safely.
+
+## 🧩 Turning plugins off
+
+Open **Wiki Folder Settings** from the main menu to see the built-in plugins for
+the current Wiki Folder. Each plugin has a switch, and its row shows the version,
+plugin API version, capabilities, and whether it is on.
+
+The switch writes the `plugins.disabled` list for you:
+
+```yaml
+schema-version: 1
+plugins:
+  disabled:
+    - mermaid
+```
+
+Every built-in plugin starts enabled. Removing an identifier from the list turns
+that plugin back on. The dialog also has a **Plugin Errors** row; open it to read
+any plugin problem in plain language.
 
 ## 🎨 How appearance is chosen
 

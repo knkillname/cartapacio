@@ -101,7 +101,7 @@ hatch test --cover
 
 - `hatch check` runs Ruff and Pyrefly.
 - `hatch check --fix` applies lint and formatting fixes.
-- `hatch run oo` checks that application and tooling source keep behavior inside classes.
+- `hatch run oo` checks that application and tooling source keep behavior inside classes and use underscore-free module names.
 - `hatch test --cover` runs the test suite and enforces the 90% coverage gate on the `cartapacio` source package.
 
 Run the UI layer under a virtual display when no display is available:

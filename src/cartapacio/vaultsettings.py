@@ -59,6 +59,16 @@ class VaultSettings:
     schema_version: int = SUPPORTED_SCHEMA_VERSION
     appearance: Appearance | None = None
     """Colour scheme override, or none to use the app-wide default."""
+    disabled_plugins: frozenset[str] = frozenset()
+    """Built-in plugin identifiers the vault switches off."""
+
+    def with_disabled_plugins(self, disabled: frozenset[str]) -> Self:
+        """Return a copy with a different plugin selection."""
+        return VaultSettings(
+            schema_version=self.schema_version,
+            appearance=self.appearance,
+            disabled_plugins=disabled,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,6 +143,21 @@ class VaultSettingsFile:
             mapping["appearance"] = appearance.value
         self._write(mapping)
 
+    def write_disabled_plugins(self, disabled: frozenset[str]) -> None:
+        """Store or clear the per-vault disabled plugin list."""
+        mapping = self._read_mapping()
+        raw_plugins = mapping.get("plugins")
+        plugins: dict[object, object] = raw_plugins if isinstance(raw_plugins, dict) else {}
+        if disabled:
+            plugins["disabled"] = sorted(disabled)
+        else:
+            plugins.pop("disabled", None)
+        if plugins:
+            mapping["plugins"] = plugins
+        else:
+            mapping.pop("plugins", None)
+        self._write(mapping)
+
     def _parse(self, data: dict[object, object]) -> VaultSettingsLoad:
         if "schema-version" not in data:
             return self._failure(
@@ -150,28 +175,68 @@ class VaultSettingsFile:
                 VaultSettingsProblem.UNSUPPORTED_VERSION,
                 f"The settings file uses schema {version}; this version supports {SUPPORTED_SCHEMA_VERSION}.",
             )
-        appearance, warning = self._appearance(data.get("appearance"))
-        warnings = () if warning is None else (warning,)
+        appearance, appearance_warnings = self._appearance(data.get("appearance"))
+        disabled, plugin_warnings = self._plugins(data.get("plugins"))
         return VaultSettingsLoad(
-            VaultSettings(schema_version=version, appearance=appearance),
-            warnings,
+            VaultSettings(
+                schema_version=version,
+                appearance=appearance,
+                disabled_plugins=disabled,
+            ),
+            (*appearance_warnings, *plugin_warnings),
         )
 
     def _appearance(
         self,
         raw: object,
-    ) -> tuple[Appearance | None, VaultSettingsWarning | None]:
+    ) -> tuple[Appearance | None, tuple[VaultSettingsWarning, ...]]:
         if raw is None:
-            return None, None
+            return None, ()
         if isinstance(raw, str):
             try:
-                return Appearance(raw), None
+                return Appearance(raw), ()
             except ValueError:
                 pass
-        return None, VaultSettingsWarning(
-            problem=VaultSettingsProblem.INVALID_FIELD,
-            message="appearance must be follow-system, light, or dark.",
+        return None, (
+            VaultSettingsWarning(
+                problem=VaultSettingsProblem.INVALID_FIELD,
+                message="appearance must be follow-system, light, or dark.",
+            ),
         )
+
+    def _plugins(
+        self,
+        raw: object,
+    ) -> tuple[frozenset[str], tuple[VaultSettingsWarning, ...]]:
+        if raw is None:
+            return frozenset(), ()
+        if not isinstance(raw, dict):
+            return frozenset(), (
+                VaultSettingsWarning(
+                    problem=VaultSettingsProblem.INVALID_FIELD,
+                    message="plugins must be a mapping.",
+                ),
+            )
+        disabled = raw.get("disabled")
+        if disabled is None:
+            return frozenset(), ()
+        if not isinstance(disabled, list):
+            return frozenset(), (
+                VaultSettingsWarning(
+                    problem=VaultSettingsProblem.INVALID_FIELD,
+                    message="plugins.disabled must be a list of plugin identifiers.",
+                ),
+            )
+        names = {entry for entry in disabled if isinstance(entry, str)}
+        warnings: tuple[VaultSettingsWarning, ...] = ()
+        if len(names) != len(disabled):
+            warnings = (
+                VaultSettingsWarning(
+                    problem=VaultSettingsProblem.INVALID_FIELD,
+                    message="plugins.disabled entries must be strings.",
+                ),
+            )
+        return frozenset(names), warnings
 
     def _read_text(self) -> tuple[str | None, VaultSettingsWarning | None]:
         try:

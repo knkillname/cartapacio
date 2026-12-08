@@ -17,7 +17,7 @@ from cartapacio.infrastructure.filesystem.repository import FileSystemPageReposi
 from cartapacio.infrastructure.markdown.scanner import SourceSpanLinkScanner
 from cartapacio.infrastructure.sqlite.search import SqliteSearchIndex
 from cartapacio.preview.renderer import PreviewRenderer
-from tests.support.large_vault import LargeVault
+from tests.support.largevault import LargeVault
 
 if TYPE_CHECKING:
     import pathlib

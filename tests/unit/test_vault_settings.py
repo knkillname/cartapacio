@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 from cartapacio.appearance import Appearance
-from cartapacio.vault_settings import (
+from cartapacio.vaultsettings import (
     MAX_SETTINGS_BYTES,
     SUPPORTED_SCHEMA_VERSION,
     VaultSettingsFile,
@@ -133,3 +133,76 @@ class TestVaultSettingsWriting:
         assert "window-width" not in data
         assert "expanded-sections" not in data
         assert "last-vault" not in data
+
+
+class TestPluginSelection:
+    """Plugin enablement is stored per vault and tolerates bad entries."""
+
+    def test_disabled_plugins_load(self, tmp_path: pathlib.Path) -> None:
+        """A disabled list becomes a frozenset."""
+        path = tmp_path / "cartapacio.yaml"
+        path.write_text(
+            "schema-version: 1\nplugins:\n  disabled:\n    - math\n    - mermaid\n",
+            encoding="utf-8",
+        )
+        loaded = VaultSettingsFile(path).load()
+        assert loaded.settings.disabled_plugins == frozenset({"math", "mermaid"})
+        assert loaded.warnings == ()
+
+    def test_absent_plugins_section_enables_everything(
+        self,
+        tmp_path: pathlib.Path,
+    ) -> None:
+        """No plugins section means no disabled identifiers."""
+        path = tmp_path / "cartapacio.yaml"
+        path.write_text("schema-version: 1\n", encoding="utf-8")
+        assert VaultSettingsFile(path).load().settings.disabled_plugins == frozenset()
+
+    def test_malformed_plugins_section_warns(self, tmp_path: pathlib.Path) -> None:
+        """A non-mapping plugins section falls back to all enabled."""
+        path = tmp_path / "cartapacio.yaml"
+        path.write_text("schema-version: 1\nplugins: [math]\n", encoding="utf-8")
+        loaded = VaultSettingsFile(path).load()
+        assert loaded.settings.disabled_plugins == frozenset()
+        assert loaded.warnings[0].problem is VaultSettingsProblem.INVALID_FIELD
+
+    def test_non_string_entries_are_ignored(self, tmp_path: pathlib.Path) -> None:
+        """Numbers are skipped while valid identifiers still apply."""
+        path = tmp_path / "cartapacio.yaml"
+        path.write_text(
+            "schema-version: 1\nplugins:\n  disabled:\n    - math\n    - 42\n",
+            encoding="utf-8",
+        )
+        loaded = VaultSettingsFile(path).load()
+        assert loaded.settings.disabled_plugins == frozenset({"math"})
+        assert "must be strings" in loaded.warnings[0].message
+
+    def test_write_preserves_unknown_plugin_subkeys(
+        self,
+        tmp_path: pathlib.Path,
+    ) -> None:
+        """Unknown plugin options survive a disabled-list write."""
+        path = tmp_path / "cartapacio.yaml"
+        path.write_text(
+            "schema-version: 1\nplugins:\n  options:\n    theme: forest\n  disabled:\n    - old\n",
+            encoding="utf-8",
+        )
+        VaultSettingsFile(path).write_disabled_plugins(frozenset({"math"}))
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert data["plugins"]["disabled"] == ["math"]
+        assert data["plugins"]["options"] == {"theme": "forest"}
+
+    def test_clearing_the_list_removes_the_disabled_key(
+        self,
+        tmp_path: pathlib.Path,
+    ) -> None:
+        """An empty selection leaves other plugin options intact."""
+        path = tmp_path / "cartapacio.yaml"
+        path.write_text(
+            "schema-version: 1\nplugins:\n  disabled:\n    - math\n  options:\n    theme: forest\n",
+            encoding="utf-8",
+        )
+        VaultSettingsFile(path).write_disabled_plugins(frozenset())
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert "disabled" not in data["plugins"]
+        assert data["plugins"]["options"] == {"theme": "forest"}
