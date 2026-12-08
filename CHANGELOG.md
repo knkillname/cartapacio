@@ -20,6 +20,10 @@ and this project adheres to
 - Each Wiki Folder now has its own plugin switches, so built-in extras can be
   turned on or off without affecting other folders. Any plugin problem is shown
   in plain language in the same dialog.
+- Pages can now show equations. Put LaTeX in a `math` fenced block or an
+  existing `span.math` wrapper and it appears as accessible MathML. If the
+  notation is outside the supported set, the page shows the source and a
+  readable error.
 
 ### 🔧 Changed
 

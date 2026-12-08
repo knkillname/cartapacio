@@ -232,11 +232,9 @@ class MarkdownPipeline:
         host: PluginHost,
         context: PluginContext,
     ) -> None:
-        """Transform inline HTML and decorate links inside an inline token."""
+        """Decorate standard links inside an inline token."""
         for child in children:
-            if child.type == "html_inline":
-                child.content = host.transform_html(child.content, context)
-            elif child.type == "link_open":
+            if child.type == "link_open":
                 cls._decorate_link(child, host, context)
 
     def _apply_plugin_tokens(self, state: StateCore) -> None:
@@ -244,9 +242,7 @@ class MarkdownPipeline:
         context = self._plugin_context(state.env)
         heading_ordinal = 0
         for index, token in enumerate(state.tokens):
-            if token.type == "html_block":
-                token.content = self._host.transform_html(token.content, context)
-            elif token.type == "inline" and token.children:
+            if token.type == "inline" and token.children:
                 self._apply_inline_children(token.children, self._host, context)
             elif token.type == "heading_open":
                 self._decorate_heading(
@@ -287,6 +283,7 @@ class PreviewRenderer:
             high_contrast=high_contrast,
         )
         content = self._markdown.render(body, {_PLUGIN_CONTEXT: context})
+        content = self._host.transform_html(content, context)
         classes = ["markdown-body"]
         if dark:
             classes.append("dark")

@@ -172,10 +172,10 @@ class ExplodingPanels:
 class TestRegistration:
     """Plugin registration is deterministic and defensive."""
 
-    def test_empty_built_in_registry(self) -> None:
-        """The first kernel ships no built-in plugins."""
+    def test_built_in_registry_is_valid(self) -> None:
+        """The shipped plugin registry registers without diagnostics."""
         host = BuiltInPlugins.host()
-        assert host.plugins == ()
+        assert tuple(plugin.manifest.plugin_id for plugin in host.plugins) == ("equations",)
         assert host.diagnostics == ()
 
     def test_rejects_duplicate_identifiers(self) -> None:

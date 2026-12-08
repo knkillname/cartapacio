@@ -16,13 +16,14 @@ if TYPE_CHECKING:
 
     from cartapacio.plugins.api import Plugin
 
+from cartapacio.plugins.equations import EquationsPlugin
 from cartapacio.plugins.host import PluginHost
 
 
 class BuiltInPlugins:
     """The plugin set that ships inside the application package."""
 
-    _PLUGINS: ClassVar[tuple[Plugin, ...]] = ()
+    _PLUGINS: ClassVar[tuple[Plugin, ...]] = (EquationsPlugin.create(),)
 
     @classmethod
     def plugins(cls) -> tuple[Plugin, ...]:
