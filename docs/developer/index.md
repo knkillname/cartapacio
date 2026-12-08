@@ -37,6 +37,7 @@ flowchart TD
 | [🧜 Mermaid](mermaid.md) | Bundled engine, widget fence, and security |
 | [🪧 Table of contents](table-of-contents.md) | Anchors, document decorators, and accessibility |
 | [🧱 Widget runtime](widgets.md) | Sandbox, fixed pane, themes, and fallback |
+| [🕸️ Link graph](link-graph.md) | Backlinks, wanted paths, orphans, and refresh |
 | [🧪 Verification](verification.md) | Checks, tests, coverage, end-to-end, performance |
 | [📦 Packaging](packaging.md) | Debian build, installed files, validation |
 | [🔄 Maintenance](maintaining.md) | Apply/archive rhythm and changelog style |
@@ -55,6 +56,7 @@ equations
 mermaid
 table-of-contents
 widgets
+link-graph
 verification
 packaging
 maintaining

@@ -32,6 +32,9 @@ and this project adheres to
 - Long pages can now opt into a generated contents list with `toc: true` in
   front matter. The list links to each heading, handles duplicate headings, and
   stays out of the page source.
+- The page menu now has a **What Links Here** dialog. It lists the pages that
+  link to the page you are reading, with the link text and a short source line,
+  and opens the source page when selected.
 
 ### 🔧 Changed
 

@@ -9,6 +9,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from cartapacio.domain.links.graph import LinkGraph
 from cartapacio.domain.links.resolver import LinkResolver, VaultIndex
 from cartapacio.domain.pages.repository import RepositoryError
 from cartapacio.domain.vaults.tree import (  # noqa: TC001
@@ -68,6 +69,8 @@ class DebugCommand:
                 return self._scan(arguments.vault)
             case "links":
                 return self._links(arguments.vault)
+            case "graph":
+                return self._graph(arguments.vault)
             case "search":
                 return self._search(arguments.vault, arguments.query)
         parser.error(f"unknown command {arguments.command!r}")  # pragma: no cover
@@ -90,6 +93,14 @@ class DebugCommand:
         )
         links = subcommands.add_parser("links", help="print every page link")
         links.add_argument(
+            "--vault",
+            type=Path,
+            metavar="PATH",
+            required=True,
+            help="Wiki Folder to inspect",
+        )
+        graph = subcommands.add_parser("graph", help="print backlinks, wanted, and orphaned pages")
+        graph.add_argument(
             "--vault",
             type=Path,
             metavar="PATH",
@@ -142,6 +153,38 @@ class DebugCommand:
                 target = resolver.resolve(entry.page.slug, occurrence.destination)
                 description = "unmanaged html" if not occurrence.is_managed else target.description
                 lines.append(f"  {occurrence.destination} -> {description}")
+        output = "\n".join(lines)
+        sys.stdout.write(f"{output}\n")
+        return 0
+
+    def _graph(self, vault: Path) -> int:
+        """Print backlinks, wanted pages, and orphans in a stable order."""
+        try:
+            tree = FileSystemPageRepository(vault).scan()
+        except (OSError, RepositoryError) as error:
+            sys.stderr.write(f"error: {error}\n")
+            return 1
+        graph = LinkGraph(tree)
+        entries = [
+            f"  {page.text} <- {backlink.source.text} | {backlink.text} | line {backlink.line} | {backlink.context}"
+            for page in graph.pages
+            for backlink in graph.backlinks(page)
+        ]
+        lines: list[str] = ["Backlinks:", *entries]
+        if not entries:
+            lines.append("  (none)")
+        lines.append("Wanted:")
+        wanted = graph.wanted_pages()
+        if not wanted:
+            lines.append("  (none)")
+        for entry in wanted:
+            lines.append(f"  {entry.path}")
+            lines.extend(f"    {source.text}" for source in entry.sources)
+        lines.append("Orphaned:")
+        orphans = graph.orphaned_pages()
+        if not orphans:
+            lines.append("  (none)")
+        lines.extend(f"  {page.text}" for page in orphans)
         output = "\n".join(lines)
         sys.stdout.write(f"{output}\n")
         return 0

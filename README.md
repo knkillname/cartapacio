@@ -193,6 +193,12 @@ hatch run python -m cartapacio.debug links --vault tests/fixtures/vaults/links
 Managed links print their resolved page, asset, directory, external, or broken
 target. Raw HTML links print as unmanaged.
 
+Print the link graph, wanted paths, and orphaned pages:
+
+```console
+hatch run python -m cartapacio.debug graph --vault tests/fixtures/vaults/links
+```
+
 Search page titles and bodies:
 
 ```console

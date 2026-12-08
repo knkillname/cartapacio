@@ -189,6 +189,7 @@ class TestPageMenu:
                 "Move…",
                 "Add Attachment…",
                 "Copy Link",
+                "What Links Here",
                 "Delete…",
             ]
         finally:

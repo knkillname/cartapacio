@@ -132,6 +132,7 @@ class SourceSpanLinkScanner:
                     fragment=self._fragment(destination),
                     title=self._title(match.group("title")),
                     raw=match.group(0),
+                    text=self._plain_text(match.group("text")),
                 ),
             )
         return occurrences
@@ -165,6 +166,7 @@ class SourceSpanLinkScanner:
                     fragment=self._fragment(destination),
                     title=self._title(match.group("title")),
                     raw=match.group(0),
+                    text=label or None,
                     labels=labels,
                     definition=True,
                 ),
@@ -239,6 +241,12 @@ class SourceSpanLinkScanner:
     def _normalize_label(label: str) -> str:
         """Normalize a reference label for case-insensitive matching."""
         return " ".join(label.split()).casefold()
+
+    @staticmethod
+    def _plain_text(text: str) -> str | None:
+        """Strip common inline Markdown markers from link text."""
+        plain = re.sub(r"[*_`~]+", "", text).strip()
+        return plain or None
 
     @staticmethod
     def _fragment(destination: str) -> str | None:

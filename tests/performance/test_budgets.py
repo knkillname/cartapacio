@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from cartapacio.application.vault.pages import RenamePage
+from cartapacio.domain.links.graph import LinkGraph
 from cartapacio.domain.pages.page import Page
 from cartapacio.domain.pages.slug import PageName, Slug
 from cartapacio.infrastructure.filesystem.repository import FileSystemPageRepository
@@ -50,6 +51,18 @@ def test_scan_budget(large_vault: LargeVault) -> None:
     assert len(tree.root.sections) == LargeVault.SECTION_COUNT
     assert assets == LargeVault.ASSET_COUNT
     assert tree.ignored == ()
+    assert elapsed < SCAN_BUDGET
+
+
+def test_link_graph_budget(large_vault: LargeVault) -> None:
+    """Building the link graph for 5,000 pages stays within the scan budget."""
+    tree = FileSystemPageRepository(large_vault.root).scan()
+    start = time.perf_counter()
+    graph = LinkGraph(tree)
+    elapsed = time.perf_counter() - start
+    print(f"graph: {elapsed:.3f}s (budget {SCAN_BUDGET:.1f}s)")  # noqa: T201
+    assert len(graph.pages) == LargeVault.PAGE_COUNT
+    assert graph.backlinks(Slug("Hub"))
     assert elapsed < SCAN_BUDGET
 
 

@@ -50,6 +50,9 @@ class LinkOccurrence:
     raw: str
     """Exact source form of the occurrence."""
 
+    text: str | None = None
+    """Rendered link text, when the source form provides one."""
+
     labels: tuple[str, ...] = ()
     """Normalized reference labels that use this definition."""
 

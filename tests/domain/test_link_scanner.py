@@ -106,6 +106,16 @@ class TestInlineLinks:
         occurrence = Scanner.scan("![Picture](assets/pic.png)")[0]
         assert occurrence.kind is LinkKind.IMAGE
 
+    def test_reports_rendered_link_text(self) -> None:
+        """Inline bracket text becomes plain link text."""
+        occurrence = Scanner.scan("[**Bold** target](Target.md)")[0]
+        assert occurrence.text == "Bold target"
+
+    def test_reports_reference_label_as_text(self) -> None:
+        """A reference definition falls back to its normalized label."""
+        occurrence = Scanner.scan("[Target]: Target.md")[0]
+        assert occurrence.text == "target"
+
     def test_excludes_angle_brackets(self) -> None:
         """Angle-bracket destinations exclude their delimiters."""
         document = "[Target](<Target.md>)"
