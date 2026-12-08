@@ -1,0 +1,31 @@
+Source: cartapacio
+Section: editors
+Priority: optional
+Maintainer: Mario Abarca <knkillname@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               dh-python,
+               pybuild-plugin-pyproject,
+               python3,
+               python3-hatchling,
+               python3-build
+Standards-Version: 4.7.0
+Homepage: https://github.com/knkillname/cartapacio
+Rules-Requires-Root: no
+
+Package: cartapacio
+Architecture: all
+Depends: ${python3:Depends},
+         ${misc:Depends},
+         libglib2.0-bin,
+         python3-gi,
+         python3-yaml,
+         python3-markdown-it,
+         gir1.2-gtk-4.0,
+         gir1.2-adw-1,
+         gir1.2-gtksource-5,
+         gir1.2-webkit-6.0,
+         gir1.2-spelling-1
+Description: local-first Markdown wiki for GNOME
+ Cartapacio is a local-first Markdown wiki built with GTK 4 and
+ libadwaita. It browses, renders, and edits a folder of Markdown pages,
+ with search, links, attachments, and recovery features.

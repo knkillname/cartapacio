@@ -229,3 +229,14 @@ tmp/
 
 # Compiled GSettings schema
 data/gschemas.compiled
+
+# Debian packaging build artifacts
+.pybuild/
+debian/.debhelper/
+debian/cartapacio/
+debian/files
+debian/*.debhelper
+debian/*.debhelper.log
+debian/*.substvars
+debian/debhelper-build-stamp
+debian/tmp/

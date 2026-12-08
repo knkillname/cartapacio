@@ -13,6 +13,7 @@
 - [Test Fixtures](#test-fixtures)
 - [Debug Commands](#debug-commands)
 - [Settings and Metadata](#settings-and-metadata)
+- [Packaging](#packaging)
 - [Running](#running)
 - [License](#license)
 
@@ -196,6 +197,38 @@ metainfo, and icons:
 ```console
 hatch test tests/unit/test_metadata.py -q
 ```
+
+## Packaging
+
+Cartapacio builds as a native Debian package for Ubuntu 26.04 and 26.10. The
+package uses Ubuntu's Python and GI packages; it does not bundle a runtime or
+create a private virtualenv.
+
+Install the build prerequisites:
+
+```console
+sudo apt install debhelper dh-python pybuild-plugin-pyproject \
+  python3 python3-hatchling python3-build xvfb
+```
+
+Run the local checks and build the package:
+
+```console
+hatch run ci
+hatch run package
+```
+
+`hatch run package` writes the `.deb` and its build metadata to `dist/`.
+Install it with apt and verify the command:
+
+```console
+sudo apt install ./dist/cartapacio_*_all.deb
+cartapacio --version
+```
+
+The package installs the `cartapacio` command, desktop entry, AppStream
+metadata, hicolor icons, and the GSettings schema in their standard system
+locations.
 
 ## Running
 
