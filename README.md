@@ -74,11 +74,20 @@ It prints `5 6.0 True` when the native stack is complete.
 
 ## Test Fixtures
 
-The checked-in Wiki Folders live at `tests/fixtures/vaults/basic` and
-`tests/fixtures/vaults/links`. They use fixed front-matter timestamps and cover
-valid pages, sections, page namespaces, attachments, invalid files, Unicode
-names, leading digits, case variants, and Markdown link forms. The case-variant
-fixture expects a case-sensitive filesystem.
+The checked-in Wiki Folders live at `tests/fixtures/vaults/basic`,
+`tests/fixtures/vaults/links`, and `tests/fixtures/vaults/quixote`. They use
+fixed front-matter timestamps and cover valid pages, sections, page namespaces,
+attachments, invalid files, Unicode names, leading digits, case variants, and
+Markdown link forms. The case-variant fixture expects a case-sensitive
+filesystem. The `quixote` vault is a narrative demo written in the voice of Don
+Quixote, with projects, a squire's private pages, book notes, chronicles, and
+places.
+
+Open the narrative demo directly:
+
+```console
+hatch run cartapacio --vault tests/fixtures/vaults/quixote
+```
 
 Refresh the disposable vault used by manual recipes:
 
