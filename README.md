@@ -53,6 +53,31 @@ Cartapacio treats a plain local folder as a notebook. There is no database or ma
 - Cartapacio remembers the last opened notebook and restores its window size and maximized state on the next launch. State is stored under `$XDG_STATE_HOME/cartapacio/state.conf` (or `$HOME/.local/state/cartapacio/state.conf`), never inside the notebook folder. If the last notebook is unavailable, the start page opens with a brief toast.
 - At narrow window widths the sidebar collapses and remains reachable from the header bar.
 
+## Note format
+
+Each note is a UTF-8 `.md` file. Cartapacio writes a YAML front matter block first, delimited by `---` lines, followed by the Markdown body:
+
+```markdown
+---
+title: Welcome
+created: 2026-12-14T10:00:00+00:00
+updated: 2026-12-14T10:00:00+00:00
+tags:
+  - ideas
+---
+
+# Welcome
+
+Body text.
+```
+
+- Managed fields are `title`, `created`, and `updated` using RFC 3339 timestamps. `created` is kept on later saves and `updated` is refreshed on every save.
+- Unknown YAML keys and values, including nested mappings and lists, are preserved when the note is saved. YAML comments and scalar formatting may be reserialized.
+- A `.md` file without front matter loads with its file stem as the title and filesystem timestamps; it is not rewritten until it is saved, and saving adds the managed front matter.
+- Malformed YAML front matter or invalid managed fields produce an error and never overwrite the file.
+- Saves are atomic: the note is written to a temporary file in the same folder and then renamed over the original.
+- Markdown uses strict CommonMark: headings, paragraphs, lists, emphasis, strong text, code spans, fenced and indented code blocks, blockquotes, thematic breaks, and standard Markdown links are parsed. CamelCase words and bare URLs are kept as plain text.
+
 ### Strict checks
 
 Formatting and lint configuration is versioned in `rustfmt.toml` and `Cargo.toml`. Inside the container, from the project root:

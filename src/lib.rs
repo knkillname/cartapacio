@@ -1,3 +1,5 @@
+pub mod markdown;
+pub mod note;
 pub mod notebook;
 pub mod state;
 

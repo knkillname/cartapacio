@@ -1,0 +1,556 @@
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use chrono::{DateTime, FixedOffset, Local};
+use serde_yaml_ng::{Mapping, Value};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Note {
+    pub title: String,
+    pub created: DateTime<FixedOffset>,
+    pub updated: DateTime<FixedOffset>,
+    pub body: String,
+    pub metadata: Mapping,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum NoteError {
+    #[error("cannot read {path}: {source}")]
+    Read {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("cannot write {path}: {source}")]
+    Write {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("note is not valid UTF-8")]
+    InvalidUtf8(#[from] std::string::FromUtf8Error),
+    #[error("malformed YAML front matter: {source}")]
+    InvalidFrontMatter {
+        #[source]
+        source: serde_yaml_ng::Error,
+    },
+    #[error("front matter must be a YAML mapping")]
+    FrontMatterNotMapping,
+    #[error("invalid managed field `{field}`")]
+    InvalidManagedField { field: &'static str },
+    #[error("invalid RFC 3339 timestamp in `{field}`: {value}")]
+    InvalidTimestamp { field: &'static str, value: String },
+    #[error("cannot serialize YAML front matter: {source}")]
+    Serialize {
+        #[source]
+        source: serde_yaml_ng::Error,
+    },
+}
+
+impl Note {
+    #[must_use]
+    pub fn new(title: &str, body: &str, now: DateTime<FixedOffset>) -> Self {
+        Self {
+            title: title.to_owned(),
+            created: now,
+            updated: now,
+            body: body.to_owned(),
+            metadata: Mapping::new(),
+        }
+    }
+}
+
+/// Serializes a note with its managed YAML fields followed by its Markdown body.
+///
+/// # Errors
+///
+/// Returns an error if the YAML front matter cannot be serialized.
+pub fn serialize_note(note: &Note) -> Result<String, NoteError> {
+    let metadata = managed_metadata(note);
+    serialize_with_metadata(&metadata, &note.body)
+}
+
+/// Parses note contents, using fallback title and timestamps for plain or incomplete notes.
+///
+/// # Errors
+///
+/// Returns an error when front matter is malformed, not a mapping, or has invalid managed fields.
+pub fn parse_note(
+    contents: &str,
+    fallback_title: &str,
+    fallback_created: DateTime<FixedOffset>,
+    fallback_updated: DateTime<FixedOffset>,
+) -> Result<Note, NoteError> {
+    let Some((yaml, body)) = split_front_matter(contents) else {
+        return Ok(Note {
+            title: fallback_title.to_owned(),
+            created: fallback_created,
+            updated: fallback_updated,
+            body: contents.to_owned(),
+            metadata: Mapping::new(),
+        });
+    };
+    let metadata = parse_metadata(yaml)?;
+    let title = match metadata.get("title") {
+        Some(Value::String(value)) => value.clone(),
+        Some(_) => return Err(NoteError::InvalidManagedField { field: "title" }),
+        None => fallback_title.to_owned(),
+    };
+    let created = parse_timestamp(&metadata, "created", fallback_created)?;
+    let updated = parse_timestamp(&metadata, "updated", fallback_updated)?;
+    Ok(Note {
+        title,
+        created,
+        updated,
+        body: body.to_owned(),
+        metadata,
+    })
+}
+
+/// Reads and parses a note file from disk.
+///
+/// # Errors
+///
+/// Returns an error when the file cannot be read, is not UTF-8, or has invalid front matter.
+pub fn load_note(path: &Path) -> Result<Note, NoteError> {
+    let bytes = fs::read(path).map_err(|source| NoteError::Read {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let contents = String::from_utf8(bytes)?;
+    let metadata = fs::metadata(path).map_err(|source| NoteError::Read {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let modified = metadata.modified().map_err(|source| NoteError::Read {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let created = metadata.created().unwrap_or(modified);
+    let fallback_title = path.file_stem().map_or_else(
+        || "Untitled".to_owned(),
+        |stem| stem.to_string_lossy().into_owned(),
+    );
+    parse_note(
+        &contents,
+        &fallback_title,
+        to_fixed_offset(created),
+        to_fixed_offset(modified),
+    )
+}
+
+/// Updates the note timestamp and atomically saves it through a temporary file.
+///
+/// # Errors
+///
+/// Returns an error when the note cannot be serialized or the file cannot be written or renamed.
+pub fn save_note(
+    path: &Path,
+    note: &mut Note,
+    now: DateTime<FixedOffset>,
+) -> Result<(), NoteError> {
+    note.updated = now;
+    let metadata = managed_metadata(note);
+    let contents = serialize_with_metadata(&metadata, &note.body)?;
+    atomic_write(path, contents.as_bytes())?;
+    note.metadata = metadata;
+    Ok(())
+}
+
+fn split_front_matter(contents: &str) -> Option<(&str, &str)> {
+    let mut lines = contents.split_inclusive('\n');
+    let first = lines.next()?;
+    if strip_line_ending(first) != "---" {
+        return None;
+    }
+    let yaml_start = first.len();
+    let mut offset = yaml_start;
+    for line in lines {
+        if strip_line_ending(line) == "---" {
+            return Some((
+                &contents[yaml_start..offset],
+                &contents[offset + line.len()..],
+            ));
+        }
+        offset += line.len();
+    }
+    None
+}
+
+fn strip_line_ending(line: &str) -> &str {
+    let line = line.strip_suffix('\n').unwrap_or(line);
+    line.strip_suffix('\r').unwrap_or(line)
+}
+
+fn parse_metadata(yaml: &str) -> Result<Mapping, NoteError> {
+    if yaml.trim().is_empty() {
+        return Ok(Mapping::new());
+    }
+    let value: Value =
+        serde_yaml_ng::from_str(yaml).map_err(|source| NoteError::InvalidFrontMatter { source })?;
+    match value {
+        Value::Mapping(mapping) => Ok(mapping),
+        Value::Null => Ok(Mapping::new()),
+        _ => Err(NoteError::FrontMatterNotMapping),
+    }
+}
+
+fn parse_timestamp(
+    metadata: &Mapping,
+    field: &'static str,
+    fallback: DateTime<FixedOffset>,
+) -> Result<DateTime<FixedOffset>, NoteError> {
+    match metadata.get(field) {
+        None => Ok(fallback),
+        Some(Value::String(value)) => {
+            DateTime::parse_from_rfc3339(value).map_err(|_| NoteError::InvalidTimestamp {
+                field,
+                value: value.clone(),
+            })
+        }
+        Some(_) => Err(NoteError::InvalidManagedField { field }),
+    }
+}
+
+fn managed_metadata(note: &Note) -> Mapping {
+    let mut mapping = note.metadata.clone();
+    mapping.insert(Value::from("title"), Value::from(note.title.as_str()));
+    mapping.insert(
+        Value::from("created"),
+        Value::from(note.created.to_rfc3339()),
+    );
+    mapping.insert(
+        Value::from("updated"),
+        Value::from(note.updated.to_rfc3339()),
+    );
+    mapping
+}
+
+fn serialize_with_metadata(metadata: &Mapping, body: &str) -> Result<String, NoteError> {
+    let yaml = serde_yaml_ng::to_string(&Value::Mapping(metadata.clone()))
+        .map_err(|source| NoteError::Serialize { source })?;
+    let mut output = String::with_capacity(yaml.len() + body.len() + 16);
+    output.push_str("---\n");
+    output.push_str(&yaml);
+    if !yaml.ends_with('\n') {
+        output.push('\n');
+    }
+    output.push_str("---\n");
+    output.push_str(body);
+    Ok(output)
+}
+
+fn to_fixed_offset(time: std::time::SystemTime) -> DateTime<FixedOffset> {
+    DateTime::<Local>::from(time).fixed_offset()
+}
+
+fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), NoteError> {
+    let temporary = temporary_path(path);
+    fs::write(&temporary, contents).map_err(|source| NoteError::Write {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    if let Err(source) = fs::rename(&temporary, path) {
+        let _ = fs::remove_file(&temporary);
+        return Err(NoteError::Write {
+            path: path.to_path_buf(),
+            source,
+        });
+    }
+    Ok(())
+}
+
+fn temporary_path(path: &Path) -> PathBuf {
+    static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+    let parent = path.parent().unwrap_or_else(|| Path::new(""));
+    let file_name = path.file_name().map_or_else(
+        || "note".to_owned(),
+        |name| name.to_string_lossy().into_owned(),
+    );
+    let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    parent.join(format!(".{file_name}.tmp-{}-{id}", std::process::id()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Note, NoteError, load_note, parse_note, save_note, serialize_note};
+    use crate::test_support::TempDir;
+    use chrono::{DateTime, FixedOffset};
+    use serde_yaml_ng::Value;
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn timestamp(value: &str) -> DateTime<FixedOffset> {
+        DateTime::parse_from_rfc3339(value).expect("valid test timestamp")
+    }
+
+    fn existing_note(title: &str, body: &str) -> String {
+        format!(
+            "---\ntitle: {title}\ncreated: 2026-01-01T00:00:00+00:00\nupdated: 2026-01-02T00:00:00+00:00\n---\n{body}"
+        )
+    }
+
+    #[test]
+    fn new_note_serializes_front_matter_then_body() {
+        let now = timestamp("2026-12-14T10:00:00+00:00");
+        let note = Note::new("Welcome", "# Hello\n\nBody", now);
+        let serialized = serialize_note(&note).expect("serialize succeeds");
+        assert!(serialized.starts_with("---\ntitle: Welcome\n"));
+        assert!(serialized.contains("created: 2026-12-14T10:00:00+00:00"));
+        assert!(serialized.contains("updated: 2026-12-14T10:00:00+00:00"));
+        assert!(serialized.ends_with("---\n# Hello\n\nBody"));
+
+        let parsed = parse_note(&serialized, "Fallback", now, now).expect("parse succeeds");
+        assert_eq!(parsed.title, "Welcome");
+        assert_eq!(parsed.created, now);
+        assert_eq!(parsed.updated, now);
+        assert_eq!(parsed.body, "# Hello\n\nBody");
+    }
+
+    #[test]
+    fn front_matter_is_separated_from_body() {
+        let note = parse_note(
+            &existing_note("Title", "Line one\nLine two"),
+            "Fallback",
+            timestamp("2026-02-01T00:00:00+00:00"),
+            timestamp("2026-02-02T00:00:00+00:00"),
+        )
+        .expect("parse succeeds");
+        assert_eq!(note.title, "Title");
+        assert_eq!(note.body, "Line one\nLine two");
+        assert_eq!(note.created, timestamp("2026-01-01T00:00:00+00:00"));
+        assert_eq!(note.updated, timestamp("2026-01-02T00:00:00+00:00"));
+    }
+
+    #[test]
+    fn saving_refreshes_updated_and_preserves_created() {
+        let temp = TempDir::new("note-refresh");
+        let path = temp.path().join("welcome.md");
+        let created = timestamp("2026-01-01T00:00:00+00:00");
+        let first_save = timestamp("2026-01-02T00:00:00+00:00");
+        let second_save = timestamp("2026-03-04T05:06:07+00:00");
+
+        let mut note = Note::new("Welcome", "Original", created);
+        save_note(&path, &mut note, first_save).expect("first save");
+        note.body = "Changed".to_owned();
+        save_note(&path, &mut note, second_save).expect("second save");
+
+        assert_eq!(note.created, created);
+        assert_eq!(note.updated, second_save);
+        let reloaded = load_note(&path).expect("load succeeds");
+        assert_eq!(reloaded.created, created);
+        assert_eq!(reloaded.updated, second_save);
+        assert_eq!(reloaded.body, "Changed");
+    }
+
+    #[test]
+    fn custom_fields_and_nested_metadata_survive_edit() {
+        let mut note = parse_note(
+            "---\ntitle: Custom\ncreated: 2026-01-01T00:00:00+00:00\nupdated: 2026-01-02T00:00:00+00:00\ntags:\n  - work\n  - ideas\nauthor:\n  name: Ada\n  contact:\n    email: ada@example.com\n---\nBody\n",
+            "Fallback",
+            timestamp("2026-02-01T00:00:00+00:00"),
+            timestamp("2026-02-02T00:00:00+00:00"),
+        )
+        .expect("parse succeeds");
+        let expected_tags: Value = serde_yaml_ng::from_str("tags:\n  - work\n  - ideas\nauthor:\n  name: Ada\n  contact:\n    email: ada@example.com\n").unwrap();
+        let expected = expected_tags.as_mapping().unwrap();
+        assert_eq!(note.metadata.get("tags"), expected.get("tags"));
+        assert_eq!(note.metadata.get("author"), expected.get("author"));
+
+        let temp = TempDir::new("note-preserve");
+        let path = temp.path().join("custom.md");
+        note.body = "Updated body".to_owned();
+        let now = timestamp("2026-12-14T12:00:00+00:00");
+        save_note(&path, &mut note, now).expect("save succeeds");
+        let reloaded = load_note(&path).expect("load succeeds");
+        assert_eq!(reloaded.title, "Custom");
+        assert_eq!(reloaded.metadata.get("tags"), expected.get("tags"));
+        assert_eq!(reloaded.metadata.get("author"), expected.get("author"));
+        assert_eq!(reloaded.updated, now);
+        assert_eq!(reloaded.body, "Updated body");
+    }
+
+    #[test]
+    fn plain_markdown_uses_file_stem_and_filesystem_timestamps() {
+        let temp = TempDir::new("note-plain");
+        let path = temp.path().join("plain-thoughts.md");
+        fs::write(&path, "# Plain\n\nNo front matter").unwrap();
+
+        let loaded = load_note(&path).expect("load succeeds");
+        assert_eq!(loaded.title, "plain-thoughts");
+        assert_eq!(loaded.body, "# Plain\n\nNo front matter");
+        assert!(loaded.metadata.is_empty());
+
+        let fallback_created = timestamp("2026-01-01T00:00:00+00:00");
+        let fallback_updated = timestamp("2026-01-02T00:00:00+00:00");
+        let parsed = parse_note(
+            "# Plain\n",
+            "plain-thoughts",
+            fallback_created,
+            fallback_updated,
+        )
+        .expect("parse succeeds");
+        assert_eq!(parsed.title, "plain-thoughts");
+        assert_eq!(parsed.created, fallback_created);
+        assert_eq!(parsed.updated, fallback_updated);
+    }
+
+    #[test]
+    fn saving_plain_markdown_adds_managed_metadata_and_keeps_body() {
+        let temp = TempDir::new("note-plain-save");
+        let path = temp.path().join("plain.md");
+        fs::write(&path, "Original body").unwrap();
+        let original = load_note(&path).expect("load succeeds");
+        assert_eq!(
+            fs::read_to_string(&path).expect("read original"),
+            "Original body"
+        );
+
+        let mut note = original.clone();
+        let now = timestamp("2026-12-14T12:00:00+00:00");
+        save_note(&path, &mut note, now).expect("save succeeds");
+        let raw = fs::read_to_string(&path).unwrap();
+        assert!(raw.starts_with("---\n"));
+        assert!(raw.contains("title: plain\n"));
+        assert!(raw.ends_with("---\nOriginal body"));
+        let reloaded = load_note(&path).expect("reload succeeds");
+        assert_eq!(reloaded.title, "plain");
+        assert_eq!(reloaded.created, original.created);
+        assert_eq!(reloaded.updated, now);
+        assert_eq!(reloaded.body, "Original body");
+    }
+
+    #[test]
+    fn malformed_yaml_reports_error_and_leaves_file_unchanged() {
+        let temp = TempDir::new("note-bad-yaml");
+        let path = temp.path().join("broken.md");
+        let contents = "---\ntitle: [unclosed\n---\nBody\n";
+        fs::write(&path, contents).unwrap();
+
+        let error = load_note(&path).expect_err("load fails");
+        assert!(matches!(error, NoteError::InvalidFrontMatter { .. }));
+        assert_eq!(fs::read_to_string(&path).unwrap(), contents);
+    }
+
+    #[test]
+    fn non_mapping_front_matter_is_rejected() {
+        let error = parse_note(
+            "---\n- one\n- two\n---\nBody",
+            "Fallback",
+            timestamp("2026-01-01T00:00:00+00:00"),
+            timestamp("2026-01-01T00:00:00+00:00"),
+        )
+        .expect_err("parse fails");
+        assert!(matches!(error, NoteError::FrontMatterNotMapping));
+    }
+
+    #[test]
+    fn malformed_managed_fields_are_rejected() {
+        let error = parse_note(
+            "---\ntitle: Note\ncreated: not-a-date\nupdated: 2026-01-01T00:00:00+00:00\n---\nBody",
+            "Fallback",
+            timestamp("2026-01-01T00:00:00+00:00"),
+            timestamp("2026-01-01T00:00:00+00:00"),
+        )
+        .expect_err("parse fails");
+        assert!(matches!(error, NoteError::InvalidTimestamp { .. }));
+    }
+
+    #[test]
+    fn missing_managed_fields_fall_back_while_unknown_fields_survive() {
+        let note = parse_note(
+            "---\ntags: [todo]\n---\nBody",
+            "Fallback",
+            timestamp("2026-01-01T00:00:00+00:00"),
+            timestamp("2026-01-02T00:00:00+00:00"),
+        )
+        .expect("parse succeeds");
+        assert_eq!(note.title, "Fallback");
+        assert_eq!(note.created, timestamp("2026-01-01T00:00:00+00:00"));
+        assert_eq!(note.updated, timestamp("2026-01-02T00:00:00+00:00"));
+        assert!(note.metadata.contains_key("tags"));
+    }
+
+    #[test]
+    fn atomic_save_replaces_file_without_leftover_temporary_files() {
+        let temp = TempDir::new("note-atomic");
+        let path = temp.path().join("note.md");
+        fs::write(&path, "old").unwrap();
+        let mut note = parse_note(
+            &existing_note("Title", "new body"),
+            "Fallback",
+            timestamp("2026-01-01T00:00:00+00:00"),
+            timestamp("2026-01-01T00:00:00+00:00"),
+        )
+        .expect("parse succeeds");
+        save_note(&path, &mut note, timestamp("2026-02-01T00:00:00+00:00")).expect("save succeeds");
+        let entries: Vec<_> = fs::read_dir(temp.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(entries, vec![std::ffi::OsString::from("note.md")]);
+    }
+
+    #[test]
+    fn failed_atomic_save_cleans_up_temporary_file() {
+        let temp = TempDir::new("note-atomic-fail");
+        let target = temp.path().join("target");
+        fs::create_dir(&target).unwrap();
+        let mut note = Note::new("Title", "body", timestamp("2026-01-01T00:00:00+00:00"));
+        let error = save_note(&target, &mut note, timestamp("2026-01-01T00:00:00+00:00"))
+            .expect_err("save fails");
+        assert!(matches!(error, NoteError::Write { .. }));
+        let entries: Vec<_> = fs::read_dir(temp.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(entries, vec![std::ffi::OsString::from("target")]);
+    }
+
+    #[test]
+    fn front_matter_without_closing_delimiter_is_plain_markdown() {
+        let note = parse_note(
+            "---\nnot front matter",
+            "Plain",
+            timestamp("2026-01-01T00:00:00+00:00"),
+            timestamp("2026-01-01T00:00:00+00:00"),
+        )
+        .expect("parse succeeds");
+        assert_eq!(note.title, "Plain");
+        assert_eq!(note.body, "---\nnot front matter");
+        assert!(note.metadata.is_empty());
+    }
+
+    #[test]
+    fn crlf_front_matter_is_supported() {
+        let note = parse_note(
+            "---\r\ntitle: Windows\r\ncreated: 2026-01-01T00:00:00+00:00\r\nupdated: 2026-01-02T00:00:00+00:00\r\n---\r\nBody\r\n",
+            "Fallback",
+            timestamp("2026-01-01T00:00:00+00:00"),
+            timestamp("2026-01-01T00:00:00+00:00"),
+        )
+        .expect("parse succeeds");
+        assert_eq!(note.title, "Windows");
+        assert_eq!(note.body, "Body\r\n");
+    }
+
+    #[test]
+    fn load_note_reports_invalid_utf8() {
+        let temp = TempDir::new("note-utf8");
+        let path = temp.path().join("binary.md");
+        fs::write(&path, [0xff, 0xfe, 0x00]).unwrap();
+        let error = load_note(&path).expect_err("load fails");
+        assert!(matches!(error, NoteError::InvalidUtf8(_)));
+    }
+
+    #[test]
+    fn error_display_mentions_path() {
+        let error = NoteError::Read {
+            path: PathBuf::from("/tmp/note.md"),
+            source: std::io::Error::new(std::io::ErrorKind::NotFound, "missing"),
+        };
+        assert!(error.to_string().contains("/tmp/note.md"));
+    }
+}

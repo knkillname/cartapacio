@@ -1,0 +1,64 @@
+# markdown-notes Specification
+
+## Purpose
+Defines the portable Markdown note format with YAML front matter and the strict Markdown document parsing used by later Cartapacio features.
+
+## Requirements
+
+### Requirement: Markdown file with YAML front matter
+Each note MUST be stored as a UTF-8 `.md` file whose YAML front matter appears first, delimited by `---` lines, followed by the Markdown body.
+
+#### Scenario: New note file layout
+- **WHEN** the application serializes a new note file
+- **THEN** the file starts with a delimited YAML front matter block followed by the Markdown body
+
+#### Scenario: Front matter is separated from the body
+- **WHEN** a note is read by the note codec
+- **THEN** the YAML front matter is returned as metadata and the Markdown body is returned without those metadata lines
+
+### Requirement: Managed title and timestamps
+Front matter MUST include the managed fields `title`, `created`, and `updated`; `created` is set once when the note is created and `updated` is refreshed whenever the note is saved.
+
+#### Scenario: New note metadata
+- **WHEN** a note is created with a title
+- **THEN** the front matter contains that `title` and valid `created` and `updated` timestamps
+
+#### Scenario: Saving refreshes the update timestamp
+- **WHEN** an existing note is saved after changing its body
+- **THEN** `updated` changes to the current time while `created` remains unchanged
+
+### Requirement: Preserve unknown metadata
+Saving a note MUST preserve every unrecognized YAML key and value, including nested structures, while only modifying the managed fields.
+
+#### Scenario: Custom fields survive an edit
+- **WHEN** a note contains custom YAML fields such as `tags` or author data and its body is saved
+- **THEN** those custom fields remain present with the same values
+
+### Requirement: Plain Markdown without front matter
+A `.md` file without YAML front matter MUST load as a note using its file stem as the title and its filesystem timestamps, and MUST remain untouched until the note is saved.
+
+#### Scenario: Load a plain Markdown file
+- **WHEN** a notebook note file has no front matter
+- **THEN** the note loads with the file stem as its title and its body as Markdown content
+
+#### Scenario: Saving adds managed metadata
+- **WHEN** a previously plain Markdown note is saved
+- **THEN** the file is written with valid managed front matter and the original body
+
+### Requirement: Malformed front matter is safe
+If a note has malformed YAML front matter, the note codec MUST report an error and MUST NOT overwrite or discard the file.
+
+#### Scenario: Invalid YAML front matter
+- **WHEN** the note codec reads a note whose front matter is not valid YAML
+- **THEN** it returns an error for that note and leaves the file unchanged
+
+### Requirement: Strict Markdown document parsing
+The Markdown parser MUST parse note bodies using strict CommonMark rules into blocks and inline spans without CamelCase or non-Markdown automatic link syntax.
+
+#### Scenario: Standard Markdown constructs parse
+- **WHEN** the parser reads headings, lists, emphasis, code blocks, blockquotes, and standard Markdown links
+- **THEN** each construct is represented in the document model as its corresponding standard Markdown structure
+
+#### Scenario: CamelCase and bare URLs stay plain text
+- **WHEN** the body contains `SomePageName` or a bare `https://example.com` outside Markdown link syntax
+- **THEN** the parser represents them as plain text rather than links
