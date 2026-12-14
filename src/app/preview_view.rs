@@ -1,0 +1,90 @@
+use gtk4 as gtk;
+use libadwaita as adw;
+
+use adw::prelude::*;
+use gtk::glib::translate::IntoGlib;
+
+use cartapacio::preview::{PreviewDocument, PreviewTag};
+
+pub(super) fn apply_preview(buffer: &gtk::TextBuffer, document: &PreviewDocument) {
+    buffer.set_text("");
+    let mut offset = 0;
+    for run in &document.runs {
+        let start_offset = offset;
+        let end_offset = offset + i32::try_from(run.text.chars().count()).unwrap_or(i32::MAX);
+        let mut iter = buffer.iter_at_offset(start_offset);
+        buffer.insert(&mut iter, &run.text);
+        let start = buffer.iter_at_offset(start_offset);
+        let end = buffer.iter_at_offset(end_offset);
+        for tag in &run.tags {
+            let text_tag = get_or_create_tag(buffer, tag);
+            buffer.apply_tag(&text_tag, &start, &end);
+        }
+        offset = end_offset;
+    }
+}
+
+fn get_or_create_tag(buffer: &gtk::TextBuffer, tag: &PreviewTag) -> gtk::TextTag {
+    let name = tag_name(tag);
+    let table = buffer.tag_table();
+    if let Some(existing) = table.lookup(&name) {
+        return existing;
+    }
+    let text_tag = gtk::TextTag::new(Some(&name));
+    configure_tag(&text_tag, tag);
+    table.add(&text_tag);
+    text_tag
+}
+
+fn tag_name(tag: &PreviewTag) -> String {
+    match tag {
+        PreviewTag::Heading(level) => format!("heading-{level}"),
+        PreviewTag::Emphasis => "emphasis".to_owned(),
+        PreviewTag::Strong => "strong".to_owned(),
+        PreviewTag::CodeSpan => "code-span".to_owned(),
+        PreviewTag::CodeBlock => "code-block".to_owned(),
+        PreviewTag::BlockQuote(depth) => format!("blockquote-{depth}"),
+        PreviewTag::ListMarker => "list-marker".to_owned(),
+        PreviewTag::ListDepth(depth) => format!("list-depth-{depth}"),
+        PreviewTag::Link { destination, .. } => format!("link:{destination}"),
+        PreviewTag::ThematicBreak => "thematic-break".to_owned(),
+    }
+}
+
+fn configure_tag(tag: &gtk::TextTag, preview_tag: &PreviewTag) {
+    match preview_tag {
+        PreviewTag::Heading(level) => {
+            tag.set_scale(heading_scale(*level));
+            tag.set_weight(gtk::pango::Weight::Bold.into_glib());
+            tag.set_pixels_above_lines(8);
+            tag.set_pixels_below_lines(4);
+        }
+        PreviewTag::Emphasis => tag.set_style(gtk::pango::Style::Italic),
+        PreviewTag::Strong => tag.set_weight(gtk::pango::Weight::Bold.into_glib()),
+        PreviewTag::CodeSpan => tag.set_family(Some("monospace")),
+        PreviewTag::CodeBlock => {
+            tag.set_family(Some("monospace"));
+            tag.set_left_margin(12);
+        }
+        PreviewTag::BlockQuote(depth) | PreviewTag::ListDepth(depth) => {
+            tag.set_left_margin(scaled_margin(*depth));
+        }
+        PreviewTag::Link { .. } => tag.set_underline(gtk::pango::Underline::Single),
+        PreviewTag::ListMarker | PreviewTag::ThematicBreak => {}
+    }
+}
+
+fn scaled_margin(depth: usize) -> i32 {
+    i32::try_from(depth).unwrap_or(i32::MAX).saturating_mul(18)
+}
+
+const fn heading_scale(level: u8) -> f64 {
+    match level {
+        1 => 1.6,
+        2 => 1.4,
+        3 => 1.25,
+        4 => 1.1,
+        5 => 1.05,
+        _ => 1.0,
+    }
+}

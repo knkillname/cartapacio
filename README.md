@@ -53,6 +53,15 @@ Cartapacio treats a plain local folder as a notebook. There is no database or ma
 - Cartapacio remembers the last opened notebook and restores its window size and maximized state on the next launch. State is stored under `$XDG_STATE_HOME/cartapacio/state.conf` (or `$HOME/.local/state/cartapacio/state.conf`), never inside the notebook folder. If the last notebook is unavailable, the start page opens with a brief toast.
 - At narrow window widths the sidebar collapses and remains reachable from the header bar.
 
+## Editing notes
+
+- Select a note in the sidebar to open its Markdown body in the source editor. The sidebar and note area show the YAML `title` when present, or the file stem for plain Markdown notes.
+- Use the header bar preview toggle (tooltip **Preview Markdown**) to render the current editor content with strict CommonMark and the toggle back (**Edit Markdown**) to return to the unchanged source. Preview omits front matter and keeps CamelCase words and bare URLs as plain text.
+- Save changes with the header bar Save button or `Ctrl+S`. Saving preserves unknown YAML metadata and refreshes the `updated` timestamp. If saving fails, an error dialog appears and the editor buffer stays intact.
+- Switching notes, opening another notebook, or closing the window with unsaved changes shows a Save / Discard / Cancel dialog. Cancel and `Esc` keep editing, Save (or `Return`) saves before continuing, and Discard is destructive and never the default.
+- A note with malformed front matter opens an error placeholder identifying the note without modifying its file.
+- Editor and preview content stay within a readable maximum width in wide windows, use relative heading scales, and follow system light/dark, high-contrast, and large-text settings.
+
 ## Note format
 
 Each note is a UTF-8 `.md` file. Cartapacio writes a YAML front matter block first, delimited by `---` lines, followed by the Markdown body:

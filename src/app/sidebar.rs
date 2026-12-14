@@ -1,8 +1,11 @@
+use std::path::{Path, PathBuf};
+
 use gtk4 as gtk;
 use libadwaita as adw;
 
 use adw::prelude::*;
 
+use cartapacio::note::load_note;
 use cartapacio::notebook::{Notebook, Section};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,15 +17,40 @@ enum SidebarRowKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct SidebarRow {
     label: String,
+    relative_path: PathBuf,
     depth: usize,
     kind: SidebarRowKind,
 }
 
-pub(super) fn rebuild_sidebar(list: &gtk::ListBox, notebook: &Notebook) {
+pub(super) fn rebuild_sidebar(
+    list: &gtk::ListBox,
+    notebook: &Notebook,
+    active_note: Option<&Path>,
+) -> Vec<Option<PathBuf>> {
     list.remove_all();
+    let mut paths = Vec::new();
+    let mut active_row = None;
     for row in flatten_rows(notebook) {
-        list.append(&build_row(&row));
+        let path = match row.kind {
+            SidebarRowKind::Section => None,
+            SidebarRowKind::Note => Some(notebook.root.join(&row.relative_path)),
+        };
+        let title = match &path {
+            Some(path) => load_note(path).map_or_else(|_| row.label.clone(), |note| note.title),
+            None => row.label.clone(),
+        };
+        let is_active = path.as_deref() == active_note;
+        let list_row = build_row(&row, &title, is_active);
+        list.append(&list_row);
+        if is_active {
+            active_row = Some(list_row);
+        }
+        paths.push(path);
     }
+    if let Some(row) = active_row {
+        list.select_row(Some(&row));
+    }
+    paths
 }
 
 fn flatten_rows(notebook: &Notebook) -> Vec<SidebarRow> {
@@ -32,6 +60,7 @@ fn flatten_rows(notebook: &Notebook) -> Vec<SidebarRow> {
     }
     rows.extend(notebook.notes.iter().map(|note| SidebarRow {
         label: note.name.clone(),
+        relative_path: note.relative_path.clone(),
         depth: 0,
         kind: SidebarRowKind::Note,
     }));
@@ -41,6 +70,7 @@ fn flatten_rows(notebook: &Notebook) -> Vec<SidebarRow> {
 fn push_section_rows(section: &Section, depth: usize, rows: &mut Vec<SidebarRow>) {
     rows.push(SidebarRow {
         label: section.name.clone(),
+        relative_path: section.relative_path.clone(),
         depth,
         kind: SidebarRowKind::Section,
     });
@@ -49,15 +79,16 @@ fn push_section_rows(section: &Section, depth: usize, rows: &mut Vec<SidebarRow>
     }
     rows.extend(section.notes.iter().map(|note| SidebarRow {
         label: note.name.clone(),
+        relative_path: note.relative_path.clone(),
         depth: depth + 1,
         kind: SidebarRowKind::Note,
     }));
 }
 
-fn build_row(row: &SidebarRow) -> gtk::ListBoxRow {
+fn build_row(row: &SidebarRow, title: &str, active: bool) -> gtk::ListBoxRow {
     let list_row = gtk::ListBoxRow::new();
-    list_row.set_activatable(false);
-    list_row.set_selectable(false);
+    list_row.set_activatable(row.kind == SidebarRowKind::Note);
+    list_row.set_selectable(row.kind == SidebarRowKind::Note);
 
     let container = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     let depth = i32::try_from(row.depth.min(6)).unwrap_or_default();
@@ -77,16 +108,16 @@ fn build_row(row: &SidebarRow) -> gtk::ListBoxRow {
     container.append(&icon);
 
     let label = gtk::Label::builder()
-        .label(&row.label)
+        .label(title)
         .xalign(0.0)
         .hexpand(true)
         .ellipsize(gtk::pango::EllipsizeMode::End)
         .build();
-    if row.kind == SidebarRowKind::Section {
+    if row.kind == SidebarRowKind::Section || active {
         label.add_css_class("heading");
     }
-    if row.label.chars().count() > 20 {
-        label.set_tooltip_text(Some(&row.label));
+    if title.chars().count() > 20 {
+        label.set_tooltip_text(Some(title));
     }
     container.append(&label);
 
@@ -107,9 +138,10 @@ mod tests {
         }
     }
 
-    fn row(label: &str, depth: usize, kind: SidebarRowKind) -> SidebarRow {
+    fn row(label: &str, relative: &str, depth: usize, kind: SidebarRowKind) -> SidebarRow {
         SidebarRow {
             label: label.to_owned(),
+            relative_path: PathBuf::from(relative),
             depth,
             kind,
         }
@@ -144,12 +176,12 @@ mod tests {
         assert_eq!(
             flatten_rows(&notebook),
             vec![
-                row("Projects", 0, SidebarRowKind::Section),
-                row("2026", 1, SidebarRowKind::Section),
-                row("Q1", 2, SidebarRowKind::Note),
-                row("Plan", 1, SidebarRowKind::Note),
-                row("Archive", 0, SidebarRowKind::Section),
-                row("Root", 0, SidebarRowKind::Note),
+                row("Projects", "Projects", 0, SidebarRowKind::Section),
+                row("2026", "Projects/2026", 1, SidebarRowKind::Section),
+                row("Q1", "Projects/2026/Q1.md", 2, SidebarRowKind::Note),
+                row("Plan", "Projects/Plan.md", 1, SidebarRowKind::Note),
+                row("Archive", "Archive", 0, SidebarRowKind::Section),
+                row("Root", "Root.md", 0, SidebarRowKind::Note),
             ]
         );
     }

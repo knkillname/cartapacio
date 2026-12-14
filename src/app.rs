@@ -1,18 +1,24 @@
 use std::cell::RefCell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use adw::prelude::*;
+use chrono::Local;
 use gtk::gio;
 use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
+use cartapacio::markdown::parse_markdown;
+use cartapacio::note::{Note, load_note, save_note};
 use cartapacio::notebook::{Notebook, scan_notebook};
+use cartapacio::preview::render_document;
 use cartapacio::state::AppState;
 
+mod preview_view;
 mod sidebar;
 
+use preview_view::apply_preview;
 use sidebar::rebuild_sidebar;
 
 const APP_ID: &str = "io.github.cartapacio.Cartapacio";
@@ -28,11 +34,47 @@ enum FolderPurpose {
     New,
 }
 
+impl FolderPurpose {
+    const fn dialog_title(self) -> &'static str {
+        match self {
+            Self::Open => "Open Notebook",
+            Self::New => "New Notebook",
+        }
+    }
+
+    const fn accept_label(self) -> &'static str {
+        match self {
+            Self::Open => "Open",
+            Self::New => "Select",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ViewMode {
+    Editor,
+    Preview,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum PendingAction {
+    OpenNote(PathBuf),
+    PromptFolder(FolderPurpose),
+    CloseWindow,
+}
+
 struct ShellState {
     notebook: Option<Notebook>,
     state_path: Option<PathBuf>,
     normal_width: i32,
     normal_height: i32,
+    selected_note: Option<PathBuf>,
+    note: Option<Note>,
+    modified: bool,
+    loading_note: bool,
+    view_mode: ViewMode,
+    pending_action: Option<PendingAction>,
+    sidebar_paths: Vec<Option<PathBuf>>,
 }
 
 struct ShellUi {
@@ -41,7 +83,31 @@ struct ShellUi {
     sidebar_list: gtk::ListBox,
     content_stack: gtk::Stack,
     window_title: adw::WindowTitle,
+    note_error_page: adw::StatusPage,
+    editor_stack: gtk::Stack,
+    editor_view: gtk::TextView,
+    preview_view: gtk::TextView,
+    note_title_label: gtk::Label,
+    preview_button: gtk::Button,
+    save_button: gtk::Button,
+    save_action: gio::SimpleAction,
+    toggle_preview_action: gio::SimpleAction,
     state: Rc<RefCell<ShellState>>,
+}
+
+struct ContentWidgets {
+    stack: gtk::Stack,
+    window_title: adw::WindowTitle,
+    note_error_page: adw::StatusPage,
+    editor_stack: gtk::Stack,
+    editor_view: gtk::TextView,
+    preview_view: gtk::TextView,
+    note_title_label: gtk::Label,
+}
+
+struct HeaderActions {
+    preview_button: gtk::Button,
+    save_button: gtk::Button,
 }
 
 pub fn build_ui(app: &adw::Application) {
@@ -51,6 +117,7 @@ pub fn build_ui(app: &adw::Application) {
         .map_or_else(AppState::default, AppState::load);
 
     app.set_accels_for_action("win.open-notebook", &["<Control>o"]);
+    app.set_accels_for_action("win.save-note", &["<Control>s"]);
 
     let window = adw::ApplicationWindow::builder()
         .application(app)
@@ -63,8 +130,14 @@ pub fn build_ui(app: &adw::Application) {
     let menu_button = build_main_menu_button();
     let sidebar_page = build_sidebar_page(&sidebar_list, &menu_button);
 
-    let (content_stack, window_title) = build_content_stack();
-    let content_page = build_content_page(&content_stack, &window_title);
+    let content = build_content_stack();
+    let actions = build_header_actions();
+    let content_page = build_content_page(
+        &content.stack,
+        &content.window_title,
+        &actions.save_button,
+        &actions.preview_button,
+    );
 
     let split_view = adw::NavigationSplitView::new();
     split_view.set_sidebar(Some(&sidebar_page));
@@ -82,27 +155,57 @@ pub fn build_ui(app: &adw::Application) {
     toast_overlay.set_child(Some(&split_view));
     window.set_content(Some(&toast_overlay));
 
+    let save_action = gio::SimpleAction::new("save-note", None);
+    save_action.set_enabled(false);
+    let toggle_preview_action = gio::SimpleAction::new("toggle-preview", None);
+    toggle_preview_action.set_enabled(false);
+
     let ui = Rc::new(ShellUi {
         window: window.clone(),
         toast_overlay,
         sidebar_list,
-        content_stack,
-        window_title,
+        content_stack: content.stack,
+        window_title: content.window_title,
+        note_error_page: content.note_error_page,
+        editor_stack: content.editor_stack,
+        editor_view: content.editor_view,
+        preview_view: content.preview_view,
+        note_title_label: content.note_title_label,
+        preview_button: actions.preview_button,
+        save_button: actions.save_button,
+        save_action,
+        toggle_preview_action,
         state: Rc::new(RefCell::new(ShellState {
             notebook: None,
             state_path,
             normal_width: loaded_state.window_width,
             normal_height: loaded_state.window_height,
+            selected_note: None,
+            note: None,
+            modified: false,
+            loading_note: false,
+            view_mode: ViewMode::Editor,
+            pending_action: None,
+            sidebar_paths: Vec::new(),
         })),
     });
 
-    install_actions(&window, &ui);
+    connect_actions(&window, &ui);
+    connect_editor_and_sidebar(&ui);
 
     let ui_close = Rc::clone(&ui);
     window.connect_close_request(move |_| {
-        ui_close.save_state();
-        glib::Propagation::Proceed
+        if ui_close.state.borrow().modified {
+            ui_close.state.borrow_mut().pending_action = Some(PendingAction::CloseWindow);
+            ui_close.show_unsaved_dialog();
+            glib::Propagation::Stop
+        } else {
+            ui_close.save_state();
+            glib::Propagation::Proceed
+        }
     });
+
+    ui.sync_controls();
 
     if loaded_state.maximized {
         window.set_maximized(true);
@@ -116,7 +219,8 @@ pub fn build_ui(app: &adw::Application) {
 
 fn build_sidebar_list() -> gtk::ListBox {
     let list = gtk::ListBox::new();
-    list.set_selection_mode(gtk::SelectionMode::None);
+    list.set_selection_mode(gtk::SelectionMode::Single);
+    list.set_activate_on_single_click(true);
     list.add_css_class("navigation-sidebar");
     list
 }
@@ -153,29 +257,150 @@ fn build_sidebar_page(list: &gtk::ListBox, menu_button: &gtk::MenuButton) -> adw
     adw::NavigationPage::new(&toolbar, "Notebooks")
 }
 
-fn build_content_stack() -> (gtk::Stack, adw::WindowTitle) {
+fn build_header_actions() -> HeaderActions {
+    let save_button = gtk::Button::from_icon_name("document-save-symbolic");
+    save_button.set_action_name(Some("win.save-note"));
+    save_button.set_tooltip_text(Some("Save Note"));
+    set_accessible_label(&save_button, "Save Note");
+    save_button.set_visible(false);
+
+    let preview_button = gtk::Button::from_icon_name("document-print-preview-symbolic");
+    preview_button.set_action_name(Some("win.toggle-preview"));
+    preview_button.set_tooltip_text(Some("Preview Markdown"));
+    set_accessible_label(&preview_button, "Preview Markdown");
+    preview_button.set_visible(false);
+
+    HeaderActions {
+        preview_button,
+        save_button,
+    }
+}
+
+fn build_content_stack() -> ContentWidgets {
     let stack = gtk::Stack::new();
     stack.set_hexpand(true);
     stack.set_vexpand(true);
     stack.add_named(&build_no_notebook_page(), Some("no-notebook"));
     stack.add_named(&build_empty_notebook_page(), Some("empty-notebook"));
     stack.add_named(&build_selection_page(), Some("selection"));
+
+    let note_error_page = build_note_error_page();
+    stack.add_named(&note_error_page, Some("note-error"));
+
+    let editor_view = build_editor_view();
+    let preview_view = build_preview_view();
+    let editor_stack = build_editor_stack(&editor_view, &preview_view);
+    let note_title_label = build_note_title_label();
+    let note_page = build_note_page(&note_title_label, &editor_stack);
+    stack.add_named(&note_page, Some("note"));
     stack.set_visible_child_name("no-notebook");
 
     let window_title = adw::WindowTitle::new("Cartapacio", "");
-    (stack, window_title)
+    ContentWidgets {
+        stack,
+        window_title,
+        note_error_page,
+        editor_stack,
+        editor_view,
+        preview_view,
+        note_title_label,
+    }
 }
 
-fn build_content_page(stack: &gtk::Stack, window_title: &adw::WindowTitle) -> adw::NavigationPage {
-    let open_button = gtk::Button::builder()
-        .icon_name("document-open-symbolic")
-        .tooltip_text("Open Notebook…")
+fn build_editor_view() -> gtk::TextView {
+    let view = gtk::TextView::new();
+    view.set_wrap_mode(gtk::WrapMode::WordChar);
+    view.set_monospace(true);
+    view.set_left_margin(12);
+    view.set_right_margin(12);
+    view.set_top_margin(12);
+    view.set_bottom_margin(12);
+    view.set_hexpand(true);
+    view.set_vexpand(true);
+    view
+}
+
+fn build_preview_view() -> gtk::TextView {
+    let view = gtk::TextView::new();
+    view.set_wrap_mode(gtk::WrapMode::WordChar);
+    view.set_editable(false);
+    view.set_cursor_visible(false);
+    view.set_left_margin(12);
+    view.set_right_margin(12);
+    view.set_top_margin(12);
+    view.set_bottom_margin(12);
+    view.set_hexpand(true);
+    view.set_vexpand(true);
+    view
+}
+
+fn build_editor_stack(editor_view: &gtk::TextView, preview_view: &gtk::TextView) -> gtk::Stack {
+    let editor_scroll = gtk::ScrolledWindow::new();
+    editor_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    editor_scroll.set_vexpand(true);
+    editor_scroll.set_hexpand(true);
+    editor_scroll.set_child(Some(editor_view));
+
+    let preview_scroll = gtk::ScrolledWindow::new();
+    preview_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    preview_scroll.set_vexpand(true);
+    preview_scroll.set_hexpand(true);
+    preview_scroll.set_child(Some(preview_view));
+
+    let stack = gtk::Stack::new();
+    stack.set_vexpand(true);
+    stack.set_hexpand(true);
+    stack.add_named(&editor_scroll, Some("editor"));
+    stack.add_named(&preview_scroll, Some("preview"));
+    stack.set_visible_child_name("editor");
+    stack
+}
+
+fn build_note_title_label() -> gtk::Label {
+    let label = gtk::Label::builder()
+        .xalign(0.0)
+        .wrap(true)
+        .hexpand(true)
         .build();
+    label.add_css_class("title-2");
+    label.set_margin_start(12);
+    label.set_margin_end(12);
+    label.set_margin_top(18);
+    label.set_margin_bottom(6);
+    label
+}
+
+fn build_note_page(title_label: &gtk::Label, editor_stack: &gtk::Stack) -> gtk::Box {
+    let container = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    container.set_hexpand(true);
+    container.set_vexpand(true);
+    container.append(title_label);
+    container.append(editor_stack);
+    container
+}
+
+fn build_note_error_page() -> adw::StatusPage {
+    let page = adw::StatusPage::new();
+    page.set_icon_name(Some("dialog-error-symbolic"));
+    page.set_title("Couldn't open note");
+    page
+}
+
+fn build_content_page(
+    stack: &gtk::Stack,
+    window_title: &adw::WindowTitle,
+    save_button: &gtk::Button,
+    preview_button: &gtk::Button,
+) -> adw::NavigationPage {
+    let open_button = gtk::Button::from_icon_name("document-open-symbolic");
+    open_button.set_tooltip_text(Some("Open Notebook…"));
     open_button.set_action_name(Some("win.open-notebook"));
     set_accessible_label(&open_button, "Open Notebook…");
 
     let header = adw::HeaderBar::new();
     header.pack_start(&open_button);
+    header.pack_end(save_button);
+    header.pack_end(preview_button);
     header.set_title_widget(Some(window_title));
 
     let clamp = adw::Clamp::new();
@@ -236,34 +461,71 @@ fn load_illustration() -> Option<gtk::gdk::Texture> {
     gtk::gdk::Texture::from_bytes(&bytes).ok()
 }
 
-fn install_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
+fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
     let open_action = gio::SimpleAction::new("open-notebook", None);
     let ui_open = Rc::clone(ui);
-    open_action.connect_activate(move |_, _| ui_open.prompt_folder(FolderPurpose::Open));
+    open_action.connect_activate(move |_, _| ui_open.request_prompt_folder(FolderPurpose::Open));
     window.add_action(&open_action);
 
     let new_action = gio::SimpleAction::new("new-notebook", None);
     let ui_new = Rc::clone(ui);
-    new_action.connect_activate(move |_, _| ui_new.prompt_folder(FolderPurpose::New));
+    new_action.connect_activate(move |_, _| ui_new.request_prompt_folder(FolderPurpose::New));
     window.add_action(&new_action);
 
     let about_action = gio::SimpleAction::new("about", None);
     let ui_about = Rc::clone(ui);
     about_action.connect_activate(move |_, _| ui_about.show_about());
     window.add_action(&about_action);
+
+    let ui_save = Rc::clone(ui);
+    ui.save_action
+        .connect_activate(move |_, _| ui_save.save_current_note());
+    window.add_action(&ui.save_action);
+
+    let ui_toggle = Rc::clone(ui);
+    ui.toggle_preview_action
+        .connect_activate(move |_, _| ui_toggle.toggle_preview());
+    window.add_action(&ui.toggle_preview_action);
+}
+
+fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
+    let ui_changed = Rc::clone(ui);
+    ui.editor_view
+        .buffer()
+        .connect_changed(move |_| ui_changed.on_editor_changed());
+
+    let ui_activate = Rc::clone(ui);
+    ui.sidebar_list.connect_row_activated(move |_, row| {
+        let index = usize::try_from(row.index()).ok();
+        let path = index.and_then(|index| {
+            ui_activate
+                .state
+                .borrow()
+                .sidebar_paths
+                .get(index)
+                .cloned()
+                .flatten()
+        });
+        if let Some(path) = path {
+            ui_activate.request_open_note(path);
+        }
+    });
 }
 
 impl ShellUi {
+    fn request_prompt_folder(self: &Rc<Self>, purpose: FolderPurpose) {
+        if self.state.borrow().modified {
+            self.state.borrow_mut().pending_action = Some(PendingAction::PromptFolder(purpose));
+            self.show_unsaved_dialog();
+        } else {
+            self.prompt_folder(purpose);
+        }
+    }
+
     fn prompt_folder(self: &Rc<Self>, purpose: FolderPurpose) {
         let dialog = gtk::FileDialog::builder()
-            .title(match purpose {
-                FolderPurpose::Open => "Open Notebook",
-                FolderPurpose::New => "New Notebook",
-            })
-            .accept_label(match purpose {
-                FolderPurpose::Open => "Open",
-                FolderPurpose::New => "Select",
-            })
+            .title(purpose.dialog_title())
+            .accept_label(purpose.accept_label())
             .modal(true)
             .build();
 
@@ -289,7 +551,7 @@ impl ShellUi {
         );
     }
 
-    fn open_selected_folder(&self, path: &std::path::Path, purpose: FolderPurpose) {
+    fn open_selected_folder(&self, path: &Path, purpose: FolderPurpose) {
         match scan_notebook(path) {
             Ok(notebook) => {
                 if purpose == FolderPurpose::New && notebook.has_notes() {
@@ -302,7 +564,7 @@ impl ShellUi {
         }
     }
 
-    fn restore_last_notebook(&self, path: &std::path::Path) {
+    fn restore_last_notebook(&self, path: &Path) {
         match scan_notebook(path) {
             Ok(notebook) => self.apply_notebook(notebook),
             Err(_) => self.show_toast("Couldn't reopen notebook"),
@@ -315,15 +577,294 @@ impl ShellUi {
             .file_name()
             .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
         self.window_title.set_subtitle(&subtitle);
-        rebuild_sidebar(&self.sidebar_list, &notebook);
-        let page = if notebook.has_notes() {
+        {
+            let mut state = self.state.borrow_mut();
+            state.notebook = Some(notebook);
+            state.selected_note = None;
+            state.note = None;
+            state.modified = false;
+            state.view_mode = ViewMode::Editor;
+            state.pending_action = None;
+        }
+        self.clear_editor();
+        self.note_title_label.set_label("");
+        self.editor_stack.set_visible_child_name("editor");
+        let has_notes = self
+            .state
+            .borrow()
+            .notebook
+            .as_ref()
+            .is_some_and(Notebook::has_notes);
+        let page = if has_notes {
             "selection"
         } else {
             "empty-notebook"
         };
         self.content_stack.set_visible_child_name(page);
-        self.state.borrow_mut().notebook = Some(notebook);
+        self.refresh_sidebar();
+        self.sync_controls();
         self.save_state();
+    }
+
+    fn clear_editor(&self) {
+        self.set_editor_text("");
+        self.preview_view.buffer().set_text("");
+    }
+
+    fn request_open_note(self: &Rc<Self>, path: PathBuf) {
+        {
+            let state = self.state.borrow();
+            if state.selected_note.as_ref() == Some(&path)
+                && (state.modified || state.note.is_some())
+            {
+                return;
+            }
+        }
+        if self.state.borrow().modified {
+            self.state.borrow_mut().pending_action = Some(PendingAction::OpenNote(path));
+            self.show_unsaved_dialog();
+        } else {
+            self.open_note(&path);
+        }
+    }
+
+    fn open_note(&self, path: &Path) {
+        match load_note(path) {
+            Ok(note) => {
+                self.set_editor_text(&note.body);
+                self.preview_view.buffer().set_text("");
+                self.set_note_state(path, Some(note.clone()));
+                self.editor_stack.set_visible_child_name("editor");
+                self.note_title_label.set_label(&note.title);
+                self.window_title.set_subtitle(&note.title);
+                self.content_stack.set_visible_child_name("note");
+            }
+            Err(error) => {
+                self.set_editor_text("");
+                self.preview_view.buffer().set_text("");
+                self.set_note_state(path, None);
+                self.editor_stack.set_visible_child_name("editor");
+                self.note_title_label.set_label("");
+                let display = self.display_note_path(path);
+                self.note_error_page.set_description(Some(&format!(
+                    "{display} could not be opened: {error}. Fix the file and try again"
+                )));
+                self.window_title.set_subtitle(&display);
+                self.content_stack.set_visible_child_name("note-error");
+            }
+        }
+        self.refresh_sidebar();
+        self.sync_controls();
+    }
+
+    fn set_editor_text(&self, text: &str) {
+        self.state.borrow_mut().loading_note = true;
+        self.editor_view.buffer().set_text(text);
+        self.state.borrow_mut().loading_note = false;
+    }
+
+    fn set_note_state(&self, path: &Path, note: Option<Note>) {
+        let mut state = self.state.borrow_mut();
+        state.loading_note = false;
+        state.selected_note = Some(path.to_path_buf());
+        state.note = note;
+        state.modified = false;
+        state.view_mode = ViewMode::Editor;
+        state.pending_action = None;
+    }
+
+    fn display_note_path(&self, path: &Path) -> String {
+        let root = self
+            .state
+            .borrow()
+            .notebook
+            .as_ref()
+            .map(|notebook| notebook.root.clone());
+        root.and_then(|root| path.strip_prefix(root).ok().map(Path::to_path_buf))
+            .unwrap_or_else(|| path.to_path_buf())
+            .display()
+            .to_string()
+    }
+
+    fn on_editor_changed(&self) {
+        let should_sync = {
+            let mut state = self.state.borrow_mut();
+            if state.loading_note
+                || state.selected_note.is_none()
+                || state.note.is_none()
+                || state.modified
+            {
+                false
+            } else {
+                state.modified = true;
+                true
+            }
+        };
+        if should_sync {
+            self.sync_controls();
+        }
+    }
+
+    fn toggle_preview(&self) {
+        match self.state.borrow().view_mode {
+            ViewMode::Editor => {
+                let buffer = self.editor_view.buffer();
+                let text = buffer
+                    .text(&buffer.start_iter(), &buffer.end_iter(), true)
+                    .to_string();
+                let document = render_document(&parse_markdown(&text));
+                apply_preview(&self.preview_view.buffer(), &document);
+                self.editor_stack.set_visible_child_name("preview");
+                self.state.borrow_mut().view_mode = ViewMode::Preview;
+            }
+            ViewMode::Preview => {
+                self.editor_stack.set_visible_child_name("editor");
+                self.state.borrow_mut().view_mode = ViewMode::Editor;
+            }
+        }
+        self.sync_controls();
+    }
+
+    fn save_current_note(&self) {
+        let _ = self.perform_save();
+    }
+
+    fn perform_save(&self) -> bool {
+        let path = self.state.borrow().selected_note.clone();
+        let note = self.state.borrow().note.clone();
+        let (Some(path), Some(mut note)) = (path, note) else {
+            return false;
+        };
+        let buffer = self.editor_view.buffer();
+        note.body = buffer
+            .text(&buffer.start_iter(), &buffer.end_iter(), true)
+            .to_string();
+        let now = Local::now().fixed_offset();
+        match save_note(&path, &mut note, now) {
+            Ok(()) => {
+                {
+                    let mut state = self.state.borrow_mut();
+                    state.note = Some(note);
+                    state.modified = false;
+                }
+                self.sync_controls();
+                true
+            }
+            Err(error) => {
+                self.show_save_error(&error);
+                false
+            }
+        }
+    }
+
+    fn show_save_error(&self, error: &cartapacio::note::NoteError) {
+        let dialog = adw::AlertDialog::new(Some("Couldn't save note"), Some(&error.to_string()));
+        dialog.add_response("close", "Close");
+        dialog.set_default_response(Some("close"));
+        dialog.set_close_response("close");
+        dialog.present(Some(&self.window));
+    }
+
+    fn show_unsaved_dialog(self: &Rc<Self>) {
+        let dialog = adw::AlertDialog::new(
+            Some("Save Changes?"),
+            Some("Your changes will be lost if you don't save them"),
+        );
+        dialog.add_response("cancel", "Cancel");
+        dialog.add_response("discard", "Discard");
+        dialog.add_response("save", "Save");
+        dialog.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
+        dialog.set_response_appearance("save", adw::ResponseAppearance::Suggested);
+        dialog.set_default_response(Some("save"));
+        dialog.set_close_response("cancel");
+
+        let ui = Rc::clone(self);
+        let parent = ui.window.clone();
+        dialog.choose(Some(&parent), None::<&gio::Cancellable>, move |response| {
+            ui.handle_unsaved_response(response.as_str());
+        });
+    }
+
+    fn handle_unsaved_response(self: &Rc<Self>, response: &str) {
+        let pending = self.state.borrow_mut().pending_action.take();
+        match response {
+            "save" => {
+                if self.perform_save() {
+                    self.continue_pending(pending);
+                } else {
+                    self.restore_sidebar_after_cancel(pending.as_ref());
+                    self.sync_controls();
+                }
+            }
+            "discard" => {
+                self.state.borrow_mut().modified = false;
+                self.sync_controls();
+                self.continue_pending(pending);
+            }
+            _ => {
+                self.restore_sidebar_after_cancel(pending.as_ref());
+                self.sync_controls();
+            }
+        }
+    }
+
+    fn restore_sidebar_after_cancel(&self, pending: Option<&PendingAction>) {
+        if matches!(pending, Some(PendingAction::OpenNote(_))) {
+            self.refresh_sidebar();
+        }
+    }
+
+    fn continue_pending(self: &Rc<Self>, pending: Option<PendingAction>) {
+        match pending {
+            Some(PendingAction::OpenNote(path)) => self.open_note(&path),
+            Some(PendingAction::PromptFolder(purpose)) => self.prompt_folder(purpose),
+            Some(PendingAction::CloseWindow) => {
+                self.save_state();
+                self.window.close();
+            }
+            None => {}
+        }
+    }
+
+    fn refresh_sidebar(&self) {
+        let notebook = self.state.borrow().notebook.clone();
+        let active = self.state.borrow().selected_note.clone();
+        let Some(notebook) = notebook else {
+            self.sidebar_list.remove_all();
+            self.state.borrow_mut().sidebar_paths.clear();
+            return;
+        };
+        let paths = rebuild_sidebar(&self.sidebar_list, &notebook, active.as_deref());
+        self.state.borrow_mut().sidebar_paths = paths;
+    }
+
+    fn sync_controls(&self) {
+        let (has_note, modified, mode) = {
+            let state = self.state.borrow();
+            (
+                state.note.is_some() && state.selected_note.is_some(),
+                state.modified,
+                state.view_mode,
+            )
+        };
+        self.save_button.set_visible(has_note);
+        self.preview_button.set_visible(has_note);
+        self.save_action.set_enabled(has_note && modified);
+        self.toggle_preview_action.set_enabled(has_note);
+        match mode {
+            ViewMode::Editor => {
+                self.preview_button
+                    .set_icon_name("document-print-preview-symbolic");
+                self.preview_button
+                    .set_tooltip_text(Some("Preview Markdown"));
+                set_accessible_label(&self.preview_button, "Preview Markdown");
+            }
+            ViewMode::Preview => {
+                self.preview_button.set_icon_name("document-edit-symbolic");
+                self.preview_button.set_tooltip_text(Some("Edit Markdown"));
+                set_accessible_label(&self.preview_button, "Edit Markdown");
+            }
+        }
     }
 
     fn show_about(&self) {
