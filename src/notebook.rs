@@ -6,6 +6,7 @@ use std::path::{Component, Path, PathBuf};
 
 use chrono::{DateTime, FixedOffset};
 
+use crate::links::{LinkRewriteError, rewrite_links};
 use crate::note::{Note, NoteError, load_note, write_note_file};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,6 +51,7 @@ impl std::error::Error for NotebookError {}
 pub struct NoteChange {
     pub old_path: Option<PathBuf>,
     pub new_path: PathBuf,
+    pub rewrite_errors: Vec<LinkRewriteError>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -276,6 +278,7 @@ pub fn rename_note(
     root: &Path,
     note_path: &Path,
     new_title: &str,
+    now: DateTime<FixedOffset>,
 ) -> Result<NoteChange, NoteManagementError> {
     if new_title.trim().is_empty() {
         return Err(NoteManagementError::EmptyTitle);
@@ -308,9 +311,11 @@ pub fn rename_note(
         });
     }
 
+    let rewrite_errors = rewrite_links(&root, note_path, &new_relative, now);
     Ok(NoteChange {
         old_path: Some(note_path.to_path_buf()),
         new_path: new_relative,
+        rewrite_errors,
     })
 }
 
@@ -324,6 +329,7 @@ pub fn move_note(
     root: &Path,
     note_path: &Path,
     destination_section: &Path,
+    now: DateTime<FixedOffset>,
 ) -> Result<NoteChange, NoteManagementError> {
     let root = canonical_root(root)?;
     let source = resolve_note_path(&root, note_path)?;
@@ -347,9 +353,11 @@ pub fn move_note(
         path: note_path.to_path_buf(),
         source,
     })?;
+    let rewrite_errors = rewrite_links(&root, note_path, &new_relative, now);
     Ok(NoteChange {
         old_path: Some(note_path.to_path_buf()),
         new_path: new_relative,
+        rewrite_errors,
     })
 }
 
@@ -813,13 +821,19 @@ mod tests {
     fn rename_note_renames_file_updates_title_and_preserves_body_and_metadata() {
         let temp = TempDir::new("manage-rename");
         write_managed_note(&temp, "old.md", "Old", "Body text");
-        let changed =
-            rename_note(temp.path(), Path::new("old.md"), "New Title!").expect("rename succeeds");
+        let changed = rename_note(
+            temp.path(),
+            Path::new("old.md"),
+            "New Title!",
+            timestamp("2026-12-14T12:00:00+00:00"),
+        )
+        .expect("rename succeeds");
         assert_eq!(
             changed,
             super::NoteChange {
                 old_path: Some(PathBuf::from("old.md")),
                 new_path: PathBuf::from("new-title.md"),
+                rewrite_errors: Vec::new(),
             }
         );
         assert!(!temp.path().join("old.md").exists());
@@ -838,8 +852,13 @@ mod tests {
     fn rename_note_to_same_slug_updates_file_in_place() {
         let temp = TempDir::new("manage-rename-same");
         write_managed_note(&temp, "same.md", "Same", "Body");
-        let changed =
-            rename_note(temp.path(), Path::new("same.md"), "Same!").expect("rename succeeds");
+        let changed = rename_note(
+            temp.path(),
+            Path::new("same.md"),
+            "Same!",
+            timestamp("2026-12-14T12:00:00+00:00"),
+        )
+        .expect("rename succeeds");
         assert_eq!(changed.new_path, PathBuf::from("same.md"));
         assert_eq!(changed.old_path, Some(PathBuf::from("same.md")));
         let loaded = load_note(&temp.path().join("same.md")).unwrap();
@@ -852,8 +871,13 @@ mod tests {
         let temp = TempDir::new("manage-rename-collision");
         write_managed_note(&temp, "old.md", "Old", "Old body");
         write_managed_note(&temp, "taken.md", "Taken", "Taken body");
-        let error =
-            rename_note(temp.path(), Path::new("old.md"), "Taken").expect_err("collision rejected");
+        let error = rename_note(
+            temp.path(),
+            Path::new("old.md"),
+            "Taken",
+            timestamp("2026-12-14T12:00:00+00:00"),
+        )
+        .expect_err("collision rejected");
         assert!(matches!(error, NoteManagementError::AlreadyExists));
         assert_eq!(load_note(&temp.path().join("old.md")).unwrap().title, "Old");
         assert_eq!(
@@ -873,6 +897,7 @@ mod tests {
             temp.path(),
             Path::new("Projects/Plan.md"),
             Path::new("Archive"),
+            timestamp("2026-12-14T12:00:00+00:00"),
         )
         .expect("move succeeds");
         assert_eq!(
@@ -880,6 +905,7 @@ mod tests {
             super::NoteChange {
                 old_path: Some(PathBuf::from("Projects/Plan.md")),
                 new_path: PathBuf::from("Archive/Plan.md"),
+                rewrite_errors: Vec::new(),
             }
         );
         assert!(!temp.path().join("Projects/Plan.md").exists());
@@ -896,18 +922,33 @@ mod tests {
         write_managed_note(&temp, "Folder/One.md", "One", "One");
         write_managed_note(&temp, "One.md", "Existing", "Existing");
         assert!(matches!(
-            move_note(temp.path(), Path::new("Folder/One.md"), Path::new(""))
-                .expect_err("collision"),
+            move_note(
+                temp.path(),
+                Path::new("Folder/One.md"),
+                Path::new(""),
+                timestamp("2026-12-14T12:00:00+00:00"),
+            )
+            .expect_err("collision"),
             NoteManagementError::AlreadyExists
         ));
         assert!(matches!(
-            move_note(temp.path(), Path::new("Folder/One.md"), Path::new("Folder"))
-                .expect_err("same folder"),
+            move_note(
+                temp.path(),
+                Path::new("Folder/One.md"),
+                Path::new("Folder"),
+                timestamp("2026-12-14T12:00:00+00:00"),
+            )
+            .expect_err("same folder"),
             NoteManagementError::SameLocation
         ));
         temp.write("Folder/Two.md", "two");
-        let changed = move_note(temp.path(), Path::new("Folder/Two.md"), Path::new(""))
-            .expect("move to root");
+        let changed = move_note(
+            temp.path(),
+            Path::new("Folder/Two.md"),
+            Path::new(""),
+            timestamp("2026-12-14T12:00:00+00:00"),
+        )
+        .expect("move to root");
         assert_eq!(changed.new_path, PathBuf::from("Two.md"));
     }
 
@@ -960,7 +1001,13 @@ mod tests {
             NoteManagementError::InvalidPath { .. }
         ));
         assert!(matches!(
-            rename_note(temp.path(), Path::new("missing.md"), "Title").expect_err("missing"),
+            rename_note(
+                temp.path(),
+                Path::new("missing.md"),
+                "Title",
+                timestamp("2026-12-14T12:00:00+00:00"),
+            )
+            .expect_err("missing"),
             NoteManagementError::NotFound { .. }
         ));
     }
@@ -970,11 +1017,61 @@ mod tests {
         let temp = TempDir::new("manage-unicode");
         temp.mkdir("Folder");
         write_managed_note(&temp, "Folder/old.md", "Old", "Body");
-        let changed = rename_note(temp.path(), Path::new("Folder/old.md"), "Café Déjà")
-            .expect("rename succeeds");
+        let changed = rename_note(
+            temp.path(),
+            Path::new("Folder/old.md"),
+            "Café Déjà",
+            timestamp("2026-12-14T12:00:00+00:00"),
+        )
+        .expect("rename succeeds");
         assert_eq!(changed.new_path, PathBuf::from("Folder/café-déjà.md"));
         let loaded = load_note(&temp.path().join("Folder/café-déjà.md")).unwrap();
         assert_eq!(loaded.title, "Café Déjà");
         assert_eq!(loaded.body, "Body");
+    }
+
+    #[test]
+    fn rename_note_rewrites_referencing_links_and_reports_failures() {
+        let temp = TempDir::new("manage-rename-links");
+        temp.mkdir("locked");
+        write_managed_note(&temp, "b.md", "B", "Body");
+        temp.write("a.md", "See [B](b.md)");
+        temp.write("locked/ref.md", "[B](../b.md)");
+        let locked = temp.path().join("locked");
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+        let now = timestamp("2026-12-14T12:00:00+00:00");
+        let change =
+            rename_note(temp.path(), Path::new("b.md"), "Beta", now).expect("rename succeeds");
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(change.new_path, PathBuf::from("beta.md"));
+        assert_eq!(change.rewrite_errors.len(), 1);
+        assert_eq!(
+            change.rewrite_errors[0].note_path,
+            PathBuf::from("locked/ref.md")
+        );
+        let a = load_note(&temp.path().join("a.md")).unwrap();
+        assert_eq!(a.body, "See [B](beta.md)");
+        assert_eq!(a.updated, now);
+        assert_eq!(
+            load_note(&temp.path().join("locked/ref.md")).unwrap().body,
+            "[B](../b.md)"
+        );
+    }
+
+    #[test]
+    fn move_note_rewrites_referencing_links_from_nested_notes() {
+        let temp = TempDir::new("manage-move-links");
+        temp.mkdir("notes");
+        temp.mkdir("archive");
+        write_managed_note(&temp, "b.md", "B", "Body");
+        temp.write("notes/c.md", "See [B](../b.md)");
+        let now = timestamp("2026-12-14T12:00:00+00:00");
+        let change = move_note(temp.path(), Path::new("b.md"), Path::new("archive"), now)
+            .expect("move succeeds");
+        assert_eq!(change.new_path, PathBuf::from("archive/b.md"));
+        assert_eq!(change.rewrite_errors, Vec::new());
+        let c = load_note(&temp.path().join("notes/c.md")).unwrap();
+        assert_eq!(c.body, "See [B](../archive/b.md)");
+        assert_eq!(c.updated, now);
     }
 }

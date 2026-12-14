@@ -6,6 +6,25 @@ use gtk::glib::translate::IntoGlib;
 
 use cartapacio::preview::{PreviewDocument, PreviewTag};
 
+pub(super) fn link_destination_at_iter(iter: &gtk::TextIter) -> Option<String> {
+    iter.tags().into_iter().find_map(|tag| {
+        tag.name()
+            .and_then(|name| name.strip_prefix("link:").map(str::to_owned))
+    })
+}
+
+pub(super) fn link_destination_at_position(view: &gtk::TextView, x: f64, y: f64) -> Option<String> {
+    let (buffer_x, buffer_y) =
+        view.window_to_buffer_coords(gtk::TextWindowType::Widget, coords(x), coords(y));
+    let iter = view.iter_at_location(buffer_x, buffer_y)?;
+    link_destination_at_iter(&iter)
+}
+
+#[allow(clippy::cast_possible_truncation)]
+const fn coords(value: f64) -> i32 {
+    value.round() as i32
+}
+
 pub(super) fn apply_preview(buffer: &gtk::TextBuffer, document: &PreviewDocument) {
     buffer.set_text("");
     let mut offset = 0;

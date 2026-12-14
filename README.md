@@ -71,6 +71,15 @@ Cartapacio treats a plain local folder as a notebook. There is no database or ma
 - **Delete** removes the note immediately without a confirmation dialog and shows a **Note deleted** toast with an **Undo** action. Undo restores the exact original file while the toast is active. If another file now occupies the original path, a brief toast reports the conflict and the note stays deleted. The undo snapshot is lost when the app exits or the toast closes.
 - If an operation fails, short toast feedback appears and the sidebar refreshes to match disk.
 
+## Links
+
+- Standard inline Markdown links such as `[Other](other.md)` open relative `.md` notes in Cartapacio when activated in the preview. Relative paths resolve from the current note's folder and must stay inside the notebook.
+- `http`, `https`, and `mailto` links open with the system default handler. Missing, escaping, unsupported, or failed link activations show a short toast and keep the current note open.
+- CamelCase words such as `SomePageName` and bare URLs outside Markdown link syntax stay plain text.
+- In preview, single-click a link or move the text cursor onto it and press `Return`. Links are always underlined and show their destination in a tooltip; hovering over a link shows the pointer cursor.
+- Internal navigation records history and shows leading header bar **Back** and **Forward** buttons with `Alt+←` and `Alt+→`. Unsaved changes use the same Save / Discard / Cancel guard. Missing history targets show a toast and leave the current note unchanged.
+- Renaming or moving a note rewrites relative `.md` destinations in inline Markdown links of other notes, preserving labels, optional titles, surrounding Markdown, and unrelated bytes. External, broken, and unrelated links stay untouched. The renamed or moved note's own body is not rewritten. Fragment-only links, query strings, reference-style definitions, and autolinks are not rewritten.
+
 ## Note format
 
 Each note is a UTF-8 `.md` file. Cartapacio writes a YAML front matter block first, delimited by `---` lines, followed by the Markdown body:

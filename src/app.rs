@@ -9,6 +9,7 @@ use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
+use cartapacio::links::{LinkError, LinkTarget, NavigationHistory, resolve_link};
 use cartapacio::markdown::parse_markdown;
 use cartapacio::note::{Note, load_note, save_note};
 use cartapacio::notebook::{Notebook, scan_notebook};
@@ -19,7 +20,7 @@ mod manage;
 mod preview_view;
 mod sidebar;
 
-use preview_view::apply_preview;
+use preview_view::{apply_preview, link_destination_at_iter, link_destination_at_position};
 use sidebar::{SidebarEntry, rebuild_sidebar};
 
 const APP_ID: &str = "io.github.cartapacio.Cartapacio";
@@ -57,6 +58,12 @@ enum ViewMode {
     Preview,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum HistoryDirection {
+    Back,
+    Forward,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum PendingAction {
     OpenNote(PathBuf),
@@ -65,6 +72,7 @@ enum PendingAction {
     RenameNote(PathBuf),
     MoveNote(PathBuf),
     DeleteNote(PathBuf),
+    History(HistoryDirection),
     CloseWindow,
 }
 
@@ -81,6 +89,7 @@ struct ShellState {
     pending_action: Option<PendingAction>,
     selected_section: Option<PathBuf>,
     sidebar_entries: Vec<SidebarEntry>,
+    history: NavigationHistory,
 }
 
 struct ShellUi {
@@ -97,9 +106,13 @@ struct ShellUi {
     preview_button: gtk::Button,
     save_button: gtk::Button,
     note_menu_button: gtk::MenuButton,
+    back_button: gtk::Button,
+    forward_button: gtk::Button,
     save_action: gio::SimpleAction,
     toggle_preview_action: gio::SimpleAction,
     new_note_action: gio::SimpleAction,
+    back_action: gio::SimpleAction,
+    forward_action: gio::SimpleAction,
     state: Rc<RefCell<ShellState>>,
 }
 
@@ -118,6 +131,8 @@ struct HeaderActions {
     save: gtk::Button,
     new_note: gtk::Button,
     note_menu: gtk::MenuButton,
+    back: gtk::Button,
+    forward: gtk::Button,
 }
 
 pub fn build_ui(app: &adw::Application) {
@@ -129,6 +144,8 @@ pub fn build_ui(app: &adw::Application) {
     app.set_accels_for_action("win.open-notebook", &["<Control>o"]);
     app.set_accels_for_action("win.new-note", &["<Control>n"]);
     app.set_accels_for_action("win.save-note", &["<Control>s"]);
+    app.set_accels_for_action("win.go-back", &["<Alt>Left"]);
+    app.set_accels_for_action("win.go-forward", &["<Alt>Right"]);
 
     let window = adw::ApplicationWindow::builder()
         .application(app)
@@ -143,14 +160,7 @@ pub fn build_ui(app: &adw::Application) {
 
     let content = build_content_stack();
     let actions = build_header_actions();
-    let content_page = build_content_page(
-        &content.stack,
-        &content.window_title,
-        &actions.save,
-        &actions.preview,
-        &actions.new_note,
-        &actions.note_menu,
-    );
+    let content_page = build_content_page(&content.stack, &content.window_title, &actions);
 
     let split_view = adw::NavigationSplitView::new();
     split_view.set_sidebar(Some(&sidebar_page));
@@ -174,6 +184,10 @@ pub fn build_ui(app: &adw::Application) {
     toggle_preview_action.set_enabled(false);
     let new_note_action = gio::SimpleAction::new("new-note", None);
     new_note_action.set_enabled(false);
+    let back_action = gio::SimpleAction::new("go-back", None);
+    back_action.set_enabled(false);
+    let forward_action = gio::SimpleAction::new("go-forward", None);
+    forward_action.set_enabled(false);
 
     let ui = Rc::new(ShellUi {
         window: window.clone(),
@@ -189,9 +203,13 @@ pub fn build_ui(app: &adw::Application) {
         preview_button: actions.preview,
         save_button: actions.save,
         note_menu_button: actions.note_menu,
+        back_button: actions.back,
+        forward_button: actions.forward,
         save_action,
         toggle_preview_action,
         new_note_action,
+        back_action,
+        forward_action,
         state: Rc::new(RefCell::new(ShellState {
             notebook: None,
             state_path,
@@ -205,23 +223,14 @@ pub fn build_ui(app: &adw::Application) {
             pending_action: None,
             selected_section: None,
             sidebar_entries: Vec::new(),
+            history: NavigationHistory::default(),
         })),
     });
 
     connect_actions(&window, &ui);
     connect_editor_and_sidebar(&ui);
 
-    let ui_close = Rc::clone(&ui);
-    window.connect_close_request(move |_| {
-        if ui_close.state.borrow().modified {
-            ui_close.state.borrow_mut().pending_action = Some(PendingAction::CloseWindow);
-            ui_close.show_unsaved_dialog();
-            glib::Propagation::Stop
-        } else {
-            ui_close.save_state();
-            glib::Propagation::Proceed
-        }
-    });
+    connect_close_request(&window, &ui);
 
     ui.sync_controls();
 
@@ -305,11 +314,25 @@ fn build_header_actions() -> HeaderActions {
     set_accessible_label(&note_menu_button, "Note Menu");
     note_menu_button.set_visible(false);
 
+    let back_button = gtk::Button::from_icon_name("go-previous-symbolic");
+    back_button.set_action_name(Some("win.go-back"));
+    back_button.set_tooltip_text(Some("Back"));
+    set_accessible_label(&back_button, "Back");
+    back_button.set_visible(false);
+
+    let forward_button = gtk::Button::from_icon_name("go-next-symbolic");
+    forward_button.set_action_name(Some("win.go-forward"));
+    forward_button.set_tooltip_text(Some("Forward"));
+    set_accessible_label(&forward_button, "Forward");
+    forward_button.set_visible(false);
+
     HeaderActions {
         preview: preview_button,
         save: save_button,
         new_note: new_note_button,
         note_menu: note_menu_button,
+        back: back_button,
+        forward: forward_button,
     }
 }
 
@@ -361,7 +384,7 @@ fn build_preview_view() -> gtk::TextView {
     let view = gtk::TextView::new();
     view.set_wrap_mode(gtk::WrapMode::WordChar);
     view.set_editable(false);
-    view.set_cursor_visible(false);
+    view.set_cursor_visible(true);
     view.set_left_margin(12);
     view.set_right_margin(12);
     view.set_top_margin(12);
@@ -426,10 +449,7 @@ fn build_note_error_page() -> adw::StatusPage {
 fn build_content_page(
     stack: &gtk::Stack,
     window_title: &adw::WindowTitle,
-    save_button: &gtk::Button,
-    preview_button: &gtk::Button,
-    new_note_button: &gtk::Button,
-    note_menu_button: &gtk::MenuButton,
+    actions: &HeaderActions,
 ) -> adw::NavigationPage {
     let open_button = gtk::Button::from_icon_name("document-open-symbolic");
     open_button.set_tooltip_text(Some("Open Notebook…"));
@@ -437,11 +457,13 @@ fn build_content_page(
     set_accessible_label(&open_button, "Open Notebook…");
 
     let header = adw::HeaderBar::new();
+    header.pack_start(&actions.back);
+    header.pack_start(&actions.forward);
     header.pack_start(&open_button);
-    header.pack_start(new_note_button);
-    header.pack_end(note_menu_button);
-    header.pack_end(save_button);
-    header.pack_end(preview_button);
+    header.pack_start(&actions.new_note);
+    header.pack_end(&actions.note_menu);
+    header.pack_end(&actions.save);
+    header.pack_end(&actions.preview);
     header.set_title_widget(Some(window_title));
 
     let clamp = adw::Clamp::new();
@@ -547,6 +569,16 @@ fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
     ui.toggle_preview_action
         .connect_activate(move |_, _| ui_toggle.toggle_preview());
     window.add_action(&ui.toggle_preview_action);
+
+    let ui_back = Rc::clone(ui);
+    ui.back_action
+        .connect_activate(move |_, _| ui_back.request_history(HistoryDirection::Back));
+    window.add_action(&ui.back_action);
+
+    let ui_forward = Rc::clone(ui);
+    ui.forward_action
+        .connect_activate(move |_, _| ui_forward.request_history(HistoryDirection::Forward));
+    window.add_action(&ui.forward_action);
 }
 
 fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
@@ -571,6 +603,8 @@ fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
         }
     });
 
+    connect_preview_links(ui);
+
     let ui_select = Rc::clone(ui);
     ui.sidebar_list.connect_row_selected(move |_, row| {
         let Some(row) = row else {
@@ -589,6 +623,74 @@ fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
             None => {}
         }
     });
+}
+
+fn connect_close_request(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
+    let ui_close = Rc::clone(ui);
+    window.connect_close_request(move |_| {
+        if ui_close.state.borrow().modified {
+            ui_close.state.borrow_mut().pending_action = Some(PendingAction::CloseWindow);
+            ui_close.show_unsaved_dialog();
+            glib::Propagation::Stop
+        } else {
+            ui_close.save_state();
+            glib::Propagation::Proceed
+        }
+    });
+}
+
+fn connect_preview_links(ui: &Rc<ShellUi>) {
+    ui.preview_view.set_has_tooltip(true);
+    let view_tooltip = ui.preview_view.clone();
+    ui.preview_view
+        .connect_query_tooltip(move |_, x, y, _, tooltip| {
+            link_destination_at_position(&view_tooltip, f64::from(x), f64::from(y)).is_some_and(
+                |destination| {
+                    tooltip.set_text(Some(&destination));
+                    true
+                },
+            )
+        });
+
+    let motion = gtk::EventControllerMotion::new();
+    let view_motion = ui.preview_view.clone();
+    motion.connect_motion(move |_, x, y| {
+        let cursor = link_destination_at_position(&view_motion, x, y).map(|_| "pointer");
+        view_motion.set_cursor_from_name(cursor);
+    });
+    let view_leave = ui.preview_view.clone();
+    motion.connect_leave(move |_| {
+        view_leave.set_cursor_from_name(None);
+    });
+    ui.preview_view.add_controller(motion);
+
+    let click = gtk::GestureClick::new();
+    click.set_button(1);
+    let ui_click = Rc::clone(ui);
+    let view_click = ui.preview_view.clone();
+    click.connect_released(move |_, n_press, x, y| {
+        if n_press == 1
+            && let Some(destination) = link_destination_at_position(&view_click, x, y)
+        {
+            ui_click.activate_link(&destination);
+        }
+    });
+    ui.preview_view.add_controller(click);
+
+    let keys = gtk::EventControllerKey::new();
+    let ui_keys = Rc::clone(ui);
+    keys.connect_key_pressed(move |_, key, _, _| {
+        if matches!(key, gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter) {
+            let buffer = ui_keys.preview_view.buffer();
+            let iter = buffer.iter_at_mark(&buffer.get_insert());
+            if let Some(destination) = link_destination_at_iter(&iter) {
+                ui_keys.activate_link(&destination);
+                return glib::Propagation::Stop;
+            }
+        }
+        glib::Propagation::Proceed
+    });
+    ui.preview_view.add_controller(keys);
 }
 
 impl ShellUi {
@@ -665,6 +767,7 @@ impl ShellUi {
             state.view_mode = ViewMode::Editor;
             state.pending_action = None;
             state.selected_section = None;
+            state.history = NavigationHistory::default();
         }
         self.clear_editor();
         self.note_title_label.set_label("");
@@ -708,7 +811,98 @@ impl ShellUi {
         }
     }
 
+    fn activate_link(self: &Rc<Self>, destination: &str) {
+        let Some(root) = self.notebook_root() else {
+            return;
+        };
+        let Some(current) = self.state.borrow().selected_note.clone() else {
+            return;
+        };
+        let Ok(current_rel) = current.strip_prefix(&root) else {
+            return;
+        };
+        match resolve_link(&root, current_rel, destination) {
+            Ok(LinkTarget::Internal { relative_path }) => {
+                self.request_open_note(root.join(relative_path));
+            }
+            Ok(LinkTarget::External(uri)) => {
+                let launcher = gtk::UriLauncher::new(&uri);
+                let ui = Rc::clone(self);
+                let parent = ui.window.clone();
+                launcher.launch(Some(&parent), None::<&gio::Cancellable>, move |result| {
+                    if result.is_err() {
+                        ui.show_toast("Couldn't open link");
+                    }
+                });
+            }
+            Ok(LinkTarget::Unsupported) => self.show_toast("Unsupported link"),
+            Err(LinkError::Missing) => self.show_toast("Link target not found"),
+            Err(LinkError::EscapesNotebook) => {
+                self.show_toast("Link points outside notebook");
+            }
+        }
+    }
+
+    fn history_available(&self, direction: HistoryDirection) -> bool {
+        let state = self.state.borrow();
+        match direction {
+            HistoryDirection::Back => state.history.can_go_back(),
+            HistoryDirection::Forward => state.history.can_go_forward(),
+        }
+    }
+
+    fn history_target(&self, direction: HistoryDirection) -> Option<PathBuf> {
+        let state = self.state.borrow();
+        match direction {
+            HistoryDirection::Back => state.history.peek_back(),
+            HistoryDirection::Forward => state.history.peek_forward(),
+        }
+        .map(Path::to_path_buf)
+    }
+
+    fn request_history(self: &Rc<Self>, direction: HistoryDirection) {
+        if !self.history_available(direction) {
+            return;
+        }
+        if self.state.borrow().modified {
+            self.state.borrow_mut().pending_action = Some(PendingAction::History(direction));
+            self.show_unsaved_dialog();
+        } else {
+            self.perform_history(direction);
+        }
+    }
+
+    fn perform_history(&self, direction: HistoryDirection) {
+        let Some(target) = self.history_target(direction) else {
+            return;
+        };
+        if load_note(&target).is_err() {
+            let message = match direction {
+                HistoryDirection::Back => "Couldn't open previous note",
+                HistoryDirection::Forward => "Couldn't open next note",
+            };
+            self.show_toast(message);
+            return;
+        }
+        {
+            let mut state = self.state.borrow_mut();
+            match direction {
+                HistoryDirection::Back => {
+                    let _ = state.history.back();
+                }
+                HistoryDirection::Forward => {
+                    let _ = state.history.forward();
+                }
+            }
+        }
+        self.open_note_inner(&target, false);
+    }
+
     fn open_note(&self, path: &Path) {
+        self.open_note_inner(path, true);
+    }
+
+    fn open_note_inner(&self, path: &Path, record_history: bool) {
         match load_note(path) {
             Ok(note) => {
                 self.set_editor_text(&note.body);
@@ -718,6 +912,9 @@ impl ShellUi {
                 self.note_title_label.set_label(&note.title);
                 self.window_title.set_subtitle(&note.title);
                 self.content_stack.set_visible_child_name("note");
+                if record_history {
+                    self.state.borrow_mut().history.push(path.to_path_buf());
+                }
             }
             Err(error) => {
                 self.set_editor_text("");
@@ -903,6 +1100,7 @@ impl ShellUi {
             Some(PendingAction::RenameNote(path)) => self.show_rename_note_dialog(&path),
             Some(PendingAction::MoveNote(path)) => self.show_move_note_dialog(&path),
             Some(PendingAction::DeleteNote(path)) => self.perform_delete_note(&path),
+            Some(PendingAction::History(direction)) => self.perform_history(direction),
             Some(PendingAction::CloseWindow) => {
                 self.save_state();
                 self.window.close();
@@ -924,15 +1122,22 @@ impl ShellUi {
     }
 
     fn sync_controls(&self) {
-        let (has_notebook, has_note, modified, mode) = {
+        let (has_notebook, has_note, modified, mode, show_history, can_back, can_forward) = {
             let state = self.state.borrow();
             (
                 state.notebook.is_some(),
                 state.note.is_some() && state.selected_note.is_some(),
                 state.modified,
                 state.view_mode,
+                state.history.len() > 1,
+                state.history.can_go_back(),
+                state.history.can_go_forward(),
             )
         };
+        self.back_button.set_visible(show_history);
+        self.forward_button.set_visible(show_history);
+        self.back_action.set_enabled(can_back);
+        self.forward_action.set_enabled(can_forward);
         self.new_note_action.set_enabled(has_notebook);
         self.note_menu_button.set_visible(has_note);
         self.save_button.set_visible(has_note);

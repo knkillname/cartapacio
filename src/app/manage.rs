@@ -242,11 +242,17 @@ impl ShellUi {
                 action_click.set_error("Enter a title");
                 return;
             }
-            match rename_note(&root, &relative, &new_title) {
+            match rename_note(&root, &relative, &new_title, Local::now().fixed_offset()) {
                 Ok(change) => {
                     action_click.dialog.close();
                     if ui.reload_notebook_from_disk() {
                         let _ = ui.open_relative_note(&change.new_path);
+                    }
+                    for error in &change.rewrite_errors {
+                        ui.show_toast(&format!(
+                            "Couldn't update links in {}",
+                            error.note_path.display()
+                        ));
                     }
                 }
                 Err(error) => action_click.set_error(&inline_message(&error)),
@@ -328,11 +334,17 @@ impl ShellUi {
                 action_click.set_error("Choose a folder");
                 return;
             };
-            match move_note(&root, &relative, &destination) {
+            match move_note(&root, &relative, &destination, Local::now().fixed_offset()) {
                 Ok(change) => {
                     action_click.dialog.close();
                     if ui.reload_notebook_from_disk() {
                         let _ = ui.open_relative_note(&change.new_path);
+                    }
+                    for error in &change.rewrite_errors {
+                        ui.show_toast(&format!(
+                            "Couldn't update links in {}",
+                            error.note_path.display()
+                        ));
                     }
                 }
                 Err(error) => action_click.set_error(&inline_message(&error)),

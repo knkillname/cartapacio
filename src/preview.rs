@@ -200,6 +200,7 @@ fn render_inlines(inlines: &[Inline], tags: &[PreviewTag], renderer: &mut Render
                 label,
                 destination,
                 title,
+                ..
             } => {
                 let mut link_tags = tags.to_vec();
                 link_tags.push(PreviewTag::Link {

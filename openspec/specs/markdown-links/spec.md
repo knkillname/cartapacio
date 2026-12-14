@@ -1,0 +1,108 @@
+# markdown-links Specification
+
+## Purpose
+Resolves strict inline Markdown links between notebook notes with HIG pointer, keyboard, and browsing behavior, opens external links, and keeps relative note links valid when notes are renamed or moved.
+
+## Requirements
+
+### Requirement: Follow internal Markdown note links
+An inline Markdown link whose destination is a relative `.md` path MUST resolve inside the notebook and open the target note in the application when activated in the preview.
+
+#### Scenario: Link in the same folder
+- **WHEN** a note contains `[Other](other.md)` and the user activates that link in the preview
+- **THEN** `other.md` opens in the content area and its sidebar row is shown as active
+
+#### Scenario: Link through nested folders
+- **WHEN** a note at `notes/a.md` contains `[Parent](../parent.md)` and the user activates that link
+- **THEN** the note at `parent.md` in the notebook root opens
+
+### Requirement: Reject missing or escaping targets
+When an internal note link points to a missing file or resolves outside the notebook root, the application MUST show a brief toast error and keep the current note open.
+
+#### Scenario: Missing target
+- **WHEN** the user activates a relative note link whose target file does not exist
+- **THEN** a toast error is shown and the current note remains open unchanged
+
+#### Scenario: Escaping target
+- **WHEN** the user activates a relative link that resolves outside the notebook root
+- **THEN** a toast error is shown, no external file is opened, and the current note remains open
+
+### Requirement: Open external links with the system handler
+Inline Markdown links with `http`, `https`, or `mailto` destinations MUST open through the system default handler while the current note stays open in the application.
+
+#### Scenario: Web and email links
+- **WHEN** the user activates an `https://example.com` or `mailto:user@example.com` Markdown link in the preview
+- **THEN** the system default application handles the destination and the open note stays unchanged
+
+#### Scenario: External handler failure
+- **WHEN** the system handler cannot launch the external destination
+- **THEN** a brief toast error is shown and the open note stays unchanged
+
+### Requirement: Only Markdown links are interactive
+CamelCase words, bare URLs outside Markdown link syntax, and other plain text MUST remain non-interactive in the preview.
+
+#### Scenario: Plain text stays plain
+- **WHEN** the preview shows `SomePageName` or a bare `https://example.com` text and also a valid Markdown link
+- **THEN** only the Markdown link is activatable while the plain text is not
+
+### Requirement: Accessible link interaction
+Links in the preview MUST be activatable by a single pointer click or by pressing Return when the text cursor is on the link, MUST always be visibly underlined so color is not the only cue, and MUST show a tooltip with the destination.
+
+#### Scenario: Pointer activation
+- **WHEN** the user single-clicks a Markdown link in the preview
+- **THEN** the link is activated and pointer hover over the link shows the pointer cursor
+
+#### Scenario: Keyboard activation
+- **WHEN** the user moves the text cursor onto a link and presses Return
+- **THEN** the link is activated without requiring pointer input
+
+#### Scenario: Underline and destination tooltip
+- **WHEN** a Markdown link is displayed in the preview
+- **THEN** it is underlined independent of color and reveals its destination in a tooltip
+
+### Requirement: Browse internal link history
+Following an internal link MUST record the previous note in navigation history; when history is available, Back and Forward controls MUST appear at the leading position of the header bar with accessible names and tooltips `Back` and `Forward`, and `Alt+←` and `Alt+→` MUST perform the same actions.
+
+#### Scenario: Back returns to previous note
+- **WHEN** the user opens note A, follows an internal link to note B, and activates Back or presses `Alt+←`
+- **THEN** note A opens and Forward becomes available
+
+#### Scenario: Forward returns to linked note
+- **WHEN** the user has gone back from note B to note A and activates Forward or presses `Alt+→`
+- **THEN** note B opens again
+
+#### Scenario: Header controls expose standard labels
+- **WHEN** Back and Forward controls are shown in the header bar
+- **THEN** each has an accessible name and header-capitalized tooltip matching `Back` or `Forward` and is keyboard-operable
+
+### Requirement: Rewrite links on rename or move
+After a note is successfully renamed or moved, relative `.md` destinations in inline Markdown links of all other notes that resolved to the old path MUST be rewritten to the new relative path.
+
+#### Scenario: Rename updates referencing notes
+- **WHEN** `a.md` contains `[B](b.md)` and note `b.md` is renamed to `beta.md`
+- **THEN** `a.md` now contains a link to `beta.md`
+
+#### Scenario: Move updates relative paths
+- **WHEN** `notes/c.md` contains `[B](../b.md)` and note `b.md` moves to `archive/b.md`
+- **THEN** `notes/c.md` now links to `../archive/b.md`
+
+### Requirement: Preserve link label and formatting when rewriting
+Rewriting MUST change only the destination path of the affected inline link, preserving its label, optional title, surrounding Markdown, and all unrelated bytes in the note body.
+
+#### Scenario: Titled link rewrite
+- **WHEN** a note contains `[B](b.md "Note B")` and `b.md` moves to `archive/b.md`
+- **THEN** the link becomes `[B](archive/b.md "Note B")` and every other byte of the note body is unchanged
+
+### Requirement: Leave unrelated links untouched
+External links, links to unaffected notes, broken links, and plain text MUST NOT be modified when other notes are renamed or moved.
+
+#### Scenario: Unrelated content is preserved
+- **WHEN** a note contains an external link, a link to another note, and a broken relative link while a different note moves
+- **THEN** those links remain byte-for-byte unchanged
+
+### Requirement: Report rewrite failures safely
+If updating a referencing note fails, the application MUST show an error and leave that referencing note unchanged while the rename or move remains applied.
+
+#### Scenario: Referencing note cannot be written
+- **WHEN** a referencing note cannot be written during link rewriting
+- **THEN** an error identifying the failure is shown and that referencing note keeps its previous content

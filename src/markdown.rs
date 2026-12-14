@@ -39,6 +39,7 @@ pub enum Inline {
         label: Vec<Self>,
         destination: String,
         title: Option<String>,
+        source_range: std::ops::Range<usize>,
     },
     Image {
         alt: Vec<Self>,
@@ -73,6 +74,7 @@ enum Frame {
         label: Vec<Inline>,
         destination: String,
         title: Option<String>,
+        source_range: Option<std::ops::Range<usize>>,
     },
     Image {
         alt: Vec<Inline>,
@@ -118,13 +120,13 @@ impl Frame {
 #[must_use]
 pub fn parse_markdown(body: &str) -> Document {
     let mut stack = vec![Frame::Document(Vec::new())];
-    for event in Parser::new_ext(body, Options::empty()) {
+    for (event, range) in Parser::new_ext(body, Options::empty()).into_offset_iter() {
         match event {
             Event::Start(tag) => {
                 if is_block_start(&tag) {
                     flush_tight_paragraph(&mut stack);
                 }
-                start_tag(&mut stack, tag);
+                start_tag(&mut stack, tag, range);
             }
             Event::End(tag) => {
                 flush_tight_paragraph(&mut stack);
@@ -185,7 +187,7 @@ fn flush_tight_paragraph(stack: &mut Vec<Frame>) {
     }
 }
 
-fn start_tag(stack: &mut Vec<Frame>, tag: Tag<'_>) {
+fn start_tag(stack: &mut Vec<Frame>, tag: Tag<'_>, range: std::ops::Range<usize>) {
     let frame = match tag {
         Tag::Paragraph => Frame::Paragraph(Vec::new()),
         Tag::Heading { level, .. } => Frame::Heading {
@@ -212,6 +214,7 @@ fn start_tag(stack: &mut Vec<Frame>, tag: Tag<'_>) {
             label: Vec::new(),
             destination: dest_url.to_string(),
             title: non_empty_title(&title),
+            source_range: Some(range),
         },
         Tag::Image {
             dest_url, title, ..
@@ -291,6 +294,7 @@ fn end_tag(stack: &mut Vec<Frame>, tag: TagEnd) {
                 label,
                 destination,
                 title,
+                source_range: Some(source_range),
             }) = stack.pop()
             {
                 push_inline(
@@ -299,6 +303,7 @@ fn end_tag(stack: &mut Vec<Frame>, tag: TagEnd) {
                         label,
                         destination,
                         title,
+                        source_range,
                     },
                 );
             }
@@ -541,7 +546,8 @@ mod tests {
 
     #[test]
     fn standard_links_keep_label_and_destination() {
-        let document = parse_markdown("[Cartapacio](notes/home.md \"Home\")");
+        let source = "[Cartapacio](notes/home.md \"Home\")";
+        let document = parse_markdown(source);
         assert_eq!(
             document,
             Document {
@@ -549,9 +555,24 @@ mod tests {
                     label: vec![text("Cartapacio")],
                     destination: "notes/home.md".to_owned(),
                     title: Some("Home".to_owned()),
+                    source_range: 0..source.len(),
                 }])],
             }
         );
+        let Document { blocks } = document;
+        let Block::Paragraph(inlines) = &blocks[0] else {
+            panic!("expected paragraph");
+        };
+        let Inline::Link {
+            source_range,
+            destination,
+            ..
+        } = &inlines[0]
+        else {
+            panic!("expected link");
+        };
+        assert_eq!(&source[source_range.clone()], source);
+        assert_eq!(destination, "notes/home.md");
     }
 
     #[test]
