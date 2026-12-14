@@ -31,7 +31,7 @@ No automated test suite exists yet. Visual verification uses `cargo run` on the 
 
 - Active change: `openspec/changes/setup-devcontainer-rust-gtk/` (proposal, design, specs, tasks). Keep these artifacts coherent with implementation changes; validate with `openspec validate --all --strict`.
 - Per `openspec/config.yaml`, proposals must include Mermaid diagrams applying SOLID/DRY/KISS, and every task list must end with a refactoring task verified by the strict checks.
-- OpenSpec workflow skills are available under `.agents/skills/`.
+- OpenSpec workflow skills and the `interview` skill are available under `.agents/skills/`.
 
 ## Devcontainer Notes
 
