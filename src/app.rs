@@ -16,6 +16,7 @@ use cartapacio::notebook::{Notebook, scan_notebook};
 use cartapacio::preview::render_document;
 use cartapacio::state::AppState;
 
+mod journal_ui;
 mod manage;
 mod preview_view;
 mod sidebar;
@@ -73,6 +74,8 @@ enum PendingAction {
     MoveNote(PathBuf),
     DeleteNote(PathBuf),
     History(HistoryDirection),
+    TodayJournal,
+    JournalDate,
     CloseWindow,
 }
 
@@ -146,6 +149,7 @@ pub fn build_ui(app: &adw::Application) {
     app.set_accels_for_action("win.save-note", &["<Control>s"]);
     app.set_accels_for_action("win.go-back", &["<Alt>Left"]);
     app.set_accels_for_action("win.go-forward", &["<Alt>Right"]);
+    app.set_accels_for_action("win.today-journal", &["<Control>j"]);
 
     let window = adw::ApplicationWindow::builder()
         .application(app)
@@ -256,6 +260,8 @@ fn build_main_menu_button() -> gtk::MenuButton {
     let menu = gio::Menu::new();
     menu.append(Some("_Open Notebook…"), Some("win.open-notebook"));
     menu.append(Some("_New Notebook…"), Some("win.new-notebook"));
+    menu.append(Some("_Today's Journal"), Some("win.today-journal"));
+    menu.append(Some("_Journal for Date…"), Some("win.journal-date"));
     menu.append(Some("_About Cartapacio"), Some("win.about"));
 
     let button = gtk::MenuButton::builder()
@@ -524,41 +530,38 @@ fn load_illustration() -> Option<gtk::gdk::Texture> {
     gtk::gdk::Texture::from_bytes(&bytes).ok()
 }
 
+fn add_action<F>(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>, name: &str, callback: F)
+where
+    F: Fn(&Rc<ShellUi>) + 'static,
+{
+    let action = gio::SimpleAction::new(name, None);
+    let ui = Rc::clone(ui);
+    action.connect_activate(move |_, _| callback(&ui));
+    window.add_action(&action);
+}
+
 fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
-    let open_action = gio::SimpleAction::new("open-notebook", None);
-    let ui_open = Rc::clone(ui);
-    open_action.connect_activate(move |_, _| ui_open.request_prompt_folder(FolderPurpose::Open));
-    window.add_action(&open_action);
-
-    let new_action = gio::SimpleAction::new("new-notebook", None);
-    let ui_new = Rc::clone(ui);
-    new_action.connect_activate(move |_, _| ui_new.request_prompt_folder(FolderPurpose::New));
-    window.add_action(&new_action);
-
-    let about_action = gio::SimpleAction::new("about", None);
-    let ui_about = Rc::clone(ui);
-    about_action.connect_activate(move |_, _| ui_about.show_about());
-    window.add_action(&about_action);
+    add_action(window, ui, "open-notebook", |ui| {
+        ui.request_prompt_folder(FolderPurpose::Open);
+    });
+    add_action(window, ui, "new-notebook", |ui| {
+        ui.request_prompt_folder(FolderPurpose::New);
+    });
+    add_action(window, ui, "about", |ui| ui.show_about());
+    add_action(window, ui, "rename-note", ShellUi::request_rename_note);
+    add_action(window, ui, "move-note", ShellUi::request_move_note);
+    add_action(window, ui, "delete-note", ShellUi::request_delete_note);
+    add_action(window, ui, "today-journal", |ui| {
+        ui.request_today_journal();
+    });
+    add_action(window, ui, "journal-date", |ui| {
+        ui.request_journal_date();
+    });
 
     let ui_new_note = Rc::clone(ui);
     ui.new_note_action
         .connect_activate(move |_, _| ui_new_note.request_new_note());
     window.add_action(&ui.new_note_action);
-
-    let rename_action = gio::SimpleAction::new("rename-note", None);
-    let ui_rename = Rc::clone(ui);
-    rename_action.connect_activate(move |_, _| ui_rename.request_rename_note());
-    window.add_action(&rename_action);
-
-    let move_action = gio::SimpleAction::new("move-note", None);
-    let ui_move = Rc::clone(ui);
-    move_action.connect_activate(move |_, _| ui_move.request_move_note());
-    window.add_action(&move_action);
-
-    let delete_action = gio::SimpleAction::new("delete-note", None);
-    let ui_delete = Rc::clone(ui);
-    delete_action.connect_activate(move |_, _| ui_delete.request_delete_note());
-    window.add_action(&delete_action);
 
     let ui_save = Rc::clone(ui);
     ui.save_action
@@ -1101,6 +1104,8 @@ impl ShellUi {
             Some(PendingAction::MoveNote(path)) => self.show_move_note_dialog(&path),
             Some(PendingAction::DeleteNote(path)) => self.perform_delete_note(&path),
             Some(PendingAction::History(direction)) => self.perform_history(direction),
+            Some(PendingAction::TodayJournal) => self.perform_today_journal(),
+            Some(PendingAction::JournalDate) => self.show_journal_date_dialog(),
             Some(PendingAction::CloseWindow) => {
                 self.save_state();
                 self.window.close();

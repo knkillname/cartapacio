@@ -1,4 +1,4 @@
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs;
 use std::io;
@@ -263,8 +263,7 @@ pub fn create_note(
     };
     let target = section_dir.join(&file_name);
     ensure_target_free(&target)?;
-    let note = Note::new(title, "", now);
-    write_note_file(&target, &note)?;
+    write_new_note(&target, title, now)?;
     Ok(relative)
 }
 
@@ -381,6 +380,94 @@ pub fn delete_note(root: &Path, note_path: &Path) -> Result<DeletedNote, NoteMan
         relative_path: note_path.to_path_buf(),
         bytes,
     })
+}
+
+/// Creates a new Markdown note at a validated relative path, creating missing parent folders.
+///
+/// # Errors
+///
+/// Returns an error when the title or path is invalid, a parent component is not a real folder,
+/// the target already exists, or the note cannot be written.
+pub fn create_note_at_path(
+    root: &Path,
+    relative_path: &Path,
+    title: &str,
+    now: DateTime<FixedOffset>,
+) -> Result<PathBuf, NoteManagementError> {
+    if title.trim().is_empty() {
+        return Err(NoteManagementError::EmptyTitle);
+    }
+    validate_note_relative(relative_path)?;
+    let root = canonical_root(root)?;
+    let components: Vec<OsString> = relative_path
+        .components()
+        .filter_map(|component| match component {
+            Component::Normal(name) => Some(name.to_os_string()),
+            _ => None,
+        })
+        .collect();
+    let Some((file_name, parent_components)) = components.split_last() else {
+        return Err(NoteManagementError::InvalidPath {
+            reason: format!("note path has no file name: {}", relative_path.display()),
+        });
+    };
+
+    let mut current = root;
+    let mut created_dirs = Vec::new();
+    for component in parent_components {
+        current.push(component);
+        match fs::symlink_metadata(&current) {
+            Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {}
+            Ok(_) => {
+                cleanup_created_dirs(&created_dirs);
+                return Err(NoteManagementError::InvalidPath {
+                    reason: format!(
+                        "parent path is not a real folder: {}",
+                        relative_path.display()
+                    ),
+                });
+            }
+            Err(source) if source.kind() == io::ErrorKind::NotFound => {
+                if let Err(source) = fs::create_dir(&current) {
+                    cleanup_created_dirs(&created_dirs);
+                    return Err(io_error(&current, source));
+                }
+                created_dirs.push(current.clone());
+            }
+            Err(source) => {
+                cleanup_created_dirs(&created_dirs);
+                return Err(io_error(&current, source));
+            }
+        }
+    }
+
+    let target = current.join(file_name);
+    let result = (|| {
+        ensure_target_free(&target)?;
+        write_new_note(&target, title, now)?;
+        Ok(())
+    })();
+    if let Err(error) = result {
+        cleanup_created_dirs(&created_dirs);
+        return Err(error);
+    }
+    Ok(relative_path.to_path_buf())
+}
+
+fn write_new_note(
+    target: &Path,
+    title: &str,
+    now: DateTime<FixedOffset>,
+) -> Result<(), NoteManagementError> {
+    let note = Note::new(title, "", now);
+    write_note_file(target, &note)?;
+    Ok(())
+}
+
+fn cleanup_created_dirs(created_dirs: &[PathBuf]) {
+    for directory in created_dirs.iter().rev() {
+        let _ = fs::remove_dir(directory);
+    }
 }
 
 /// Restores a previously deleted note from its exact bytes if the path is still free.
@@ -1073,5 +1160,86 @@ mod tests {
         let c = load_note(&temp.path().join("notes/c.md")).unwrap();
         assert_eq!(c.body, "See [B](../archive/b.md)");
         assert_eq!(c.updated, now);
+    }
+
+    #[test]
+    fn create_note_at_path_creates_nested_folders_and_managed_front_matter() {
+        let temp = TempDir::new("manage-create-path");
+        let now = timestamp("2026-12-14T10:00:00+00:00");
+        let created = super::create_note_at_path(
+            temp.path(),
+            Path::new("Journal/2026/12/2026-12-14.md"),
+            "2026-12-14",
+            now,
+        )
+        .expect("create succeeds");
+        assert_eq!(created, PathBuf::from("Journal/2026/12/2026-12-14.md"));
+        let loaded = load_note(&temp.path().join(&created)).expect("load created");
+        assert_eq!(loaded.title, "2026-12-14");
+        assert_eq!(loaded.created, now);
+        assert_eq!(loaded.updated, now);
+        assert_eq!(loaded.body, "");
+        assert!(temp.path().join("Journal/2026/12").is_dir());
+    }
+
+    #[test]
+    fn create_note_at_path_rejects_invalid_paths_and_collisions() {
+        let temp = TempDir::new("manage-create-path-errors");
+        let now = timestamp("2026-12-14T10:00:00+00:00");
+        temp.write("existing.md", "keep");
+        for path in [
+            Path::new("../escape.md"),
+            Path::new("/absolute/note.md"),
+            Path::new(".hidden/note.md"),
+            Path::new("notes.txt"),
+        ] {
+            assert!(matches!(
+                super::create_note_at_path(temp.path(), path, "Title", now)
+                    .expect_err("invalid path"),
+                NoteManagementError::InvalidPath { .. }
+            ));
+        }
+        assert!(matches!(
+            super::create_note_at_path(temp.path(), Path::new("existing.md"), "Title", now)
+                .expect_err("collision"),
+            NoteManagementError::AlreadyExists
+        ));
+        assert!(matches!(
+            super::create_note_at_path(temp.path(), Path::new("note.md"), "  ", now)
+                .expect_err("empty title"),
+            NoteManagementError::EmptyTitle
+        ));
+    }
+
+    #[test]
+    fn create_note_at_path_cleans_up_folders_when_creation_fails() {
+        let temp = TempDir::new("manage-create-path-cleanup");
+        let now = timestamp("2026-12-14T10:00:00+00:00");
+        let long_component = "a".repeat(300);
+        let relative = PathBuf::from(format!("Journal/{long_component}/note.md"));
+        let error = super::create_note_at_path(temp.path(), &relative, "Note", now)
+            .expect_err("creation fails");
+        assert!(matches!(error, NoteManagementError::Io { .. }));
+        assert!(!temp.path().join("Journal").exists());
+    }
+
+    #[test]
+    fn create_note_at_path_rejects_blocked_parent_and_preserves_file() {
+        let temp = TempDir::new("manage-create-path-blocked");
+        temp.write("Journal", "blocking file");
+        let now = timestamp("2026-12-14T10:00:00+00:00");
+        let error = super::create_note_at_path(
+            temp.path(),
+            Path::new("Journal/2026/12/2026-12-14.md"),
+            "2026-12-14",
+            now,
+        )
+        .expect_err("blocked path");
+        assert!(matches!(error, NoteManagementError::InvalidPath { .. }));
+        assert_eq!(
+            fs::read_to_string(temp.path().join("Journal")).unwrap(),
+            "blocking file"
+        );
+        assert!(!temp.path().join("Journal/2026").exists());
     }
 }

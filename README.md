@@ -71,6 +71,15 @@ Cartapacio treats a plain local folder as a notebook. There is no database or ma
 - **Delete** removes the note immediately without a confirmation dialog and shows a **Note deleted** toast with an **Undo** action. Undo restores the exact original file while the toast is active. If another file now occupies the original path, a brief toast reports the conflict and the note stays deleted. The undo snapshot is lost when the app exits or the toast closes.
 - If an operation fails, short toast feedback appears and the sidebar refreshes to match disk.
 
+## Journal
+
+- The main menu above the sidebar contains **Today's Journal** (`Ctrl+J`) and **Journal for Date…**.
+- Journal entries are ordinary Markdown notes stored at `Journal/YYYY/MM/YYYY-MM-DD.md`, with the date `YYYY-MM-DD` as the YAML title and managed `created`/`updated` timestamps. Missing `Journal`, year, and month folders are created as needed.
+- Activating **Today's Journal** uses the local date at the moment the action runs. It opens the existing note unchanged or creates it if missing.
+- **Journal for Date…** opens a modal action dialog with a calendar for the date, **Cancel** before **Open**, initial focus on the calendar, `Esc` to cancel, and `Return` to open the selected date. Arrow keys navigate the calendar.
+- Journal notes appear and behave as normal nested notes under `Journal`, year, and month sections, including editor, preview, save, rename, move, delete, and undo.
+- If the journal path is blocked or the note cannot be created or read, a short toast reports the failure, no partial note file or newly created empty folders remain, and the current note stays open. Renaming or moving a journal note away from its canonical path means reopening that date creates a new note there.
+
 ## Links
 
 - Standard inline Markdown links such as `[Other](other.md)` open relative `.md` notes in Cartapacio when activated in the preview. Relative paths resolve from the current note's folder and must stay inside the notebook.

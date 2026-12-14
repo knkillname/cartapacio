@@ -15,16 +15,16 @@ use cartapacio::notebook::{
 
 use super::{PendingAction, ShellUi, ViewMode, set_accessible_label};
 
-struct ActionDialog {
-    dialog: adw::Dialog,
-    confirm: gtk::Button,
+pub(super) struct ActionDialog {
+    pub(super) dialog: adw::Dialog,
+    pub(super) confirm: gtk::Button,
     body: gtk::Box,
     error_box: gtk::Box,
     error_label: gtk::Label,
 }
 
 impl ActionDialog {
-    fn new(heading: &str, affirmative: &str) -> Self {
+    pub(super) fn new(heading: &str, affirmative: &str) -> Self {
         let dialog = adw::Dialog::builder()
             .title(heading)
             .content_width(420)
@@ -90,11 +90,11 @@ impl ActionDialog {
         }
     }
 
-    fn add_body(&self, widget: &impl IsA<gtk::Widget>) {
+    pub(super) fn add_body(&self, widget: &impl IsA<gtk::Widget>) {
         self.body.append(widget);
     }
 
-    fn set_error(&self, message: &str) {
+    pub(super) fn set_error(&self, message: &str) {
         self.error_label.set_label(message);
         self.error_box.set_visible(true);
     }
@@ -104,7 +104,7 @@ impl ActionDialog {
         self.error_box.set_visible(false);
     }
 
-    fn present(&self, parent: &impl IsA<gtk::Widget>) {
+    pub(super) fn present(&self, parent: &impl IsA<gtk::Widget>) {
         self.dialog.present(Some(parent));
     }
 }
