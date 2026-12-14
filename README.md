@@ -62,6 +62,15 @@ Cartapacio treats a plain local folder as a notebook. There is no database or ma
 - A note with malformed front matter opens an error placeholder identifying the note without modifying its file.
 - Editor and preview content stay within a readable maximum width in wide windows, use relative heading scales, and follow system light/dark, high-contrast, and large-text settings.
 
+## Managing notes
+
+- Use the leading header bar **New Note…** action or `Ctrl+N` to create a note. Enter a title; the file name is a lowercase hyphenated slug such as `my-first-note.md` (falling back to `note.md` when the title has no usable characters). The note opens in the editor when created. New notes are created in the selected sidebar folder, or in the notebook root when no folder is selected.
+- When a note is open, the trailing **Note Menu** button contains **Rename…**, **Move…**, and **Delete**.
+- **Rename…** changes the file name and YAML `title` while keeping the body and other metadata. **Move…** lists the notebook root and folders in a boxed list and moves the file without changing its bytes. Both actions keep validation and filename-collision errors inline in the open dialog and never overwrite another note.
+- Action dialogs put **Cancel** before the affirmative button, focus the first control, close with `Esc`, and confirm with `Return`. Unsaved changes trigger the Save / Discard / Cancel guard before creating, renaming, moving, or deleting.
+- **Delete** removes the note immediately without a confirmation dialog and shows a **Note deleted** toast with an **Undo** action. Undo restores the exact original file while the toast is active. If another file now occupies the original path, a brief toast reports the conflict and the note stays deleted. The undo snapshot is lost when the app exits or the toast closes.
+- If an operation fails, short toast feedback appears and the sidebar refreshes to match disk.
+
 ## Note format
 
 Each note is a UTF-8 `.md` file. Cartapacio writes a YAML front matter block first, delimited by `---` lines, followed by the Markdown body:

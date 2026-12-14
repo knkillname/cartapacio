@@ -141,6 +141,16 @@ pub fn load_note(path: &Path) -> Result<Note, NoteError> {
     )
 }
 
+/// Writes a note file atomically without changing its timestamps.
+///
+/// # Errors
+///
+/// Returns an error when the note cannot be serialized or the file cannot be written or renamed.
+pub fn write_note_file(path: &Path, note: &Note) -> Result<(), NoteError> {
+    let contents = serialize_note(note)?;
+    atomic_write(path, contents.as_bytes())
+}
+
 /// Updates the note timestamp and atomically saves it through a temporary file.
 ///
 /// # Errors
@@ -246,7 +256,7 @@ fn to_fixed_offset(time: std::time::SystemTime) -> DateTime<FixedOffset> {
     DateTime::<Local>::from(time).fixed_offset()
 }
 
-fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), NoteError> {
+pub(crate) fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), NoteError> {
     let temporary = temporary_path(path);
     fs::write(&temporary, contents).map_err(|source| NoteError::Write {
         path: path.to_path_buf(),

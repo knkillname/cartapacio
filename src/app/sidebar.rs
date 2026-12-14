@@ -22,35 +22,44 @@ struct SidebarRow {
     kind: SidebarRowKind,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum SidebarEntry {
+    Section(PathBuf),
+    Note(PathBuf),
+}
+
 pub(super) fn rebuild_sidebar(
     list: &gtk::ListBox,
     notebook: &Notebook,
     active_note: Option<&Path>,
-) -> Vec<Option<PathBuf>> {
+) -> Vec<SidebarEntry> {
     list.remove_all();
-    let mut paths = Vec::new();
+    let mut entries = Vec::new();
     let mut active_row = None;
     for row in flatten_rows(notebook) {
-        let path = match row.kind {
-            SidebarRowKind::Section => None,
-            SidebarRowKind::Note => Some(notebook.root.join(&row.relative_path)),
+        let entry = match row.kind {
+            SidebarRowKind::Section => SidebarEntry::Section(row.relative_path.clone()),
+            SidebarRowKind::Note => SidebarEntry::Note(notebook.root.join(&row.relative_path)),
         };
-        let title = match &path {
-            Some(path) => load_note(path).map_or_else(|_| row.label.clone(), |note| note.title),
-            None => row.label.clone(),
+        let title = match &entry {
+            SidebarEntry::Note(path) => {
+                load_note(path).map_or_else(|_| row.label.clone(), |note| note.title)
+            }
+            SidebarEntry::Section(_) => row.label.clone(),
         };
-        let is_active = path.as_deref() == active_note;
+        let is_active = active_note
+            .is_some_and(|active| matches!(&entry, SidebarEntry::Note(path) if path == active));
         let list_row = build_row(&row, &title, is_active);
         list.append(&list_row);
         if is_active {
             active_row = Some(list_row);
         }
-        paths.push(path);
+        entries.push(entry);
     }
     if let Some(row) = active_row {
         list.select_row(Some(&row));
     }
-    paths
+    entries
 }
 
 fn flatten_rows(notebook: &Notebook) -> Vec<SidebarRow> {
@@ -88,7 +97,7 @@ fn push_section_rows(section: &Section, depth: usize, rows: &mut Vec<SidebarRow>
 fn build_row(row: &SidebarRow, title: &str, active: bool) -> gtk::ListBoxRow {
     let list_row = gtk::ListBoxRow::new();
     list_row.set_activatable(row.kind == SidebarRowKind::Note);
-    list_row.set_selectable(row.kind == SidebarRowKind::Note);
+    list_row.set_selectable(true);
 
     let container = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     let depth = i32::try_from(row.depth.min(6)).unwrap_or_default();
