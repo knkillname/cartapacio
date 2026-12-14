@@ -4,7 +4,8 @@
 
 Cartapacio is a Rust desktop app for Ubuntu 26.04 built with GTK4 and libadwaita. It is developed inside an Ubuntu 26.04 devcontainer that exposes the host Wayland/D-Bus session.
 
-- Entrypoint: `src/main.rs` (single binary crate `cartapacio`, edition 2024).
+- Entrypoint: `src/main.rs` (binary target `cartapacio` plus `src/lib.rs` core library, edition 2024).
+- Keep UI-independent logic in `src/lib.rs` modules with unit tests; GTK UI code lives in `src/app.rs`.
 - Dependencies are intentionally loose (`gtk4 = "0.11"`, `libadwaita = "0.9"`) and must link dynamically against Ubuntu 26.04 system libraries.
 - Do not version lock files (`Cargo.lock`, `.devcontainer/devcontainer-lock.json`); they are generated during builds and ignored. Keep version requirements loose when adding dependencies.
 
@@ -15,21 +16,23 @@ Run these before finishing any change; all must exit 0:
 ```bash
 cargo fmt --check
 cargo clippy --all-targets --all-features -- -D warnings
+cargo test
 cargo build
 openspec validate --all --strict
 ```
 
-No automated test suite exists yet. Visual verification uses `cargo run` on the host desktop; without `/dev/dri`, fall back to `GSK_RENDERER=cairo`.
+Automated unit tests live alongside the core library and UI helpers. Visual verification uses `cargo run` on the host desktop; without `/dev/dri`, fall back to `GSK_RENDERER=cairo`.
 
 ## Conventions
 
 - Strict lints are enforced in `Cargo.toml` (`unsafe_code = "forbid"`; Clippy `all`, `pedantic`, and `nursery` set to `deny`) and formatting in `rustfmt.toml` (edition 2024, Unix newlines).
 - All repository content must be written in English (code, docs, configs, OpenSpec artifacts). Only conversation with the user may be in Spanish.
 - UI code uses `gtk4` and `libadwaita` directly without Relm4 or Blueprint.
+- Follow the GNOME Human Interface Guidelines for all UI work.
 
 ## OpenSpec
 
-- Active change: `openspec/changes/setup-devcontainer-rust-gtk/` (proposal, design, specs, tasks). Keep these artifacts coherent with implementation changes; validate with `openspec validate --all --strict`.
+- Active changes live under `openspec/changes/` (see `openspec list`). Keep their artifacts coherent with implementation changes; validate with `openspec validate --all --strict`.
 - Per `openspec/config.yaml`, proposals must include Mermaid diagrams applying SOLID/DRY/KISS, and every task list must end with a refactoring task verified by the strict checks.
 - OpenSpec workflow skills and the `interview` skill are available under `.agents/skills/`.
 

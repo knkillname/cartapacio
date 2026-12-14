@@ -42,6 +42,17 @@ cargo run
 
 `cargo run` opens the application's GTK4/libadwaita window on the host desktop.
 
+## Using Cartapacio
+
+Cartapacio treats a plain local folder as a notebook. There is no database or manifest file inside the notebook.
+
+- Use **Open Notebook…** in the main menu (above the sidebar) or the header bar button, or press `Ctrl+O`, to open an existing folder.
+- Use **New Notebook…** in the main menu or the no-notebook page to create a folder in the folder chooser or select an empty folder. A folder that already contains Markdown notes is rejected for a new notebook.
+- Non-hidden subfolders appear as nested sidebar sections at any depth. Non-hidden `.md` files appear as notes; hidden entries, symlinks, and other files are ignored.
+- The main menu also contains **About Cartapacio**.
+- Cartapacio remembers the last opened notebook and restores its window size and maximized state on the next launch. State is stored under `$XDG_STATE_HOME/cartapacio/state.conf` (or `$HOME/.local/state/cartapacio/state.conf`), never inside the notebook folder. If the last notebook is unavailable, the start page opens with a brief toast.
+- At narrow window widths the sidebar collapses and remains reachable from the header bar.
+
 ### Strict checks
 
 Formatting and lint configuration is versioned in `rustfmt.toml` and `Cargo.toml`. Inside the container, from the project root:
@@ -49,6 +60,7 @@ Formatting and lint configuration is versioned in `rustfmt.toml` and `Cargo.toml
 ```bash
 cargo fmt --check
 cargo clippy --all-targets --all-features -- -D warnings
+cargo test
 cargo build
 openspec validate --all --strict
 ```

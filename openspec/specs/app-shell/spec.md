@@ -7,11 +7,11 @@ Provides the minimal executable shell of Cartapacio as a GTK4 desktop applicatio
 ## Requirements
 
 ### Requirement: Native GNOME main window
-The application MUST start as a GTK4 application with libadwaita and MUST show a main window with a header bar and placeholder content, exiting cleanly when the window is closed.
+The application MUST start as a GTK4 application with libadwaita and MUST show a main window with a header bar hosting the notebook interface, exiting cleanly when the window is closed.
 
 #### Scenario: Main window startup
 - **WHEN** the application binary runs in a compatible graphical session
-- **THEN** a window with libadwaita styling appears containing a header bar and placeholder content
+- **THEN** a window with libadwaita styling appears containing a header bar and the notebook interface
 
 #### Scenario: Clean shutdown
 - **WHEN** the user closes the main window
