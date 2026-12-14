@@ -1,0 +1,31 @@
+// For format details, see https://aka.ms/devcontainer.json. For config options, see the
+// README at: https://github.com/devcontainers/templates/tree/main/src/ubuntu
+{
+	"name": "Cartapacio (Ubuntu 26.04 + Rust + GTK4)",
+	"build": {
+		"dockerfile": "Dockerfile",
+		"context": "."
+	},
+	"features": {
+		"ghcr.io/devcontainers/features/rust:1": {
+			"version": "latest",
+			"profile": "complete",
+			"components": "rust-analyzer,rust-src,rustfmt,clippy"
+		}
+	},
+	"remoteUser": "vscode",
+	// The docker-default AppArmor profile blocks calls to the host D-Bus session bus.
+	"runArgs": [
+		"--security-opt",
+		"apparmor=unconfined"
+	],
+	"mounts": [
+		"source=${localEnv:XDG_RUNTIME_DIR},target=/run/user/1000,type=bind"
+	],
+	"containerEnv": {
+		"XDG_RUNTIME_DIR": "/run/user/1000",
+		"WAYLAND_DISPLAY": "${localEnv:WAYLAND_DISPLAY}",
+		"DISPLAY": "${localEnv:DISPLAY}",
+		"DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus"
+	}
+}

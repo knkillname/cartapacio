@@ -1,0 +1,40 @@
+# AGENTS.md
+
+## Project
+
+Cartapacio is a Rust desktop app for Ubuntu 26.04 built with GTK4 and libadwaita. It is developed inside an Ubuntu 26.04 devcontainer that exposes the host Wayland/D-Bus session.
+
+- Entrypoint: `src/main.rs` (single binary crate `cartapacio`, edition 2024).
+- Dependencies are intentionally loose (`gtk4 = "0.11"`, `libadwaita = "0.9"`) and must link dynamically against Ubuntu 26.04 system libraries.
+- Do not version lock files (`Cargo.lock`, `.devcontainer/devcontainer-lock.json`); they are generated during builds and ignored. Keep version requirements loose when adding dependencies.
+
+## Verification
+
+Run these before finishing any change; all must exit 0:
+
+```bash
+cargo fmt --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo build
+openspec validate --all --strict
+```
+
+No automated test suite exists yet. Visual verification uses `cargo run` on the host desktop; without `/dev/dri`, fall back to `GSK_RENDERER=cairo`.
+
+## Conventions
+
+- Strict lints are enforced in `Cargo.toml` (`unsafe_code = "forbid"`; Clippy `all`, `pedantic`, and `nursery` set to `deny`) and formatting in `rustfmt.toml` (edition 2024, Unix newlines).
+- All repository content must be written in English (code, docs, configs, OpenSpec artifacts). Only conversation with the user may be in Spanish.
+- UI code uses `gtk4` and `libadwaita` directly without Relm4 or Blueprint.
+
+## OpenSpec
+
+- Active change: `openspec/changes/setup-devcontainer-rust-gtk/` (proposal, design, specs, tasks). Keep these artifacts coherent with implementation changes; validate with `openspec validate --all --strict`.
+- Per `openspec/config.yaml`, proposals must include Mermaid diagrams applying SOLID/DRY/KISS, and every task list must end with a refactoring task verified by the strict checks.
+- OpenSpec workflow skills are available under `.agents/skills/`.
+
+## Devcontainer Notes
+
+- `.devcontainer/devcontainer.json` builds `.devcontainer/Dockerfile` and mounts `${localEnv:XDG_RUNTIME_DIR}` at `/run/user/1000` with Wayland, X11, and D-Bus environment variables.
+- `runArgs` includes `--security-opt apparmor=unconfined` to allow host D-Bus access; this is intentional for trusted local development.
+- The Rust feature in `devcontainer.json` uses the major tag `ghcr.io/devcontainers/features/rust:1`; Dependabot updates the devcontainers ecosystem weekly.

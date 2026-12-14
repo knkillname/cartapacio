@@ -1,0 +1,18 @@
+schema: spec-driven
+
+context: |
+  Write all repository content in English: code, identifiers, comments,
+  documentation, specs, OpenSpec artifacts, configuration files, and
+  user-facing strings. Only the conversation with the user may be in Spanish.
+
+rules:
+  proposal:
+    - "Before drafting the proposal, design the solution with Mermaid diagrams showing how SOLID, DRY, and KISS principles will be applied; include those diagrams in the proposal."
+  tasks:
+    - "End every task list with a refactoring task that simplifies the code changed by the change without altering specified behavior, verified by the strict checks."
+
+operations:
+  apply:
+    guidance:
+      - "Before finishing a change, refactor the code changed by the change to simplify it without altering specified behavior, then re-run the strict checks."
+      - "Run the project's strict verification commands before completing a change: `cargo fmt --check`, `cargo clippy --all-targets --all-features -- -D warnings`, and `openspec validate --all --strict`."
