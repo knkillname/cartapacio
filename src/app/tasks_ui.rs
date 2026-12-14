@@ -1,0 +1,329 @@
+use std::cell::RefCell;
+use std::rc::{Rc, Weak};
+
+use adw::prelude::*;
+use chrono::Local;
+use gtk::gio;
+use gtk::glib;
+use gtk4 as gtk;
+use libadwaita as adw;
+
+use cartapacio::notebook::Notebook;
+use cartapacio::tasks::{PendingTask, collect_pending_tasks, complete_task};
+
+use super::{PendingAction, ShellUi, TaskRowCells};
+
+pub(super) struct TasksWidgets {
+    pub(super) stack: gtk::Stack,
+    pub(super) list_view: gtk::ListView,
+}
+
+pub(super) fn build_tasks_page() -> TasksWidgets {
+    let stack = gtk::Stack::new();
+    stack.set_hexpand(true);
+    stack.set_vexpand(true);
+
+    let empty_page = adw::StatusPage::new();
+    empty_page.set_icon_name(Some("checkbox-symbolic"));
+    empty_page.set_title("No Pending Tasks");
+    empty_page.set_description(Some("Add tasks to notes with - [ ]"));
+
+    let list_view = gtk::ListView::new(
+        None::<gtk::SingleSelection>,
+        None::<gtk::SignalListItemFactory>,
+    );
+    list_view.set_single_click_activate(true);
+    list_view.set_hexpand(true);
+    list_view.set_vexpand(true);
+
+    let scrolled = gtk::ScrolledWindow::new();
+    scrolled.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    scrolled.set_hexpand(true);
+    scrolled.set_vexpand(true);
+    scrolled.set_child(Some(&list_view));
+
+    stack.add_named(&empty_page, Some("empty"));
+    stack.add_named(&scrolled, Some("list"));
+    stack.set_visible_child_name("empty");
+
+    TasksWidgets { stack, list_view }
+}
+
+pub(super) fn connect_tasks_ui(ui: &Rc<ShellUi>) {
+    setup_factory(ui);
+
+    let ui_activate = Rc::clone(ui);
+    ui.tasks_list_view.connect_activate(move |_, position| {
+        ui_activate.activate_task_at(position);
+    });
+
+    let ui_toggle = Rc::clone(ui);
+    ui.tasks_toggle
+        .connect_toggled(move |button| ui_toggle.on_tasks_toggled(button.is_active()));
+}
+
+fn setup_factory(ui: &Rc<ShellUi>) {
+    let factory = gtk::SignalListItemFactory::new();
+    let cells_setup = Rc::clone(&ui.task_row_cells);
+    let ui_setup = Rc::downgrade(ui);
+    factory.connect_setup(move |_, object| {
+        let Some(list_item) = object.downcast_ref::<gtk::ListItem>() else {
+            return;
+        };
+        let row = build_task_row(&cells_setup, &ui_setup);
+        list_item.set_child(Some(&row));
+    });
+
+    let cells_bind = Rc::clone(&ui.task_row_cells);
+    factory.connect_bind(move |_, object| {
+        let Some(list_item) = object.downcast_ref::<gtk::ListItem>() else {
+            return;
+        };
+        bind_task_row(list_item, &cells_bind);
+    });
+
+    ui.tasks_list_view.set_factory(Some(&factory));
+}
+
+fn build_task_row(cells: &TaskRowCells, ui: &Weak<ShellUi>) -> gtk::Box {
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    row.set_margin_start(12);
+    row.set_margin_end(12);
+    row.set_margin_top(8);
+    row.set_margin_bottom(8);
+
+    let checkbox = gtk::CheckButton::new();
+    checkbox.set_valign(gtk::Align::Center);
+    let cell = Rc::new(RefCell::new(None::<PendingTask>));
+    cells
+        .borrow_mut()
+        .insert(checkbox.as_ptr().addr(), Rc::clone(&cell));
+
+    let ui_toggle = Weak::clone(ui);
+    checkbox.connect_toggled(move |button| {
+        if !button.is_active() {
+            return;
+        }
+        let Some(ui) = ui_toggle.upgrade() else {
+            return;
+        };
+        let task = cell.borrow_mut().take();
+        let Some(task) = task else {
+            return;
+        };
+        if !ui.complete_task_from_view(&task) {
+            button.set_active(false);
+            *cell.borrow_mut() = Some(task);
+        }
+    });
+
+    let text_box = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    text_box.set_valign(gtk::Align::Center);
+    text_box.set_hexpand(true);
+
+    let task_label = gtk::Label::builder()
+        .xalign(0.0)
+        .wrap(true)
+        .hexpand(true)
+        .build();
+    let note_label = gtk::Label::builder()
+        .xalign(0.0)
+        .hexpand(true)
+        .ellipsize(gtk::pango::EllipsizeMode::End)
+        .build();
+    note_label.add_css_class("caption");
+    note_label.add_css_class("dim-label");
+    text_box.append(&task_label);
+    text_box.append(&note_label);
+
+    row.append(&checkbox);
+    row.append(&text_box);
+    row
+}
+
+fn bind_task_row(list_item: &gtk::ListItem, cells: &TaskRowCells) {
+    let Some(item) = list_item.item() else {
+        return;
+    };
+    let Ok(boxed) = item.downcast::<glib::BoxedAnyObject>() else {
+        return;
+    };
+    let task = boxed.borrow::<PendingTask>().clone();
+    let Some(child) = list_item.child() else {
+        return;
+    };
+    let Ok(row) = child.downcast::<gtk::Box>() else {
+        return;
+    };
+    let Some(checkbox_widget) = row.first_child() else {
+        return;
+    };
+    let Ok(checkbox) = checkbox_widget.downcast::<gtk::CheckButton>() else {
+        return;
+    };
+    let Some(text_widget) = checkbox.next_sibling() else {
+        return;
+    };
+    let Ok(text_box) = text_widget.downcast::<gtk::Box>() else {
+        return;
+    };
+    let Some(task_widget) = text_box.first_child() else {
+        return;
+    };
+    let Some(note_widget) = task_widget.next_sibling() else {
+        return;
+    };
+    let Ok(task_label) = task_widget.downcast::<gtk::Label>() else {
+        return;
+    };
+    let Ok(note_label) = note_widget.downcast::<gtk::Label>() else {
+        return;
+    };
+
+    let key = checkbox.as_ptr().addr();
+    if let Some(cell) = cells.borrow().get(&key) {
+        *cell.borrow_mut() = None;
+    }
+    checkbox.set_active(false);
+    let accessible = format!("Mark \"{}\" as done", task.text);
+    checkbox.update_property(&[gtk::accessible::Property::Label(&accessible)]);
+    task_label.set_label(&task.text);
+    note_label.set_label(&task.note_title);
+    if let Some(cell) = cells.borrow().get(&key) {
+        *cell.borrow_mut() = Some(task);
+    }
+}
+
+impl ShellUi {
+    fn on_tasks_toggled(self: &Rc<Self>, active: bool) {
+        if self.state.borrow().transient.updating_tasks_toggle {
+            return;
+        }
+        if active {
+            if self.state.borrow().modified {
+                self.state.borrow_mut().pending_action = Some(PendingAction::ShowTasks);
+                self.set_tasks_toggle_active(false);
+                self.show_unsaved_dialog();
+            } else {
+                self.show_tasks_view();
+            }
+        } else {
+            self.hide_tasks_view();
+        }
+    }
+
+    pub(super) fn show_tasks_view(self: &Rc<Self>) {
+        if !self.reload_notebook_from_disk() {
+            self.set_tasks_toggle_active(false);
+            self.sync_controls();
+            return;
+        }
+        self.refresh_sidebar();
+        self.state.borrow_mut().showing_tasks = true;
+        self.set_tasks_toggle_active(true);
+        self.content_stack.set_visible_child_name("tasks");
+        self.refresh_tasks_view();
+        self.sync_controls();
+    }
+
+    fn hide_tasks_view(&self) {
+        self.state.borrow_mut().showing_tasks = false;
+        self.set_tasks_toggle_active(false);
+        self.show_current_note_page();
+        self.sync_controls();
+    }
+
+    pub(super) fn show_current_note_page(&self) {
+        let (has_notebook, has_notes, selected, has_note) = {
+            let state = self.state.borrow();
+            (
+                state.notebook.is_some(),
+                state.notebook.as_ref().is_some_and(Notebook::has_notes),
+                state.selected_note.is_some(),
+                state.note.is_some(),
+            )
+        };
+        let page = if selected {
+            if has_note { "note" } else { "note-error" }
+        } else if has_notebook {
+            if has_notes {
+                "selection"
+            } else {
+                "empty-notebook"
+            }
+        } else {
+            "no-notebook"
+        };
+        self.content_stack.set_visible_child_name(page);
+    }
+
+    pub(super) fn refresh_tasks_view(&self) {
+        let notebook = self.state.borrow().notebook.clone();
+        let Some(notebook) = notebook else {
+            self.state.borrow_mut().pending_tasks.clear();
+            self.tasks_stack.set_visible_child_name("empty");
+            return;
+        };
+        let collection = collect_pending_tasks(&notebook);
+        let store = gio::ListStore::new::<glib::BoxedAnyObject>();
+        for task in &collection.tasks {
+            store.append(&glib::BoxedAnyObject::new(task.clone()));
+        }
+        let selection = gtk::SingleSelection::new(Some(store));
+        selection.set_autoselect(false);
+        selection.set_can_unselect(true);
+        self.tasks_list_view.set_model(Some(&selection));
+
+        let empty = collection.tasks.is_empty();
+        self.state.borrow_mut().pending_tasks = collection.tasks;
+        let page = if empty { "empty" } else { "list" };
+        self.tasks_stack.set_visible_child_name(page);
+        if let Some(skipped) = collection.skipped_notes.first() {
+            self.show_toast(&format!("Couldn't read tasks from {}", skipped.display()));
+        }
+    }
+
+    fn activate_task_at(self: &Rc<Self>, position: u32) {
+        let index = usize::try_from(position).ok();
+        let task = index.and_then(|index| self.state.borrow().pending_tasks.get(index).cloned());
+        let Some(task) = task else {
+            return;
+        };
+        let Some(root) = self.notebook_root() else {
+            return;
+        };
+        let path = root.join(task.note_relative_path);
+        if self.state.borrow().selected_note.as_deref() == Some(path.as_path()) {
+            self.hide_tasks_view();
+        } else {
+            self.request_open_note(path);
+        }
+    }
+
+    fn complete_task_from_view(self: &Rc<Self>, task: &PendingTask) -> bool {
+        let Some(root) = self.notebook_root() else {
+            return false;
+        };
+        let completed = complete_task(
+            &root,
+            &task.note_relative_path,
+            task.marker_range.clone(),
+            Local::now().fixed_offset(),
+        )
+        .is_ok();
+        if !completed {
+            self.show_toast("Couldn't complete task");
+        }
+        self.schedule_tasks_refresh();
+        completed
+    }
+
+    fn schedule_tasks_refresh(self: &Rc<Self>) {
+        let ui = Rc::clone(self);
+        let _ = glib::idle_add_local_once(move || {
+            if ui.state.borrow().showing_tasks {
+                ui.refresh_tasks_view();
+            }
+        });
+    }
+}

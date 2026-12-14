@@ -96,6 +96,28 @@ impl Notebook {
     pub fn has_notes(&self) -> bool {
         !self.notes.is_empty() || self.sections.iter().any(Section::has_notes)
     }
+
+    #[must_use]
+    pub fn note_paths(&self) -> Vec<PathBuf> {
+        let mut paths = self
+            .notes
+            .iter()
+            .map(|note| note.relative_path.clone())
+            .collect::<Vec<_>>();
+        for section in &self.sections {
+            section.collect_note_paths(&mut paths);
+        }
+        paths
+    }
+}
+
+impl Section {
+    fn collect_note_paths(&self, paths: &mut Vec<PathBuf>) {
+        paths.extend(self.notes.iter().map(|note| note.relative_path.clone()));
+        for child in &self.sections {
+            child.collect_note_paths(paths);
+        }
+    }
 }
 
 /// Scans a notebook root folder and returns its nested sections and notes.

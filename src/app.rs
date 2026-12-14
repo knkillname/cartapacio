@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -15,14 +16,17 @@ use cartapacio::note::{Note, load_note, save_note};
 use cartapacio::notebook::{Notebook, scan_notebook};
 use cartapacio::preview::render_document;
 use cartapacio::state::AppState;
+use cartapacio::tasks::PendingTask;
 
 mod journal_ui;
 mod manage;
 mod preview_view;
 mod sidebar;
+mod tasks_ui;
 
 use preview_view::{apply_preview, link_destination_at_iter, link_destination_at_position};
 use sidebar::{SidebarEntry, rebuild_sidebar};
+use tasks_ui::{build_tasks_page, connect_tasks_ui};
 
 const APP_ID: &str = "io.github.cartapacio.Cartapacio";
 const CONTENT_MAX_WIDTH: i32 = 720;
@@ -76,8 +80,18 @@ enum PendingAction {
     History(HistoryDirection),
     TodayJournal,
     JournalDate,
+    ShowTasks,
     CloseWindow,
 }
+
+#[derive(Debug, Default)]
+struct TransientState {
+    loading_note: bool,
+    updating_tasks_toggle: bool,
+}
+
+type TaskCell = Rc<RefCell<Option<PendingTask>>>;
+type TaskRowCells = Rc<RefCell<HashMap<usize, TaskCell>>>;
 
 struct ShellState {
     notebook: Option<Notebook>,
@@ -87,12 +101,14 @@ struct ShellState {
     selected_note: Option<PathBuf>,
     note: Option<Note>,
     modified: bool,
-    loading_note: bool,
     view_mode: ViewMode,
     pending_action: Option<PendingAction>,
     selected_section: Option<PathBuf>,
     sidebar_entries: Vec<SidebarEntry>,
     history: NavigationHistory,
+    showing_tasks: bool,
+    pending_tasks: Vec<PendingTask>,
+    transient: TransientState,
 }
 
 struct ShellUi {
@@ -111,6 +127,10 @@ struct ShellUi {
     note_menu_button: gtk::MenuButton,
     back_button: gtk::Button,
     forward_button: gtk::Button,
+    tasks_toggle: gtk::ToggleButton,
+    tasks_stack: gtk::Stack,
+    tasks_list_view: gtk::ListView,
+    task_row_cells: TaskRowCells,
     save_action: gio::SimpleAction,
     toggle_preview_action: gio::SimpleAction,
     new_note_action: gio::SimpleAction,
@@ -127,6 +147,8 @@ struct ContentWidgets {
     editor_view: gtk::TextView,
     preview_view: gtk::TextView,
     note_title_label: gtk::Label,
+    tasks_stack: gtk::Stack,
+    tasks_list_view: gtk::ListView,
 }
 
 struct HeaderActions {
@@ -136,6 +158,7 @@ struct HeaderActions {
     note_menu: gtk::MenuButton,
     back: gtk::Button,
     forward: gtk::Button,
+    tasks: gtk::ToggleButton,
 }
 
 pub fn build_ui(app: &adw::Application) {
@@ -209,6 +232,10 @@ pub fn build_ui(app: &adw::Application) {
         note_menu_button: actions.note_menu,
         back_button: actions.back,
         forward_button: actions.forward,
+        tasks_toggle: actions.tasks,
+        tasks_stack: content.tasks_stack,
+        tasks_list_view: content.tasks_list_view,
+        task_row_cells: Rc::new(RefCell::new(HashMap::new())),
         save_action,
         toggle_preview_action,
         new_note_action,
@@ -222,12 +249,14 @@ pub fn build_ui(app: &adw::Application) {
             selected_note: None,
             note: None,
             modified: false,
-            loading_note: false,
             view_mode: ViewMode::Editor,
             pending_action: None,
             selected_section: None,
             sidebar_entries: Vec::new(),
             history: NavigationHistory::default(),
+            showing_tasks: false,
+            pending_tasks: Vec::new(),
+            transient: TransientState::default(),
         })),
     });
 
@@ -332,6 +361,11 @@ fn build_header_actions() -> HeaderActions {
     set_accessible_label(&forward_button, "Forward");
     forward_button.set_visible(false);
 
+    let tasks_toggle = gtk::ToggleButton::new();
+    tasks_toggle.set_icon_name("checkbox-checked-symbolic");
+    tasks_toggle.set_tooltip_text(Some("Tasks"));
+    set_accessible_label(&tasks_toggle, "Tasks");
+
     HeaderActions {
         preview: preview_button,
         save: save_button,
@@ -339,6 +373,7 @@ fn build_header_actions() -> HeaderActions {
         note_menu: note_menu_button,
         back: back_button,
         forward: forward_button,
+        tasks: tasks_toggle,
     }
 }
 
@@ -359,6 +394,8 @@ fn build_content_stack() -> ContentWidgets {
     let note_title_label = build_note_title_label();
     let note_page = build_note_page(&note_title_label, &editor_stack);
     stack.add_named(&note_page, Some("note"));
+    let tasks = build_tasks_page();
+    stack.add_named(&tasks.stack, Some("tasks"));
     stack.set_visible_child_name("no-notebook");
 
     let window_title = adw::WindowTitle::new("Cartapacio", "");
@@ -370,6 +407,8 @@ fn build_content_stack() -> ContentWidgets {
         editor_view,
         preview_view,
         note_title_label,
+        tasks_stack: tasks.stack,
+        tasks_list_view: tasks.list_view,
     }
 }
 
@@ -468,6 +507,7 @@ fn build_content_page(
     header.pack_start(&open_button);
     header.pack_start(&actions.new_note);
     header.pack_end(&actions.note_menu);
+    header.pack_end(&actions.tasks);
     header.pack_end(&actions.save);
     header.pack_end(&actions.preview);
     header.set_title_widget(Some(window_title));
@@ -607,6 +647,7 @@ fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
     });
 
     connect_preview_links(ui);
+    connect_tasks_ui(ui);
 
     let ui_select = Rc::clone(ui);
     ui.sidebar_list.connect_row_selected(move |_, row| {
@@ -771,6 +812,9 @@ impl ShellUi {
             state.pending_action = None;
             state.selected_section = None;
             state.history = NavigationHistory::default();
+            state.showing_tasks = false;
+            state.transient.updating_tasks_toggle = false;
+            state.pending_tasks.clear();
         }
         self.clear_editor();
         self.note_title_label.set_label("");
@@ -938,20 +982,21 @@ impl ShellUi {
     }
 
     fn set_editor_text(&self, text: &str) {
-        self.state.borrow_mut().loading_note = true;
+        self.state.borrow_mut().transient.loading_note = true;
         self.editor_view.buffer().set_text(text);
-        self.state.borrow_mut().loading_note = false;
+        self.state.borrow_mut().transient.loading_note = false;
     }
 
     fn set_note_state(&self, path: &Path, note: Option<Note>) {
         let mut state = self.state.borrow_mut();
-        state.loading_note = false;
+        state.transient.loading_note = false;
         state.selected_note = Some(path.to_path_buf());
         state.note = note;
         state.modified = false;
         state.view_mode = ViewMode::Editor;
         state.pending_action = None;
         state.selected_section = None;
+        state.showing_tasks = false;
     }
 
     fn display_note_path(&self, path: &Path) -> String {
@@ -970,7 +1015,7 @@ impl ShellUi {
     fn on_editor_changed(&self) {
         let should_sync = {
             let mut state = self.state.borrow_mut();
-            if state.loading_note
+            if state.transient.loading_note
                 || state.selected_note.is_none()
                 || state.note.is_none()
                 || state.modified
@@ -1106,6 +1151,7 @@ impl ShellUi {
             Some(PendingAction::History(direction)) => self.perform_history(direction),
             Some(PendingAction::TodayJournal) => self.perform_today_journal(),
             Some(PendingAction::JournalDate) => self.show_journal_date_dialog(),
+            Some(PendingAction::ShowTasks) => self.show_tasks_view(),
             Some(PendingAction::CloseWindow) => {
                 self.save_state();
                 self.window.close();
@@ -1127,7 +1173,16 @@ impl ShellUi {
     }
 
     fn sync_controls(&self) {
-        let (has_notebook, has_note, modified, mode, show_history, can_back, can_forward) = {
+        let (
+            has_notebook,
+            has_note,
+            modified,
+            mode,
+            show_history,
+            can_back,
+            can_forward,
+            showing_tasks,
+        ) = {
             let state = self.state.borrow();
             (
                 state.notebook.is_some(),
@@ -1137,6 +1192,7 @@ impl ShellUi {
                 state.history.len() > 1,
                 state.history.can_go_back(),
                 state.history.can_go_forward(),
+                state.showing_tasks,
             )
         };
         self.back_button.set_visible(show_history);
@@ -1144,11 +1200,16 @@ impl ShellUi {
         self.back_action.set_enabled(can_back);
         self.forward_action.set_enabled(can_forward);
         self.new_note_action.set_enabled(has_notebook);
-        self.note_menu_button.set_visible(has_note);
-        self.save_button.set_visible(has_note);
-        self.preview_button.set_visible(has_note);
-        self.save_action.set_enabled(has_note && modified);
-        self.toggle_preview_action.set_enabled(has_note);
+        self.note_menu_button
+            .set_visible(has_note && !showing_tasks);
+        self.save_button.set_visible(has_note && !showing_tasks);
+        self.preview_button.set_visible(has_note && !showing_tasks);
+        self.save_action
+            .set_enabled(has_note && modified && !showing_tasks);
+        self.toggle_preview_action
+            .set_enabled(has_note && !showing_tasks);
+        self.tasks_toggle.set_sensitive(has_notebook);
+        self.set_tasks_toggle_active(showing_tasks);
         match mode {
             ViewMode::Editor => {
                 self.preview_button
@@ -1204,6 +1265,12 @@ impl ShellUi {
         )
     }
 
+    pub(super) fn set_tasks_toggle_active(&self, active: bool) {
+        self.state.borrow_mut().transient.updating_tasks_toggle = true;
+        self.tasks_toggle.set_active(active);
+        self.state.borrow_mut().transient.updating_tasks_toggle = false;
+    }
+
     pub(super) fn refresh_empty_state(&self) {
         let (no_selection, has_notes, subtitle) = {
             let state = self.state.borrow();
@@ -1213,7 +1280,7 @@ impl ShellUi {
                 .as_ref()
                 .and_then(|notebook| notebook.root.file_name())
                 .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-            (state.selected_note.is_none(), has_notes, subtitle)
+            (true, has_notes, subtitle)
         };
         if !no_selection {
             return;

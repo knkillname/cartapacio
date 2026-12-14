@@ -46,9 +46,15 @@ pub enum Inline {
         destination: String,
         title: Option<String>,
     },
+    TaskMarker(bool),
     SoftBreak,
     HardBreak,
     Html(String),
+}
+
+#[must_use]
+pub const fn markdown_options() -> Options {
+    Options::ENABLE_TASKLISTS
 }
 
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
@@ -120,7 +126,7 @@ impl Frame {
 #[must_use]
 pub fn parse_markdown(body: &str) -> Document {
     let mut stack = vec![Frame::Document(Vec::new())];
-    for (event, range) in Parser::new_ext(body, Options::empty()).into_offset_iter() {
+    for (event, range) in Parser::new_ext(body, markdown_options()).into_offset_iter() {
         match event {
             Event::Start(tag) => {
                 if is_block_start(&tag) {
@@ -154,10 +160,10 @@ pub fn parse_markdown(body: &str) -> Document {
                 flush_tight_paragraph(&mut stack);
                 push_block(&mut stack, Block::ThematicBreak);
             }
-            Event::TaskListMarker(_)
-            | Event::InlineMath(_)
-            | Event::DisplayMath(_)
-            | Event::FootnoteReference(_) => {}
+            Event::TaskListMarker(checked) => {
+                push_inline(&mut stack, Inline::TaskMarker(checked));
+            }
+            Event::InlineMath(_) | Event::DisplayMath(_) | Event::FootnoteReference(_) => {}
         }
     }
     match stack.pop() {
@@ -397,6 +403,7 @@ mod tests {
                 }
                 Inline::Link { label, .. } => output.push_str(&plain_text(label)),
                 Inline::Image { alt, .. } => output.push_str(&plain_text(alt)),
+                Inline::TaskMarker(_) => {}
                 Inline::SoftBreak | Inline::HardBreak => output.push(' '),
             }
         }
@@ -595,6 +602,34 @@ mod tests {
                 .all(|inline| !matches!(inline, Inline::Link { .. }))
         );
         assert_eq!(plain_text(inlines), input);
+    }
+
+    #[test]
+    fn task_list_markers_parse_as_inlines() {
+        let document = parse_markdown("- [ ] Buy milk\n- [x] Done");
+        assert_eq!(
+            document,
+            Document {
+                blocks: vec![Block::List {
+                    ordered: false,
+                    start: None,
+                    items: vec![
+                        ListItem {
+                            blocks: vec![Block::Paragraph(vec![
+                                Inline::TaskMarker(false),
+                                text("Buy milk"),
+                            ])],
+                        },
+                        ListItem {
+                            blocks: vec![Block::Paragraph(vec![
+                                Inline::TaskMarker(true),
+                                text("Done"),
+                            ])],
+                        },
+                    ],
+                }],
+            }
+        );
     }
 
     #[test]

@@ -221,6 +221,9 @@ fn render_inlines(inlines: &[Inline], tags: &[PreviewTag], renderer: &mut Render
                 });
                 render_inlines(alt, &link_tags, renderer);
             }
+            Inline::TaskMarker(checked) => {
+                renderer.push(if *checked { "☑ " } else { "☐ " }, tags);
+            }
             Inline::SoftBreak | Inline::HardBreak => renderer.push("\n", tags),
             Inline::Html(html) => renderer.push(html, tags),
         }
@@ -351,6 +354,20 @@ mod tests {
                 && run.tags.contains(&PreviewTag::Strong)
                 && run.tags.contains(&PreviewTag::Emphasis)
         }));
+    }
+
+    #[test]
+    fn task_markers_render_distinct_checkbox_shapes() {
+        let document = preview("- [ ] Pending\n- [x] Done\n\n```md\n- [ ] Example\n```");
+        assert!(document.text().contains("☐ Pending\n"));
+        assert!(document.text().contains("☑ Done\n"));
+        let examples = document
+            .runs
+            .iter()
+            .filter(|run| run.tags.contains(&PreviewTag::CodeBlock))
+            .map(|run| run.text.as_str())
+            .collect::<String>();
+        assert_eq!(examples, "- [ ] Example\n");
     }
 
     #[test]

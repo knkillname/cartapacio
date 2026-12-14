@@ -7,7 +7,7 @@ use chrono::{DateTime, FixedOffset};
 
 use crate::markdown::{Block, Inline, parse_markdown};
 use crate::note::{load_note, save_note};
-use crate::notebook::{Notebook, scan_notebook};
+use crate::notebook::scan_notebook;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LinkTarget {
@@ -246,7 +246,7 @@ pub fn rewrite_links(
         return Vec::new();
     };
     let mut errors = Vec::new();
-    for relative_path in collect_note_paths(&notebook) {
+    for relative_path in notebook.note_paths() {
         if relative_path == old_rel || relative_path == new_rel {
             continue;
         }
@@ -270,25 +270,6 @@ pub fn rewrite_links(
 }
 
 const MAX_HISTORY: usize = 50;
-
-fn collect_note_paths(notebook: &Notebook) -> Vec<PathBuf> {
-    let mut paths = notebook
-        .notes
-        .iter()
-        .map(|note| note.relative_path.clone())
-        .collect::<Vec<_>>();
-    for section in &notebook.sections {
-        collect_section_paths(section, &mut paths);
-    }
-    paths
-}
-
-fn collect_section_paths(section: &crate::notebook::Section, paths: &mut Vec<PathBuf>) {
-    paths.extend(section.notes.iter().map(|note| note.relative_path.clone()));
-    for child in &section.sections {
-        collect_section_paths(child, paths);
-    }
-}
 
 fn destination_rewrites(
     body: &str,
@@ -350,6 +331,7 @@ fn collect_inline_spans<'a>(inlines: &'a [Inline], links: &mut Vec<(&'a str, Ran
             Inline::Image { alt, .. } => collect_inline_spans(alt, links),
             Inline::Text(_)
             | Inline::Code(_)
+            | Inline::TaskMarker(_)
             | Inline::SoftBreak
             | Inline::HardBreak
             | Inline::Html(_) => {}

@@ -71,6 +71,16 @@ Cartapacio treats a plain local folder as a notebook. There is no database or ma
 - **Delete** removes the note immediately without a confirmation dialog and shows a **Note deleted** toast with an **Undo** action. Undo restores the exact original file while the toast is active. If another file now occupies the original path, a brief toast reports the conflict and the note stays deleted. The undo snapshot is lost when the app exits or the toast closes.
 - If an operation fails, short toast feedback appears and the sidebar refreshes to match disk.
 
+## Tasks
+
+- Markdown task list items use `- [ ]` for pending and `- [x]` or `- [X]` for done, for example `- [ ] Buy milk`. Task text is the trimmed content after the marker on the same line; continuation lines are not included.
+- Task-like lines inside fenced or indented code blocks are ignored. Other list items and plain text are not tasks.
+- The header bar **Tasks** toggle shows every pending task from all notes in the notebook, with the task text and its source note title. The empty view shows the symbolic **No Pending Tasks** placeholder.
+- Each task checkbox has an accessible label such as `Mark "Buy milk" as done`. Checking it replaces only the `[ ]` marker with `[x]` through the normal note save path, preserving other content and metadata and refreshing `updated`; the task disappears from the pending list. If saving fails, a short toast appears and the task stays pending.
+- Activating a task row outside its checkbox opens the source note and selects it in the sidebar. Switching to the Tasks view while the open note has unsaved changes uses the Save / Discard / Cancel guard.
+- Malformed or unreadable notes are skipped when collecting tasks and reported with a short toast.
+- The editor keeps raw Markdown checkbox syntax. Preview renders pending and done task items with distinct `☐` and `☑` shapes, not color alone. The Tasks view refreshes from disk when opened again after edits, new notes, deletes, renames, or moves; unchecking completed tasks from the Tasks view is not supported.
+
 ## Journal
 
 - The main menu above the sidebar contains **Today's Journal** (`Ctrl+J`) and **Journal for Date…**.

@@ -1,0 +1,84 @@
+# task-tracking Specification
+
+## Purpose
+Collects pending Markdown task list items from all notebook notes and lets the user complete them from a single accessible HIG list view.
+
+## Requirements
+
+### Requirement: Markdown task list syntax
+A Markdown task list item MUST be a list item with optional leading indentation, a list marker, `[ ]` for a pending task or `[x]` or `[X]` for a done task, and task text on the same line; the task text is the trimmed content after the marker on that line.
+
+#### Scenario: Pending and done tasks are recognized
+- **WHEN** a note contains `- [ ] Buy milk` and `- [x] Send letter`
+- **THEN** the first line is treated as a pending task with text `Buy milk` and the second as a done task with text `Send letter`
+
+#### Scenario: Other list items are not tasks
+- **WHEN** a note contains a plain bullet item or paragraph text without a task checkbox marker
+- **THEN** it is not treated as a task
+
+### Requirement: Ignore task-like text in code blocks
+Task-like lines inside fenced code blocks MUST NOT be treated as tasks in the preview or in the task view.
+
+#### Scenario: Fenced example is ignored
+- **WHEN** a note contains `- [ ] Example` inside a fenced code block
+- **THEN** that line does not appear as a task and is not listed in the Tasks view
+
+### Requirement: Tasks view toggle
+The header bar MUST provide a Tasks toggle control with accessible name and tooltip `Tasks` that switches the content area between the Tasks view and note content.
+
+#### Scenario: Opening and closing the Tasks view
+- **WHEN** the user activates the Tasks toggle once and then again
+- **THEN** the content area shows the Tasks view first and then returns to the previous note content
+
+### Requirement: Aggregate pending tasks across notes
+The Tasks view MUST list every unchecked task across all notes in the active notebook using the HIG list-view pattern, showing each task's text and the title of its source note as secondary caption text, and MUST exclude done tasks.
+
+#### Scenario: Tasks from multiple notes are collected
+- **WHEN** the user opens the Tasks view with pending tasks in several notes
+- **THEN** all pending tasks are listed with their text and source note title, and checked tasks are omitted
+
+#### Scenario: Empty task list
+- **WHEN** the active notebook has no unchecked tasks
+- **THEN** the Tasks view shows a symbolic placeholder page with a heading and guidance explaining there are no pending tasks
+
+### Requirement: Open source note from a task
+Activating a task row outside its checkbox by a single click or keyboard action MUST open the task's source note in the content area and select it in the sidebar.
+
+#### Scenario: Navigate to source note
+- **WHEN** the user activates the text of a task listed in the Tasks view
+- **THEN** the source note opens in the content area and its sidebar row is shown as active
+
+### Requirement: Complete a task from the Tasks view
+Toggling a task checkbox in the Tasks view MUST change its source marker to `[x]`, preserve all other content and metadata, refresh the note's `updated` timestamp, and remove the task from the pending list.
+
+#### Scenario: Checking a task updates its note
+- **WHEN** the user checks a pending task in the Tasks view
+- **THEN** the source note marker becomes `[x]`, the rest of the note file is preserved apart from the refreshed update timestamp, and the task disappears from the pending list
+
+### Requirement: Accessible task controls
+Each task checkbox MUST expose an accessible name that includes its task text and completion effect, task rows and the Tasks toggle MUST be keyboard-operable, and interactive controls MUST have comfortable click targets with no hover-only or double-click-only actions.
+
+#### Scenario: Task controls are accessible
+- **WHEN** the Tasks view is inspected with accessibility tools and used with the keyboard only
+- **THEN** the toggle and every task checkbox expose descriptive accessible names, focus is visible and logical, and tasks can be opened and completed without a pointer
+
+### Requirement: Task toggle failure is safe
+If saving a toggled task fails, the application MUST show a brief toast error and leave the source file unchanged with the task still listed as pending.
+
+#### Scenario: Source note cannot be saved
+- **WHEN** writing the source note fails after the user checks a task
+- **THEN** a short toast error is shown, the file remains unchanged, and the task stays in the pending list
+
+### Requirement: Refresh tasks with notebook changes
+Opening or refreshing the Tasks view MUST reflect the current note files, including tasks added or removed by edits, new notes, deleted notes, and renamed or moved notes.
+
+#### Scenario: Edited note updates the task list
+- **WHEN** the user adds or removes a task in a note and then opens or refreshes the Tasks view
+- **THEN** the list shows the current pending tasks from the saved note files
+
+### Requirement: Task list preview
+The preview MUST render task list items with visually distinct checked and unchecked checkbox shapes while the editor keeps the raw Markdown checkbox syntax, and MUST NOT rely on color alone to distinguish task states.
+
+#### Scenario: Task list rendering
+- **WHEN** the preview displays pending and done task list items
+- **THEN** pending and done items appear with different checkbox shapes while the editor still shows `[ ]` and `[x]` text
