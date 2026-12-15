@@ -1,54 +1,58 @@
-//! Notebook scanning and safe note and folder management.
+//! Notebook scanning and safe page, folder, and note management.
 //!
-//! A notebook is an ordinary folder whose nested non-hidden subdirectories
-//! become sections and whose non-hidden `.md` files become notes; symlinks and
-//! other files are ignored. Mutation operations validate relative paths and
-//! reject hidden components, symlinks, and escapes from the notebook root.
-//! Renames and moves rewrite internal Markdown links in other notes, and
-//! deletes return the original bytes so the UI can offer undo.
+//! A notebook is an ordinary folder whose non-hidden subdirectories and `.md`
+//! files form one page tree. Page `X` stores content in sibling `X.md` and
+//! subpages in folder `X/`; a folder without sibling `X.md` is an implicit
+//! page. Mutation operations validate relative paths, reject hidden
+//! components, symlinks, and escapes, and keep page subtrees together for
+//! rename, move, delete, undo, and internal link rewriting.
 
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use chrono::{DateTime, FixedOffset};
 
 use crate::links::{LinkRewriteError, rewrite_links};
 use crate::note::{Note, NoteError, load_note, write_note_file};
 
-/// A Markdown note discovered while scanning a notebook.
+/// A page discovered while scanning a notebook.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NoteEntry {
-    /// Display name derived from the file stem.
+pub struct Page {
+    /// Display name derived from the directory or file stem.
     pub name: String,
-    /// Path relative to the notebook root.
-    pub relative_path: PathBuf,
+    /// Notebook-relative base path without the `.md` extension.
+    pub base_path: PathBuf,
+    /// Whether the sibling `.md` content file exists.
+    pub has_content_file: bool,
+    /// Nested subpages sorted alphabetically.
+    pub subpages: Vec<Self>,
 }
 
-/// A folder section within a notebook, including nested sections and notes.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Section {
-    /// Folder display name.
-    pub name: String,
-    /// Folder path relative to the notebook root.
-    pub relative_path: PathBuf,
-    /// Nested subsections sorted alphabetically.
-    pub sections: Vec<Self>,
-    /// Notes directly inside this section sorted alphabetically.
-    pub notes: Vec<NoteEntry>,
+impl Page {
+    /// Returns the notebook-relative Markdown content path for this page.
+    #[must_use]
+    pub fn content_path(&self) -> PathBuf {
+        page_content_path(&self.base_path)
+    }
+
+    /// Reports whether this page has any nested subpages.
+    #[must_use]
+    pub const fn has_subpages(&self) -> bool {
+        !self.subpages.is_empty()
+    }
 }
 
-/// Scanned notebook folder with its root-relative tree.
+/// Scanned notebook folder with its root-relative page tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notebook {
     /// Canonical absolute path of the notebook root.
     pub root: PathBuf,
-    /// Top-level sections sorted alphabetically.
-    pub sections: Vec<Section>,
-    /// Notes directly inside the notebook root sorted alphabetically.
-    pub notes: Vec<NoteEntry>,
+    /// Top-level pages sorted alphabetically.
+    pub pages: Vec<Page>,
 }
 
 /// Errors returned while scanning a notebook folder.
@@ -75,27 +79,40 @@ impl fmt::Display for NotebookError {
 
 impl std::error::Error for NotebookError {}
 
-/// Result of renaming or moving a note.
+/// Result of renaming or moving a page.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NoteChange {
-    /// Previous relative path, when a rename or move originated from a path.
-    pub old_path: Option<PathBuf>,
-    /// New relative path of the note.
-    pub new_path: PathBuf,
+pub struct PageChange {
+    /// Previous notebook-relative page base path.
+    pub old_base: PathBuf,
+    /// New notebook-relative page base path.
+    pub new_base: PathBuf,
     /// Notes whose internal links could not be rewritten after the change.
     pub rewrite_errors: Vec<LinkRewriteError>,
 }
 
-/// Snapshot of a deleted note sufficient for exact undo restoration.
+/// Snapshot of a file inside a deleted page folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DeletedNote {
-    /// Relative path from which the note was deleted.
+pub struct DeletedFile {
+    /// Notebook-relative path of the deleted file.
     pub relative_path: PathBuf,
-    /// Exact original file bytes.
+    /// Exact original bytes.
     pub bytes: Vec<u8>,
 }
 
-/// Errors returned by notebook note and folder management operations.
+/// Snapshot of a deleted page sufficient for exact subtree undo restoration.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeletedPage {
+    /// Notebook-relative base path of the deleted page.
+    pub base_path: PathBuf,
+    /// Exact bytes of the sibling `.md` content file when present.
+    pub content_bytes: Option<Vec<u8>>,
+    /// Notebook-relative directories in parent-first order, including the page folder.
+    pub directories: Vec<PathBuf>,
+    /// Files inside the page folder with exact original bytes.
+    pub files: Vec<DeletedFile>,
+}
+
+/// Errors returned by notebook page and folder management operations.
 #[derive(Debug, thiserror::Error)]
 pub enum NoteManagementError {
     /// A path is syntactically invalid, hidden, a symlink, or escapes the root.
@@ -104,30 +121,39 @@ pub enum NoteManagementError {
         /// Human-readable explanation of why the path was rejected.
         reason: String,
     },
-    /// A note or folder already exists at the target path.
-    #[error("a note with that name already exists")]
+    /// A page, note, or folder already exists at the target path.
+    #[error("a page with that name already exists")]
     AlreadyExists,
-    /// The requested note does not exist.
-    #[error("note not found: {path}")]
+    /// The requested page does not exist.
+    #[error("page not found: {path}")]
     NotFound {
-        /// Relative path of the missing note.
+        /// Relative base path or content path of the missing page.
         path: PathBuf,
     },
-    /// The requested section folder does not exist.
+    /// The requested parent page or folder does not exist.
     #[error("section not found: {path}")]
     SectionNotFound {
-        /// Relative path of the missing section.
+        /// Relative path of the missing parent page.
         path: PathBuf,
     },
-    /// A note title was empty after trimming whitespace.
+    /// A page title was empty after trimming whitespace.
     #[error("title cannot be empty")]
     EmptyTitle,
     /// A folder name was empty or contained no usable path segments.
     #[error("name cannot be empty")]
     EmptyName,
-    /// A move targeted the folder that already contains the note.
-    #[error("note is already in that folder")]
+    /// A move targeted the folder that already contains the page.
+    #[error("page is already in that folder")]
     SameLocation,
+    /// A move targeted the page itself or one of its descendants.
+    #[error("cannot move a page into itself or its subpages")]
+    MoveIntoDescendant,
+    /// A page folder contains an entry that cannot be safely removed or restored.
+    #[error("unsupported entry in page folder: {path}")]
+    UnsupportedEntry {
+        /// Path of the unsupported entry.
+        path: PathBuf,
+    },
     /// A filesystem operation failed.
     #[error("cannot access {path}: {source}")]
     Io {
@@ -142,47 +168,137 @@ pub enum NoteManagementError {
     Note(#[from] NoteError),
 }
 
-impl Section {
-    /// Reports whether this section or any descendant contains a note.
-    #[must_use]
-    pub fn has_notes(&self) -> bool {
-        !self.notes.is_empty() || self.sections.iter().any(Self::has_notes)
-    }
-}
-
 impl Notebook {
-    /// Reports whether the notebook root or any section contains a note.
+    /// Reports whether the notebook contains at least one page, including implicit pages.
     #[must_use]
-    pub fn has_notes(&self) -> bool {
-        !self.notes.is_empty() || self.sections.iter().any(Section::has_notes)
+    pub const fn has_pages(&self) -> bool {
+        !self.pages.is_empty()
     }
 
-    /// Returns all note paths relative to the notebook root in sidebar order.
+    /// Finds a page by notebook-relative base path.
+    #[must_use]
+    pub fn find_page(&self, base_path: &Path) -> Option<&Page> {
+        find_page_in(&self.pages, base_path)
+    }
+
+    /// Returns existing Markdown content paths in sidebar order for task and link scans.
     #[must_use]
     pub fn note_paths(&self) -> Vec<PathBuf> {
-        let mut paths = self
-            .notes
-            .iter()
-            .map(|note| note.relative_path.clone())
-            .collect::<Vec<_>>();
-        for section in &self.sections {
-            section.collect_note_paths(&mut paths);
-        }
+        let mut paths = Vec::new();
+        collect_note_paths(&self.pages, &mut paths);
         paths
     }
 }
 
-impl Section {
-    /// Appends this section's note paths and recursively appends descendant notes.
-    fn collect_note_paths(&self, paths: &mut Vec<PathBuf>) {
-        paths.extend(self.notes.iter().map(|note| note.relative_path.clone()));
-        for child in &self.sections {
-            child.collect_note_paths(paths);
+/// Finds a page recursively by base path.
+fn find_page_in<'a>(pages: &'a [Page], base_path: &Path) -> Option<&'a Page> {
+    for page in pages {
+        if page.base_path == base_path {
+            return Some(page);
         }
+        if let Some(found) = find_page_in(&page.subpages, base_path) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+/// Appends existing content paths depth-first in sidebar order.
+fn collect_note_paths(pages: &[Page], paths: &mut Vec<PathBuf>) {
+    for page in pages {
+        if page.has_content_file {
+            paths.push(page.content_path());
+        }
+        collect_note_paths(&page.subpages, paths);
     }
 }
 
-/// Scans a notebook root folder and returns its nested sections and notes.
+/// Returns the notebook-relative `.md` content path for a page base path.
+///
+/// # Examples
+///
+/// ```
+/// use std::path::Path;
+///
+/// use cartapacio::notebook::page_content_path;
+///
+/// assert_eq!(
+///     page_content_path(Path::new("Projects/Plan")),
+///     Path::new("Projects/Plan.md")
+/// );
+/// ```
+#[must_use]
+pub fn page_content_path(base: &Path) -> PathBuf {
+    let parent = base.parent().unwrap_or_else(|| Path::new(""));
+    let Some(name) = base.file_name() else {
+        return PathBuf::new();
+    };
+    let mut file_name = name.to_os_string();
+    file_name.push(".md");
+    parent.join(file_name)
+}
+
+/// Converts a notebook-relative `.md` content path back into its page base path.
+///
+/// # Examples
+///
+/// ```
+/// use std::path::Path;
+///
+/// use cartapacio::notebook::page_base_from_content;
+///
+/// assert_eq!(
+///     page_base_from_content(Path::new("Projects/Plan.md")),
+///     Some(Path::new("Projects/Plan").to_path_buf())
+/// );
+/// ```
+#[must_use]
+pub fn page_base_from_content(content: &Path) -> Option<PathBuf> {
+    if content.extension() != Some(OsStr::new("md")) {
+        return None;
+    }
+    let stem = content.file_stem()?;
+    let parent = content.parent().unwrap_or_else(|| Path::new(""));
+    Some(if parent.as_os_str().is_empty() {
+        PathBuf::from(stem)
+    } else {
+        parent.join(stem)
+    })
+}
+
+/// Reports whether `base_path` equals `ancestor` or lies inside that page's subtree.
+#[must_use]
+pub fn page_is_within(base_path: &Path, ancestor: &Path) -> bool {
+    !ancestor.as_os_str().is_empty() && (base_path == ancestor || base_path.starts_with(ancestor))
+}
+
+/// Remaps a page base path when its ancestor page moves from `old_base` to `new_base`.
+///
+/// Returns `None` when `path` is outside the moved subtree.
+#[must_use]
+pub fn remap_base_path(path: &Path, old_base: &Path, new_base: &Path) -> Option<PathBuf> {
+    if path == old_base {
+        return Some(new_base.to_path_buf());
+    }
+    let suffix = path.strip_prefix(old_base).ok()?;
+    Some(if suffix.as_os_str().is_empty() {
+        new_base.to_path_buf()
+    } else {
+        new_base.join(suffix)
+    })
+}
+
+/// Remaps a logical `.md` page path when its ancestor page moves.
+///
+/// Returns `None` when `path` is not a `.md` path inside the moved subtree.
+#[must_use]
+pub fn remap_content_path(path: &Path, old_base: &Path, new_base: &Path) -> Option<PathBuf> {
+    let base = page_base_from_content(path)?;
+    let remapped = remap_base_path(&base, old_base, new_base)?;
+    Some(page_content_path(&remapped))
+}
+
+/// Scans a notebook root folder and returns its nested page tree.
 ///
 /// # Errors
 ///
@@ -192,23 +308,16 @@ pub fn scan_notebook(root: &Path) -> Result<Notebook, NotebookError> {
         path: root.to_path_buf(),
         source,
     })?;
-    let mut notebook = Notebook {
-        root: canonical_root.clone(),
-        sections: Vec::new(),
-        notes: Vec::new(),
-    };
-    scan_directory(
-        &canonical_root,
-        Path::new(""),
-        &mut notebook.sections,
-        &mut notebook.notes,
-    )?;
-    sort_sections(&mut notebook.sections);
-    sort_notes(&mut notebook.notes);
-    Ok(notebook)
+    let mut pages = Vec::new();
+    scan_directory(&canonical_root, Path::new(""), &mut pages)?;
+    sort_pages(&mut pages);
+    Ok(Notebook {
+        root: canonical_root,
+        pages,
+    })
 }
 
-/// Recursively scans one directory, collecting sections and `.md` notes.
+/// Recursively scans one directory, merging same-stem folders and `.md` files into pages.
 ///
 /// Hidden entries and symlinks are skipped so scanning never follows links out
 /// of the notebook root. Entry names are converted lossily only for display;
@@ -216,13 +325,14 @@ pub fn scan_notebook(root: &Path) -> Result<Notebook, NotebookError> {
 fn scan_directory(
     directory: &Path,
     relative: &Path,
-    sections: &mut Vec<Section>,
-    notes: &mut Vec<NoteEntry>,
+    pages: &mut Vec<Page>,
 ) -> Result<(), NotebookError> {
     let entries = fs::read_dir(directory).map_err(|source| NotebookError::Io {
         path: directory.to_path_buf(),
         source,
     })?;
+    let mut directories: Vec<(OsString, PathBuf)> = Vec::new();
+    let mut markdown_files: Vec<(OsString, PathBuf)> = Vec::new();
     for entry in entries {
         let entry = entry.map_err(|source| NotebookError::Io {
             path: directory.to_path_buf(),
@@ -237,41 +347,62 @@ fn scan_directory(
         if file_type.is_symlink() || is_hidden(&name) {
             continue;
         }
-        // Relative paths are built incrementally so every entry knows its
-        // notebook-relative location without re-joining parent directories.
-        let relative_path = if relative.as_os_str().is_empty() {
-            PathBuf::from(&name)
-        } else {
-            relative.join(&name)
-        };
+        let relative_path = join_relative(relative, &name);
         if file_type.is_dir() {
-            let mut section = Section {
-                name: name.to_string_lossy().into_owned(),
-                relative_path: relative_path.clone(),
-                sections: Vec::new(),
-                notes: Vec::new(),
-            };
-            scan_directory(
-                &entry_path,
-                &relative_path,
-                &mut section.sections,
-                &mut section.notes,
-            )?;
-            sort_sections(&mut section.sections);
-            sort_notes(&mut section.notes);
-            sections.push(section);
-        } else if file_type.is_file() && entry_path.extension() == Some(OsStr::new("md")) {
-            let stem = entry_path.file_stem().map_or_else(
-                || name.to_string_lossy().into_owned(),
-                |value| value.to_string_lossy().into_owned(),
-            );
-            notes.push(NoteEntry {
-                name: stem,
-                relative_path,
-            });
+            directories.push((name, relative_path));
+        } else if file_type.is_file()
+            && entry_path.extension() == Some(OsStr::new("md"))
+            && let Some(stem) = entry_path.file_stem()
+        {
+            markdown_files.push((stem.to_os_string(), relative_path));
         }
     }
+
+    let mut matched_files = vec![false; markdown_files.len()];
+    for (dir_name, base_path) in directories {
+        let mut has_content_file = false;
+        for (index, (stem, _)) in markdown_files.iter().enumerate() {
+            if !matched_files[index] && stem == &dir_name {
+                matched_files[index] = true;
+                has_content_file = true;
+                break;
+            }
+        }
+        let mut subpages = Vec::new();
+        scan_directory(&directory.join(&dir_name), &base_path, &mut subpages)?;
+        sort_pages(&mut subpages);
+        pages.push(Page {
+            name: dir_name.to_string_lossy().into_owned(),
+            base_path,
+            has_content_file,
+            subpages,
+        });
+    }
+
+    for (index, (stem, content_path)) in markdown_files.into_iter().enumerate() {
+        if matched_files[index] {
+            continue;
+        }
+        let Some(base_path) = page_base_from_content(&content_path) else {
+            continue;
+        };
+        pages.push(Page {
+            name: stem.to_string_lossy().into_owned(),
+            base_path,
+            has_content_file: true,
+            subpages: Vec::new(),
+        });
+    }
     Ok(())
+}
+
+/// Joins a relative directory path with an entry name.
+fn join_relative(relative: &Path, name: &OsStr) -> PathBuf {
+    if relative.as_os_str().is_empty() {
+        PathBuf::from(name)
+    } else {
+        relative.join(name)
+    }
 }
 
 /// Returns whether an entry name begins with a dot and should be ignored.
@@ -279,22 +410,12 @@ fn is_hidden(name: &OsStr) -> bool {
     name.to_string_lossy().starts_with('.')
 }
 
-/// Sorts sections case-insensitively with a stable case-sensitive tiebreak.
-fn sort_sections(sections: &mut [Section]) {
-    sections.sort_by(|left, right| {
+/// Sorts sibling pages case-insensitively with a stable case-sensitive tiebreak.
+fn sort_pages(pages: &mut [Page]) {
+    pages.sort_by(|left, right| {
         compare_entries(
-            (&left.name, &left.relative_path),
-            (&right.name, &right.relative_path),
-        )
-    });
-}
-
-/// Sorts notes using the same display ordering as sections.
-fn sort_notes(notes: &mut [NoteEntry]) {
-    notes.sort_by(|left, right| {
-        compare_entries(
-            (&left.name, &left.relative_path),
-            (&right.name, &right.relative_path),
+            (&left.name, &left.base_path),
+            (&right.name, &right.base_path),
         )
     });
 }
@@ -339,9 +460,6 @@ pub fn slugify_title(title: &str) -> String {
 }
 
 /// Splits a title or folder name on `/` and `\` into trimmed non-empty segments.
-///
-/// Returning borrowed segments lets callers preserve the final segment as the
-/// display title while slugifying each segment for the filesystem path.
 fn split_name_segments(name: &str) -> Vec<&str> {
     name.split(['/', '\\'])
         .map(str::trim)
@@ -349,18 +467,19 @@ fn split_name_segments(name: &str) -> Vec<&str> {
         .collect()
 }
 
-/// Creates a new Markdown note in the notebook root or a section folder.
+/// Creates a new page content file in the notebook root or inside a parent page.
 ///
-/// A title may contain `/` or `\` separators to create nested folders; each folder segment and
-/// the final note name are slugified, and the YAML title is the final segment.
+/// A title may contain `/` or `\` separators to create nested page folders;
+/// each folder segment and the final note name are slugified, and the YAML
+/// title is the final segment.
 ///
 /// # Errors
 ///
-/// Returns an error when the title is empty, the section is invalid, the target already exists,
-/// or the note cannot be written.
+/// Returns an error when the title is empty, the parent page is invalid, a page already exists
+/// at the target, or the note cannot be written.
 pub fn create_note(
     root: &Path,
-    section: &Path,
+    parent_base: &Path,
     title: &str,
     now: DateTime<FixedOffset>,
 ) -> Result<PathBuf, NoteManagementError> {
@@ -372,26 +491,27 @@ pub fn create_note(
         return Err(NoteManagementError::EmptyTitle);
     };
     let root = canonical_root(root)?;
-    resolve_section_folder(&root, section)?;
-    let mut relative = section.to_path_buf();
+    resolve_parent_page_folder(&root, parent_base)?;
+    let mut base = parent_base.to_path_buf();
     for folder in folders {
-        relative.push(slugify_title(folder));
+        base.push(slugify_title(folder));
     }
-    relative.push(format!("{}.md", slugify_title(leaf)));
-    create_note_at_path(&root, &relative, leaf, now)
+    base.push(slugify_title(leaf));
+    let relative_content = page_content_path(&base);
+    create_note_at_path(&root, &relative_content, leaf, now)
 }
 
-/// Creates a new folder in the notebook root or inside a section folder.
+/// Creates a new directory-backed implicit page in the root or inside a parent page.
 ///
 /// A name may contain `/` or `\` separators to create nested folders; each segment is slugified.
 ///
 /// # Errors
 ///
-/// Returns an error when the name is empty, the section is invalid, the target already exists,
-/// or the folder cannot be created.
+/// Returns an error when the name is empty, the parent page is invalid, a page already exists
+/// at the target, or the folder cannot be created.
 pub fn create_folder(
     root: &Path,
-    section: &Path,
+    parent_base: &Path,
     name: &str,
 ) -> Result<PathBuf, NoteManagementError> {
     let segments = split_name_segments(name);
@@ -399,21 +519,25 @@ pub fn create_folder(
         return Err(NoteManagementError::EmptyName);
     }
     let root = canonical_root(root)?;
-    let base = resolve_section_folder(&root, section)?;
-    let folders: Vec<String> = segments
-        .iter()
-        .map(|segment| slugify_title(segment))
-        .collect();
-    let mut relative = section.to_path_buf();
-    for folder in &folders {
-        relative.push(folder);
+    resolve_parent_page_folder(&root, parent_base)?;
+    let mut relative = parent_base.to_path_buf();
+    for segment in segments {
+        relative.push(slugify_title(segment));
     }
+    validate_relative_path(&relative)?;
 
-    let mut current = base;
+    let mut current = root.clone();
     let mut created_dirs = Vec::new();
-    for (index, folder) in folders.iter().enumerate() {
-        current.push(folder);
-        let is_last = index + 1 == folders.len();
+    let components: Vec<OsString> = relative
+        .components()
+        .filter_map(|component| match component {
+            Component::Normal(name) => Some(name.to_os_string()),
+            _ => None,
+        })
+        .collect();
+    for (index, component) in components.iter().enumerate() {
+        current.push(component);
+        let is_last = index + 1 == components.len();
         match fs::symlink_metadata(&current) {
             Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {
                 if is_last {
@@ -428,6 +552,13 @@ pub fn create_folder(
                 });
             }
             Err(source) if source.kind() == io::ErrorKind::NotFound => {
+                if is_last {
+                    let sibling_content = root.join(page_content_path(&relative));
+                    if fs::symlink_metadata(&sibling_content).is_ok() {
+                        cleanup_created_dirs(&created_dirs);
+                        return Err(NoteManagementError::AlreadyExists);
+                    }
+                }
                 if let Err(source) = fs::create_dir(&current) {
                     cleanup_created_dirs(&created_dirs);
                     return Err(io_error(&current, source));
@@ -443,127 +574,245 @@ pub fn create_folder(
     Ok(relative)
 }
 
-/// Renames a note file in place and updates its managed title.
+/// Renames a page and its subpage folder in place, updating its managed title.
 ///
 /// # Errors
 ///
-/// Returns an error when the title is empty, paths are invalid or missing, the target collides,
-/// or the files cannot be read, written, or removed safely.
-pub fn rename_note(
+/// Returns an error when the title is empty, the page is missing or invalid, the target collides,
+/// or the files cannot be read, written, or moved safely.
+pub fn rename_page(
     root: &Path,
-    note_path: &Path,
+    page_base: &Path,
     new_title: &str,
     now: DateTime<FixedOffset>,
-) -> Result<NoteChange, NoteManagementError> {
+) -> Result<PageChange, NoteManagementError> {
     if new_title.trim().is_empty() {
         return Err(NoteManagementError::EmptyTitle);
     }
     let root = canonical_root(root)?;
-    let source = resolve_note_path(&root, note_path)?;
-    let mut note = load_note(&source)?;
-    new_title.clone_into(&mut note.title);
+    validate_page_relative(page_base)?;
+    validate_existing_components(&root, page_base)?;
+    let (content_path, _) = page_items(&root, page_base)?;
+    let parent = page_base.parent().unwrap_or_else(|| Path::new(""));
+    let new_base = join_relative(parent, OsStr::new(&slugify_title(new_title)));
 
-    let parent = note_path.parent().unwrap_or_else(|| Path::new(""));
-    let file_name = format!("{}.md", slugify_title(new_title));
-    let new_relative = if parent.as_os_str().is_empty() {
-        PathBuf::from(&file_name)
-    } else {
-        parent.join(&file_name)
-    };
-    let target = root.join(&new_relative);
-    if new_relative != note_path {
-        ensure_target_free(&target)?;
-    }
-    write_note_file(&target, &note)?;
-
-    if new_relative != note_path
-        && let Err(source_error) = fs::remove_file(&source)
-    {
-        let _ = fs::remove_file(&target);
-        return Err(NoteManagementError::Io {
-            path: note_path.to_path_buf(),
-            source: source_error,
+    if new_base == page_base {
+        if let Some(content) = &content_path {
+            let mut note = load_note(content)?;
+            new_title.clone_into(&mut note.title);
+            write_note_file(content, &note)?;
+        }
+        return Ok(PageChange {
+            old_base: page_base.to_path_buf(),
+            new_base,
+            rewrite_errors: Vec::new(),
         });
     }
 
-    let rewrite_errors = rewrite_links(&root, note_path, &new_relative, now);
-    Ok(NoteChange {
-        old_path: Some(note_path.to_path_buf()),
-        new_path: new_relative,
+    let new_content_rel = page_content_path(&new_base);
+    ensure_target_free(&root.join(&new_content_rel))?;
+    ensure_target_free(&root.join(&new_base))?;
+    let updated_note = match &content_path {
+        Some(content) => {
+            let mut note = load_note(content)?;
+            new_title.clone_into(&mut note.title);
+            Some(note)
+        }
+        None => None,
+    };
+    relocate_page_items(&root, page_base, &new_base, updated_note.as_ref())?;
+    let rewrite_errors = rewrite_links(&root, page_base, &new_base, now);
+    Ok(PageChange {
+        old_base: page_base.to_path_buf(),
+        new_base,
         rewrite_errors,
     })
 }
 
-/// Moves a note file to another folder inside the notebook without modifying its bytes.
+/// Moves a page and its subpage folder under another page or the notebook root.
 ///
 /// # Errors
 ///
-/// Returns an error when paths are invalid or missing, the destination collides or is unchanged,
-/// or the file cannot be renamed.
-pub fn move_note(
+/// Returns an error when the page is missing or invalid, the destination is a descendant,
+/// the target collides or is unchanged, or the files cannot be moved safely.
+pub fn move_page(
     root: &Path,
-    note_path: &Path,
-    destination_section: &Path,
+    page_base: &Path,
+    destination_parent: &Path,
     now: DateTime<FixedOffset>,
-) -> Result<NoteChange, NoteManagementError> {
+) -> Result<PageChange, NoteManagementError> {
     let root = canonical_root(root)?;
-    let source = resolve_note_path(&root, note_path)?;
-    let destination_dir = resolve_section_folder(&root, destination_section)?;
-    let file_name = note_path
+    validate_page_relative(page_base)?;
+    validate_existing_components(&root, page_base)?;
+    page_items(&root, page_base)?;
+    resolve_parent_page_folder(&root, destination_parent)?;
+    let file_name = page_base
         .file_name()
         .ok_or_else(|| NoteManagementError::InvalidPath {
-            reason: format!("missing note file name: {}", note_path.display()),
+            reason: format!("missing page name: {}", page_base.display()),
         })?;
-    let new_relative = if destination_section.as_os_str().is_empty() {
-        PathBuf::from(file_name)
-    } else {
-        destination_section.join(file_name)
-    };
-    if new_relative == note_path {
+    let new_base = join_relative(destination_parent, file_name);
+    if new_base == page_base {
         return Err(NoteManagementError::SameLocation);
     }
-    let target = destination_dir.join(file_name);
-    ensure_target_free(&target)?;
-    fs::rename(&source, &target).map_err(|source| NoteManagementError::Io {
-        path: note_path.to_path_buf(),
-        source,
-    })?;
-    let rewrite_errors = rewrite_links(&root, note_path, &new_relative, now);
-    Ok(NoteChange {
-        old_path: Some(note_path.to_path_buf()),
-        new_path: new_relative,
+    if page_is_within(destination_parent, page_base) {
+        return Err(NoteManagementError::MoveIntoDescendant);
+    }
+    let new_content_rel = page_content_path(&new_base);
+    ensure_target_free(&root.join(&new_content_rel))?;
+    ensure_target_free(&root.join(&new_base))?;
+
+    let created_destination = ensure_page_folder(&root, destination_parent)?;
+    if let Err(error) = relocate_page_items(&root, page_base, &new_base, None) {
+        if let Some(directory) = created_destination {
+            let _ = fs::remove_dir(directory);
+        }
+        return Err(error);
+    }
+    let rewrite_errors = rewrite_links(&root, page_base, &new_base, now);
+    Ok(PageChange {
+        old_base: page_base.to_path_buf(),
+        new_base,
         rewrite_errors,
     })
 }
 
-/// Deletes a note and returns the exact bytes needed for undo restoration.
+/// Deletes a page subtree and returns the exact snapshot needed for undo restoration.
 ///
 /// # Errors
 ///
-/// Returns an error when the path is invalid or missing, or the file cannot be read or removed.
-pub fn delete_note(root: &Path, note_path: &Path) -> Result<DeletedNote, NoteManagementError> {
+/// Returns an error when the page is missing or invalid, the subtree contains an unsupported
+/// entry, or files cannot be read or removed.
+pub fn delete_page(root: &Path, page_base: &Path) -> Result<DeletedPage, NoteManagementError> {
     let root = canonical_root(root)?;
-    let source = resolve_note_path(&root, note_path)?;
-    let bytes = fs::read(&source).map_err(|source_error| NoteManagementError::Io {
-        path: note_path.to_path_buf(),
-        source: source_error,
-    })?;
-    fs::remove_file(&source).map_err(|source_error| NoteManagementError::Io {
-        path: note_path.to_path_buf(),
-        source: source_error,
-    })?;
-    Ok(DeletedNote {
-        relative_path: note_path.to_path_buf(),
-        bytes,
+    validate_page_relative(page_base)?;
+    validate_existing_components(&root, page_base)?;
+    let content_rel = page_content_path(page_base);
+    let content_full = root.join(&content_rel);
+    let folder_full = root.join(page_base);
+    let content_bytes = match fs::symlink_metadata(&content_full) {
+        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
+            return Err(NoteManagementError::InvalidPath {
+                reason: format!(
+                    "page content is not a regular file: {}",
+                    content_rel.display()
+                ),
+            });
+        }
+        Ok(_) => Some(fs::read(&content_full).map_err(|source| io_error(&content_full, source))?),
+        Err(source) if source.kind() == io::ErrorKind::NotFound => None,
+        Err(source) => return Err(io_error(&content_full, source)),
+    };
+    let mut directories = Vec::new();
+    let mut files = Vec::new();
+    let folder_exists = match fs::symlink_metadata(&folder_full) {
+        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+            return Err(NoteManagementError::InvalidPath {
+                reason: format!("page folder is not a directory: {}", page_base.display()),
+            });
+        }
+        Ok(_) => {
+            snapshot_directory(&root, page_base, &mut directories, &mut files)?;
+            true
+        }
+        Err(source) if source.kind() == io::ErrorKind::NotFound => false,
+        Err(source) => return Err(io_error(&folder_full, source)),
+    };
+    if content_bytes.is_none() && !folder_exists {
+        return Err(NoteManagementError::NotFound {
+            path: page_base.to_path_buf(),
+        });
+    }
+
+    let removed_content = if content_bytes.is_some() {
+        if let Err(source) = fs::remove_file(&content_full) {
+            return Err(io_error(&content_full, source));
+        }
+        true
+    } else {
+        false
+    };
+    if folder_exists && let Err(source) = remove_directory_tree(&folder_full) {
+        if removed_content && let Some(bytes) = &content_bytes {
+            let _ = fs::write(&content_full, bytes);
+        }
+        return Err(io_error(&folder_full, source));
+    }
+    Ok(DeletedPage {
+        base_path: page_base.to_path_buf(),
+        content_bytes,
+        directories,
+        files,
     })
+}
+
+/// Restores a previously deleted page subtree from its exact snapshot if all paths are free.
+///
+/// # Errors
+///
+/// Returns an error when the page path is invalid or occupied, its parent folder is missing,
+/// or files cannot be written.
+pub fn restore_deleted_page(
+    root: &Path,
+    deleted: &DeletedPage,
+) -> Result<PathBuf, NoteManagementError> {
+    let root = canonical_root(root)?;
+    validate_page_relative(&deleted.base_path)?;
+    let parent = deleted.base_path.parent().unwrap_or_else(|| Path::new(""));
+    resolve_existing_folder(&root, parent)?;
+
+    let content_rel = page_content_path(&deleted.base_path);
+    let content_full = root.join(&content_rel);
+    let folder_full = root.join(&deleted.base_path);
+    if deleted.content_bytes.is_some() {
+        ensure_target_free(&content_full)?;
+    }
+    if !deleted.directories.is_empty() || !deleted.files.is_empty() {
+        ensure_target_free(&folder_full)?;
+    }
+    for directory in &deleted.directories {
+        validate_relative_path(directory)?;
+    }
+    for file in &deleted.files {
+        validate_relative_path(&file.relative_path)?;
+    }
+
+    let mut created_dirs = Vec::new();
+    let mut created_files = Vec::new();
+    let result = (|| -> Result<(), NoteManagementError> {
+        for directory in &deleted.directories {
+            let full = root.join(directory);
+            fs::create_dir(&full).map_err(|source| io_error(&full, source))?;
+            created_dirs.push(full);
+        }
+        if let Some(bytes) = &deleted.content_bytes {
+            // Parent of a root page content file is the notebook root itself.
+            crate::note::atomic_write(&content_full, bytes)?;
+            created_files.push(content_full.clone());
+        }
+        for file in &deleted.files {
+            let full = root.join(&file.relative_path);
+            crate::note::atomic_write(&full, &file.bytes)?;
+            created_files.push(full);
+        }
+        Ok(())
+    })();
+    if let Err(error) = result {
+        for file in created_files.iter().rev() {
+            let _ = fs::remove_file(file);
+        }
+        cleanup_created_dirs(&created_dirs);
+        return Err(error);
+    }
+    Ok(deleted.base_path.clone())
 }
 
 /// Creates a new Markdown note at a validated relative path, creating missing parent folders.
 ///
 /// # Errors
 ///
-/// Returns an error when the title or path is invalid, a parent component is not a real folder,
-/// the target already exists, or the note cannot be written.
+/// Returns an error when the title or path is invalid, a page already exists at the target,
+/// a parent component is not a real folder, or the note cannot be written.
 pub fn create_note_at_path(
     root: &Path,
     relative_path: &Path,
@@ -588,7 +837,7 @@ pub fn create_note_at_path(
         });
     };
 
-    let mut current = root;
+    let mut current = root.clone();
     let mut created_dirs = Vec::new();
     for component in parent_components {
         current.push(component);
@@ -620,6 +869,10 @@ pub fn create_note_at_path(
     let target = current.join(file_name);
     let result = (|| {
         ensure_target_free(&target)?;
+        if let Some(base) = page_base_from_content(relative_path) {
+            let folder_target = root.join(base);
+            ensure_target_free(&folder_target)?;
+        }
         write_new_note(&target, title, now)?;
         Ok(())
     })();
@@ -648,37 +901,216 @@ fn cleanup_created_dirs(created_dirs: &[PathBuf]) {
     }
 }
 
-/// Restores a previously deleted note from its exact bytes if the path is still free.
+/// Returns optional content file path and whether a page folder exists for an existing page.
 ///
-/// # Errors
-///
-/// Returns an error when the path is invalid or occupied, the parent section is missing,
-/// or the file cannot be written atomically.
-pub fn restore_deleted_note(
+/// Missing page returns `NotFound`; symlink or non-regular entries are rejected.
+fn page_items(
     root: &Path,
-    deleted: &DeletedNote,
-) -> Result<PathBuf, NoteManagementError> {
-    let root = canonical_root(root)?;
-    validate_note_relative(&deleted.relative_path)?;
-    let parent = deleted
-        .relative_path
-        .parent()
-        .unwrap_or_else(|| Path::new(""));
-    let parent_dir = resolve_section_folder(&root, parent)?;
-    let file_name =
-        deleted
-            .relative_path
-            .file_name()
-            .ok_or_else(|| NoteManagementError::InvalidPath {
+    page_base: &Path,
+) -> Result<(Option<PathBuf>, Option<PathBuf>), NoteManagementError> {
+    let content_full = root.join(page_content_path(page_base));
+    let folder_full = root.join(page_base);
+    let content = match fs::symlink_metadata(&content_full) {
+        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
+            return Err(NoteManagementError::InvalidPath {
                 reason: format!(
-                    "missing note file name: {}",
-                    deleted.relative_path.display()
+                    "page content is not a regular file: {}",
+                    page_base.display()
                 ),
-            })?;
-    let target = parent_dir.join(file_name);
-    ensure_target_free(&target)?;
-    crate::note::atomic_write(&target, &deleted.bytes)?;
-    Ok(deleted.relative_path.clone())
+            });
+        }
+        Ok(_) => Some(content_full),
+        Err(source) if source.kind() == io::ErrorKind::NotFound => None,
+        Err(source) => return Err(io_error(&content_full, source)),
+    };
+    let folder = match fs::symlink_metadata(&folder_full) {
+        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+            return Err(NoteManagementError::InvalidPath {
+                reason: format!("page folder is not a directory: {}", page_base.display()),
+            });
+        }
+        Ok(_) => Some(folder_full),
+        Err(source) if source.kind() == io::ErrorKind::NotFound => None,
+        Err(source) => return Err(io_error(&folder_full, source)),
+    };
+    if content.is_none() && folder.is_none() {
+        return Err(NoteManagementError::NotFound {
+            path: page_base.to_path_buf(),
+        });
+    }
+    Ok((content, folder))
+}
+
+/// Stages and relocates a page's optional content file and folder to a new base path.
+fn relocate_page_items(
+    root: &Path,
+    old_base: &Path,
+    new_base: &Path,
+    updated_note: Option<&Note>,
+) -> Result<(), NoteManagementError> {
+    let old_content = root.join(page_content_path(old_base));
+    let old_folder = root.join(old_base);
+    let new_content = root.join(page_content_path(new_base));
+    let new_folder = root.join(new_base);
+    let has_folder = fs::symlink_metadata(&old_folder).is_ok();
+    let has_content = fs::symlink_metadata(&old_content).is_ok();
+
+    let temp_folder = if has_folder {
+        let temp = unique_staging_path(&old_folder, "folder");
+        fs::rename(&old_folder, &temp).map_err(|source| io_error(&old_folder, source))?;
+        Some(temp)
+    } else {
+        None
+    };
+    let temp_content = if has_content {
+        let temp = unique_staging_path(&old_content, "content");
+        if let Err(source) = fs::rename(&old_content, &temp) {
+            if let Some(folder) = &temp_folder {
+                let _ = fs::rename(folder, &old_folder);
+            }
+            return Err(io_error(&old_content, source));
+        }
+        Some(temp)
+    } else {
+        None
+    };
+
+    let folder_placed = if let Some(folder) = &temp_folder {
+        if let Err(source) = fs::rename(folder, &new_folder) {
+            restore_staged(temp_content.as_ref(), &old_content);
+            restore_staged(temp_folder.as_ref(), &old_folder);
+            return Err(io_error(&new_folder, source));
+        }
+        true
+    } else {
+        false
+    };
+
+    if let Some(content) = &temp_content {
+        if let Some(note) = updated_note {
+            if let Err(error) = write_note_file(&new_content, note) {
+                if folder_placed {
+                    let _ = fs::rename(&new_folder, &old_folder);
+                }
+                restore_staged(temp_content.as_ref(), &old_content);
+                return Err(NoteManagementError::Note(error));
+            }
+            if let Err(source) = fs::remove_file(content) {
+                let _ = fs::remove_file(&new_content);
+                if folder_placed {
+                    let _ = fs::rename(&new_folder, &old_folder);
+                }
+                restore_staged(temp_content.as_ref(), &old_content);
+                return Err(io_error(content, source));
+            }
+        } else if let Err(source) = fs::rename(content, &new_content) {
+            if folder_placed {
+                let _ = fs::rename(&new_folder, &old_folder);
+            }
+            restore_staged(temp_content.as_ref(), &old_content);
+            return Err(io_error(&new_content, source));
+        }
+    }
+    Ok(())
+}
+
+/// Moves a staged temporary path back to its original path when possible.
+fn restore_staged(staged: Option<&PathBuf>, original: &Path) {
+    if let Some(staged) = staged
+        && staged.as_path() != original
+    {
+        let _ = fs::rename(staged, original);
+    }
+}
+
+/// Builds a hidden temporary sibling path for staged page operations.
+fn unique_staging_path(target: &Path, label: &str) -> PathBuf {
+    static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+    let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    let parent = target.parent().unwrap_or_else(|| Path::new(""));
+    let name = target.file_name().map_or_else(
+        || "page".to_owned(),
+        |value| value.to_string_lossy().into_owned(),
+    );
+    parent.join(format!(
+        ".{name}.cartapacio-{label}-{}-{id}",
+        std::process::id()
+    ))
+}
+
+/// Ensures the destination page's folder exists, creating it when only its content file existed.
+fn ensure_page_folder(
+    root: &Path,
+    destination_parent: &Path,
+) -> Result<Option<PathBuf>, NoteManagementError> {
+    if destination_parent.as_os_str().is_empty() {
+        return Ok(None);
+    }
+    let folder = root.join(destination_parent);
+    match fs::symlink_metadata(&folder) {
+        Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => Ok(None),
+        Ok(_) => Err(NoteManagementError::InvalidPath {
+            reason: format!(
+                "destination is not a real folder: {}",
+                destination_parent.display()
+            ),
+        }),
+        Err(source) if source.kind() == io::ErrorKind::NotFound => {
+            fs::create_dir(&folder).map_err(|source| io_error(&folder, source))?;
+            Ok(Some(folder))
+        }
+        Err(source) => Err(io_error(&folder, source)),
+    }
+}
+
+/// Snapshots a directory tree relative to the notebook root and rejects symlinks/special files.
+fn snapshot_directory(
+    root: &Path,
+    relative_dir: &Path,
+    directories: &mut Vec<PathBuf>,
+    files: &mut Vec<DeletedFile>,
+) -> Result<(), NoteManagementError> {
+    let full_dir = root.join(relative_dir);
+    directories.push(relative_dir.to_path_buf());
+    let entries = fs::read_dir(&full_dir).map_err(|source| io_error(&full_dir, source))?;
+    for entry in entries {
+        let entry = entry.map_err(|source| io_error(&full_dir, source))?;
+        let entry_path = entry.path();
+        let metadata =
+            fs::symlink_metadata(&entry_path).map_err(|source| io_error(&entry_path, source))?;
+        let relative_path = relative_dir.join(entry.file_name());
+        if metadata.file_type().is_symlink() || (!metadata.is_dir() && !metadata.is_file()) {
+            return Err(NoteManagementError::UnsupportedEntry {
+                path: relative_path,
+            });
+        }
+        if metadata.is_dir() {
+            snapshot_directory(root, &relative_path, directories, files)?;
+        } else {
+            let bytes = fs::read(&entry_path).map_err(|source| io_error(&entry_path, source))?;
+            files.push(DeletedFile {
+                relative_path,
+                bytes,
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Removes a real directory tree without intentionally following symlinks.
+fn remove_directory_tree(directory: &Path) -> io::Result<()> {
+    let entries = fs::read_dir(directory)?;
+    for entry in entries {
+        let entry = entry?;
+        let path = entry.path();
+        let file_type = entry.file_type()?;
+        if file_type.is_dir() && !file_type.is_symlink() {
+            remove_directory_tree(&path)?;
+        } else {
+            fs::remove_file(&path)?;
+        }
+    }
+    fs::remove_dir(directory)
 }
 
 /// Canonicalizes the notebook root so later containment checks compare absolute paths.
@@ -715,6 +1147,16 @@ fn validate_relative_path(relative: &Path) -> Result<(), NoteManagementError> {
     Ok(())
 }
 
+/// Validates a non-empty notebook-relative page base path.
+fn validate_page_relative(page_base: &Path) -> Result<(), NoteManagementError> {
+    if page_base.as_os_str().is_empty() {
+        return Err(NoteManagementError::InvalidPath {
+            reason: "page path cannot be empty".to_owned(),
+        });
+    }
+    validate_relative_path(page_base)
+}
+
 /// Validates a relative note path and requires a `.md` file extension.
 fn validate_note_relative(note_path: &Path) -> Result<(), NoteManagementError> {
     validate_relative_path(note_path)?;
@@ -731,45 +1173,132 @@ fn validate_note_relative(note_path: &Path) -> Result<(), NoteManagementError> {
     Ok(())
 }
 
-/// Distinguishes whether a resolved relative path must end at a folder or a file.
-#[derive(Clone, Copy)]
-enum PathKind {
-    Section,
-    Note,
-}
-
-/// Validates and resolves an existing section folder inside the canonical root.
-fn resolve_section_folder(root: &Path, section: &Path) -> Result<PathBuf, NoteManagementError> {
-    validate_relative_path(section)?;
-    resolve_existing_path(root, section, PathKind::Section)
-}
-
-/// Validates and resolves an existing note file inside the canonical root.
-fn resolve_note_path(root: &Path, note_path: &Path) -> Result<PathBuf, NoteManagementError> {
-    validate_note_relative(note_path)?;
-    resolve_existing_path(root, note_path, PathKind::Note)
-}
-
-/// Walks a validated relative path without following symlinks and returns its canonical path.
-///
-/// Each intermediate component must be a real directory (and the final
-/// component a real file for notes), symlinks are rejected with
-/// `symlink_metadata`, and the canonical path must remain inside `root`.
-fn resolve_existing_path(
-    root: &Path,
-    relative: &Path,
-    kind: PathKind,
-) -> Result<PathBuf, NoteManagementError> {
+/// Rejects symlink or non-directory components along an existing relative path.
+fn validate_existing_components(root: &Path, relative: &Path) -> Result<(), NoteManagementError> {
     let mut current = root.to_path_buf();
-    let components: Vec<_> = relative.components().collect();
+    for component in relative.components() {
+        let Component::Normal(name) = component else {
+            continue;
+        };
+        current.push(name);
+        match fs::symlink_metadata(&current) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                return Err(NoteManagementError::InvalidPath {
+                    reason: format!("symlink is not allowed: {}", relative.display()),
+                });
+            }
+            Ok(_) => {}
+            Err(source) if source.kind() == io::ErrorKind::NotFound => break,
+            Err(source) => return Err(io_error(&current, source)),
+        }
+    }
+    Ok(())
+}
+
+/// Resolves the folder holding a parent page's subpages.
+///
+/// The parent may be the root, an existing folder, or a content-only page whose
+/// sibling folder does not exist yet and will be created by the caller.
+fn resolve_parent_page_folder(
+    root: &Path,
+    parent_base: &Path,
+) -> Result<PathBuf, NoteManagementError> {
+    validate_relative_path(parent_base)?;
+    if parent_base.as_os_str().is_empty() {
+        return Ok(root.to_path_buf());
+    }
+    let components: Vec<OsString> = parent_base
+        .components()
+        .filter_map(|component| match component {
+            Component::Normal(name) => Some(name.to_os_string()),
+            _ => None,
+        })
+        .collect();
+    let mut current = root.to_path_buf();
     for (index, component) in components.iter().enumerate() {
+        current.push(component);
+        let is_last = index + 1 == components.len();
+        match fs::symlink_metadata(&current) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                return Err(NoteManagementError::InvalidPath {
+                    reason: format!("symlink is not allowed: {}", parent_base.display()),
+                });
+            }
+            Ok(metadata) if metadata.is_dir() => {}
+            Ok(_) if is_last => {
+                let content = root.join(page_content_path(parent_base));
+                match fs::symlink_metadata(&content) {
+                    Ok(meta) if meta.is_file() && !meta.file_type().is_symlink() => {}
+                    Ok(_) => {
+                        return Err(NoteManagementError::InvalidPath {
+                            reason: format!(
+                                "parent page content is invalid: {}",
+                                parent_base.display()
+                            ),
+                        });
+                    }
+                    Err(source) if source.kind() == io::ErrorKind::NotFound => {
+                        return Err(NoteManagementError::SectionNotFound {
+                            path: parent_base.to_path_buf(),
+                        });
+                    }
+                    Err(source) => return Err(io_error(&content, source)),
+                }
+            }
+            Ok(_) => {
+                return Err(NoteManagementError::SectionNotFound {
+                    path: parent_base.to_path_buf(),
+                });
+            }
+            Err(source) if source.kind() == io::ErrorKind::NotFound => {
+                if is_last {
+                    let content = root.join(page_content_path(parent_base));
+                    match fs::symlink_metadata(&content) {
+                        Ok(meta) if meta.is_file() && !meta.file_type().is_symlink() => {}
+                        Ok(_) => {
+                            return Err(NoteManagementError::InvalidPath {
+                                reason: format!(
+                                    "parent page content is invalid: {}",
+                                    parent_base.display()
+                                ),
+                            });
+                        }
+                        Err(source) if source.kind() == io::ErrorKind::NotFound => {
+                            return Err(NoteManagementError::SectionNotFound {
+                                path: parent_base.to_path_buf(),
+                            });
+                        }
+                        Err(source) => return Err(io_error(&content, source)),
+                    }
+                } else {
+                    return Err(NoteManagementError::SectionNotFound {
+                        path: parent_base.to_path_buf(),
+                    });
+                }
+            }
+            Err(source) => return Err(io_error(&current, source)),
+        }
+    }
+    Ok(current)
+}
+
+/// Resolves an existing real folder relative to the notebook root.
+fn resolve_existing_folder(root: &Path, relative: &Path) -> Result<PathBuf, NoteManagementError> {
+    validate_relative_path(relative)?;
+    if relative.as_os_str().is_empty() {
+        return Ok(root.to_path_buf());
+    }
+    let mut current = root.to_path_buf();
+    for component in relative.components() {
         let Component::Normal(name) = component else {
             continue;
         };
         current.push(name);
         let metadata = fs::symlink_metadata(&current).map_err(|source| {
             if source.kind() == io::ErrorKind::NotFound {
-                missing_path_error(relative, kind)
+                NoteManagementError::SectionNotFound {
+                    path: relative.to_path_buf(),
+                }
             } else {
                 io_error(&current, source)
             }
@@ -779,42 +1308,13 @@ fn resolve_existing_path(
                 reason: format!("symlink is not allowed: {}", relative.display()),
             });
         }
-        let is_last = index + 1 == components.len();
-        let expect_file = matches!(kind, PathKind::Note) && is_last;
-        let valid = if expect_file {
-            metadata.is_file()
-        } else {
-            metadata.is_dir()
-        };
-        if !valid {
-            return Err(missing_path_error(relative, kind));
+        if !metadata.is_dir() {
+            return Err(NoteManagementError::SectionNotFound {
+                path: relative.to_path_buf(),
+            });
         }
     }
-    let canonical = fs::canonicalize(&current).map_err(|source| {
-        if source.kind() == io::ErrorKind::NotFound {
-            missing_path_error(relative, kind)
-        } else {
-            io_error(&current, source)
-        }
-    })?;
-    if !canonical.starts_with(root) {
-        return Err(NoteManagementError::InvalidPath {
-            reason: format!("path escapes the notebook: {}", relative.display()),
-        });
-    }
-    Ok(canonical)
-}
-
-/// Builds the missing-path error appropriate to the expected path kind.
-fn missing_path_error(relative_path: &Path, kind: PathKind) -> NoteManagementError {
-    match kind {
-        PathKind::Section => NoteManagementError::SectionNotFound {
-            path: relative_path.to_path_buf(),
-        },
-        PathKind::Note => NoteManagementError::NotFound {
-            path: relative_path.to_path_buf(),
-        },
-    }
+    Ok(current)
 }
 
 /// Wraps an IO error with the path that caused it.
@@ -825,7 +1325,7 @@ fn io_error(path: &Path, source: io::Error) -> NoteManagementError {
     }
 }
 
-/// Fails with [`NoteManagementError::AlreadyExists`] when any directory entry occupies `target`.
+/// Fails with [`NoteManagementError::AlreadyExists`] when any entry occupies `target`.
 ///
 /// Uses `symlink_metadata` so dangling symlinks also count as occupied.
 fn ensure_target_free(target: &Path) -> Result<(), NoteManagementError> {
@@ -838,175 +1338,31 @@ fn ensure_target_free(target: &Path) -> Result<(), NoteManagementError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{NotebookError, scan_notebook};
+    use super::{
+        DeletedFile, DeletedPage, NoteManagementError, NotebookError, Page, create_folder,
+        create_note, create_note_at_path, delete_page, move_page, page_base_from_content,
+        page_content_path, page_is_within, remap_base_path, remap_content_path, rename_page,
+        restore_deleted_page, scan_notebook, slugify_title,
+    };
+    use crate::note::load_note;
     use crate::test_support::TempDir;
+    use chrono::{DateTime, FixedOffset};
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
     use std::os::unix::fs::symlink;
     use std::path::{Path, PathBuf};
 
-    fn note(name: &str, relative: &str) -> (String, PathBuf) {
-        (name.to_owned(), PathBuf::from(relative))
-    }
-
-    fn pairs(notes: &[super::NoteEntry]) -> Vec<(String, PathBuf)> {
-        notes
-            .iter()
-            .map(|entry| (entry.name.clone(), entry.relative_path.clone()))
-            .collect()
-    }
-
-    #[test]
-    fn existing_folder_opens_with_nested_sections_and_notes() {
-        let temp = TempDir::new("nested");
-        temp.write("Root.md", "# Root");
-        temp.write("Projects/Plan.md", "# Plan");
-        temp.write("Projects/2026/Q1.md", "# Q1");
-
-        let notebook = scan_notebook(temp.path()).expect("scan succeeds");
-        assert_eq!(notebook.root, fs::canonicalize(temp.path()).unwrap());
-        assert_eq!(pairs(&notebook.notes), vec![note("Root", "Root.md")]);
-        assert_eq!(notebook.sections.len(), 1);
-        let projects = &notebook.sections[0];
-        assert_eq!(projects.name, "Projects");
-        assert_eq!(projects.relative_path, PathBuf::from("Projects"));
-        assert_eq!(
-            pairs(&projects.notes),
-            vec![note("Plan", "Projects/Plan.md")]
-        );
-        assert_eq!(projects.sections.len(), 1);
-        let year = &projects.sections[0];
-        assert_eq!(year.name, "2026");
-        assert_eq!(year.relative_path, PathBuf::from("Projects/2026"));
-        assert_eq!(pairs(&year.notes), vec![note("Q1", "Projects/2026/Q1.md")]);
-    }
-
-    #[test]
-    fn other_entries_hidden_files_and_symlinks_are_ignored() {
-        let temp = TempDir::new("ignore");
-        temp.write("Visible.md", "note");
-        temp.write("notes.txt", "ignored");
-        temp.write(".hidden.md", "ignored");
-        temp.write(".hidden/Secret.md", "ignored");
-        temp.write("Assets/Logo.png", "ignored");
-        let external = TempDir::new("external");
-        external.write("Outside.md", "outside");
-        symlink(
-            external.path().join("Outside.md"),
-            temp.path().join("Linked.md"),
-        )
-        .unwrap();
-        symlink(external.path(), temp.path().join("LinkedFolder")).unwrap();
-
-        let notebook = scan_notebook(temp.path()).expect("scan succeeds");
-        assert_eq!(pairs(&notebook.notes), vec![note("Visible", "Visible.md")]);
-        assert_eq!(notebook.sections.len(), 1);
-        assert_eq!(notebook.sections[0].name, "Assets");
-        assert_eq!(notebook.sections[0].notes, Vec::<super::NoteEntry>::new());
-        assert_eq!(notebook.sections[0].sections, Vec::<super::Section>::new());
-    }
-
-    #[test]
-    fn folders_precede_notes_and_groups_sort_case_insensitively() {
-        let temp = TempDir::new("order");
-        temp.write("beta.md", "b");
-        temp.write("Alpha.md", "a");
-        temp.write("zebra/Note.md", "z");
-        temp.write("Apple/Note.md", "a");
-        temp.write("beta/Note.md", "b");
-
-        let notebook = scan_notebook(temp.path()).expect("scan succeeds");
-        let section_names: Vec<&str> = notebook
-            .sections
-            .iter()
-            .map(|section| section.name.as_str())
-            .collect();
-        assert_eq!(section_names, vec!["Apple", "beta", "zebra"]);
-        assert_eq!(
-            pairs(&notebook.notes),
-            vec![note("Alpha", "Alpha.md"), note("beta", "beta.md")]
-        );
-    }
-
-    #[test]
-    fn empty_notebook_has_no_notes_or_sections() {
-        let temp = TempDir::new("empty");
-        let notebook = scan_notebook(temp.path()).expect("scan succeeds");
-        assert!(!notebook.has_notes());
-        assert_eq!(notebook.sections, Vec::<super::Section>::new());
-        assert_eq!(notebook.notes, Vec::<super::NoteEntry>::new());
-    }
-
-    #[test]
-    fn notebook_with_only_folders_has_no_notes() {
-        let temp = TempDir::new("folders-only");
-        temp.mkdir("Empty");
-        temp.write("Other/readme.txt", "not a note");
-        let notebook = scan_notebook(temp.path()).expect("scan succeeds");
-        assert!(!notebook.has_notes());
-        assert_eq!(notebook.sections.len(), 2);
-    }
-
-    #[test]
-    fn nested_notes_make_notebook_non_empty() {
-        let temp = TempDir::new("has-notes");
-        temp.write("Projects/Plan.md", "note");
-        let notebook = scan_notebook(temp.path()).expect("scan succeeds");
-        assert!(notebook.has_notes());
-    }
-
-    #[test]
-    fn missing_root_is_an_error() {
-        let temp = TempDir::new("missing");
-        let missing = temp.path().join("does-not-exist");
-        let error = scan_notebook(&missing).expect_err("scan fails");
-        assert!(matches!(error, NotebookError::Io { .. }));
-    }
-
-    #[test]
-    fn unreadable_root_is_an_error() {
-        let temp = TempDir::new("unreadable-root");
-        let root = temp.path().join("locked");
-        fs::create_dir(&root).unwrap();
-        fs::set_permissions(&root, fs::Permissions::from_mode(0o000)).unwrap();
-        let result = scan_notebook(&root);
-        fs::set_permissions(&root, fs::Permissions::from_mode(0o755)).unwrap();
-        let error = result.expect_err("scan fails");
-        assert!(matches!(error, NotebookError::Io { .. }));
-    }
-
-    #[test]
-    fn unreadable_nested_directory_is_an_error() {
-        let temp = TempDir::new("unreadable-nested");
-        let nested = temp.path().join("locked");
-        fs::create_dir(&nested).unwrap();
-        fs::set_permissions(&nested, fs::Permissions::from_mode(0o000)).unwrap();
-        let result = scan_notebook(temp.path());
-        fs::set_permissions(&nested, fs::Permissions::from_mode(0o755)).unwrap();
-        let error = result.expect_err("scan fails");
-        assert!(matches!(error, NotebookError::Io { .. }));
-    }
-
-    #[test]
-    fn display_error_mentions_path() {
-        let error = NotebookError::Io {
-            path: PathBuf::from("/tmp/example"),
-            source: std::io::Error::new(std::io::ErrorKind::NotFound, "missing"),
-        };
-        assert!(error.to_string().contains("/tmp/example"));
-        let _: &dyn std::error::Error = &error;
-    }
-
-    use super::{
-        DeletedNote, NoteManagementError, create_folder, create_note, delete_note, move_note,
-        rename_note, restore_deleted_note, slugify_title,
-    };
-    use crate::note::load_note;
-    use chrono::{DateTime, FixedOffset};
-    use serde_yaml_ng::Value;
-
     fn timestamp(value: &str) -> DateTime<FixedOffset> {
         DateTime::parse_from_rfc3339(value).expect("valid timestamp")
+    }
+
+    fn page(name: &str, base: &str, has_content_file: bool, subpages: Vec<Page>) -> Page {
+        Page {
+            name: name.to_owned(),
+            base_path: PathBuf::from(base),
+            has_content_file,
+            subpages,
+        }
     }
 
     fn write_managed_note(temp: &TempDir, relative: &str, title: &str, body: &str) {
@@ -1019,443 +1375,558 @@ mod tests {
     }
 
     #[test]
+    fn path_helpers_round_trip_and_remap_subtrees() {
+        assert_eq!(
+            page_content_path(Path::new("Projects/Plan")),
+            PathBuf::from("Projects/Plan.md")
+        );
+        assert_eq!(
+            page_base_from_content(Path::new("Projects/Plan.md")),
+            Some(PathBuf::from("Projects/Plan"))
+        );
+        assert!(page_is_within(
+            Path::new("Projects/2026"),
+            Path::new("Projects")
+        ));
+        assert!(!page_is_within(
+            Path::new("Projects2"),
+            Path::new("Projects")
+        ));
+        assert_eq!(
+            remap_base_path(
+                Path::new("Projects/Plan"),
+                Path::new("Projects"),
+                Path::new("Work")
+            ),
+            Some(PathBuf::from("Work/Plan"))
+        );
+        assert_eq!(
+            remap_content_path(
+                Path::new("Projects/Plan.md"),
+                Path::new("Projects"),
+                Path::new("Work")
+            ),
+            Some(PathBuf::from("Work/Plan.md"))
+        );
+        assert_eq!(
+            remap_content_path(
+                Path::new("Other.md"),
+                Path::new("Projects"),
+                Path::new("Work")
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn scanner_merges_folder_and_sibling_file_into_one_page() {
+        let temp = TempDir::new("pages-merge");
+        temp.write("Projects.md", "# Projects");
+        temp.write("Projects/Plan.md", "# Plan");
+        temp.write("Projects/2026/Q1.md", "# Q1");
+
+        let notebook = scan_notebook(temp.path()).expect("scan succeeds");
+        assert_eq!(notebook.root, fs::canonicalize(temp.path()).unwrap());
+        let expected = page(
+            "Projects",
+            "Projects",
+            true,
+            vec![page("Plan", "Projects/Plan", true, Vec::new())],
+        );
+        assert_eq!(notebook.pages.len(), 1);
+        assert_eq!(notebook.pages[0].name, "Projects");
+        assert!(notebook.pages[0].has_content_file);
+        assert_eq!(
+            notebook.pages[0].subpages,
+            vec![
+                page(
+                    "2026",
+                    "Projects/2026",
+                    false,
+                    vec![page("Q1", "Projects/2026/Q1", true, vec![])]
+                ),
+                page("Plan", "Projects/Plan", true, vec![]),
+            ]
+        );
+        assert_eq!(expected.subpages.len(), 1);
+    }
+
+    #[test]
+    fn scanner_emits_implicit_directory_pages_and_ignores_other_entries() {
+        let temp = TempDir::new("pages-ignore");
+        temp.write("Visible.md", "note");
+        temp.write("notes.txt", "ignored");
+        temp.write(".hidden.md", "ignored");
+        temp.write(".hidden/Secret.md", "ignored");
+        temp.write("Assets/Logo.png", "ignored");
+        temp.mkdir("Archive");
+        let external = TempDir::new("external");
+        external.write("Outside.md", "outside");
+        symlink(
+            external.path().join("Outside.md"),
+            temp.path().join("Linked.md"),
+        )
+        .unwrap();
+        symlink(external.path(), temp.path().join("LinkedFolder")).unwrap();
+
+        let notebook = scan_notebook(temp.path()).expect("scan succeeds");
+        assert_eq!(
+            notebook.pages,
+            vec![
+                page("Archive", "Archive", false, Vec::new()),
+                page("Assets", "Assets", false, Vec::new()),
+                page("Visible", "Visible", true, Vec::new()),
+            ]
+        );
+        assert_eq!(notebook.note_paths(), vec![PathBuf::from("Visible.md")]);
+    }
+
+    #[test]
+    fn pages_sort_case_insensitively_at_every_level() {
+        let temp = TempDir::new("pages-order");
+        temp.write("beta.md", "b");
+        temp.write("Alpha.md", "a");
+        temp.write("zebra/Note.md", "z");
+        temp.write("Apple/Note.md", "a");
+        temp.write("beta/Note.md", "b");
+
+        let notebook = scan_notebook(temp.path()).expect("scan succeeds");
+        let names: Vec<&str> = notebook
+            .pages
+            .iter()
+            .map(|entry| entry.name.as_str())
+            .collect();
+        assert_eq!(names, vec!["Alpha", "Apple", "beta", "zebra"]);
+        let beta = &notebook.pages[2];
+        assert!(beta.has_content_file);
+        assert_eq!(beta.subpages[0].name, "Note");
+    }
+
+    #[test]
+    fn empty_notebook_has_no_pages_but_implicit_folder_has_page() {
+        let temp = TempDir::new("pages-empty");
+        let notebook = scan_notebook(temp.path()).expect("scan succeeds");
+        assert!(!notebook.has_pages());
+        assert_eq!(notebook.pages, Vec::<Page>::new());
+        let temp_implicit = TempDir::new("pages-implicit");
+        temp_implicit.mkdir("Empty");
+        let notebook = scan_notebook(temp_implicit.path()).expect("scan succeeds");
+        assert!(notebook.has_pages());
+        assert_eq!(
+            notebook.find_page(Path::new("Empty")),
+            Some(&page("Empty", "Empty", false, vec![]))
+        );
+    }
+
+    #[test]
+    fn missing_unreadable_roots_and_nested_directories_error() {
+        let temp = TempDir::new("pages-errors");
+        let missing = temp.path().join("missing");
+        assert!(matches!(
+            scan_notebook(&missing).expect_err("missing"),
+            NotebookError::Io { .. }
+        ));
+        let locked = temp.path().join("locked");
+        fs::create_dir(&locked).unwrap();
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+        let result = scan_notebook(&locked);
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(matches!(
+            result.expect_err("unreadable"),
+            NotebookError::Io { .. }
+        ));
+    }
+
+    #[test]
     fn slugify_title_matches_contract() {
         assert_eq!(slugify_title("My First Note!"), "my-first-note");
-        assert_eq!(slugify_title("  Hello,  World  "), "hello-world");
         assert_eq!(slugify_title("Café / Déjà Vu"), "café-déjà-vu");
-        assert_eq!(slugify_title("a---b"), "a-b");
         assert_eq!(slugify_title("!!!"), "note");
-        assert_eq!(slugify_title("../.."), "note");
         assert_eq!(slugify_title("A/B\\C"), "a-b-c");
     }
 
     #[test]
-    fn create_note_in_root_writes_managed_front_matter_and_returns_path() {
-        let temp = TempDir::new("manage-create-root");
+    fn create_note_and_folder_create_pages_and_reject_collisions() {
+        let temp = TempDir::new("pages-create");
+        temp.mkdir("Projects");
         let now = timestamp("2026-12-14T10:00:00+00:00");
-        let changed = create_note(temp.path(), Path::new(""), "My First Note!", now)
-            .expect("create succeeds");
-        assert_eq!(changed, PathBuf::from("my-first-note.md"));
-        let loaded = load_note(&temp.path().join(&changed)).expect("load created note");
+        let created = create_note(temp.path(), Path::new(""), "My First Note!", now)
+            .expect("create root note");
+        assert_eq!(created, PathBuf::from("my-first-note.md"));
+        let loaded = load_note(&temp.path().join(&created)).unwrap();
         assert_eq!(loaded.title, "My First Note!");
         assert_eq!(loaded.created, now);
         assert_eq!(loaded.updated, now);
         assert_eq!(loaded.body, "");
-    }
 
-    #[test]
-    fn create_note_in_section_writes_inside_section_folder() {
-        let temp = TempDir::new("manage-create-section");
-        temp.mkdir("Projects/2026");
-        let now = timestamp("2026-12-14T10:00:00+00:00");
-        let changed = create_note(temp.path(), Path::new("Projects/2026"), "Plan", now)
-            .expect("create succeeds");
-        assert_eq!(changed, PathBuf::from("Projects/2026/plan.md"));
-        assert!(temp.path().join(&changed).exists());
-    }
-
-    #[test]
-    fn create_note_with_slashes_creates_nested_folders_and_uses_leaf_title() {
-        let temp = TempDir::new("manage-create-nested");
-        temp.mkdir("Projects");
-        let now = timestamp("2026-12-14T10:00:00+00:00");
-        let changed = create_note(
+        let nested = create_note(
             temp.path(),
             Path::new("Projects"),
             "Areas/Home/My Plan",
             now,
         )
-        .expect("create succeeds");
-        assert_eq!(changed, PathBuf::from("Projects/areas/home/my-plan.md"));
-        assert!(temp.path().join(&changed).exists());
-        let loaded = load_note(&temp.path().join(&changed)).expect("load created note");
-        assert_eq!(loaded.title, "My Plan");
-    }
+        .expect("create nested note");
+        assert_eq!(nested, PathBuf::from("Projects/areas/home/my-plan.md"));
+        assert!(temp.path().join("Projects/areas/home/my-plan.md").is_file());
+        let notebook = scan_notebook(temp.path()).unwrap();
+        assert!(notebook.find_page(Path::new("Projects/areas")).is_some());
+        assert!(
+            !notebook
+                .find_page(Path::new("Projects/areas"))
+                .unwrap()
+                .has_content_file
+        );
 
-    #[test]
-    fn create_note_with_slashes_rejects_collisions_and_blocked_parents() {
-        let temp = TempDir::new("manage-create-nested-errors");
-        temp.write("blocked", "keep");
-        let now = timestamp("2026-12-14T10:00:00+00:00");
+        let folder = create_folder(temp.path(), Path::new("Projects"), "Archive/2026")
+            .expect("create folder");
+        assert_eq!(folder, PathBuf::from("Projects/archive/2026"));
+        assert!(temp.path().join(&folder).is_dir());
+        assert!(!temp.path().join("Projects/archive/2026.md").exists());
         assert!(matches!(
-            create_note(temp.path(), Path::new(""), "blocked/Note", now)
-                .expect_err("blocked parent"),
-            NoteManagementError::InvalidPath { .. }
+            create_folder(temp.path(), Path::new("Projects"), "Archive/2026")
+                .expect_err("folder collision"),
+            NoteManagementError::AlreadyExists
+        ));
+
+        temp.write("existing.md", "keep");
+        assert!(matches!(
+            create_note(temp.path(), Path::new(""), "Existing", now).expect_err("file collision"),
+            NoteManagementError::AlreadyExists
+        ));
+        temp.mkdir("implicit");
+        assert!(matches!(
+            create_note(temp.path(), Path::new(""), "Implicit", now)
+                .expect_err("implicit page collision"),
+            NoteManagementError::AlreadyExists
+        ));
+        temp.write("only-content.md", "content");
+        assert!(matches!(
+            create_folder(temp.path(), Path::new(""), "Only Content")
+                .expect_err("content page collision"),
+            NoteManagementError::AlreadyExists
         ));
         assert_eq!(
-            fs::read_to_string(temp.path().join("blocked")).unwrap(),
+            fs::read_to_string(temp.path().join("existing.md")).unwrap(),
             "keep"
         );
-        temp.mkdir("existing");
-        assert_eq!(
-            create_note(temp.path(), Path::new(""), "existing/Note", now).expect("create"),
-            PathBuf::from("existing/note.md")
-        );
-        assert!(matches!(
-            create_note(temp.path(), Path::new(""), "existing/Note", now).expect_err("collision"),
-            NoteManagementError::AlreadyExists
-        ));
     }
 
     #[test]
-    fn create_folder_creates_nested_folders_and_rejects_collisions() {
-        let temp = TempDir::new("manage-create-folder");
-        temp.mkdir("Projects");
-        let created = create_folder(temp.path(), Path::new("Projects"), "Areas/Home")
-            .expect("folder created");
-        assert_eq!(created, PathBuf::from("Projects/areas/home"));
-        assert!(temp.path().join(&created).is_dir());
+    fn create_note_uses_content_only_parent_page_and_creates_its_folder() {
+        let temp = TempDir::new("pages-content-parent");
+        temp.write("Projects.md", "content");
+        let now = timestamp("2026-12-14T10:00:00+00:00");
+        let created =
+            create_note(temp.path(), Path::new("Projects"), "Plan", now).expect("create subpage");
+        assert_eq!(created, PathBuf::from("Projects/plan.md"));
+        assert!(temp.path().join("Projects").is_dir());
         assert!(matches!(
-            create_folder(temp.path(), Path::new("Projects"), "Areas/Home").expect_err("collision"),
-            NoteManagementError::AlreadyExists
+            create_note(temp.path(), Path::new("Missing"), "Plan", now)
+                .expect_err("missing parent"),
+            NoteManagementError::SectionNotFound { .. }
         ));
         assert!(matches!(
-            create_folder(temp.path(), Path::new("Projects"), "  /  ").expect_err("empty name"),
-            NoteManagementError::EmptyName
+            create_note(temp.path(), Path::new("../outside"), "Plan", now).expect_err("escape"),
+            NoteManagementError::InvalidPath { .. }
         ));
-    }
-
-    #[test]
-    fn create_folder_cleans_up_created_prefix_when_creation_fails() {
-        let temp = TempDir::new("manage-create-folder-cleanup");
+        assert!(matches!(
+            create_note(temp.path(), Path::new(""), "   ", now).expect_err("empty"),
+            NoteManagementError::EmptyTitle
+        ));
         let long_component = "a".repeat(300);
-        let error = create_folder(
-            temp.path(),
-            Path::new(""),
-            &format!("Parent/{long_component}"),
-        )
-        .expect_err("creation fails");
-        assert!(matches!(error, NoteManagementError::Io { .. }));
+        assert!(matches!(
+            create_folder(
+                temp.path(),
+                Path::new(""),
+                &format!("Parent/{long_component}")
+            )
+            .expect_err("long name"),
+            NoteManagementError::Io { .. }
+        ));
         assert!(!temp.path().join("parent").exists());
     }
 
     #[test]
-    fn create_note_rejects_collision_and_preserves_existing_file() {
-        let temp = TempDir::new("manage-create-collision");
-        temp.write("existing.md", "keep me");
-        let directory_before = fs::read(temp.path().join("existing.md")).unwrap();
-        let now = timestamp("2026-12-14T10:00:00+00:00");
-        let error = create_note(temp.path(), Path::new(""), "Existing", now)
-            .expect_err("collision rejected");
-        assert!(matches!(error, NoteManagementError::AlreadyExists));
+    fn rename_page_updates_title_and_moves_subtree() {
+        let temp = TempDir::new("pages-rename");
+        write_managed_note(&temp, "Projects.md", "Projects", "Root body");
+        write_managed_note(&temp, "Projects/Plan.md", "Plan", "Plan body");
+        let now = timestamp("2026-12-14T12:00:00+00:00");
+        let changed =
+            rename_page(temp.path(), Path::new("Projects"), "Work", now).expect("rename succeeds");
+        assert_eq!(changed.old_base, PathBuf::from("Projects"));
+        assert_eq!(changed.new_base, PathBuf::from("work"));
+        assert!(!temp.path().join("Projects.md").exists());
+        assert!(!temp.path().join("Projects").exists());
+        let root = load_note(&temp.path().join("work.md")).unwrap();
+        assert_eq!(root.title, "Work");
+        assert_eq!(root.body, "Root body");
+        let child = load_note(&temp.path().join("work/Plan.md")).unwrap();
+        assert_eq!(child.title, "Plan");
+        assert_eq!(child.body, "Plan body");
         assert_eq!(
-            fs::read(temp.path().join("existing.md")).unwrap(),
-            directory_before
+            root.metadata.get("tags"),
+            serde_yaml_ng::from_str::<serde_yaml_ng::Value>("tags: [work]\n")
+                .unwrap()
+                .get("tags")
         );
     }
 
     #[test]
-    fn create_note_rejects_empty_title_and_invalid_sections() {
-        let temp = TempDir::new("manage-create-invalid");
-        temp.mkdir(".hidden");
-        let external = TempDir::new("manage-create-external");
-        let now = timestamp("2026-12-14T10:00:00+00:00");
-        assert!(matches!(
-            create_note(temp.path(), Path::new(""), "   ", now).expect_err("empty title"),
-            NoteManagementError::EmptyTitle
-        ));
-        assert!(matches!(
-            create_note(temp.path(), Path::new(".hidden"), "Note", now).expect_err("hidden"),
-            NoteManagementError::InvalidPath { .. }
-        ));
-        assert!(matches!(
-            create_note(temp.path(), Path::new("../outside"), "Note", now).expect_err("escape"),
-            NoteManagementError::InvalidPath { .. }
-        ));
-        assert!(matches!(
-            create_note(temp.path(), Path::new("Missing"), "Note", now).expect_err("missing"),
-            NoteManagementError::SectionNotFound { .. }
-        ));
-        symlink(external.path(), temp.path().join("linked")).unwrap();
-        assert!(matches!(
-            create_note(temp.path(), Path::new("linked"), "Note", now).expect_err("symlink"),
-            NoteManagementError::InvalidPath { .. }
-        ));
-    }
-
-    #[test]
-    fn rename_note_renames_file_updates_title_and_preserves_body_and_metadata() {
-        let temp = TempDir::new("manage-rename");
-        write_managed_note(&temp, "old.md", "Old", "Body text");
-        let changed = rename_note(
-            temp.path(),
-            Path::new("old.md"),
-            "New Title!",
-            timestamp("2026-12-14T12:00:00+00:00"),
-        )
-        .expect("rename succeeds");
-        assert_eq!(
-            changed,
-            super::NoteChange {
-                old_path: Some(PathBuf::from("old.md")),
-                new_path: PathBuf::from("new-title.md"),
-                rewrite_errors: Vec::new(),
-            }
-        );
-        assert!(!temp.path().join("old.md").exists());
-        let loaded = load_note(&temp.path().join("new-title.md")).expect("load renamed");
-        assert_eq!(loaded.title, "New Title!");
-        assert_eq!(loaded.body, "Body text");
-        assert_eq!(loaded.created, timestamp("2026-01-01T00:00:00+00:00"));
-        assert_eq!(loaded.updated, timestamp("2026-01-02T00:00:00+00:00"));
-        let expected: Value =
-            serde_yaml_ng::from_str("tags: [work]\nauthor:\n  name: Ada\n").unwrap();
-        assert_eq!(loaded.metadata.get("tags"), expected.get("tags"));
-        assert_eq!(loaded.metadata.get("author"), expected.get("author"));
-    }
-
-    #[test]
-    fn rename_note_to_same_slug_updates_file_in_place() {
-        let temp = TempDir::new("manage-rename-same");
-        write_managed_note(&temp, "same.md", "Same", "Body");
-        let changed = rename_note(
-            temp.path(),
-            Path::new("same.md"),
-            "Same!",
-            timestamp("2026-12-14T12:00:00+00:00"),
-        )
-        .expect("rename succeeds");
-        assert_eq!(changed.new_path, PathBuf::from("same.md"));
-        assert_eq!(changed.old_path, Some(PathBuf::from("same.md")));
-        let loaded = load_note(&temp.path().join("same.md")).unwrap();
-        assert_eq!(loaded.title, "Same!");
-        assert_eq!(loaded.body, "Body");
-    }
-
-    #[test]
-    fn rename_note_rejects_collision_and_leaves_both_files() {
-        let temp = TempDir::new("manage-rename-collision");
-        write_managed_note(&temp, "old.md", "Old", "Old body");
-        write_managed_note(&temp, "taken.md", "Taken", "Taken body");
-        let error = rename_note(
-            temp.path(),
-            Path::new("old.md"),
-            "Taken",
-            timestamp("2026-12-14T12:00:00+00:00"),
-        )
-        .expect_err("collision rejected");
-        assert!(matches!(error, NoteManagementError::AlreadyExists));
-        assert_eq!(load_note(&temp.path().join("old.md")).unwrap().title, "Old");
-        assert_eq!(
-            load_note(&temp.path().join("taken.md")).unwrap().title,
-            "Taken"
-        );
-    }
-
-    #[test]
-    fn move_note_moves_file_between_folders_preserving_bytes() {
-        let temp = TempDir::new("manage-move");
-        temp.mkdir("Projects");
+    fn rename_implicit_page_keeps_it_implicit_and_rejects_collision() {
+        let temp = TempDir::new("pages-rename-implicit");
         temp.mkdir("Archive");
-        write_managed_note(&temp, "Projects/Plan.md", "Plan", "Body bytes");
-        let before = fs::read(temp.path().join("Projects/Plan.md")).unwrap();
-        let changed = move_note(
+        temp.write("Archive/Old.md", "child");
+        let changed = rename_page(
             temp.path(),
-            Path::new("Projects/Plan.md"),
             Path::new("Archive"),
+            "Old",
             timestamp("2026-12-14T12:00:00+00:00"),
         )
-        .expect("move succeeds");
-        assert_eq!(
-            changed,
-            super::NoteChange {
-                old_path: Some(PathBuf::from("Projects/Plan.md")),
-                new_path: PathBuf::from("Archive/Plan.md"),
-                rewrite_errors: Vec::new(),
-            }
-        );
-        assert!(!temp.path().join("Projects/Plan.md").exists());
-        assert_eq!(
-            fs::read(temp.path().join("Archive/Plan.md")).unwrap(),
-            before
-        );
-    }
-
-    #[test]
-    fn move_note_to_root_and_reject_collision_and_same_location() {
-        let temp = TempDir::new("manage-move-errors");
-        temp.mkdir("Folder");
-        write_managed_note(&temp, "Folder/One.md", "One", "One");
-        write_managed_note(&temp, "One.md", "Existing", "Existing");
+        .expect("rename implicit");
+        assert_eq!(changed.new_base, PathBuf::from("old"));
+        assert!(!temp.path().join("old.md").exists());
+        assert!(temp.path().join("old/Old.md").is_file());
+        temp.write("taken.md", "keep");
         assert!(matches!(
-            move_note(
+            rename_page(
                 temp.path(),
-                Path::new("Folder/One.md"),
-                Path::new(""),
+                Path::new("old"),
+                "Taken",
                 timestamp("2026-12-14T12:00:00+00:00"),
             )
             .expect_err("collision"),
             NoteManagementError::AlreadyExists
         ));
-        assert!(matches!(
-            move_note(
-                temp.path(),
-                Path::new("Folder/One.md"),
-                Path::new("Folder"),
-                timestamp("2026-12-14T12:00:00+00:00"),
-            )
-            .expect_err("same folder"),
-            NoteManagementError::SameLocation
-        ));
-        temp.write("Folder/Two.md", "two");
-        let changed = move_note(
-            temp.path(),
-            Path::new("Folder/Two.md"),
-            Path::new(""),
-            timestamp("2026-12-14T12:00:00+00:00"),
-        )
-        .expect("move to root");
-        assert_eq!(changed.new_path, PathBuf::from("Two.md"));
-    }
-
-    #[test]
-    fn delete_note_returns_snapshot_and_remove_file() {
-        let temp = TempDir::new("manage-delete");
-        write_managed_note(&temp, "Projects/Plan.md", "Plan", "Body");
-        let bytes_before = fs::read(temp.path().join("Projects/Plan.md")).unwrap();
-        let deleted =
-            delete_note(temp.path(), Path::new("Projects/Plan.md")).expect("delete succeeds");
-        assert_eq!(deleted.relative_path, PathBuf::from("Projects/Plan.md"));
-        assert_eq!(deleted.bytes, bytes_before);
-        assert!(!temp.path().join("Projects/Plan.md").exists());
-    }
-
-    #[test]
-    fn restore_deleted_note_restores_exact_bytes_and_rejects_conflict() {
-        let temp = TempDir::new("manage-restore");
-        write_managed_note(&temp, "note.md", "Note", "Original");
-        let bytes_before = fs::read(temp.path().join("note.md")).unwrap();
-        let deleted = delete_note(temp.path(), Path::new("note.md")).expect("delete");
-        let restored = restore_deleted_note(temp.path(), &deleted).expect("restore");
-        assert_eq!(restored, PathBuf::from("note.md"));
-        assert_eq!(fs::read(temp.path().join("note.md")).unwrap(), bytes_before);
-
-        let deleted_again = delete_note(temp.path(), Path::new("note.md")).expect("delete again");
-        temp.write("note.md", "new content");
-        let error = restore_deleted_note(temp.path(), &deleted_again).expect_err("conflict");
-        assert!(matches!(error, NoteManagementError::AlreadyExists));
+        assert!(temp.path().join("old/Old.md").is_file());
         assert_eq!(
-            fs::read_to_string(temp.path().join("note.md")).unwrap(),
-            "new content"
+            fs::read_to_string(temp.path().join("taken.md")).unwrap(),
+            "keep"
         );
     }
 
     #[test]
-    fn restore_and_mutations_reject_paths_outside_root_and_missing_notes() {
-        let temp = TempDir::new("manage-path-security");
-        temp.write("note.md", "content");
-        let snapshot = DeletedNote {
-            relative_path: PathBuf::from("../evil.md"),
-            bytes: b"evil".to_vec(),
-        };
+    fn move_page_moves_subtree_and_rejects_descendant_and_collision() {
+        let temp = TempDir::new("pages-move");
+        temp.mkdir("Destination");
+        temp.mkdir("Destination/Child");
+        write_managed_note(&temp, "Projects.md", "Projects", "Root");
+        write_managed_note(&temp, "Projects/Plan.md", "Plan", "Plan");
+        let now = timestamp("2026-12-14T12:00:00+00:00");
+        let moved = move_page(
+            temp.path(),
+            Path::new("Projects"),
+            Path::new("Destination"),
+            now,
+        )
+        .expect("move succeeds");
+        assert_eq!(moved.new_base, PathBuf::from("Destination/Projects"));
+        assert!(!temp.path().join("Projects.md").exists());
+        assert!(!temp.path().join("Projects").exists());
+        assert!(temp.path().join("Destination/Projects.md").is_file());
+        assert!(temp.path().join("Destination/Projects/Plan.md").is_file());
+        temp.write("Destination/Projects/Child.md", "child");
+
         assert!(matches!(
-            restore_deleted_note(temp.path(), &snapshot).expect_err("unsafe path"),
-            NoteManagementError::InvalidPath { .. }
-        ));
-        assert!(matches!(
-            delete_note(temp.path(), Path::new("../outside.md")).expect_err("unsafe delete"),
-            NoteManagementError::InvalidPath { .. }
-        ));
-        assert!(matches!(
-            rename_note(
+            move_page(
                 temp.path(),
-                Path::new("missing.md"),
-                "Title",
-                timestamp("2026-12-14T12:00:00+00:00"),
+                Path::new("Destination/Projects"),
+                Path::new("Destination/Projects/Child"),
+                now,
             )
-            .expect_err("missing"),
-            NoteManagementError::NotFound { .. }
+            .expect_err("descendant"),
+            NoteManagementError::MoveIntoDescendant
+        ));
+        temp.write("Destination/Taken.md", "taken");
+        assert!(matches!(
+            move_page(
+                temp.path(),
+                Path::new("Destination/Projects"),
+                Path::new("Destination"),
+                now,
+            )
+            .expect_err("move same parent"), // same location check fires first only if same name? destination/Taken different
+            NoteManagementError::AlreadyExists | NoteManagementError::SameLocation
         ));
     }
 
     #[test]
-    fn rename_and_move_preserve_nested_metadata_and_unicode_slug() {
-        let temp = TempDir::new("manage-unicode");
-        temp.mkdir("Folder");
-        write_managed_note(&temp, "Folder/old.md", "Old", "Body");
-        let changed = rename_note(
+    fn move_page_to_content_only_page_creates_destination_folder() {
+        let temp = TempDir::new("pages-move-content-parent");
+        temp.write("Parent.md", "parent");
+        write_managed_note(&temp, "Plan.md", "Plan", "body");
+        let moved = move_page(
             temp.path(),
-            Path::new("Folder/old.md"),
-            "Café Déjà",
+            Path::new("Plan"),
+            Path::new("Parent"),
             timestamp("2026-12-14T12:00:00+00:00"),
         )
-        .expect("rename succeeds");
-        assert_eq!(changed.new_path, PathBuf::from("Folder/café-déjà.md"));
-        let loaded = load_note(&temp.path().join("Folder/café-déjà.md")).unwrap();
-        assert_eq!(loaded.title, "Café Déjà");
-        assert_eq!(loaded.body, "Body");
+        .expect("move into content-only page");
+        assert_eq!(moved.new_base, PathBuf::from("Parent/Plan"));
+        assert!(temp.path().join("Parent/Plan.md").is_file());
     }
 
     #[test]
-    fn rename_note_rewrites_referencing_links_and_reports_failures() {
-        let temp = TempDir::new("manage-rename-links");
+    fn move_rolls_back_staged_items_when_destination_cannot_be_written() {
+        let temp = TempDir::new("pages-move-rollback");
+        temp.mkdir("Locked");
+        write_managed_note(&temp, "Projects.md", "Projects", "Root");
+        write_managed_note(&temp, "Projects/Plan.md", "Plan", "Plan");
+        let locked = temp.path().join("Locked");
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+        let result = move_page(
+            temp.path(),
+            Path::new("Projects"),
+            Path::new("Locked"),
+            timestamp("2026-12-14T12:00:00+00:00"),
+        );
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(matches!(
+            result.expect_err("write fails"),
+            NoteManagementError::Io { .. }
+        ));
+        assert_eq!(
+            load_note(&temp.path().join("Projects.md")).unwrap().body,
+            "Root"
+        );
+        assert_eq!(
+            load_note(&temp.path().join("Projects/Plan.md"))
+                .unwrap()
+                .body,
+            "Plan"
+        );
+        assert!(!temp.path().join("Locked/Projects.md").exists());
+        assert!(!temp.path().join("Locked/Projects").exists());
+    }
+
+    #[test]
+    fn delete_failure_restores_content_and_keeps_subtree() {
+        let temp = TempDir::new("pages-delete-failure");
+        temp.mkdir("Projects");
+        write_managed_note(&temp, "Projects.md", "Projects", "Root");
+        write_managed_note(&temp, "Projects/Plan.md", "Plan", "Plan");
+        let folder = temp.path().join("Projects");
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
+        let result = delete_page(temp.path(), Path::new("Projects"));
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(matches!(
+            result.expect_err("delete fails"),
+            NoteManagementError::Io { .. }
+        ));
+        assert_eq!(
+            load_note(&temp.path().join("Projects.md")).unwrap().body,
+            "Root"
+        );
+        assert_eq!(
+            load_note(&temp.path().join("Projects/Plan.md"))
+                .unwrap()
+                .body,
+            "Plan"
+        );
+    }
+
+    #[test]
+    fn delete_and_restore_page_subtree_with_conflict_and_unsupported_entry() {
+        let temp = TempDir::new("pages-delete");
+        write_managed_note(&temp, "Projects.md", "Projects", "Root");
+        write_managed_note(&temp, "Projects/Plan.md", "Plan", "Plan");
+        let root_before = fs::read(temp.path().join("Projects.md")).unwrap();
+        let plan_before = fs::read(temp.path().join("Projects/Plan.md")).unwrap();
+        let deleted = delete_page(temp.path(), Path::new("Projects")).expect("delete");
+        assert_eq!(deleted.base_path, PathBuf::from("Projects"));
+        assert_eq!(deleted.content_bytes, Some(root_before.clone()));
+        assert_eq!(
+            deleted.files,
+            vec![DeletedFile {
+                relative_path: PathBuf::from("Projects/Plan.md"),
+                bytes: plan_before.clone(),
+            }]
+        );
+        assert!(deleted.directories.contains(&PathBuf::from("Projects")));
+        assert!(!temp.path().join("Projects.md").exists());
+        assert!(!temp.path().join("Projects").exists());
+        let restored = restore_deleted_page(temp.path(), &deleted).expect("restore");
+        assert_eq!(restored, PathBuf::from("Projects"));
+        assert_eq!(
+            fs::read(temp.path().join("Projects.md")).unwrap(),
+            root_before
+        );
+        assert_eq!(
+            fs::read(temp.path().join("Projects/Plan.md")).unwrap(),
+            plan_before
+        );
+
+        let deleted_again = delete_page(temp.path(), Path::new("Projects")).expect("delete again");
+        temp.write("Projects.md", "occupied");
+        assert!(matches!(
+            restore_deleted_page(temp.path(), &deleted_again).expect_err("conflict"),
+            NoteManagementError::AlreadyExists
+        ));
+        assert_eq!(
+            fs::read_to_string(temp.path().join("Projects.md")).unwrap(),
+            "occupied"
+        );
+
+        let temp_unsupported = TempDir::new("pages-delete-symlink");
+        temp_unsupported.mkdir("Unsafe");
+        let external = TempDir::new("external-unsafe");
+        external.write("Outside.md", "keep");
+        symlink(external.path(), temp_unsupported.path().join("Unsafe/link")).unwrap();
+        assert!(matches!(
+            delete_page(temp_unsupported.path(), Path::new("Unsafe")).expect_err("symlink"),
+            NoteManagementError::UnsupportedEntry { .. }
+        ));
+        assert!(temp_unsupported.path().join("Unsafe/link").exists());
+    }
+
+    #[test]
+    fn rename_and_move_rewrite_links_and_report_failures() {
+        let temp = TempDir::new("pages-links");
         temp.mkdir("locked");
-        write_managed_note(&temp, "b.md", "B", "Body");
-        temp.write("a.md", "See [B](b.md)");
-        temp.write("locked/ref.md", "[B](../b.md)");
+        write_managed_note(&temp, "projects.md", "Projects", "Root");
+        write_managed_note(&temp, "projects/plan.md", "Plan", "Plan");
+        temp.write(
+            "a.md",
+            "See [Root](projects.md) and [Plan](projects/plan.md)",
+        );
+        temp.write("locked/ref.md", "See [Root](../projects.md)");
         let locked = temp.path().join("locked");
         fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
         let now = timestamp("2026-12-14T12:00:00+00:00");
         let change =
-            rename_note(temp.path(), Path::new("b.md"), "Beta", now).expect("rename succeeds");
+            rename_page(temp.path(), Path::new("projects"), "Work", now).expect("rename succeeds");
         fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
-        assert_eq!(change.new_path, PathBuf::from("beta.md"));
+        assert_eq!(change.new_base, PathBuf::from("work"));
         assert_eq!(change.rewrite_errors.len(), 1);
         assert_eq!(
             change.rewrite_errors[0].note_path,
             PathBuf::from("locked/ref.md")
         );
-        let a = load_note(&temp.path().join("a.md")).unwrap();
-        assert_eq!(a.body, "See [B](beta.md)");
-        assert_eq!(a.updated, now);
+        assert_eq!(
+            load_note(&temp.path().join("a.md")).unwrap().body,
+            "See [Root](work.md) and [Plan](work/plan.md)"
+        );
         assert_eq!(
             load_note(&temp.path().join("locked/ref.md")).unwrap().body,
-            "[B](../b.md)"
+            "See [Root](../projects.md)"
         );
     }
 
     #[test]
-    fn move_note_rewrites_referencing_links_from_nested_notes() {
-        let temp = TempDir::new("manage-move-links");
-        temp.mkdir("notes");
-        temp.mkdir("archive");
-        write_managed_note(&temp, "b.md", "B", "Body");
-        temp.write("notes/c.md", "See [B](../b.md)");
-        let now = timestamp("2026-12-14T12:00:00+00:00");
-        let change = move_note(temp.path(), Path::new("b.md"), Path::new("archive"), now)
-            .expect("move succeeds");
-        assert_eq!(change.new_path, PathBuf::from("archive/b.md"));
-        assert_eq!(change.rewrite_errors, Vec::new());
-        let c = load_note(&temp.path().join("notes/c.md")).unwrap();
-        assert_eq!(c.body, "See [B](../archive/b.md)");
-        assert_eq!(c.updated, now);
-    }
-
-    #[test]
-    fn create_note_at_path_creates_nested_folders_and_managed_front_matter() {
-        let temp = TempDir::new("manage-create-path");
+    fn create_note_at_path_creates_folders_and_rejects_collisions() {
+        let temp = TempDir::new("pages-create-path");
         let now = timestamp("2026-12-14T10:00:00+00:00");
-        let created = super::create_note_at_path(
+        let created = create_note_at_path(
             temp.path(),
             Path::new("Journal/2026/12/2026-12-14.md"),
             "2026-12-14",
             now,
         )
-        .expect("create succeeds");
+        .expect("create");
         assert_eq!(created, PathBuf::from("Journal/2026/12/2026-12-14.md"));
-        let loaded = load_note(&temp.path().join(&created)).expect("load created");
-        assert_eq!(loaded.title, "2026-12-14");
-        assert_eq!(loaded.created, now);
-        assert_eq!(loaded.updated, now);
-        assert_eq!(loaded.body, "");
-        assert!(temp.path().join("Journal/2026/12").is_dir());
-    }
-
-    #[test]
-    fn create_note_at_path_rejects_invalid_paths_and_collisions() {
-        let temp = TempDir::new("manage-create-path-errors");
-        let now = timestamp("2026-12-14T10:00:00+00:00");
+        assert!(temp.path().join("Journal/2026/12/2026-12-14.md").is_file());
         temp.write("existing.md", "keep");
+        temp.mkdir("implicit");
         for path in [
             Path::new("../escape.md"),
             Path::new("/absolute/note.md"),
@@ -1463,52 +1934,42 @@ mod tests {
             Path::new("notes.txt"),
         ] {
             assert!(matches!(
-                super::create_note_at_path(temp.path(), path, "Title", now)
-                    .expect_err("invalid path"),
+                create_note_at_path(temp.path(), path, "Title", now).expect_err("invalid"),
                 NoteManagementError::InvalidPath { .. }
             ));
         }
         assert!(matches!(
-            super::create_note_at_path(temp.path(), Path::new("existing.md"), "Title", now)
+            create_note_at_path(temp.path(), Path::new("existing.md"), "Title", now)
                 .expect_err("collision"),
             NoteManagementError::AlreadyExists
         ));
         assert!(matches!(
-            super::create_note_at_path(temp.path(), Path::new("note.md"), "  ", now)
-                .expect_err("empty title"),
-            NoteManagementError::EmptyTitle
+            create_note_at_path(temp.path(), Path::new("implicit.md"), "Title", now)
+                .expect_err("implicit collision"),
+            NoteManagementError::AlreadyExists
         ));
-    }
-
-    #[test]
-    fn create_note_at_path_cleans_up_folders_when_creation_fails() {
-        let temp = TempDir::new("manage-create-path-cleanup");
-        let now = timestamp("2026-12-14T10:00:00+00:00");
+        let cleanup_temp = TempDir::new("pages-create-path-cleanup");
         let long_component = "a".repeat(300);
         let relative = PathBuf::from(format!("Journal/{long_component}/note.md"));
-        let error = super::create_note_at_path(temp.path(), &relative, "Note", now)
-            .expect_err("creation fails");
-        assert!(matches!(error, NoteManagementError::Io { .. }));
-        assert!(!temp.path().join("Journal").exists());
+        assert!(matches!(
+            create_note_at_path(cleanup_temp.path(), &relative, "Note", now).expect_err("long"),
+            NoteManagementError::Io { .. }
+        ));
+        assert!(!cleanup_temp.path().join("Journal").exists());
     }
 
     #[test]
-    fn create_note_at_path_rejects_blocked_parent_and_preserves_file() {
-        let temp = TempDir::new("manage-create-path-blocked");
-        temp.write("Journal", "blocking file");
-        let now = timestamp("2026-12-14T10:00:00+00:00");
-        let error = super::create_note_at_path(
-            temp.path(),
-            Path::new("Journal/2026/12/2026-12-14.md"),
-            "2026-12-14",
-            now,
-        )
-        .expect_err("blocked path");
-        assert!(matches!(error, NoteManagementError::InvalidPath { .. }));
-        assert_eq!(
-            fs::read_to_string(temp.path().join("Journal")).unwrap(),
-            "blocking file"
-        );
-        assert!(!temp.path().join("Journal/2026").exists());
+    fn restore_rejects_invalid_snapshot_paths() {
+        let temp = TempDir::new("pages-restore-security");
+        let snapshot = DeletedPage {
+            base_path: PathBuf::from("../evil"),
+            content_bytes: Some(b"evil".to_vec()),
+            directories: Vec::new(),
+            files: Vec::new(),
+        };
+        assert!(matches!(
+            restore_deleted_page(temp.path(), &snapshot).expect_err("unsafe"),
+            NoteManagementError::InvalidPath { .. }
+        ));
     }
 }

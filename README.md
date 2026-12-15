@@ -6,9 +6,9 @@ Cartapacio treats an ordinary folder on your disk as a notebook. There is no dat
 
 ## ✨ Highlights
 
-- **Plain-folder notebooks** — open any folder and browse its Markdown notes in nested sidebar sections.
+- **Plain-folder notebooks** — open any folder and browse its pages and subpages in a nested sidebar tree.
 - **Markdown editor and preview** — edit raw CommonMark with YAML front matter and toggle a rendered preview at any time.
-- **Note management** — create, rename, move, and delete notes with undo, inline validation, and unsaved-changes protection.
+- **Page management** — create, rename, move, and delete pages with their subpages, with undo, inline validation, and unsaved-changes protection.
 - **Pending tasks** — see every open `- [ ]` task across the notebook and mark it done from one place.
 - **Journal** — jump to today's entry or pick a date; entries are stored as normal notes under `Journal/YYYY/MM/`.
 - **Internal links** — follow relative `.md` links in the preview, navigate back and forward, and keep link targets updated when notes are renamed or moved.
@@ -40,27 +40,29 @@ GSK_RENDERER=cairo cargo run
 
 ### 📚 Notebooks
 
-- Open an existing folder with **Open Notebook…** (`Ctrl+O`) or create a new one with **New Notebook…**. A new notebook must not already contain Markdown notes.
-- Non-hidden subfolders appear as nested sidebar sections at any depth; non-hidden `.md` files appear as notes. Hidden entries, symlinks, and other files are ignored.
+- Open an existing folder with **Open Notebook…** (`Ctrl+O`) or create a new one with **New Notebook…**. A new notebook must not already contain pages.
+- Non-hidden folders and `.md` files form one unified page tree. A page `Projects` stores its content in `Projects.md` beside a `Projects/` folder holding its subpages; a folder without a sibling `.md` file is an implicit directory-backed page. Hidden entries, symlinks, and other files are ignored.
+- Every sidebar row is an activatable page with the same page iconography and indentation for subpages. Selecting a directory-backed page opens it in the editor just like any other page.
 - Cartapacio remembers the last notebook and restores window size and maximized state. State lives under `$XDG_STATE_HOME/cartapacio/state.conf` (or `$HOME/.local/state/cartapacio/state.conf`), never inside the notebook.
-- Selecting an empty folder with no note open shows an **Empty Folder** page with a **New Note…** button that creates the note inside that folder.
 - At narrow widths the sidebar collapses and remains reachable from the header bar.
 
-### ✏️ Editing Notes
+### ✏️ Editing Pages
 
-- Select a note to edit its Markdown source. Use the header bar toggle to preview with strict CommonMark and toggle back to edit.
-- Save with the Save button or `Ctrl+S`. Saving is atomic, refreshes the `updated` timestamp, and preserves unknown YAML metadata.
-- Switching notes, opening another notebook, or closing with unsaved changes shows a **Save / Discard / Cancel** dialog; Discard is never the default.
+- Select any page, including an implicit directory-backed page, to edit its Markdown source. Use the header bar toggle to preview with strict CommonMark and toggle back to edit.
+- Opening an implicit page shows an empty editable draft titled with the directory name without creating a file. Save with the Save button or `Ctrl+S` only when the draft is modified; leaving an unmodified or discarded draft never writes `Page.md`.
+- Modified state is content-based: reverting every edit back to the loaded body clears the modified state and disables Save.
+- Saving is atomic, refreshes the `updated` timestamp on first save or subsequent saves, and preserves unknown YAML metadata.
+- Switching pages, opening another notebook, or closing with unsaved changes shows a **Save / Discard / Cancel** dialog; Discard is never the default.
 - Malformed front matter opens an error placeholder without modifying the file.
 
-### 🗂️ Managing Notes
+### 🗂️ Managing Pages
 
-- Create a note with **New Note…** (`Ctrl+N`). The file name is a lowercase hyphenated slug derived from the title. Use `/` in the title (for example `foo/bar`) to create missing subfolders; the note is created as `foo/bar.md` with title `bar`.
-- Create subfolders directly from the main menu with **New Folder…**; the folder is created in the notebook root or inside the selected sidebar section.
-- Use the **Note Menu** in the header bar, or right-click a note row in the sidebar (or press the Menu key / `Shift+F10` on a focused note row), to **Rename…**, **Move…**, or **Delete** that note.
-- Right-click a folder row (or press the Menu key / `Shift+F10` on a focused folder row) and choose **New Note in Folder…** to create a note inside that folder.
-- Delete shows a **Note deleted** toast with **Undo** that restores the exact original file while the toast is active.
-- Operations never overwrite another note; validation and collision errors appear inline in the open dialog.
+- Create a note with **New Note…** (`Ctrl+N`). The file name is a lowercase hyphenated slug derived from the title. Use `/` in the title (for example `foo/bar`) to create intermediate implicit pages and a `foo/bar.md` page with title `bar`. Creating a note while a page is open targets that page's subpage folder.
+- Create directory-backed implicit pages directly from the main menu with **New Folder…**; the folder is created in the notebook root or inside the selected page and opens as an unmodified draft without a `.md` file.
+- Use the **Note Menu** in the header bar, or right-click any page row in the sidebar (or press the Menu key / `Shift+F10` on a focused page row), to **New Note in Folder…**, **Rename…**, **Move…**, or **Delete** that page and its subtree.
+- Renaming or moving a page renames or moves its `.md` file and same-named subpage folder together, preserves subpage contents, rejects collisions and moves into itself or its subpages, and updates relative links to the page and all moved descendants.
+- Delete snapshots and removes the page content file and its complete subpage folder, and shows a **Note deleted** toast with **Undo** that restores the entire subtree while the toast is active.
+- Operations never overwrite another page; validation and collision errors appear inline in the open dialog.
 
 ### ✅ Tasks
 
@@ -76,10 +78,10 @@ GSK_RENDERER=cairo cargo run
 
 ### 🔗 Links
 
-- Standard inline Markdown links such as `[Other](other.md)` open relative `.md` notes in Cartapacio; relative paths must stay inside the notebook.
+- Standard inline Markdown links such as `[Other](other.md)` open relative `.md` pages in Cartapacio, including implicit directory pages that do not have a `.md` file yet; relative paths must stay inside the notebook.
 - `http`, `https`, and `mailto` links open with the system default handler.
-- Internal navigation records history with **Back** and **Forward** (`Alt+←` / `Alt+→`).
-- Renaming or moving a note rewrites relative `.md` destinations in other notes while preserving unrelated bytes.
+- Internal navigation records history with **Back** and **Forward** (`Alt+←` / `Alt+→`), following renamed/moved page paths.
+- Renaming or moving a page rewrites relative `.md` destinations for that page and its subpages while preserving unrelated bytes.
 
 ## 📝 Note Format
 

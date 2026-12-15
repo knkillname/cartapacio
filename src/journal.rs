@@ -2,8 +2,9 @@
 //!
 //! Journal entries are ordinary notes stored under
 //! `Journal/YYYY/MM/YYYY-MM-DD.md`. Opening an existing entry leaves its
-//! bytes untouched; opening a missing entry creates its parent folders and a
-//! note with the date as its title, rejecting blocked or non-regular paths.
+//! bytes untouched; opening a missing entry creates its parent page folders
+//! and a note with the date as its title, rejecting blocked or non-regular
+//! paths. Intermediate folders are implicit pages in the unified page tree.
 
 use std::fs;
 use std::io;

@@ -21,37 +21,30 @@ The application MUST present the notebook workspace in a resizable libadwaita ma
 - **THEN** the sidebar collapses while remaining reachable from a header bar control and the content area stays usable
 
 ### Requirement: Sidebar notebook index
-The sidebar MUST display the active notebook's folder sections and Markdown notes as a nested navigation index matching the discovered folder hierarchy.
+The sidebar MUST display the active notebook's pages as a nested navigation index matching the discovered page hierarchy. Every sidebar row MUST be an activatable page row with consistent page iconography and subpage indentation, including directory-backed implicit pages.
 
 #### Scenario: Nested sections appear in the sidebar
-- **WHEN** a notebook with nested folders and notes is opened
-- **THEN** the sidebar shows each folder as a nested section containing its notes
+- **WHEN** a notebook with nested pages and subpages is opened
+- **THEN** the sidebar shows each page as a nested entry containing its subpages
+
+#### Scenario: Folder-backed page appears once
+- **WHEN** a notebook contains `Projects.md` and a `Projects/` folder with `Projects/Plan.md`
+- **THEN** the sidebar shows one `Projects` row with `Plan` nested under it
+
+#### Scenario: Implicit directory page is a normal row
+- **WHEN** a notebook contains an `Archive/` folder without `Archive.md`
+- **THEN** the sidebar shows `Archive` as an activatable page row with the same row treatment as other pages
 
 ### Requirement: Placeholder pages
-The application MUST show a placeholder page with a heading and short guidance description when no notebook is open and when the active notebook has no notes, with Open Notebook… and New Notebook… actions on the no-notebook page. The no-notebook page MUST use a color illustration, and the empty-notebook page MUST use a neutral symbolic placeholder.
+The application MUST show a placeholder page with a heading and short guidance description when no notebook is open and when the active notebook has no pages, with Open Notebook… and New Notebook… actions on the no-notebook page. The no-notebook page MUST use a color illustration, and the empty-notebook page MUST use a neutral symbolic placeholder.
 
 #### Scenario: No notebook open
 - **WHEN** the application starts without an open notebook
 - **THEN** the content area shows an illustration placeholder page with a heading, guidance, and Open Notebook… and New Notebook… actions
 
 #### Scenario: Notebook without notes
-- **WHEN** the open notebook contains no Markdown notes
-- **THEN** the content area shows a neutral symbolic placeholder page with a heading and guidance indicating that the notebook has no notes
-
-### Requirement: Empty folder placeholder
-When no note is open and the user selects a sidebar folder that contains no notes, the content area MUST show an Empty Folder placeholder with a `New Note…` action that opens the New Note dialog targeting that folder. Selecting a folder while a note is open or the Tasks view is active MUST keep the current content visible.
-
-#### Scenario: Empty folder selected
-- **WHEN** no note is open and the user selects a sidebar folder that contains no notes
-- **THEN** the content area shows an Empty Folder placeholder with a `New Note…` action
-
-#### Scenario: New Note from empty folder placeholder
-- **WHEN** the user activates `New Note…` on the Empty Folder placeholder and confirms a title
-- **THEN** the note is created inside the selected folder and opened for editing
-
-#### Scenario: Folder selected while note is open
-- **WHEN** a note is open and the user selects a sidebar folder
-- **THEN** the current note stays visible and the folder becomes the target section for new notes
+- **WHEN** the open notebook contains no non-hidden folders or Markdown files
+- **THEN** the content area shows a neutral symbolic placeholder page with a heading and guidance indicating that the notebook has no pages
 
 ### Requirement: Primary menu
 The application MUST place a primary menu button using the standard menu icon above the sidebar list, with the accessible name and tooltip `Main Menu`, containing `Open Notebook…`, `New Notebook…`, `New Folder…`, `Today's Journal`, `Journal for Date…`, and `About Cartapacio`. `New Folder…` MUST be insensitive when no notebook is open.

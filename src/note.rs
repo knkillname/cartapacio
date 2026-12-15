@@ -97,6 +97,15 @@ impl Note {
             metadata: Mapping::new(),
         }
     }
+
+    /// Creates an in-memory draft for an implicit directory page.
+    ///
+    /// Draft timestamps are placeholders; [`save_new_note`] assigns the real
+    /// managed `created` and `updated` timestamps on the first successful save.
+    #[must_use]
+    pub fn draft(title: &str, body: &str, now: DateTime<FixedOffset>) -> Self {
+        Self::new(title, body, now)
+    }
 }
 
 /// Serializes a note with its managed YAML fields followed by its Markdown body.
@@ -213,6 +222,40 @@ pub fn load_note(path: &Path) -> Result<Note, NoteError> {
 pub fn write_note_file(path: &Path, note: &Note) -> Result<(), NoteError> {
     let contents = serialize_note(note)?;
     atomic_write(path, contents.as_bytes())
+}
+
+/// Atomically creates a brand-new note file with managed timestamps set to `now`.
+///
+/// The path must not already exist, so first-saving an implicit draft never
+/// overwrites an externally created note. On failure no target file is left.
+///
+/// # Errors
+///
+/// Returns an error when the target already exists, cannot be serialized, or cannot be written.
+pub fn save_new_note(
+    path: &Path,
+    title: &str,
+    body: &str,
+    now: DateTime<FixedOffset>,
+) -> Result<Note, NoteError> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => {
+            return Err(NoteError::Write {
+                path: path.to_path_buf(),
+                source: io::Error::new(io::ErrorKind::AlreadyExists, "note already exists"),
+            });
+        }
+        Err(source) if source.kind() == io::ErrorKind::NotFound => {}
+        Err(source) => {
+            return Err(NoteError::Write {
+                path: path.to_path_buf(),
+                source,
+            });
+        }
+    }
+    let note = Note::new(title, body, now);
+    write_note_file(path, &note)?;
+    Ok(note)
 }
 
 /// Updates the note timestamp and atomically saves it through a temporary file.
@@ -420,6 +463,38 @@ mod tests {
         assert_eq!(note.body, "Line one\nLine two");
         assert_eq!(note.created, timestamp("2026-01-01T00:00:00+00:00"));
         assert_eq!(note.updated, timestamp("2026-01-02T00:00:00+00:00"));
+    }
+
+    #[test]
+    fn draft_first_save_assigns_managed_timestamps_and_cleans_failed_writes() {
+        let temp = TempDir::new("note-draft");
+        let saved_at = timestamp("2026-12-14T12:00:00+00:00");
+        let path = temp.path().join("archive.md");
+        let note = super::save_new_note(&path, "Archive", "Body", saved_at).expect("first save");
+        assert_eq!(note.created, saved_at);
+        assert_eq!(note.updated, saved_at);
+        let loaded = load_note(&path).expect("load saved");
+        assert_eq!(loaded.title, "Archive");
+        assert_eq!(loaded.body, "Body");
+        assert_eq!(loaded.created, saved_at);
+        assert_eq!(loaded.updated, saved_at);
+
+        let before = fs::read(&path).unwrap();
+        let error = super::save_new_note(&path, "Other", "Changed", saved_at)
+            .expect_err("existing target rejected");
+        assert!(matches!(error, NoteError::Write { .. }));
+        assert_eq!(fs::read(&path).unwrap(), before);
+
+        let missing_parent = temp.path().join("missing/note.md");
+        let error = super::save_new_note(
+            &missing_parent,
+            "Missing",
+            "Body",
+            timestamp("2026-12-15T12:00:00+00:00"),
+        )
+        .expect_err("missing parent fails");
+        assert!(matches!(error, NoteError::Write { .. }));
+        assert!(!missing_parent.exists());
     }
 
     #[test]

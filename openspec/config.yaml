@@ -7,9 +7,8 @@ context: |
 
 rules:
   proposal:
-    - "Before drafting the proposal, design the solution with Mermaid diagrams
-      showing how SOLID, DRY, and KISS principles will be applied; include those
-      diagrams in the proposal."
+    - "Before drafting the proposal, design the solution with Mermaid UML diagrams
+      showcasing a SOLID, DRY, and KISS principles-based design in the proposal."
   tasks:
     - "End every task list with a refactoring task that simplifies the code
       changed by the change without altering specified behavior, verified by the

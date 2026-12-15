@@ -4,15 +4,16 @@
 //! contains the parsing, note-file handling, notebook management, link,
 //! journal, task, and persisted-state logic used by the GTK front end:
 //!
-//! - [`note`] parses, serializes, loads, and atomically saves note files with
-//!   YAML front matter.
-//! - [`notebook`] scans notebook folders and creates, renames, moves, deletes,
-//!   and restores notes and folders.
+//! - [`note`] parses, serializes, loads, drafts, and atomically saves note
+//!   files with YAML front matter.
+//! - [`notebook`] scans unified page trees and creates, renames, moves,
+//!   deletes, and restores pages, folders, and notes as subtrees.
 //! - [`markdown`] parses strict `CommonMark` into a block and inline tree with
 //!   source ranges for links.
 //! - [`preview`] renders that tree into styled preview runs for GTK.
-//! - [`links`] resolves internal and external Markdown links, maintains
-//!   back/forward history, and rewrites internal links after note moves.
+//! - [`links`] resolves internal and external Markdown links, including
+//!   implicit directory pages, maintains back/forward history, and rewrites
+//!   internal links after page subtree moves.
 //! - [`tasks`] extracts Markdown task list items, collects pending tasks, and
 //!   marks them complete.
 //! - [`journal`] derives dated journal paths and creates journal notes.

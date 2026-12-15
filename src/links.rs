@@ -16,7 +16,9 @@ use chrono::{DateTime, FixedOffset};
 
 use crate::markdown::{Block, Inline, parse_markdown};
 use crate::note::{load_note, save_note};
-use crate::notebook::scan_notebook;
+use crate::notebook::{
+    page_base_from_content, page_content_path, remap_base_path, remap_content_path, scan_notebook,
+};
 
 /// Classification of a Markdown link destination.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,17 +65,19 @@ pub struct LinkRewriteError {
     pub message: String,
 }
 
-/// Resolves a Markdown destination relative to the current note.
+/// Resolves a Markdown destination relative to the current page.
 ///
 /// External `http`, `https`, and `mailto` destinations are returned as
 /// [`LinkTarget::External`]. Other URI schemes and relative non-Markdown,
 /// empty, fragment-only, or query destinations are unsupported. Relative
-/// `.md` targets must resolve within the notebook root and exist as regular
-/// non-symlink files; absolute paths are rejected as escaping the notebook.
+/// `.md` targets must resolve within the notebook root and identify a real
+/// regular `.md` file or an implicit directory-backed page whose sibling
+/// `.md` file does not exist yet; absolute paths are rejected as escaping the
+/// notebook.
 ///
 /// # Errors
 ///
-/// Returns an error when an internal note link is missing or escapes the notebook root.
+/// Returns an error when an internal page link is missing or escapes the notebook root.
 ///
 /// # Examples
 ///
@@ -89,12 +93,20 @@ pub struct LinkRewriteError {
 /// ));
 /// fs::create_dir_all(root.join("notes")).unwrap();
 /// fs::write(root.join("notes/target.md"), "# Target\n").unwrap();
+/// fs::create_dir_all(root.join("projects")).unwrap();
 ///
 /// let target = resolve_link(&root, Path::new("current.md"), "notes/target.md").unwrap();
 /// assert_eq!(
 ///     target,
 ///     LinkTarget::Internal {
 ///         relative_path: PathBuf::from("notes/target.md"),
+///     },
+/// );
+/// let implicit = resolve_link(&root, Path::new("current.md"), "projects.md").unwrap();
+/// assert_eq!(
+///     implicit,
+///     LinkTarget::Internal {
+///         relative_path: PathBuf::from("projects.md"),
 ///     },
 /// );
 /// let _ = fs::remove_dir_all(&root);
@@ -114,13 +126,51 @@ pub fn resolve_link(
     let Some(relative_path) = resolve_lexical_target(current_note_rel, destination)? else {
         return Ok(LinkTarget::Unsupported);
     };
-    let full_path = root.join(&relative_path);
-    match fs::symlink_metadata(&full_path) {
-        Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
-            Ok(LinkTarget::Internal { relative_path })
-        }
-        _ => Err(LinkError::Missing),
+    if is_real_file(root, &relative_path) {
+        return Ok(LinkTarget::Internal { relative_path });
     }
+    if let Some(base_path) = page_base_from_content(&relative_path)
+        && is_real_directory(root, &base_path)
+    {
+        return Ok(LinkTarget::Internal { relative_path });
+    }
+    Err(LinkError::Missing)
+}
+
+/// Reports whether a notebook-relative path resolves to a regular file without symlinks.
+fn is_real_file(root: &Path, relative: &Path) -> bool {
+    existing_path_metadata(root, relative).is_some_and(|metadata| metadata.is_file())
+}
+
+/// Reports whether a notebook-relative path resolves to a directory without symlinks.
+fn is_real_directory(root: &Path, relative: &Path) -> bool {
+    existing_path_metadata(root, relative).is_some_and(|metadata| metadata.is_dir())
+}
+
+/// Walks a notebook-relative path checking every component is not a symlink.
+fn existing_path_metadata(root: &Path, relative: &Path) -> Option<fs::Metadata> {
+    let mut current = root.to_path_buf();
+    let components: Vec<_> = relative
+        .components()
+        .filter(|component| matches!(component, Component::Normal(_)))
+        .collect();
+    let mut metadata = None;
+    for (index, component) in components.iter().enumerate() {
+        let Component::Normal(name) = component else {
+            continue;
+        };
+        current.push(name);
+        let entry = fs::symlink_metadata(&current).ok()?;
+        if entry.file_type().is_symlink() {
+            return None;
+        }
+        let is_last = index + 1 == components.len();
+        if !is_last && !entry.is_dir() {
+            return None;
+        }
+        metadata = Some(entry);
+    }
+    metadata
 }
 
 /// Builds a forward-slash relative destination from one notebook-relative note path to another.
@@ -319,35 +369,64 @@ impl NavigationHistory {
         self.index += 1;
         self.entries.get(self.index).cloned()
     }
+
+    /// Remaps relative history entries that point into a moved page subtree.
+    pub fn remap_for_page_move(&mut self, old_base: &Path, new_base: &Path) {
+        for entry in &mut self.entries {
+            if let Some(mapped) = remap_content_path(entry, old_base, new_base) {
+                *entry = mapped;
+            }
+        }
+    }
+
+    /// Remaps absolute history entries rooted at `root` into a moved page subtree.
+    pub fn remap_for_page_move_under_root(
+        &mut self,
+        root: &Path,
+        old_base: &Path,
+        new_base: &Path,
+    ) {
+        for entry in &mut self.entries {
+            if let Ok(relative) = entry.strip_prefix(root)
+                && let Some(mapped) = remap_content_path(relative, old_base, new_base)
+            {
+                *entry = root.join(mapped);
+            }
+        }
+    }
 }
 
-/// Rewrites internal links to `old_rel` in all other notes to point at `new_rel`.
+/// Rewrites internal links to a page subtree after it moves from `old_base` to `new_base`.
 ///
-/// Scans the notebook fresh, skips the old and new note paths, and saves only
-/// notes whose bodies contain matching internal link destinations. Notes that
-/// cannot be read are skipped silently; save failures are collected as
+/// Scans the notebook fresh, skips the moved page's own content file, and
+/// rewrites relative destinations that resolved to the old page content path
+/// or any descendant underneath the old page folder to the corresponding new
+/// path, including links inside subpages that referenced an old ancestor
+/// slug. Notes whose bodies do not match are untouched; notes that cannot be
+/// read are skipped silently, and save failures are collected as
 /// [`LinkRewriteError`] values so the caller can report them without failing
 /// the rename or move.
 #[must_use]
 pub fn rewrite_links(
     root: &Path,
-    old_rel: &Path,
-    new_rel: &Path,
+    old_base: &Path,
+    new_base: &Path,
     now: DateTime<FixedOffset>,
 ) -> Vec<LinkRewriteError> {
     let Ok(notebook) = scan_notebook(root) else {
         return Vec::new();
     };
+    let target_content = page_content_path(new_base);
     let mut errors = Vec::new();
     for relative_path in notebook.note_paths() {
-        if relative_path == old_rel || relative_path == new_rel {
+        if relative_path == target_content {
             continue;
         }
         let full_path = root.join(&relative_path);
         let Ok(mut note) = load_note(&full_path) else {
             continue;
         };
-        let rewrites = destination_rewrites(&note.body, &relative_path, old_rel, new_rel);
+        let rewrites = destination_rewrites(&note.body, &relative_path, old_base, new_base);
         if rewrites.is_empty() {
             continue;
         }
@@ -365,12 +444,12 @@ pub fn rewrite_links(
 /// Maximum number of entries retained in a [`NavigationHistory`].
 const MAX_HISTORY: usize = 50;
 
-/// Computes byte-range replacements for links in one note that point at `old_rel`.
+/// Computes byte-range replacements for links in one note that point into a moved page subtree.
 fn destination_rewrites(
     body: &str,
     note_rel: &Path,
-    old_rel: &Path,
-    new_rel: &Path,
+    old_base: &Path,
+    new_base: &Path,
 ) -> Vec<(Range<usize>, String)> {
     let document = parse_markdown(body);
     let mut links = Vec::new();
@@ -380,13 +459,19 @@ fn destination_rewrites(
         let Ok(Some(resolved)) = resolve_lexical_target(note_rel, destination) else {
             continue;
         };
-        if resolved != old_rel {
+        let Some(resolved_base) = page_base_from_content(&resolved) else {
             continue;
-        }
+        };
+        let Some(mapped_base) = remap_base_path(&resolved_base, old_base, new_base) else {
+            continue;
+        };
         let Some(range) = destination_range(body, source_range) else {
             continue;
         };
-        rewrites.push((range, relative_link_path(note_rel, new_rel)));
+        rewrites.push((
+            range,
+            relative_link_path(note_rel, &page_content_path(&mapped_base)),
+        ));
     }
     rewrites
 }
@@ -568,7 +653,7 @@ mod tests {
     use crate::test_support::TempDir;
     use chrono::{DateTime, FixedOffset};
     use std::fs;
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::fs::{PermissionsExt, symlink};
     use std::path::{Path, PathBuf};
 
     fn timestamp(value: &str) -> DateTime<FixedOffset> {
@@ -601,6 +686,34 @@ mod tests {
             Ok(LinkTarget::Internal {
                 relative_path: PathBuf::from("notes/sibling.md"),
             })
+        );
+    }
+
+    #[test]
+    fn implicit_directory_pages_resolve_but_symlinked_targets_do_not() {
+        let temp = TempDir::new("links-implicit");
+        temp.mkdir("projects");
+        temp.mkdir("projects/plan");
+        temp.write("a.md", "x");
+        let root = temp.path();
+        assert_eq!(
+            resolve_link(root, Path::new("a.md"), "projects.md"),
+            Ok(LinkTarget::Internal {
+                relative_path: PathBuf::from("projects.md"),
+            })
+        );
+        assert_eq!(
+            resolve_link(root, Path::new("a.md"), "projects/plan.md"),
+            Ok(LinkTarget::Internal {
+                relative_path: PathBuf::from("projects/plan.md"),
+            })
+        );
+        let external = TempDir::new("links-implicit-external");
+        external.mkdir("real");
+        symlink(external.path().join("real"), temp.path().join("linked")).unwrap();
+        assert_eq!(
+            resolve_link(root, Path::new("a.md"), "linked.md"),
+            Err(LinkError::Missing)
         );
     }
 
@@ -729,6 +842,19 @@ mod tests {
     }
 
     #[test]
+    fn history_remaps_entries_in_moved_page_subtrees() {
+        let mut history = NavigationHistory::default();
+        history.push(PathBuf::from("projects.md"));
+        history.push(PathBuf::from("projects/plan.md"));
+        history.push(PathBuf::from("other.md"));
+        history.remap_for_page_move(Path::new("projects"), Path::new("work"));
+        assert_eq!(history.back(), Some(PathBuf::from("work/plan.md")));
+        assert_eq!(history.back(), Some(PathBuf::from("work.md")));
+        assert_eq!(history.forward(), Some(PathBuf::from("work/plan.md")));
+        assert_eq!(history.forward(), Some(PathBuf::from("other.md")));
+    }
+
+    #[test]
     fn rewrite_updates_only_matching_link_destinations_and_preserves_body_bytes() {
         let temp = TempDir::new("links-rewrite");
         temp.write("b.md", "target");
@@ -740,7 +866,7 @@ mod tests {
             ),
         );
         let now = timestamp("2026-12-14T12:00:00+00:00");
-        let errors = rewrite_links(temp.path(), Path::new("b.md"), Path::new("beta.md"), now);
+        let errors = rewrite_links(temp.path(), Path::new("b"), Path::new("beta"), now);
         assert_eq!(errors, Vec::new());
 
         let rewritten = load_note(&temp.path().join("a.md")).expect("load rewritten");
@@ -766,8 +892,8 @@ mod tests {
         temp.write("notes/d.md", "other");
         let errors = rewrite_links(
             temp.path(),
-            Path::new("b.md"),
-            Path::new("archive/b.md"),
+            Path::new("b"),
+            Path::new("archive/b"),
             timestamp("2026-12-14T12:00:00+00:00"),
         );
         assert_eq!(errors, Vec::new());
@@ -788,8 +914,8 @@ mod tests {
         let original = fs::read_to_string(temp.path().join("new.md")).unwrap();
         let errors = rewrite_links(
             temp.path(),
-            Path::new("old.md"),
-            Path::new("new.md"),
+            Path::new("old"),
+            Path::new("new"),
             timestamp("2026-12-14T12:00:00+00:00"),
         );
         assert_eq!(errors, Vec::new());
@@ -811,8 +937,8 @@ mod tests {
 
         let errors = rewrite_links(
             temp.path(),
-            Path::new("b.md"),
-            Path::new("beta.md"),
+            Path::new("b"),
+            Path::new("beta"),
             timestamp("2026-12-14T12:00:00+00:00"),
         );
         fs::set_permissions(&locked_dir, fs::Permissions::from_mode(0o755)).unwrap();
@@ -826,6 +952,55 @@ mod tests {
         );
         let ok = load_note(&temp.path().join("ok.md")).unwrap();
         assert_eq!(ok.body, "[B](beta.md)");
+    }
+
+    #[test]
+    fn rewrite_maps_descendant_and_implicit_page_destinations() {
+        let temp = TempDir::new("links-rewrite-subtree");
+        temp.write("work.md", "root");
+        temp.write("work/plan.md", "plan");
+        temp.write(
+            "a.md",
+            "See [Work](work.md), [Plan](work/plan.md), [Old](missing.md)\n",
+        );
+        let now = timestamp("2026-12-14T12:00:00+00:00");
+        let errors = rewrite_links(
+            temp.path(),
+            Path::new("work"),
+            Path::new("archive/work"),
+            now,
+        );
+        assert_eq!(errors, Vec::new());
+        let a = load_note(&temp.path().join("a.md")).unwrap();
+        assert_eq!(
+            a.body,
+            "See [Work](archive/work.md), [Plan](archive/work/plan.md), [Old](missing.md)\n"
+        );
+        assert_eq!(a.updated, now);
+    }
+
+    #[test]
+    fn rewrite_maps_implicit_parent_page_and_updates_descendant_ancestor_links() {
+        let temp = TempDir::new("links-rewrite-implicit");
+        temp.mkdir("work");
+        temp.write(
+            "work/plan.md",
+            "See [Root](../projects.md) and [Self](plan.md)\n",
+        );
+        temp.write(
+            "a.md",
+            "See [Projects](projects.md) and [Plan](projects/plan.md)\n",
+        );
+        let now = timestamp("2026-12-14T12:00:00+00:00");
+        let errors = rewrite_links(temp.path(), Path::new("projects"), Path::new("work"), now);
+        assert_eq!(errors, Vec::new());
+        let a = load_note(&temp.path().join("a.md")).unwrap();
+        assert_eq!(a.body, "See [Projects](work.md) and [Plan](work/plan.md)\n");
+        let moved_plan = load_note(&temp.path().join("work/plan.md")).unwrap();
+        assert_eq!(
+            moved_plan.body,
+            "See [Root](../work.md) and [Self](plan.md)\n"
+        );
     }
 
     #[test]

@@ -12,6 +12,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -24,8 +25,8 @@ use libadwaita as adw;
 
 use cartapacio::links::{LinkError, LinkTarget, NavigationHistory, resolve_link};
 use cartapacio::markdown::parse_markdown;
-use cartapacio::note::{Note, load_note, save_note};
-use cartapacio::notebook::{Notebook, Section, scan_notebook};
+use cartapacio::note::{Note, load_note, save_new_note, save_note};
+use cartapacio::notebook::{Notebook, page_base_from_content, page_content_path, scan_notebook};
 use cartapacio::preview::render_document;
 use cartapacio::state::AppState;
 use cartapacio::tasks::PendingTask;
@@ -37,7 +38,7 @@ mod sidebar;
 mod tasks_ui;
 
 use preview_view::{apply_preview, link_destination_at_iter, link_destination_at_position};
-use sidebar::{SidebarEntry, note_target_at, rebuild_sidebar, section_target_at};
+use sidebar::{SidebarEntry, page_base_at, rebuild_sidebar};
 use tasks_ui::{build_tasks_page, connect_tasks_ui};
 
 const APP_ID: &str = "io.github.cartapacio.Cartapacio";
@@ -140,18 +141,20 @@ enum HistoryDirection {
 /// buffer state stay untouched until then.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum PendingAction {
-    /// Open a note after resolving unsaved changes.
+    /// Open a page after resolving unsaved changes.
     OpenNote(PathBuf),
     /// Show the folder chooser for opening or creating a notebook.
     PromptFolder(FolderPurpose),
-    /// Show the new-note dialog targeting a section path.
+    /// Show the new-note dialog targeting a parent page base path.
     NewNote(PathBuf),
-    /// Show the rename dialog for a note path.
-    RenameNote(PathBuf),
-    /// Show the move dialog for a note path.
-    MoveNote(PathBuf),
-    /// Delete a note path.
-    DeleteNote(PathBuf),
+    /// Show the new-folder dialog targeting the active page or root.
+    NewFolder,
+    /// Show the rename dialog for a page base path.
+    RenamePage(PathBuf),
+    /// Show the move dialog for a page base path.
+    MovePage(PathBuf),
+    /// Delete a page base path subtree.
+    DeletePage(PathBuf),
     /// Perform a back or forward history navigation.
     History(HistoryDirection),
     /// Open today's journal entry.
@@ -194,16 +197,16 @@ struct ShellState {
     normal_height: i32,
     /// Absolute path of the open note, including when loading it failed.
     selected_note: Option<PathBuf>,
-    /// Parsed content of the open note, absent when opening failed.
+    /// Parsed content or in-memory draft of the open page, absent when opening failed.
     note: Option<Note>,
-    /// Whether the editor buffer differs from the loaded note.
+    /// Whether the open page is an implicit directory page without a content file yet.
+    draft: bool,
+    /// Whether the editor buffer differs from the loaded saved body.
     modified: bool,
     /// Active editor or preview mode.
     view_mode: ViewMode,
     /// Deferred action waiting for unsaved-changes resolution.
     pending_action: Option<PendingAction>,
-    /// Selected sidebar section for new-note and new-folder targets.
-    selected_section: Option<PathBuf>,
     /// Sidebar entries parallel to list row indexes.
     sidebar_entries: Vec<SidebarEntry>,
     /// Back/forward note navigation history.
@@ -361,10 +364,10 @@ pub fn build_ui(app: &adw::Application) {
             normal_height: loaded_state.window_height,
             selected_note: None,
             note: None,
+            draft: false,
             modified: false,
             view_mode: ViewMode::Editor,
             pending_action: None,
-            selected_section: None,
             sidebar_entries: Vec::new(),
             history: NavigationHistory::default(),
             showing_tasks: false,
@@ -511,8 +514,6 @@ fn build_content_stack() -> ContentWidgets {
     stack.add_named(&build_no_notebook_page(), Some("no-notebook"));
     stack.add_named(&build_empty_notebook_page(), Some("empty-notebook"));
     stack.add_named(&build_selection_page(), Some("selection"));
-    let folder_empty_page = build_empty_folder_page();
-    stack.add_named(&folder_empty_page, Some("folder-empty"));
 
     let note_error_page = build_note_error_page();
     stack.add_named(&note_error_page, Some("note-error"));
@@ -681,28 +682,18 @@ fn build_no_notebook_page() -> adw::StatusPage {
 fn build_empty_notebook_page() -> adw::StatusPage {
     let page = adw::StatusPage::new();
     page.set_icon_name(Some("folder-symbolic"));
-    page.set_title("No Notes");
-    page.set_description(Some("Add Markdown files to this folder to see them here"));
+    page.set_title("No Pages");
+    page.set_description(Some(
+        "Add Markdown files or folders to this folder to create pages",
+    ));
     page
 }
 
 fn build_selection_page() -> adw::StatusPage {
     let page = adw::StatusPage::new();
     page.set_icon_name(Some("text-x-generic-symbolic"));
-    page.set_title("Select a Note");
-    page.set_description(Some("Choose a note from the sidebar"));
-    page
-}
-
-fn build_empty_folder_page() -> adw::StatusPage {
-    let page = adw::StatusPage::new();
-    page.set_icon_name(Some("folder-symbolic"));
-    page.set_title("Empty Folder");
-    page.set_description(Some(
-        "This folder has no notes. Create a note to start writing",
-    ));
-    let button = action_button("New Note…", "win.new-note", true);
-    page.set_child(Some(&button));
+    page.set_title("Select a Page");
+    page.set_description(Some("Choose a page from the sidebar"));
     page
 }
 
@@ -722,16 +713,16 @@ where
     window.add_action(&action);
 }
 
-/// Registers a window action that runs `action` on the currently open note, if any.
-fn add_open_note_action(
+/// Registers a window action that runs `action` on the open page base path, if any.
+fn add_open_page_action(
     window: &adw::ApplicationWindow,
     ui: &Rc<ShellUi>,
     name: &str,
     action: fn(&Rc<ShellUi>, PathBuf),
 ) {
     add_action(window, ui, name, move |ui| {
-        if let Some(path) = ui.state.borrow().selected_note.clone() {
-            action(ui, path);
+        if let Some(page_base) = ui.selected_page_base() {
+            action(ui, page_base);
         }
     });
 }
@@ -745,9 +736,9 @@ fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
         ui.request_prompt_folder(FolderPurpose::New);
     });
     add_action(window, ui, "about", |ui| ui.show_about());
-    add_open_note_action(window, ui, "rename-note", ShellUi::request_rename_note);
-    add_open_note_action(window, ui, "move-note", ShellUi::request_move_note);
-    add_open_note_action(window, ui, "delete-note", ShellUi::request_delete_note);
+    add_open_page_action(window, ui, "rename-note", ShellUi::request_rename_page);
+    add_open_page_action(window, ui, "move-note", ShellUi::request_move_page);
+    add_open_page_action(window, ui, "delete-note", ShellUi::request_delete_page);
     add_action(window, ui, "today-journal", |ui| {
         ui.request_today_journal();
     });
@@ -762,7 +753,7 @@ fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
 
     let ui_new_folder = Rc::clone(ui);
     ui.new_folder_action
-        .connect_activate(move |_, _| ui_new_folder.show_new_folder_dialog());
+        .connect_activate(move |_, _| ui_new_folder.request_new_folder());
     window.add_action(&ui.new_folder_action);
 
     let ui_save = Rc::clone(ui);
@@ -800,42 +791,24 @@ fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
     let ui_activate = Rc::clone(ui);
     ui.sidebar_list.connect_row_activated(move |_, row| {
         let index = usize::try_from(row.index()).ok();
-        let entry = index.and_then(|index| {
+        let page_base = index.and_then(|index| {
             ui_activate
                 .state
                 .borrow()
                 .sidebar_entries
                 .get(index)
-                .cloned()
+                .map(|entry| entry.base_path.clone())
         });
-        if let Some(SidebarEntry::Note(path)) = entry {
-            ui_activate.request_open_note(path);
+        if let Some(page_base) = page_base
+            && let Some(root) = ui_activate.notebook_root()
+        {
+            ui_activate.request_open_note(root.join(page_content_path(&page_base)));
         }
     });
 
     connect_sidebar_context_menu(ui);
     connect_preview_links(ui);
     connect_tasks_ui(ui);
-
-    let ui_select = Rc::clone(ui);
-    ui.sidebar_list.connect_row_selected(move |_, row| {
-        let Some(row) = row else {
-            return;
-        };
-        let index = usize::try_from(row.index()).ok();
-        let entry =
-            index.and_then(|index| ui_select.state.borrow().sidebar_entries.get(index).cloned());
-        match entry {
-            Some(SidebarEntry::Section(path)) => {
-                ui_select.state.borrow_mut().selected_section = Some(path.clone());
-                ui_select.show_folder_content(&path);
-            }
-            Some(SidebarEntry::Note(_)) => {
-                ui_select.state.borrow_mut().selected_section = None;
-            }
-            None => {}
-        }
-    });
 }
 
 /// Installs secondary-click and Menu / Shift+F10 keyboard controllers for sidebar context menus.
@@ -881,32 +854,21 @@ fn connect_sidebar_context_menu(ui: &Rc<ShellUi>) {
     ui.sidebar_list.add_controller(keys);
 }
 
-/// Opens the matching note or folder context menu for a sidebar row.
+/// Opens the unified page context menu for a sidebar row.
 ///
-/// Returns `false` when the row index does not map to a current sidebar entry
-/// or the row is neither a note nor a folder.
+/// Returns `false` when the row index does not map to a current sidebar entry.
 fn open_sidebar_context_menu(ui: &Rc<ShellUi>, row: &gtk::ListBoxRow) -> bool {
     let Some(index) = usize::try_from(row.index()).ok() else {
         return false;
     };
-    let (note_path, section_path) = {
+    let page_base = {
         let state = ui.state.borrow();
-        (
-            note_target_at(&state.sidebar_entries, index),
-            section_target_at(&state.sidebar_entries, index),
-        )
+        page_base_at(&state.sidebar_entries, index)
     };
-    match (note_path, section_path) {
-        (Some(path), _) => {
-            ui.show_note_context_menu(row, &path);
-            true
-        }
-        (None, Some(path)) => {
-            ui.show_folder_context_menu(row, &path);
-            true
-        }
-        (None, None) => false,
-    }
+    page_base.is_some_and(|page_base| {
+        ui.show_page_context_menu(row, &page_base);
+        true
+    })
 }
 
 /// Converts a pointer coordinate to a rounded GTK integer, rejecting non-finite values.
@@ -1037,12 +999,12 @@ impl ShellUi {
     /// Validates a chosen folder and applies it as the active notebook.
     ///
     /// A folder chosen for a new notebook is rejected if it already contains
-    /// readable notes; opening an existing notebook accepts any scanned tree.
+    /// pages; opening an existing notebook accepts any scanned tree.
     fn open_selected_folder(&self, path: &Path, purpose: FolderPurpose) {
         match scan_notebook(path) {
             Ok(notebook) => {
-                if purpose == FolderPurpose::New && notebook.has_notes() {
-                    self.show_toast("Folder already contains notes");
+                if purpose == FolderPurpose::New && notebook.has_pages() {
+                    self.show_toast("Folder already contains pages");
                     return;
                 }
                 self.apply_notebook(notebook);
@@ -1058,7 +1020,7 @@ impl ShellUi {
         }
     }
 
-    /// Installs a scanned notebook, resetting editor, history, task, and section state.
+    /// Installs a scanned notebook, resetting editor, history, task, and page state.
     fn apply_notebook(&self, notebook: Notebook) {
         let subtitle = notebook
             .root
@@ -1070,10 +1032,10 @@ impl ShellUi {
             state.notebook = Some(notebook);
             state.selected_note = None;
             state.note = None;
+            state.draft = false;
             state.modified = false;
             state.view_mode = ViewMode::Editor;
             state.pending_action = None;
-            state.selected_section = None;
             state.history = NavigationHistory::default();
             state.showing_tasks = false;
             state.transient.updating_tasks_toggle = false;
@@ -1082,13 +1044,13 @@ impl ShellUi {
         self.clear_editor();
         self.note_title_label.set_label("");
         self.editor_stack.set_visible_child_name("editor");
-        let has_notes = self
+        let has_pages = self
             .state
             .borrow()
             .notebook
             .as_ref()
-            .is_some_and(Notebook::has_notes);
-        let page = if has_notes {
+            .is_some_and(Notebook::has_pages);
+        let page = if has_pages {
             "selection"
         } else {
             "empty-notebook"
@@ -1192,15 +1154,32 @@ impl ShellUi {
         }
     }
 
-    /// Moves history and opens the target note without recording a new history entry.
+    /// Checks whether a logical content path names an existing content file or implicit page folder.
+    fn page_target_exists(&self, logical_path: &Path) -> bool {
+        if is_regular_file(logical_path) {
+            return true;
+        }
+        let Some(root) = self.notebook_root() else {
+            return false;
+        };
+        let Ok(relative) = logical_path.strip_prefix(&root) else {
+            return false;
+        };
+        let Some(base) = page_base_from_content(relative) else {
+            return false;
+        };
+        is_real_directory(&root.join(base))
+    }
+
+    /// Moves history and opens the target page without recording a new history entry.
     ///
     /// The target is verified before moving the history cursor so a deleted
-    /// note does not strand navigation on a missing path.
+    /// page does not strand navigation on a missing path.
     fn perform_history(&self, direction: HistoryDirection) {
         let Some(target) = self.history_target(direction) else {
             return;
         };
-        if load_note(&target).is_err() {
+        if !self.page_target_exists(&target) {
             let message = match direction {
                 HistoryDirection::Back => "Couldn't open previous note",
                 HistoryDirection::Forward => "Couldn't open next note",
@@ -1226,37 +1205,61 @@ impl ShellUi {
         self.open_note_inner(path, true);
     }
 
-    /// Loads a note into the editor or shows the error page, then refreshes sidebar and controls.
+    /// Loads a page file or implicit page draft into the editor, then refreshes sidebar and controls.
     ///
     /// `record_history` is false only when traversal itself already moved the
     /// history cursor (back/forward), preventing duplicate entries.
     fn open_note_inner(&self, path: &Path, record_history: bool) {
-        match load_note(path) {
-            Ok(note) => {
-                self.set_editor_text(&note.body);
-                self.preview_view.buffer().set_text("");
-                self.set_note_state(path, Some(note.clone()));
-                self.editor_stack.set_visible_child_name("editor");
-                self.note_title_label.set_label(&note.title);
-                self.window_title.set_subtitle(&note.title);
-                self.content_stack.set_visible_child_name("note");
-                if record_history {
-                    self.state.borrow_mut().history.push(path.to_path_buf());
+        let content_exists = is_regular_file(path);
+        let base = page_base_from_content(path);
+        let implicit_exists = base.as_deref().is_some_and(is_real_directory);
+        if content_exists {
+            match load_note(path) {
+                Ok(note) => {
+                    self.set_editor_text(&note.body);
+                    self.preview_view.buffer().set_text("");
+                    self.set_note_state(path, Some(note.clone()), false);
+                    self.editor_stack.set_visible_child_name("editor");
+                    self.note_title_label.set_label(&note.title);
+                    self.window_title.set_subtitle(&note.title);
+                    self.content_stack.set_visible_child_name("note");
+                    if record_history {
+                        self.state.borrow_mut().history.push(path.to_path_buf());
+                    }
+                }
+                Err(error) => {
+                    self.set_editor_text("");
+                    self.preview_view.buffer().set_text("");
+                    self.set_note_state(path, None, false);
+                    self.editor_stack.set_visible_child_name("editor");
+                    self.note_title_label.set_label("");
+                    let display = self.display_note_path(path);
+                    self.note_error_page.set_description(Some(&format!(
+                        "{display} could not be opened: {error}. Fix the file and try again"
+                    )));
+                    self.window_title.set_subtitle(&display);
+                    self.content_stack.set_visible_child_name("note-error");
                 }
             }
-            Err(error) => {
-                self.set_editor_text("");
-                self.preview_view.buffer().set_text("");
-                self.set_note_state(path, None);
-                self.editor_stack.set_visible_child_name("editor");
-                self.note_title_label.set_label("");
-                let display = self.display_note_path(path);
-                self.note_error_page.set_description(Some(&format!(
-                    "{display} could not be opened: {error}. Fix the file and try again"
-                )));
-                self.window_title.set_subtitle(&display);
-                self.content_stack.set_visible_child_name("note-error");
+        } else if implicit_exists {
+            let title = base.as_deref().and_then(Path::file_name).map_or_else(
+                || "Untitled".to_owned(),
+                |name| name.to_string_lossy().into_owned(),
+            );
+            let draft = Note::draft(&title, "", Local::now().fixed_offset());
+            self.set_editor_text("");
+            self.preview_view.buffer().set_text("");
+            self.set_note_state(path, Some(draft), true);
+            self.editor_stack.set_visible_child_name("editor");
+            self.note_title_label.set_label(&title);
+            self.window_title.set_subtitle(&title);
+            self.content_stack.set_visible_child_name("note");
+            if record_history {
+                self.state.borrow_mut().history.push(path.to_path_buf());
             }
+        } else {
+            self.show_toast("Couldn't open note");
+            return;
         }
         self.refresh_sidebar();
         self.sync_controls();
@@ -1269,15 +1272,15 @@ impl ShellUi {
         self.state.borrow_mut().transient.loading_note = false;
     }
 
-    fn set_note_state(&self, path: &Path, note: Option<Note>) {
+    fn set_note_state(&self, path: &Path, note: Option<Note>, draft: bool) {
         let mut state = self.state.borrow_mut();
         state.transient.loading_note = false;
         state.selected_note = Some(path.to_path_buf());
         state.note = note;
+        state.draft = draft;
         state.modified = false;
         state.view_mode = ViewMode::Editor;
         state.pending_action = None;
-        state.selected_section = None;
         state.showing_tasks = false;
     }
 
@@ -1294,22 +1297,31 @@ impl ShellUi {
             .to_string()
     }
 
-    /// Marks the note modified on user edits and updates save/preview controls once.
+    /// Updates dirty state from the editor body and syncs controls only on transitions.
     ///
-    /// Programmatic loads, missing notes, and edits after the note is already
-    /// marked modified skip the state transition and control sync.
+    /// Programmatic loads and error pages do not change modified state; edits
+    /// compare the full buffer against the loaded baseline so reverting all
+    /// changes clears the modified flag.
     fn on_editor_changed(&self) {
+        let buffer = self.editor_view.buffer();
+        let text = buffer
+            .text(&buffer.start_iter(), &buffer.end_iter(), true)
+            .to_string();
         let should_sync = {
             let mut state = self.state.borrow_mut();
-            if state.transient.loading_note
-                || state.selected_note.is_none()
-                || state.note.is_none()
-                || state.modified
-            {
+            if state.transient.loading_note || state.selected_note.is_none() {
                 false
             } else {
-                state.modified = true;
-                true
+                let modified = state
+                    .note
+                    .as_ref()
+                    .is_some_and(|note| buffer_is_modified(&text, &note.body));
+                if state.modified == modified {
+                    false
+                } else {
+                    state.modified = modified;
+                    true
+                }
             }
         };
         if should_sync {
@@ -1345,32 +1357,66 @@ impl ShellUi {
 
     /// Saves the current buffer through the note module and updates dirty state.
     ///
-    /// Returns `false` without changing state when no loaded note is open or
-    /// when saving fails, showing an error dialog on failure.
+    /// Implicit page drafts use [`save_new_note`] so their content file is
+    /// created only on first save with managed timestamps. Returns `false`
+    /// without changing state when unmodified or when saving fails, showing an
+    /// error dialog on failure.
     fn perform_save(&self) -> bool {
-        let path = self.state.borrow().selected_note.clone();
-        let note = self.state.borrow().note.clone();
+        let (path, note, draft, modified) = {
+            let state = self.state.borrow();
+            (
+                state.selected_note.clone(),
+                state.note.clone(),
+                state.draft,
+                state.modified,
+            )
+        };
         let (Some(path), Some(mut note)) = (path, note) else {
             return false;
         };
+        if !modified {
+            return false;
+        }
         let buffer = self.editor_view.buffer();
-        note.body = buffer
+        let body = buffer
             .text(&buffer.start_iter(), &buffer.end_iter(), true)
             .to_string();
         let now = Local::now().fixed_offset();
-        match save_note(&path, &mut note, now) {
-            Ok(()) => {
-                {
-                    let mut state = self.state.borrow_mut();
-                    state.note = Some(note);
-                    state.modified = false;
+        if draft {
+            match save_new_note(&path, &note.title, &body, now) {
+                Ok(saved) => {
+                    {
+                        let mut state = self.state.borrow_mut();
+                        state.note = Some(saved);
+                        state.draft = false;
+                        state.modified = false;
+                    }
+                    let _ = self.reload_notebook_from_disk();
+                    self.refresh_sidebar();
+                    self.sync_controls();
+                    true
                 }
-                self.sync_controls();
-                true
+                Err(error) => {
+                    self.show_save_error(&error);
+                    false
+                }
             }
-            Err(error) => {
-                self.show_save_error(&error);
-                false
+        } else {
+            note.body = body;
+            match save_note(&path, &mut note, now) {
+                Ok(()) => {
+                    {
+                        let mut state = self.state.borrow_mut();
+                        state.note = Some(note);
+                        state.modified = false;
+                    }
+                    self.sync_controls();
+                    true
+                }
+                Err(error) => {
+                    self.show_save_error(&error);
+                    false
+                }
             }
         }
     }
@@ -1434,7 +1480,7 @@ impl ShellUi {
         }
     }
 
-    /// Re-selects the active sidebar row after a cancelled note-open request.
+    /// Re-selects the active sidebar row after a cancelled page-open request.
     fn restore_sidebar_after_cancel(&self, pending: Option<&PendingAction>) {
         if matches!(pending, Some(PendingAction::OpenNote(_))) {
             self.refresh_sidebar();
@@ -1446,10 +1492,11 @@ impl ShellUi {
         match pending {
             Some(PendingAction::OpenNote(path)) => self.open_note(&path),
             Some(PendingAction::PromptFolder(purpose)) => self.prompt_folder(purpose),
-            Some(PendingAction::NewNote(section)) => self.show_new_note_dialog(&section),
-            Some(PendingAction::RenameNote(path)) => self.show_rename_note_dialog(&path),
-            Some(PendingAction::MoveNote(path)) => self.show_move_note_dialog(&path),
-            Some(PendingAction::DeleteNote(path)) => self.perform_delete_note(&path),
+            Some(PendingAction::NewNote(parent)) => self.show_new_note_dialog(&parent),
+            Some(PendingAction::NewFolder) => self.show_new_folder_dialog(),
+            Some(PendingAction::RenamePage(path)) => self.show_rename_page_dialog(&path),
+            Some(PendingAction::MovePage(path)) => self.show_move_page_dialog(&path),
+            Some(PendingAction::DeletePage(path)) => self.perform_delete_page(&path),
             Some(PendingAction::History(direction)) => self.perform_history(direction),
             Some(PendingAction::TodayJournal) => self.perform_today_journal(),
             Some(PendingAction::JournalDate) => self.show_journal_date_dialog(),
@@ -1583,55 +1630,51 @@ impl ShellUi {
         self.state.borrow_mut().transient.updating_tasks_toggle = false;
     }
 
-    /// Shows the selection or empty-folder placeholder for a selected folder when no note is open.
-    ///
-    /// An open note or the tasks view keeps priority over the folder placeholder.
-    pub(super) fn show_folder_content(&self, section: &Path) {
-        let (has_note_open, showing_tasks, has_notes) = {
-            let state = self.state.borrow();
-            let has_notes = state
-                .notebook
-                .as_ref()
-                .is_some_and(|notebook| section_has_notes(&notebook.sections, section));
-            (
-                state.selected_note.is_some(),
-                state.showing_tasks,
-                has_notes,
-            )
-        };
-        if has_note_open || showing_tasks {
-            return;
-        }
-        let page = if has_notes {
-            "selection"
-        } else {
-            "folder-empty"
-        };
-        self.content_stack.set_visible_child_name(page);
-    }
-
-    /// Refreshes the no-note placeholder and window subtitle after notebook disk changes.
+    /// Refreshes the no-page placeholder and window subtitle after notebook disk changes.
     pub(super) fn refresh_empty_state(&self) {
-        let (has_selection, has_notes, subtitle) = {
+        let (has_selection, showing_tasks, has_pages, subtitle) = {
             let state = self.state.borrow();
-            let has_notes = state.notebook.as_ref().is_some_and(Notebook::has_notes);
+            let has_pages = state.notebook.as_ref().is_some_and(Notebook::has_pages);
             let subtitle = state
                 .notebook
                 .as_ref()
                 .and_then(|notebook| notebook.root.file_name())
                 .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-            (state.selected_note.is_some(), has_notes, subtitle)
+            (
+                state.selected_note.is_some(),
+                state.showing_tasks,
+                has_pages,
+                subtitle,
+            )
         };
-        if has_selection {
+        if has_selection || showing_tasks {
             return;
         }
         self.window_title.set_subtitle(&subtitle);
-        let page = if has_notes {
+        let page = if has_pages {
             "selection"
         } else {
             "empty-notebook"
         };
         self.content_stack.set_visible_child_name(page);
+    }
+
+    /// Returns the active page's notebook-relative base path, if a page is open.
+    pub(super) fn selected_page_base(&self) -> Option<PathBuf> {
+        let state = self.state.borrow();
+        let root = state.notebook.as_ref()?.root.as_path();
+        let selected = state.selected_note.as_deref()?;
+        let relative = selected.strip_prefix(root).ok()?;
+        page_base_from_content(relative)
+    }
+
+    /// Returns the parent page base for a new note/folder: the active page or the notebook root.
+    pub(super) fn new_note_target_base(&self) -> PathBuf {
+        if self.state.borrow().showing_tasks {
+            PathBuf::new()
+        } else {
+            self.selected_page_base().unwrap_or_default()
+        }
     }
 
     /// Opens a notebook-relative note path directly, returning false if no notebook is open.
@@ -1691,22 +1734,21 @@ impl ShellUi {
     }
 }
 
-/// Recursively finds a section by notebook-relative path.
-fn find_section<'a>(sections: &'a [Section], path: &Path) -> Option<&'a Section> {
-    for section in sections {
-        if section.relative_path == path {
-            return Some(section);
-        }
-        if let Some(found) = find_section(&section.sections, path) {
-            return Some(found);
-        }
-    }
-    None
+/// Returns whether an editor buffer differs from its loaded saved baseline.
+fn buffer_is_modified(buffer: &str, baseline: &str) -> bool {
+    buffer != baseline
 }
 
-/// Reports whether a folder section exists and contains notes in itself or a descendant.
-fn section_has_notes(sections: &[Section], path: &Path) -> bool {
-    find_section(sections, path).is_some_and(Section::has_notes)
+/// Reports whether a path exists as a regular non-symlink file.
+fn is_regular_file(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .is_ok_and(|metadata| metadata.is_file() && !metadata.file_type().is_symlink())
+}
+
+/// Reports whether a path exists as a real non-symlink directory.
+fn is_real_directory(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .is_ok_and(|metadata| metadata.is_dir() && !metadata.file_type().is_symlink())
 }
 
 /// Sets the accessible label property used by screen readers for an icon or text control.
@@ -1727,8 +1769,17 @@ fn action_button(label: &str, action: &str, suggested: bool) -> gtk::Button {
 
 #[cfg(test)]
 mod tests {
-    use super::{NOTE_MENU_ITEMS, coordinate_to_i32, is_context_menu_key};
+    use super::{NOTE_MENU_ITEMS, buffer_is_modified, coordinate_to_i32, is_context_menu_key};
     use gtk4 as gtk;
+
+    #[test]
+    fn buffer_dirty_state_compares_against_loaded_baseline() {
+        assert!(!buffer_is_modified("Body\n", "Body\n"));
+        assert!(buffer_is_modified("Body", "Body\n"));
+        assert!(!buffer_is_modified("", ""));
+        assert!(buffer_is_modified("changed", ""));
+        assert!(!buffer_is_modified("reverted", "reverted"));
+    }
 
     #[test]
     fn note_menu_items_keep_labels_order_and_actions() {

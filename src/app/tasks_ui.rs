@@ -272,7 +272,7 @@ impl ShellUi {
             let state = self.state.borrow();
             (
                 state.notebook.is_some(),
-                state.notebook.as_ref().is_some_and(Notebook::has_notes),
+                state.notebook.as_ref().is_some_and(Notebook::has_pages),
                 state.selected_note.is_some(),
                 state.note.is_some(),
             )
