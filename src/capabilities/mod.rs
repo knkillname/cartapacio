@@ -23,12 +23,14 @@ pub mod math_renderer;
 pub mod mermaid;
 pub mod mermaid_renderer;
 pub mod toc;
+pub mod wikipedia;
 
 /// Compile-time ordered list of all capabilities compiled into the app.
 pub static CAPABILITIES: &[&dyn Capability] = &[
     &toc::TocCapability,
     &math::MathCapability,
     &mermaid::MermaidCapability,
+    &wikipedia::WikipediaPageExtras,
 ];
 
 /// Availability of a capability in the running build.

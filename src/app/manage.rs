@@ -185,6 +185,7 @@ impl ShellUi {
             self.refresh_tasks_view();
         }
         self.sync_controls();
+        self.rerender_read_if_active();
     }
 
     pub(super) fn request_new_note(self: &Rc<Self>) {
@@ -393,6 +394,7 @@ impl ShellUi {
             self.refresh_sidebar();
             self.refresh_empty_state();
             self.sync_controls();
+            self.rerender_read_if_active();
         }
     }
 

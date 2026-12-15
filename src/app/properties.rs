@@ -464,6 +464,7 @@ impl ShellUi {
                     let _ = self.reload_notebook_from_disk();
                     self.refresh_sidebar();
                 }
+                self.rerender_read_if_active();
                 Ok(saved)
             }
             Err(error) => {

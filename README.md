@@ -111,6 +111,14 @@ GSK_RENDERER=cairo cargo run
 - Rendered diagrams use active theme foreground, background, and contrast colors, rasterize at the active device scale, fit within the readable content width without horizontal overflow, expose an accessible diagram label/description, remain non-focusable so keyboard scrolling continues past them, and refresh when content, capability, theme, or scale changes.
 - With the capability disabled or in Edit view, the original fenced Mermaid source remains a normal code block or editable Markdown text.
 
+### 🧾 Page Information
+
+- Enable **Page Information** in **Preferences** to add a collapsible Page Information panel below the Read page body. It shows `What Links Here`, `See Also`, `Related Pages`, and `Page Facts` in that order, with concise empty-state messages when a link or related-page section has no entries.
+- `What Links Here` lists distinct other pages with valid internal links resolving to the open page, sorted by display title; self-links, duplicate links, external links, broken links, and escaping links are ignored. `See Also` lists distinct outgoing internal targets in first-appearance order, ignoring external, broken, escaping, code-block, inline-code, and image destinations. Implicit directory pages are matched through their sibling `.md` path using the same link rules as normal navigation.
+- `Related Pages` lists distinct other pages sharing at least one string tag, ordered by shared-tag count then display title; pages with unexpected tag shapes are skipped. `Page Facts` shows the display title, notebook-relative path, tags (or a clear missing/unsupported indication), managed or fallback timestamps, heading count, and body word count.
+- All page information is derived in memory from the current notebook snapshot when Read view renders and is refreshed on page changes, content/tag/link edits, notebook create/rename/move/delete/undo operations, theme/scale changes, and capability toggles. It never creates a manifest, index, cache, or new front matter field and never modifies any note; malformed or unreadable notes are skipped without preventing the panel from rendering.
+- Page entries are keyboard- and pointer-activatable and open pages through the normal navigation flow, updating sidebar selection and history. The panel is hidden in Edit view and when the capability is disabled, and uses native expander controls with accessible names and expanded-state exposure.
+
 ### 🧩 Adding a Markdown Capability
 
 Capabilities are compile-time, in-repository modules; there is no dynamic loading or plugin ABI.
