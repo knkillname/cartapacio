@@ -14,7 +14,7 @@ use libadwaita as adw;
 
 use cartapacio::capabilities::{FeatureSet, registry_descriptors, validate_descriptors};
 
-use super::{ShellUi, ViewMode, set_accessible_label};
+use super::{ShellUi, set_accessible_label};
 
 impl ShellUi {
     /// Builds and presents the modal capability preferences dialog.
@@ -101,15 +101,5 @@ impl ShellUi {
         if self.is_read_page_active() {
             self.render_read_view();
         }
-    }
-
-    /// Reports whether a page is currently displayed in Read mode.
-    fn is_read_page_active(&self) -> bool {
-        let state = self.state.borrow();
-        state.view_mode == ViewMode::Read
-            && !state.showing_tasks
-            && state.selected_note.is_some()
-            && state.note.is_some()
-            && self.content_stack.visible_child_name().as_deref() == Some("note")
     }
 }

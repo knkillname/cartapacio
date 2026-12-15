@@ -81,17 +81,32 @@ pub enum PreviewElementDisplay {
     Inline,
     /// Occupies its own block between surrounding blocks.
     Block,
+    /// Occupies its own block centered within the content area.
+    BlockCentered,
+}
+
+/// Scalable SVG payload carried by a preview element.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SvgElement {
+    /// SVG markup with colors already adapted to the active theme.
+    pub svg: String,
+    /// Intrinsic SVG width in logical pixels.
+    pub width: f64,
+    /// Intrinsic SVG height in logical pixels.
+    pub height: f64,
 }
 
 /// Supported payload of a declarative preview element.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum PreviewElementKind {
     /// The current renderer cannot display this element and shows its fallback.
     Unsupported,
+    /// Scalable vector content rasterized by the shared SVG helper.
+    Svg(SvgElement),
 }
 
 /// Declarative non-text element contributed by an active capability.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PreviewElement {
     /// Identifier of the capability that produced this element.
     pub capability_id: String,
@@ -106,7 +121,7 @@ pub struct PreviewElement {
 }
 
 /// Ordered preview content item: styled text or a declarative element.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum PreviewContent {
     /// Styled text run.
     Run(PreviewRun),
@@ -128,7 +143,7 @@ pub struct PreviewHeading {
 }
 
 /// Rendered preview representation of a Markdown document.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct PreviewDocument {
     /// Ordered styled runs and declarative elements.
     pub items: Vec<PreviewContent>,
@@ -424,6 +439,14 @@ fn render_inlines(inlines: &[Inline], tags: &[PreviewTag], renderer: &mut Render
             }
             Inline::TaskMarker(checked) => {
                 renderer.push(if *checked { "☑ " } else { "☐ " }, tags);
+            }
+            Inline::Math { tex, display } => {
+                let source = if *display {
+                    format!("$${tex}$$")
+                } else {
+                    format!("${tex}$")
+                };
+                renderer.push(&source, tags);
             }
             Inline::SoftBreak | Inline::HardBreak => renderer.push("\n", tags),
             Inline::Html(html) => renderer.push(html, tags),

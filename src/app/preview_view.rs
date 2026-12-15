@@ -14,8 +14,15 @@ use adw::prelude::*;
 use gtk::glib::translate::IntoGlib;
 
 use cartapacio::preview::{
-    PreviewContent, PreviewDocument, PreviewElement, PreviewElementKind, PreviewTag,
+    PreviewContent, PreviewDocument, PreviewElement, PreviewElementDisplay, PreviewElementKind,
+    PreviewHeading, PreviewTag, SvgElement,
 };
+use cartapacio::svg::{RasterImage, rasterize_svg};
+
+use super::CONTENT_MAX_WIDTH;
+
+/// Maximum width in logical pixels for a centered block formula or diagram.
+const BLOCK_MAX_WIDTH_MARGIN: f64 = 48.0;
 
 /// Returns the link destination encoded in the first `link:` tag at a text iterator.
 pub(super) fn link_destination_at_iter(iter: &gtk::TextIter) -> Option<String> {
@@ -43,15 +50,23 @@ const fn coords(value: f64) -> i32 {
 ///
 /// Buffer offsets count Unicode scalar values rather than UTF-8 bytes, so each
 /// item advances by `chars().count()`. Tags are created lazily and reused from
-/// the buffer tag table across renders. Unsupported declarative elements are
-/// rendered as their literal fallback text without disturbing surrounding tags,
-/// link hit-testing, or offsets.
-pub(super) fn apply_preview(view: &gtk::TextView, document: &PreviewDocument) {
+/// the buffer tag table across renders. Supported SVG elements are rasterized
+/// into non-focusable `GtkPicture` children attached to text child anchors;
+/// unsupported or failed elements show their literal fallback text without
+/// disturbing surrounding tags, link hit-testing, or offsets.
+///
+/// Returns heading metadata with character offsets adjusted to the actual
+/// rendered buffer lengths, including child-anchor placeholder characters.
+pub(super) fn apply_preview(
+    view: &gtk::TextView,
+    document: &PreviewDocument,
+) -> Vec<PreviewHeading> {
     let buffer = view.buffer();
     buffer.set_text("");
     let mut offset = 0;
+    let mut actual_lengths = Vec::with_capacity(document.items.len());
     for item in &document.items {
-        match item {
+        let actual_length = match item {
             PreviewContent::Run(run) => {
                 let start_offset = offset;
                 let end_offset =
@@ -64,32 +79,150 @@ pub(super) fn apply_preview(view: &gtk::TextView, document: &PreviewDocument) {
                     let text_tag = get_or_create_tag(&buffer, tag);
                     buffer.apply_tag(&text_tag, &start, &end);
                 }
-                offset = end_offset;
+                end_offset - start_offset
             }
-            PreviewContent::Element(_element) => {
-                let text = item_text(item);
-                let start_offset = offset;
-                let end_offset = offset + i32::try_from(text.chars().count()).unwrap_or(i32::MAX);
-                let mut iter = buffer.iter_at_offset(start_offset);
-                buffer.insert(&mut iter, text);
-                offset = end_offset;
+            PreviewContent::Element(element) => {
+                let length = render_element(view, &buffer, element, offset);
+                offset += length;
+                actual_lengths.push(length);
+                continue;
             }
+        };
+        offset += actual_length;
+        actual_lengths.push(actual_length);
+    }
+    adjusted_headings(document, &actual_lengths)
+}
+
+/// Renders one declarative element or its fallback text and returns its char length.
+fn render_element(
+    view: &gtk::TextView,
+    buffer: &gtk::TextBuffer,
+    element: &PreviewElement,
+    offset: i32,
+) -> i32 {
+    if let PreviewElementKind::Svg(svg) = &element.kind {
+        let scale = f64::from(view.scale_factor().max(1));
+        if let Ok(raster) = rasterize_svg(&svg.svg, scale)
+            && let Some(widget) = build_svg_widget(element, svg, raster)
+        {
+            let mut iter = buffer.iter_at_offset(offset);
+            let anchor = buffer.create_child_anchor(&mut iter);
+            view.add_child_at_anchor(&widget, &anchor);
+            return 1;
         }
+    }
+    let text = element_fallback_text(element);
+    let mut iter = buffer.iter_at_offset(offset);
+    buffer.insert(&mut iter, text);
+    i32::try_from(text.chars().count()).unwrap_or(i32::MAX)
+}
+
+/// Builds a non-focusable accessible picture widget for rendered SVG content.
+fn build_svg_widget(
+    element: &PreviewElement,
+    svg: &SvgElement,
+    raster: RasterImage,
+) -> Option<gtk::Widget> {
+    if raster.width == 0 || raster.height == 0 {
+        return None;
+    }
+    let width = i32::try_from(raster.width).ok()?;
+    let height = i32::try_from(raster.height).ok()?;
+    let stride = usize::try_from(raster.width).ok()?.checked_mul(4)?;
+    let bytes = gtk::glib::Bytes::from_owned(raster.pixels);
+    let texture = gtk::gdk::MemoryTexture::new(
+        width,
+        height,
+        gtk::gdk::MemoryFormat::R8g8b8a8,
+        &bytes,
+        stride,
+    );
+    let picture = gtk::Picture::new();
+    picture.set_paintable(Some(&texture));
+    picture.set_can_shrink(true);
+    picture.set_content_fit(gtk::ContentFit::Contain);
+    picture.set_focusable(false);
+    picture.set_accessible_role(gtk::AccessibleRole::Img);
+    picture.update_property(&[
+        gtk::accessible::Property::Label(&element.accessible_source),
+        gtk::accessible::Property::Description(&element.accessible_source),
+    ]);
+
+    let (display_width, display_height) = display_dimensions(element.display, svg);
+    picture.set_size_request(ceil_i32(display_width), ceil_i32(display_height));
+
+    if element.display == PreviewElementDisplay::BlockCentered {
+        let wrapper = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        wrapper.set_halign(gtk::Align::Center);
+        wrapper.set_margin_top(4);
+        wrapper.set_margin_bottom(4);
+        wrapper.append(&picture);
+        Some(wrapper.upcast())
+    } else {
+        picture.set_margin_start(2);
+        picture.set_margin_end(2);
+        picture.set_margin_top(1);
+        picture.set_margin_bottom(1);
+        picture.set_valign(gtk::Align::End);
+        Some(picture.upcast())
     }
 }
 
-/// Returns the text a GTK preview should show for one preview content item.
-fn item_text(item: &PreviewContent) -> &str {
-    match item {
-        PreviewContent::Run(run) => &run.text,
-        PreviewContent::Element(element) => element_fallback_text(element),
+/// Computes display dimensions, scaling wide centered blocks to fit content width.
+fn display_dimensions(display: PreviewElementDisplay, svg: &SvgElement) -> (f64, f64) {
+    if display != PreviewElementDisplay::BlockCentered {
+        return (svg.width, svg.height);
     }
+    let max_width = f64::from(CONTENT_MAX_WIDTH) - BLOCK_MAX_WIDTH_MARGIN;
+    if svg.width <= max_width || svg.width <= 0.0 {
+        return (svg.width, svg.height);
+    }
+    let ratio = max_width / svg.width;
+    (max_width, svg.height * ratio)
+}
+
+/// Converts a positive logical dimension to rounded GTK size-request pixels.
+#[allow(clippy::cast_possible_truncation)]
+fn ceil_i32(value: f64) -> i32 {
+    if !value.is_finite() || value <= 0.0 {
+        return 0;
+    }
+    value.round().clamp(0.0, f64::from(i32::MAX)) as i32
+}
+
+/// Adjusts heading offsets from model fallback lengths to actual rendered lengths.
+fn adjusted_headings(document: &PreviewDocument, actual_lengths: &[i32]) -> Vec<PreviewHeading> {
+    let mut item_offsets = Vec::with_capacity(document.items.len());
+    let mut model_offset = 0_usize;
+    let mut actual_offset = 0_usize;
+    for (item, actual_length) in document.items.iter().zip(actual_lengths) {
+        let model_length = PreviewDocument::item_char_len(item);
+        item_offsets.push((model_offset, actual_offset, model_length));
+        model_offset += model_length;
+        actual_offset += usize::try_from(*actual_length).unwrap_or(0);
+    }
+    let mut headings = document.headings.clone();
+    for heading in &mut headings {
+        if let Some((model_start, actual_start, _)) =
+            item_offsets
+                .iter()
+                .rev()
+                .find(|(model_start, _, model_length)| {
+                    heading.char_offset >= *model_start
+                        && heading.char_offset < *model_start + *model_length
+                })
+        {
+            heading.char_offset = *actual_start + (heading.char_offset - *model_start);
+        }
+    }
+    headings
 }
 
 /// Returns the text a GTK preview should show for one declarative element.
 pub(super) fn element_fallback_text(element: &PreviewElement) -> &str {
-    match element.kind {
-        PreviewElementKind::Unsupported => &element.fallback_text,
+    match &element.kind {
+        PreviewElementKind::Unsupported | PreviewElementKind::Svg(_) => &element.fallback_text,
     }
 }
 
@@ -165,10 +298,10 @@ const fn heading_scale(level: u8) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{element_fallback_text, item_text};
+    use super::{adjusted_headings, display_dimensions, element_fallback_text};
     use cartapacio::preview::{
         PreviewContent, PreviewDocument, PreviewElement, PreviewElementDisplay, PreviewElementKind,
-        PreviewRun,
+        PreviewHeading, PreviewRun, SvgElement,
     };
 
     #[test]
@@ -195,13 +328,63 @@ mod tests {
         let mut rendered = String::new();
         for item in &items {
             starts.push(offset);
-            let text = item_text(item);
+            let text = match item {
+                PreviewContent::Run(run) => &run.text,
+                PreviewContent::Element(element) => element_fallback_text(element),
+            };
             rendered.push_str(text);
             offset += i32::try_from(PreviewDocument::item_char_len(item)).unwrap_or(i32::MAX);
         }
         assert_eq!(starts, vec![0, 1, 3]);
         assert_eq!(offset, 4);
         assert_eq!(rendered, "αβγδ");
+    }
+
+    #[test]
+    fn adjusted_headings_account_for_svg_anchor_placeholder_lengths() {
+        let document = PreviewDocument {
+            items: vec![
+                PreviewContent::Run(PreviewRun {
+                    text: "a".to_owned(),
+                    tags: Vec::new(),
+                }),
+                PreviewContent::Element(PreviewElement {
+                    capability_id: "math".to_owned(),
+                    accessible_source: "x".to_owned(),
+                    fallback_text: "very long fallback".to_owned(),
+                    display: PreviewElementDisplay::Inline,
+                    kind: PreviewElementKind::Unsupported,
+                }),
+                PreviewContent::Run(PreviewRun {
+                    text: "Heading\n".to_owned(),
+                    tags: Vec::new(),
+                }),
+            ],
+            headings: vec![PreviewHeading {
+                ordinal: 0,
+                level: 1,
+                text: "Heading".to_owned(),
+                char_offset: 1 + "very long fallback".chars().count(),
+            }],
+        };
+        let headings = adjusted_headings(&document, &[1, 1, 8]);
+        assert_eq!(headings[0].char_offset, 2);
+    }
+
+    #[test]
+    fn wide_centered_blocks_scale_to_readable_width() {
+        let svg = SvgElement {
+            svg: "<svg/>".to_owned(),
+            width: 2000.0,
+            height: 1000.0,
+        };
+        let (width, height) = display_dimensions(PreviewElementDisplay::BlockCentered, &svg);
+        assert!(width <= 700.0);
+        assert!((width / height - 2.0).abs() < 0.001);
+        assert_eq!(
+            display_dimensions(PreviewElementDisplay::Inline, &svg),
+            (2000.0, 1000.0)
+        );
     }
 
     #[test]

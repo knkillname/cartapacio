@@ -400,6 +400,7 @@ pub fn build_ui(app: &adw::Application) {
 
     connect_actions(&window, &ui);
     connect_editor_and_sidebar(&ui);
+    connect_presentation_changes(&ui);
 
     connect_close_request(&window, &ui);
 
@@ -1096,6 +1097,29 @@ fn connect_close_request(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
     });
 }
 
+/// Re-renders an active Read page when system theme, contrast, or scale changes.
+fn connect_presentation_changes(ui: &Rc<ShellUi>) {
+    let style_manager = adw::StyleManager::default();
+    let ui_dark = Rc::downgrade(ui);
+    style_manager.connect_dark_notify(move |_| {
+        if let Some(ui) = ui_dark.upgrade() {
+            ui.rerender_read_if_active();
+        }
+    });
+    let ui_contrast = Rc::downgrade(ui);
+    style_manager.connect_high_contrast_notify(move |_| {
+        if let Some(ui) = ui_contrast.upgrade() {
+            ui.rerender_read_if_active();
+        }
+    });
+    let ui_scale = Rc::downgrade(ui);
+    ui.read_view.connect_scale_factor_notify(move |_| {
+        if let Some(ui) = ui_scale.upgrade() {
+            ui.rerender_read_if_active();
+        }
+    });
+}
+
 /// Connects Read view tooltips, pointer cursor feedback, click activation, and keyboard link opening.
 ///
 /// Return and keypad Enter open the link at the text cursor so link navigation stays
@@ -1771,10 +1795,10 @@ impl ShellUi {
     fn render_read_view(&self) {
         let text = self.current_body();
         let features = self.state.borrow().features.clone();
-        let context = PreviewContext::default();
+        let context = read_preview_context(&self.read_view);
         let document = parse_markdown_with(&text, &features);
         let preview = render_document_with_context(&document, &features, &context);
-        apply_preview(&self.read_view, &preview);
+        let headings = apply_preview(&self.read_view, &preview);
         let page_extras = {
             let state = self.state.borrow();
             let root = state
@@ -1794,7 +1818,7 @@ impl ShellUi {
             };
             features.page_extras(&page_context)
         };
-        self.state.borrow_mut().preview_headings = preview.headings;
+        self.state.borrow_mut().preview_headings = headings;
         let heading = self.read_display_title();
         self.read_title_label.set_label(&heading);
 
@@ -1810,6 +1834,23 @@ impl ShellUi {
             &self.page_extras_after,
             &on_action,
         );
+    }
+
+    /// Reports whether a page is currently displayed in Read mode.
+    pub(super) fn is_read_page_active(&self) -> bool {
+        let state = self.state.borrow();
+        state.view_mode == ViewMode::Read
+            && !state.showing_tasks
+            && state.selected_note.is_some()
+            && state.note.is_some()
+            && self.content_stack.visible_child_name().as_deref() == Some("note")
+    }
+
+    /// Re-renders the open page in Read view when a Read page is active.
+    pub(super) fn rerender_read_if_active(&self) {
+        if self.is_read_page_active() {
+            self.render_read_view();
+        }
     }
 
     /// Activates a page-extra entry action through existing Read/navigation flows.
@@ -2187,6 +2228,35 @@ impl ShellUi {
         };
         let _ = app_state.save(&path);
     }
+}
+
+/// Reads the active theme colors, contrast flag, and device scale for Read view.
+fn read_preview_context(view: &gtk::TextView) -> PreviewContext {
+    let foreground = rgba_hex(view.color());
+    let style_manager = adw::StyleManager::default();
+    let background = if style_manager.is_dark() {
+        "#1d1d1d"
+    } else {
+        "#ffffff"
+    };
+    PreviewContext {
+        foreground_color: foreground,
+        background_color: background.to_owned(),
+        high_contrast: style_manager.is_high_contrast(),
+        scale: f64::from(view.scale_factor().max(1)),
+    }
+}
+
+/// Formats an opaque GTK RGBA color as lowercase `#rrggbb`.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn rgba_hex(color: gtk::gdk::RGBA) -> String {
+    let channel = |value: f32| -> u8 { (value.clamp(0.0, 1.0) * 255.0).round() as u8 };
+    format!(
+        "#{:02x}{:02x}{:02x}",
+        channel(color.red()),
+        channel(color.green()),
+        channel(color.blue())
+    )
 }
 
 /// Cancels and clears a pending autosave timer stored in shell state.

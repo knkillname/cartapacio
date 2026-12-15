@@ -514,6 +514,7 @@ fn collect_inline_spans<'a>(inlines: &'a [Inline], links: &mut Vec<(&'a str, Ran
             Inline::Text(_)
             | Inline::Code(_)
             | Inline::TaskMarker(_)
+            | Inline::Math { .. }
             | Inline::SoftBreak
             | Inline::HardBreak
             | Inline::Html(_) => {}

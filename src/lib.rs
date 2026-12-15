@@ -23,6 +23,7 @@
 //! - [`journal`] derives dated journal paths and creates journal notes.
 //! - [`state`] loads and saves window and last-notebook state outside the
 //!   notebook folder.
+//! - [`svg`] rasterizes declarative SVG preview elements for the GTK layer.
 //!
 //! All filesystem paths inside a notebook are validated to stay within the
 //! notebook root and to avoid symlinks and hidden entries.
@@ -38,6 +39,7 @@ pub mod notebook;
 pub mod preferences;
 pub mod preview;
 pub mod state;
+pub mod svg;
 pub mod tasks;
 
 #[cfg(test)]

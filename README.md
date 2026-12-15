@@ -95,6 +95,14 @@ GSK_RENDERER=cairo cargo run
 - **Table of Contents** adds a collapsible **Contents** section above the Read page body when the page has headings. Entries follow document order, indent by heading level, keep duplicate headings distinct, and scroll and focus the matching heading with a pointer or Return/Space. Pages without headings or in Edit view show no Contents section.
 - Unexpected or malformed preferences files fall back to descriptor defaults, unknown capability identifiers are ignored, and unavailable capabilities keep their requested preference so it applies again once available.
 
+### ➗ LaTeX Math
+
+- Enable **LaTeX Math** in **Preferences** to typeset inline `$...$` and display `$$...$$` formulas in Read view. Formulas are rendered entirely offline in-process with pure-Rust typesetting and SVG rasterization; no browser, Node.js, or external TeX installation is needed.
+- Inline formulas flow with surrounding text and display formulas appear centered between blocks without dollar delimiters. Formulas use the active theme foreground and refresh when the theme, contrast setting, display scale, page content, or capability toggle changes.
+- Supported formulas cover common mathematical TeX syntax (fractions, roots, scripts, sums/integrals, Greek symbols, delimiters, matrices, and standard operators). Full LaTeX document compilation, packages, equation numbering, cross-references, and MathML/HTML export are not supported.
+- Math delimiters inside code spans or fenced/indented code blocks stay literal code, and escaped dollars such as `\$5` remain text. With the capability disabled, `$...$` and `$$...$$` remain ordinary Markdown text.
+- Malformed, unsupported, or oversized formulas fall back to the original TeX source with the concise notice `Formula could not be rendered`, while the rest of the page keeps rendering. Rendering never modifies the note file or writes cache files inside the notebook.
+
 ### 🧩 Adding a Markdown Capability
 
 Capabilities are compile-time, in-repository modules; there is no dynamic loading or plugin ABI.

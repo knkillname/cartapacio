@@ -18,10 +18,12 @@ use crate::note::Note;
 use crate::notebook::Notebook;
 use crate::preview::{PreviewContext, PreviewElement};
 
+pub mod math;
+pub mod math_renderer;
 pub mod toc;
 
 /// Compile-time ordered list of all capabilities compiled into the app.
-pub static CAPABILITIES: &[&dyn Capability] = &[&toc::TocCapability];
+pub static CAPABILITIES: &[&dyn Capability] = &[&toc::TocCapability, &math::MathCapability];
 
 /// Availability of a capability in the running build.
 #[derive(Debug, Clone, PartialEq, Eq)]

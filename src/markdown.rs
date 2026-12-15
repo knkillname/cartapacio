@@ -103,6 +103,13 @@ pub enum Inline {
     },
     /// Markdown task list checkbox marker.
     TaskMarker(bool),
+    /// Inline or display TeX formula retained as exact source text.
+    Math {
+        /// Exact TeX source between the math delimiters.
+        tex: String,
+        /// Whether the formula used display `$$...$$` delimiters.
+        display: bool,
+    },
     /// Soft line break inside a paragraph.
     SoftBreak,
     /// Hard line break inside a paragraph.
@@ -205,6 +212,7 @@ fn push_inline_text(inline: &Inline, output: &mut String) {
             }
         }
         Inline::TaskMarker(checked) => output.push_str(if *checked { "☑" } else { "☐" }),
+        Inline::Math { tex, .. } => output.push_str(tex),
         Inline::SoftBreak | Inline::HardBreak => output.push(' '),
     }
 }
@@ -340,7 +348,21 @@ fn parse_with_options(body: &str, options: Options) -> Document {
             Event::TaskListMarker(checked) => {
                 push_inline(&mut stack, Inline::TaskMarker(checked));
             }
-            Event::InlineMath(_) | Event::DisplayMath(_) | Event::FootnoteReference(_) => {}
+            Event::InlineMath(tex) => push_inline(
+                &mut stack,
+                Inline::Math {
+                    tex: tex.to_string(),
+                    display: false,
+                },
+            ),
+            Event::DisplayMath(tex) => push_inline(
+                &mut stack,
+                Inline::Math {
+                    tex: tex.to_string(),
+                    display: true,
+                },
+            ),
+            Event::FootnoteReference(_) => {}
         }
     }
     match stack.pop() {
@@ -594,6 +616,7 @@ mod tests {
                 Inline::Link { label, .. } => output.push_str(&plain_text(label)),
                 Inline::Image { alt, .. } => output.push_str(&plain_text(alt)),
                 Inline::TaskMarker(_) => {}
+                Inline::Math { tex, .. } => output.push_str(tex),
                 Inline::SoftBreak | Inline::HardBreak => output.push(' '),
             }
         }
@@ -894,6 +917,50 @@ mod tests {
                     text: "Listed".to_owned(),
                 },
             ]
+        );
+    }
+
+    #[test]
+    fn math_nodes_respect_code_escapes_unclosed_and_disabled_states() {
+        let mut requested = crate::capabilities::RequestedPreferences::default();
+        assert!(requested.set_requested("math", true));
+        let enabled = crate::capabilities::FeatureSet::from_requested(&requested);
+
+        let inline = parse_markdown_with("$a^2 + b^2$", &enabled);
+        assert!(format!("{inline:?}").contains("Math"));
+
+        let display = parse_markdown_with("$$\n\\int_0^1 x^2 dx\n$$", &enabled);
+        assert!(format!("{display:?}").contains("display: true"));
+
+        let code_span = parse_markdown_with("`$not math$`", &enabled);
+        assert!(!format!("{code_span:?}").contains("Math"));
+        assert!(format!("{code_span:?}").contains("Code"));
+
+        let code_block = parse_markdown_with("```\n$x$\n```", &enabled);
+        assert!(!format!("{code_block:?}").contains("Math"));
+        assert!(format!("{code_block:?}").contains("CodeBlock"));
+
+        let escaped = parse_markdown_with("Cost \\$5", &enabled);
+        assert!(!format!("{escaped:?}").contains("Math"));
+        assert_eq!(
+            inline_text(&match &escaped.blocks[0] {
+                Block::Paragraph(spans) => spans.clone(),
+                _ => panic!("expected paragraph"),
+            }),
+            "Cost $5"
+        );
+
+        let unclosed = parse_markdown_with("Unclosed $x and $$y", &enabled);
+        assert!(!format!("{unclosed:?}").contains("Math"));
+
+        let disabled = parse_markdown_with("$x^2$", &FeatureSet::empty());
+        assert!(!format!("{disabled:?}").contains("Math"));
+        assert_eq!(
+            inline_text(&match &disabled.blocks[0] {
+                Block::Paragraph(spans) => spans.clone(),
+                _ => panic!("expected paragraph"),
+            }),
+            "$x^2$"
         );
     }
 
