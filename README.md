@@ -13,6 +13,7 @@ Cartapacio treats an ordinary folder on your disk as a notebook. There is no dat
 - **Pending tasks** — see every open `- [ ]` task across the notebook and mark it done from one place.
 - **Journal** — jump to today's entry or pick a date; entries are stored as normal notes under `Journal/YYYY/MM/`.
 - **Internal links** — follow relative `.md` links in the Read view, navigate back and forward, and keep link targets updated when notes are renamed or moved.
+- **Optional Markdown capabilities** — enable a collapsible table of contents and future Read-view features from generated Preferences without changing note files.
 - **Native GNOME experience** — libadwaita styling, accessible controls, light/dark and high-contrast support, and host file-chooser integration.
 
 ## 🚀 Quick Start
@@ -85,6 +86,23 @@ GSK_RENDERER=cairo cargo run
 - `http`, `https`, and `mailto` links open with the system default handler.
 - Internal navigation records history with **Back** and **Forward** (`Alt+←` / `Alt+→`), following renamed/moved page paths.
 - Renaming or moving a page rewrites relative `.md` destinations for that page and its subpages while preserving unrelated bytes.
+
+### ⚙️ Preferences and Capabilities
+
+- Open **Preferences** from the main menu or press `Ctrl+,` to toggle optional Read-view Markdown capabilities. The dialog is generated from the built-in capability registry with one accessible switch row per capability, and unavailable capabilities appear insensitive with a short reason.
+- Capability preferences are app-wide and persist atomically under `$XDG_CONFIG_HOME/cartapacio/preferences.conf`, falling back to `$HOME/.config/cartapacio/preferences.conf`. They are never stored inside notebook folders, and toggling a capability never modifies note files.
+- All optional capabilities are disabled by default, so existing pages render with strict CommonMark plus task lists. Toggling a capability while a page is open in Read view refreshes it immediately; Edit view always shows raw Markdown source, and the next Read render applies the current settings.
+- **Table of Contents** adds a collapsible **Contents** section above the Read page body when the page has headings. Entries follow document order, indent by heading level, keep duplicate headings distinct, and scroll and focus the matching heading with a pointer or Return/Space. Pages without headings or in Edit view show no Contents section.
+- Unexpected or malformed preferences files fall back to descriptor defaults, unknown capability identifiers are ignored, and unavailable capabilities keep their requested preference so it applies again once available.
+
+### 🧩 Adding a Markdown Capability
+
+Capabilities are compile-time, in-repository modules; there is no dynamic loading or plugin ABI.
+
+1. Create a UI-independent module under `src/capabilities/` implementing the `Capability` trait from `src/capabilities/mod.rs`. Core capability modules must not depend on GTK widgets or app code.
+2. Return a `CapabilityDescriptor` with a stable kebab-case identifier, label, description, default state, and availability. Override only the contribution hooks the capability needs: parser options, declarative preview elements with fallback content, or structured Read-view page extras.
+3. Add the module to `src/capabilities/mod.rs` and register exactly one entry in the static `CAPABILITIES` list. The generated Preferences dialog, preference persistence, feature resolution, and validation tests pick it up automatically.
+4. Keep capability behavior declarative and UI-independent, add unit tests for its descriptors and contributions (including disabled behavior), and document user-facing syntax and fallback behavior in this README. Run the full verification suite below before submitting.
 
 ## 📝 Note Format
 

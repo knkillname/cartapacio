@@ -1,0 +1,100 @@
+# markdown-capabilities Specification
+
+## Purpose
+
+Defines Cartapacio's compile-time capability registry, generated preferences, persisted enablement state, and declarative Read-view extension contract for opt-in Markdown features.
+
+## Requirements
+
+### Requirement: Compile-time capability registry
+The core library MUST provide a static compile-time capability registry whose entries expose a stable kebab-case identifier, display label, description, default enabled state, availability, and optional declarative contributions for parsing, preview elements, or Read-view page extras. Contributors MUST add capabilities by adding a module and one registry entry without runtime loading.
+
+#### Scenario: Capability is registered
+- **WHEN** a capability module is added to the static registry
+- **THEN** its descriptor is available to preference generation, feature resolution, and Read-view rendering without additional boilerplate
+
+#### Scenario: Duplicate or invalid identifiers are rejected
+- **WHEN** the registry contains duplicate identifiers or identifiers that are not stable kebab-case slugs
+- **THEN** registry validation tests fail
+
+#### Scenario: Runtime lookups cannot load external code
+- **WHEN** files in the user configuration directory name unknown capability identifiers
+- **THEN** the application ignores those identifiers and only enables capabilities compiled into the registry
+
+### Requirement: Generated capability preferences
+The Preferences dialog MUST be generated from the capability registry, present an accessible switch row with the capability label and description for every registered capability, reflect the current enabled state, and apply changes immediately to the open Read view without restarting or modifying note files.
+
+#### Scenario: Toggle appears automatically
+- **WHEN** a capability is present in the registry
+- **THEN** the Preferences dialog shows a switch row for it labeled with the descriptor label and description
+
+#### Scenario: Toggle updates Read view immediately
+- **WHEN** the user switches a capability on or off while a page is open in Read view
+- **THEN** the Read view re-renders with the new capability state without restarting the application or changing the note file
+
+#### Scenario: Toggle is keyboard accessible
+- **WHEN** the user navigates the Preferences dialog with Tab, arrow keys, Space, and Esc
+- **THEN** every capability switch is reachable, has a visible focus indicator and accessible label, and the dialog can be dismissed with Esc
+
+### Requirement: Persisted capability preferences
+Enabled states MUST persist app-wide under `$XDG_CONFIG_HOME/cartapacio/preferences.conf`, falling back to `$HOME/.config/cartapacio/preferences.conf`, using versioned `key=value` content written atomically. Missing or invalid files MUST fall back to descriptor defaults, unknown identifiers MUST be ignored, and preferences MUST never be written inside notebook folders.
+
+#### Scenario: Preference changes survive restart
+- **WHEN** the user enables a capability and later starts the application again
+- **THEN** the capability remains enabled as loaded from the preferences file
+
+#### Scenario: Unknown or removed capability is ignored
+- **WHEN** the preferences file contains an identifier not present in the registry
+- **THEN** the application ignores that entry and keeps defaults for known capabilities
+
+#### Scenario: Malformed preferences fall back safely
+- **WHEN** the preferences file is missing, unreadable, has an unsupported version, or contains malformed values
+- **THEN** the application uses descriptor defaults and does not fail to start
+
+#### Scenario: Preferences stay outside notebooks
+- **WHEN** the user toggles capabilities while a notebook is open
+- **THEN** no preferences file, manifest, or capability configuration is created or modified inside the notebook folder
+
+### Requirement: Declarative Read-view capability contributions
+Capabilities MUST contribute to Read view only through UI-independent declarations—parser or model additions, embedded preview elements, or structured page-extra sections—rendered by generic front-end widgets. Core capability modules MUST NOT depend on GTK widgets.
+
+#### Scenario: Page extra renders generically
+- **WHEN** an enabled capability contributes structured page-extra sections
+- **THEN** the Read view renders those sections above or alongside the page body without capability-specific widgets in the core library
+
+#### Scenario: Preview element renders with fallback
+- **WHEN** an enabled capability contributes an embedded preview element with fallback content
+- **THEN** the Read view renders the element when supported or shows the fallback content when rendering fails
+
+#### Scenario: Disabled capability is inert
+- **WHEN** a capability is disabled
+- **THEN** its declared parser extensions, preview elements, and Read-view page extras are not applied
+
+### Requirement: Disabled capability fallback preserves sources
+When a capability is disabled, its syntax MUST remain ordinary Markdown or literal text in Read view, its page extras MUST not appear, and toggling the capability MUST NOT alter note bytes or front matter.
+
+#### Scenario: Disabled syntax stays visible as Markdown
+- **WHEN** a note contains syntax associated with a disabled capability
+- **THEN** Read view displays that syntax as ordinary text or a code block according to the strict Markdown baseline
+
+#### Scenario: Toggling does not modify notes
+- **WHEN** the user enables or disables capabilities for an open notebook
+- **THEN** every note file remains byte-for-byte unchanged apart from any unrelated user edits saved through the normal editor flow
+
+### Requirement: Capability availability is visible
+Each capability descriptor MUST report whether the capability is available in the running build. An unavailable capability MUST appear insensitive in Preferences with a short accessible reason while retaining its persisted requested state.
+
+#### Scenario: Unavailable capability shows reason
+- **WHEN** a registered capability reports itself unavailable
+- **THEN** its preference row is insensitive, displays the reason, and does not affect Read view rendering
+
+#### Scenario: Availability recovers without losing preference
+- **WHEN** a capability becomes available after being unavailable and restarting
+- **THEN** its persisted enabled state takes effect while the capability is available
+
+### Requirement: Capability authoring workflow is documented
+Project documentation MUST explain how to add a capability by creating a UI-independent module, exposing its descriptor, registering it in the static list, declaring contributions, and adding unit tests for its core behavior without depending on GTK.
+
+#### Scenario: Contributor finds the extension workflow
+- **WHEN** a contributor reads the project documentation for adding Markdown capabilities
+- **THEN** they find the registry location, descriptor and contribution contract, preference generation behavior, testing expectations, and the rule against GTK dependencies in core capability modules

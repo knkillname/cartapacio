@@ -8,9 +8,13 @@
 //!   files with YAML front matter.
 //! - [`notebook`] scans unified page trees and creates, renames, moves,
 //!   deletes, and restores pages, folders, and notes as subtrees.
+//! - [`capabilities`] registers compile-time opt-in Markdown capabilities and
+//!   resolves active preferences into feature sets and declarative extras.
+//! - [`preferences`] persists app-wide capability toggles outside notebooks.
 //! - [`markdown`] parses strict `CommonMark` into a block and inline tree with
 //!   source ranges for links.
-//! - [`preview`] renders that tree into styled preview runs for GTK.
+//! - [`preview`] renders that tree into styled preview runs and declarative
+//!   extension elements for GTK.
 //! - [`links`] resolves internal and external Markdown links, including
 //!   implicit directory pages, maintains back/forward history, and rewrites
 //!   internal links after page subtree moves.
@@ -25,11 +29,13 @@
 
 #![warn(missing_docs)]
 
+pub mod capabilities;
 pub mod journal;
 pub mod links;
 pub mod markdown;
 pub mod note;
 pub mod notebook;
+pub mod preferences;
 pub mod preview;
 pub mod state;
 pub mod tasks;

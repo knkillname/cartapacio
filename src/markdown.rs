@@ -4,12 +4,27 @@
 //! preserves source byte ranges on links so the link-rewrite pass can locate
 //! the exact destination text inside the original note body. Tight list
 //! paragraphs are flushed lazily so they do not merge with following blocks.
+//! Feature-aware entry points combine the strict baseline with options
+//! contributed by active capabilities without changing note bytes.
+
+use crate::capabilities::FeatureSet;
 
 /// Parsed Markdown document containing top-level blocks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Document {
     /// Top-level blocks in document order.
     pub blocks: Vec<Block>,
+}
+
+/// Heading metadata extracted from a parsed document in document order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DocumentHeading {
+    /// Zero-based ordinal among all headings in the document.
+    pub ordinal: usize,
+    /// Heading level from 1 through 6.
+    pub level: u8,
+    /// Plain-text heading label with surrounding whitespace trimmed.
+    pub text: String,
 }
 
 /// One item in a Markdown list.
@@ -105,6 +120,95 @@ pub const fn markdown_options() -> Options {
     Options::ENABLE_TASKLISTS
 }
 
+/// Returns the parser options for the strict baseline plus active capabilities.
+#[must_use]
+pub fn markdown_options_with(features: &FeatureSet) -> Options {
+    markdown_options() | features.parser_options()
+}
+
+/// Extracts headings from a parsed document in document order.
+///
+/// Headings nested in block quotes and list items are included so ordinals
+/// match the preview renderer's traversal. Empty headings remain represented
+/// with an empty `text` label; callers such as the contents list may skip them
+/// without renumbering later headings.
+///
+/// # Examples
+///
+/// ```
+/// use cartapacio::markdown::{collect_headings, parse_markdown};
+///
+/// let document = parse_markdown("# Title\n\n## Sub");
+/// let headings = collect_headings(&document);
+/// assert_eq!(headings.len(), 2);
+/// assert_eq!(headings[1].text, "Sub");
+/// assert_eq!(headings[1].level, 2);
+/// ```
+#[must_use]
+pub fn collect_headings(document: &Document) -> Vec<DocumentHeading> {
+    let mut headings = Vec::new();
+    collect_headings_in_blocks(&document.blocks, &mut headings);
+    headings
+}
+
+/// Recursively appends headings from blocks in render order.
+fn collect_headings_in_blocks(blocks: &[Block], headings: &mut Vec<DocumentHeading>) {
+    for block in blocks {
+        match block {
+            Block::Heading { level, spans } => {
+                headings.push(DocumentHeading {
+                    ordinal: headings.len(),
+                    level: *level,
+                    text: inline_text(spans),
+                });
+            }
+            Block::BlockQuote(children) => collect_headings_in_blocks(children, headings),
+            Block::List { items, .. } => {
+                for item in items {
+                    collect_headings_in_blocks(&item.blocks, headings);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Extracts plain text from inline spans, trimming surrounding whitespace.
+///
+/// Used for heading labels in the contents list and preview metadata.
+#[must_use]
+pub fn inline_text(inlines: &[Inline]) -> String {
+    let mut text = String::new();
+    for inline in inlines {
+        push_inline_text(inline, &mut text);
+    }
+    text.trim().to_owned()
+}
+
+/// Appends the plain-text rendering of one inline node.
+fn push_inline_text(inline: &Inline, output: &mut String) {
+    match inline {
+        Inline::Text(value) | Inline::Code(value) | Inline::Html(value) => output.push_str(value),
+        Inline::Emphasis(children) | Inline::Strong(children) => {
+            for child in children {
+                push_inline_text(child, output);
+            }
+        }
+        Inline::Link { label, .. } => {
+            for child in label {
+                push_inline_text(child, output);
+            }
+        }
+        Inline::Image { alt, .. } => {
+            for child in alt {
+                push_inline_text(child, output);
+            }
+        }
+        Inline::TaskMarker(checked) => output.push_str(if *checked { "☑" } else { "☐" }),
+        Inline::SoftBreak | Inline::HardBreak => output.push(' '),
+    }
+}
+
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
 /// Open container while walking parser events before its closing tag arrives.
@@ -185,8 +289,19 @@ impl Frame {
 /// markers are emitted as inline [`Inline::TaskMarker`] nodes.
 #[must_use]
 pub fn parse_markdown(body: &str) -> Document {
+    parse_with_options(body, markdown_options())
+}
+
+/// Parses Markdown with the strict baseline plus active capability extensions.
+#[must_use]
+pub fn parse_markdown_with(body: &str, features: &FeatureSet) -> Document {
+    parse_with_options(body, markdown_options_with(features))
+}
+
+/// Parses Markdown with explicit `pulldown-cmark` options.
+fn parse_with_options(body: &str, options: Options) -> Document {
     let mut stack = vec![Frame::Document(Vec::new())];
-    for (event, range) in Parser::new_ext(body, markdown_options()).into_offset_iter() {
+    for (event, range) in Parser::new_ext(body, options).into_offset_iter() {
         match event {
             Event::Start(tag) => {
                 // Tight list items emit inline events without a paragraph
@@ -452,7 +567,11 @@ fn non_empty_title(title: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Block, Document, Inline, ListItem, parse_markdown};
+    use super::{
+        Block, Document, DocumentHeading, Inline, ListItem, collect_headings, inline_text,
+        markdown_options, markdown_options_with, parse_markdown, parse_markdown_with,
+    };
+    use crate::capabilities::{FeatureSet, RequestedPreferences};
 
     fn text(value: &str) -> Inline {
         Inline::Text(value.to_owned())
@@ -726,5 +845,71 @@ mod tests {
     #[test]
     fn empty_markdown_produces_no_blocks() {
         assert_eq!(parse_markdown(""), Document { blocks: Vec::new() });
+    }
+
+    #[test]
+    fn feature_aware_baseline_matches_strict_parsing_when_disabled() {
+        let body = "# Title\n\n- [ ] Task\n\n$not enabled$";
+        assert_eq!(
+            markdown_options_with(&FeatureSet::empty()),
+            markdown_options()
+        );
+        assert_eq!(
+            parse_markdown_with(body, &FeatureSet::empty()),
+            parse_markdown(body)
+        );
+
+        let mut requested = RequestedPreferences::default();
+        assert!(requested.set_requested("toc", true));
+        let with_toc = FeatureSet::from_requested(&requested);
+        assert_eq!(
+            markdown_options_with(&with_toc),
+            markdown_options(),
+            "toc contributes no parser options"
+        );
+        assert_eq!(parse_markdown_with(body, &with_toc), parse_markdown(body));
+    }
+
+    #[test]
+    fn document_headings_include_nested_blocks_and_plain_text() {
+        let document = parse_markdown(
+            "# First *em*\n\n```md\n# Not a heading\n```\n\n> ## Quoted\n\n- ### Listed",
+        );
+        assert_eq!(
+            collect_headings(&document),
+            vec![
+                DocumentHeading {
+                    ordinal: 0,
+                    level: 1,
+                    text: "First em".to_owned(),
+                },
+                DocumentHeading {
+                    ordinal: 1,
+                    level: 2,
+                    text: "Quoted".to_owned(),
+                },
+                DocumentHeading {
+                    ordinal: 2,
+                    level: 3,
+                    text: "Listed".to_owned(),
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn inline_text_flattens_links_and_formatting() {
+        let document = parse_markdown("## [A **bold** `code`](a.md)");
+        assert_eq!(
+            inline_text(&document_heading_spans(&document)),
+            "A bold code"
+        );
+    }
+
+    fn document_heading_spans(document: &Document) -> Vec<Inline> {
+        match &document.blocks[0] {
+            Block::Heading { spans, .. } => spans.clone(),
+            _ => panic!("expected heading"),
+        }
     }
 }

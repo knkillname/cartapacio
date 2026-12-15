@@ -13,7 +13,9 @@ use libadwaita as adw;
 use adw::prelude::*;
 use gtk::glib::translate::IntoGlib;
 
-use cartapacio::preview::{PreviewDocument, PreviewTag};
+use cartapacio::preview::{
+    PreviewContent, PreviewDocument, PreviewElement, PreviewElementKind, PreviewTag,
+};
 
 /// Returns the link destination encoded in the first `link:` tag at a text iterator.
 pub(super) fn link_destination_at_iter(iter: &gtk::TextIter) -> Option<String> {
@@ -37,26 +39,57 @@ const fn coords(value: f64) -> i32 {
     value.round() as i32
 }
 
-/// Replaces the Read view buffer's contents with rendered runs and applies semantic tags.
+/// Replaces the Read view buffer's contents with rendered runs and extension elements.
 ///
 /// Buffer offsets count Unicode scalar values rather than UTF-8 bytes, so each
-/// run advances by `chars().count()`. Tags are created lazily and reused from
-/// the buffer tag table across renders.
-pub(super) fn apply_preview(buffer: &gtk::TextBuffer, document: &PreviewDocument) {
+/// item advances by `chars().count()`. Tags are created lazily and reused from
+/// the buffer tag table across renders. Unsupported declarative elements are
+/// rendered as their literal fallback text without disturbing surrounding tags,
+/// link hit-testing, or offsets.
+pub(super) fn apply_preview(view: &gtk::TextView, document: &PreviewDocument) {
+    let buffer = view.buffer();
     buffer.set_text("");
     let mut offset = 0;
-    for run in &document.runs {
-        let start_offset = offset;
-        let end_offset = offset + i32::try_from(run.text.chars().count()).unwrap_or(i32::MAX);
-        let mut iter = buffer.iter_at_offset(start_offset);
-        buffer.insert(&mut iter, &run.text);
-        let start = buffer.iter_at_offset(start_offset);
-        let end = buffer.iter_at_offset(end_offset);
-        for tag in &run.tags {
-            let text_tag = get_or_create_tag(buffer, tag);
-            buffer.apply_tag(&text_tag, &start, &end);
+    for item in &document.items {
+        match item {
+            PreviewContent::Run(run) => {
+                let start_offset = offset;
+                let end_offset =
+                    offset + i32::try_from(run.text.chars().count()).unwrap_or(i32::MAX);
+                let mut iter = buffer.iter_at_offset(start_offset);
+                buffer.insert(&mut iter, &run.text);
+                let start = buffer.iter_at_offset(start_offset);
+                let end = buffer.iter_at_offset(end_offset);
+                for tag in &run.tags {
+                    let text_tag = get_or_create_tag(&buffer, tag);
+                    buffer.apply_tag(&text_tag, &start, &end);
+                }
+                offset = end_offset;
+            }
+            PreviewContent::Element(_element) => {
+                let text = item_text(item);
+                let start_offset = offset;
+                let end_offset = offset + i32::try_from(text.chars().count()).unwrap_or(i32::MAX);
+                let mut iter = buffer.iter_at_offset(start_offset);
+                buffer.insert(&mut iter, text);
+                offset = end_offset;
+            }
         }
-        offset = end_offset;
+    }
+}
+
+/// Returns the text a GTK preview should show for one preview content item.
+fn item_text(item: &PreviewContent) -> &str {
+    match item {
+        PreviewContent::Run(run) => &run.text,
+        PreviewContent::Element(element) => element_fallback_text(element),
+    }
+}
+
+/// Returns the text a GTK preview should show for one declarative element.
+pub(super) fn element_fallback_text(element: &PreviewElement) -> &str {
+    match element.kind {
+        PreviewElementKind::Unsupported => &element.fallback_text,
     }
 }
 
@@ -127,5 +160,59 @@ const fn heading_scale(level: u8) -> f64 {
         4 => 1.1,
         5 => 1.05,
         _ => 1.0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{element_fallback_text, item_text};
+    use cartapacio::preview::{
+        PreviewContent, PreviewDocument, PreviewElement, PreviewElementDisplay, PreviewElementKind,
+        PreviewRun,
+    };
+
+    #[test]
+    fn fallback_elements_insert_text_and_advance_offsets() {
+        let items = vec![
+            PreviewContent::Run(PreviewRun {
+                text: "α".to_owned(),
+                tags: Vec::new(),
+            }),
+            PreviewContent::Element(PreviewElement {
+                capability_id: "sample".to_owned(),
+                accessible_source: "Sample".to_owned(),
+                fallback_text: "βγ".to_owned(),
+                display: PreviewElementDisplay::Inline,
+                kind: PreviewElementKind::Unsupported,
+            }),
+            PreviewContent::Run(PreviewRun {
+                text: "δ".to_owned(),
+                tags: Vec::new(),
+            }),
+        ];
+        let mut offset = 0;
+        let mut starts = Vec::new();
+        let mut rendered = String::new();
+        for item in &items {
+            starts.push(offset);
+            let text = item_text(item);
+            rendered.push_str(text);
+            offset += i32::try_from(PreviewDocument::item_char_len(item)).unwrap_or(i32::MAX);
+        }
+        assert_eq!(starts, vec![0, 1, 3]);
+        assert_eq!(offset, 4);
+        assert_eq!(rendered, "αβγδ");
+    }
+
+    #[test]
+    fn unsupported_elements_use_their_declared_fallback() {
+        let element = PreviewElement {
+            capability_id: "sample".to_owned(),
+            accessible_source: "Source".to_owned(),
+            fallback_text: "fallback".to_owned(),
+            display: PreviewElementDisplay::Block,
+            kind: PreviewElementKind::Unsupported,
+        };
+        assert_eq!(element_fallback_text(&element), "fallback");
     }
 }

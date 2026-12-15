@@ -6,6 +6,7 @@ Cartapacio is a Rust desktop app for Ubuntu 26.04 built with GTK4 and libadwaita
 
 - Entrypoint: `src/main.rs` (binary target `cartapacio` plus `src/lib.rs` core library, edition 2024).
 - Keep UI-independent logic in `src/lib.rs` modules with unit tests; GTK UI code lives in `src/app.rs`.
+- Optional Markdown capabilities live in `src/capabilities/` behind the compile-time `Capability` registry in `src/capabilities/mod.rs`; core capability modules never depend on GTK. Preferences persist outside notebooks in `src/preferences.rs`.
 - Dependencies are intentionally loose (`gtk4 = "0.11"`, `libadwaita = "0.9"`) and must link dynamically against Ubuntu 26.04 system libraries.
 - Do not version lock files (`Cargo.lock`, `.devcontainer/devcontainer-lock.json`); they are generated during builds and ignored. Keep version requirements loose when adding dependencies.
 

@@ -47,16 +47,19 @@ The application MUST show a placeholder page with a heading and short guidance d
 - **THEN** the content area shows a neutral symbolic placeholder page with a heading and guidance indicating that the notebook has no pages
 
 ### Requirement: Primary menu
-The application MUST place a primary menu button using the standard menu icon above the sidebar list, with the accessible name and tooltip `Main Menu`, containing `Open Notebook…`, `New Notebook…`, `New Folder…`, `Today's Journal`, `Journal for Date…`, and `About Cartapacio`. `New Folder…` MUST be insensitive when no notebook is open.
+The application MUST place a primary menu button using the standard menu icon above the sidebar list, with the accessible name and tooltip `Main Menu`, containing `Open Notebook…`, `New Notebook…`, `New Folder…`, `Today's Journal`, `Journal for Date…`, `Preferences`, and `About Cartapacio`. `New Folder…` MUST be insensitive when no notebook is open.
 
 #### Scenario: Main menu placement and items
 - **WHEN** the main window is displayed
-- **THEN** the primary menu button appears above the sidebar list with the accessible name and tooltip `Main Menu`, and its menu contains `Open Notebook…`, `New Notebook…`, `New Folder…`, `Today's Journal`, `Journal for Date…`, and `About Cartapacio`
+- **THEN** the primary menu button appears above the sidebar list with the accessible name and tooltip `Main Menu`, and its menu contains `Open Notebook…`, `New Notebook…`, `New Folder…`, `Today's Journal`, `Journal for Date…`, `Preferences`, and `About Cartapacio`
+
+#### Scenario: Preferences dialog opens
+- **WHEN** the user activates `Preferences`
+- **THEN** a modal capability preferences dialog opens with focus in the dialog and can be dismissed with Esc
 
 #### Scenario: About dialog opens
 - **WHEN** the user activates `About Cartapacio`
 - **THEN** a modal About dialog for Cartapacio opens with the application name, version, and bundled application icon
-
 ### Requirement: Keyboard shortcuts and accessible controls
 The Open Notebook action MUST support `Ctrl+O`, and all primary window controls MUST have accessible names, header bar controls MUST have tooltips, and every action MUST be operable using only the keyboard.
 

@@ -19,7 +19,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use adw::prelude::*;
@@ -29,19 +29,23 @@ use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
+use cartapacio::capabilities::{FeatureSet, PageContext, PageExtraAction, RequestedPreferences};
 use cartapacio::links::{LinkError, LinkTarget, NavigationHistory, resolve_link};
-use cartapacio::markdown::parse_markdown;
+use cartapacio::markdown::parse_markdown_with;
 use cartapacio::note::{Note, NoteError, load_note, save_new_note, save_note};
 use cartapacio::notebook::{
     Notebook, PageChange, next_unnamed_base, page_base_from_content, page_content_path,
     page_display_title, remap_content_path, rename_page, scan_notebook, unnamed_page_number,
 };
-use cartapacio::preview::render_document;
+use cartapacio::preferences::PreferencesStore;
+use cartapacio::preview::{PreviewContext, PreviewHeading, render_document_with_context};
 use cartapacio::state::AppState;
 use cartapacio::tasks::PendingTask;
 
+mod extras;
 mod journal_ui;
 mod manage;
+mod preferences;
 mod preview_view;
 mod properties;
 mod sidebar;
@@ -214,6 +218,14 @@ struct ShellState {
     showing_tasks: bool,
     /// Snapshot of pending tasks currently displayed in the tasks view.
     pending_tasks: Vec<PendingTask>,
+    /// App-wide capability preferences and their persistence location.
+    preferences_store: PreferencesStore,
+    /// Requested capability states persisted outside notebooks.
+    preferences: RequestedPreferences,
+    /// Resolved active capabilities for the current preference state.
+    features: FeatureSet,
+    /// Heading metadata from the latest Read view render.
+    preview_headings: Vec<PreviewHeading>,
     /// Callback re-entrancy guards.
     transient: TransientState,
 }
@@ -229,6 +241,8 @@ struct ShellUi {
     editor_stack: gtk::Stack,
     editor_view: gtk::TextView,
     read_view: gtk::TextView,
+    page_extras_before: gtk::Box,
+    page_extras_after: gtk::Box,
     read_title_label: gtk::Label,
     note_title_entry: gtk::Entry,
     title_error_label: gtk::Label,
@@ -247,6 +261,7 @@ struct ShellUi {
     new_folder_action: gio::SimpleAction,
     back_action: gio::SimpleAction,
     forward_action: gio::SimpleAction,
+    self_weak: Weak<Self>,
     state: Rc<RefCell<ShellState>>,
 }
 
@@ -258,6 +273,8 @@ struct ContentWidgets {
     editor_stack: gtk::Stack,
     editor_view: gtk::TextView,
     read_view: gtk::TextView,
+    page_extras_before: gtk::Box,
+    page_extras_after: gtk::Box,
     read_title_label: gtk::Label,
     note_title_entry: gtk::Entry,
     title_error_label: gtk::Label,
@@ -289,14 +306,9 @@ pub fn build_ui(app: &adw::Application) {
     let loaded_state = state_path
         .as_deref()
         .map_or_else(AppState::default, AppState::load);
+    let (preferences_store, requested_preferences, features) = load_capability_state();
 
-    app.set_accels_for_action("win.open-notebook", &["<Control>o"]);
-    app.set_accels_for_action("win.new-note", &["<Control>n"]);
-    app.set_accels_for_action("win.save-note", &["<Control>s"]);
-    app.set_accels_for_action("win.go-back", &["<Alt>Left"]);
-    app.set_accels_for_action("win.go-forward", &["<Alt>Right"]);
-    app.set_accels_for_action("win.today-journal", &["<Control>j"]);
-    app.set_accels_for_action("win.edit-page", &["<Control>e"]);
+    register_accels(app);
 
     let window = adw::ApplicationWindow::builder()
         .application(app)
@@ -329,13 +341,10 @@ pub fn build_ui(app: &adw::Application) {
     toast_overlay.set_child(Some(&split_view));
     window.set_content(Some(&toast_overlay));
 
-    let edit_action = disabled_action("edit-page");
-    let new_note_action = disabled_action("new-note");
-    let new_folder_action = disabled_action("new-folder");
-    let back_action = disabled_action("go-back");
-    let forward_action = disabled_action("go-forward");
+    let (edit_action, new_note_action, new_folder_action, back_action, forward_action) =
+        initial_actions();
 
-    let ui = Rc::new(ShellUi {
+    let ui = Rc::new_cyclic(|weak| ShellUi {
         window: window.clone(),
         toast_overlay,
         sidebar_list,
@@ -345,6 +354,8 @@ pub fn build_ui(app: &adw::Application) {
         editor_stack: content.editor_stack,
         editor_view: content.editor_view,
         read_view: content.read_view,
+        page_extras_before: content.page_extras_before,
+        page_extras_after: content.page_extras_after,
         read_title_label: content.read_title_label,
         note_title_entry: content.note_title_entry,
         title_error_label: content.title_error_label,
@@ -363,6 +374,7 @@ pub fn build_ui(app: &adw::Application) {
         new_folder_action,
         back_action,
         forward_action,
+        self_weak: weak.clone(),
         state: Rc::new(RefCell::new(ShellState {
             notebook: None,
             state_path,
@@ -378,6 +390,10 @@ pub fn build_ui(app: &adw::Application) {
             history: NavigationHistory::default(),
             showing_tasks: false,
             pending_tasks: Vec::new(),
+            preferences_store,
+            preferences: requested_preferences,
+            features,
+            preview_headings: Vec::new(),
             transient: TransientState::default(),
         })),
     });
@@ -397,6 +413,43 @@ pub fn build_ui(app: &adw::Application) {
     if let Some(last_notebook) = loaded_state.last_notebook {
         ui.restore_last_notebook(&last_notebook);
     }
+}
+
+/// Registers standard application keyboard accelerators.
+fn register_accels(app: &adw::Application) {
+    app.set_accels_for_action("win.open-notebook", &["<Control>o"]);
+    app.set_accels_for_action("win.new-note", &["<Control>n"]);
+    app.set_accels_for_action("win.save-note", &["<Control>s"]);
+    app.set_accels_for_action("win.go-back", &["<Alt>Left"]);
+    app.set_accels_for_action("win.go-forward", &["<Alt>Right"]);
+    app.set_accels_for_action("win.today-journal", &["<Control>j"]);
+    app.set_accels_for_action("win.edit-page", &["<Control>e"]);
+    app.set_accels_for_action("win.preferences", &["<Control>comma"]);
+}
+
+/// Loads persisted capability preferences and resolves the initial feature set.
+fn load_capability_state() -> (PreferencesStore, RequestedPreferences, FeatureSet) {
+    let store = PreferencesStore::from_env();
+    let requested = store.load();
+    let features = FeatureSet::from_requested(&requested);
+    (store, requested, features)
+}
+
+/// Creates the window actions that start disabled until shell state enables them.
+fn initial_actions() -> (
+    gio::SimpleAction,
+    gio::SimpleAction,
+    gio::SimpleAction,
+    gio::SimpleAction,
+    gio::SimpleAction,
+) {
+    (
+        disabled_action("edit-page"),
+        disabled_action("new-note"),
+        disabled_action("new-folder"),
+        disabled_action("go-back"),
+        disabled_action("go-forward"),
+    )
 }
 
 /// Creates a window action that starts disabled until shell state enables it.
@@ -425,12 +478,19 @@ fn build_sidebar_list() -> gtk::ListBox {
 
 fn build_main_menu_button() -> gtk::MenuButton {
     let menu = gio::Menu::new();
-    menu.append(Some("_Open Notebook…"), Some("win.open-notebook"));
-    menu.append(Some("_New Notebook…"), Some("win.new-notebook"));
-    menu.append(Some("_New Folder…"), Some("win.new-folder"));
-    menu.append(Some("_Today's Journal"), Some("win.today-journal"));
-    menu.append(Some("_Journal for Date…"), Some("win.journal-date"));
-    menu.append(Some("_About Cartapacio"), Some("win.about"));
+    let main_section = gio::Menu::new();
+    main_section.append(Some("_Open Notebook…"), Some("win.open-notebook"));
+    main_section.append(Some("_New Notebook…"), Some("win.new-notebook"));
+    main_section.append(Some("_New Folder…"), Some("win.new-folder"));
+    main_section.append(Some("_Today's Journal"), Some("win.today-journal"));
+    main_section.append(Some("_Journal for Date…"), Some("win.journal-date"));
+    let preferences_section = gio::Menu::new();
+    preferences_section.append(Some("_Preferences"), Some("win.preferences"));
+    let about_section = gio::Menu::new();
+    about_section.append(Some("_About Cartapacio"), Some("win.about"));
+    menu.append_section(None, &main_section);
+    menu.append_section(None, &preferences_section);
+    menu.append_section(None, &about_section);
 
     let button = gtk::MenuButton::builder()
         .icon_name("open-menu-symbolic")
@@ -525,7 +585,14 @@ fn build_content_stack() -> ContentWidgets {
 
     let editor_view = build_editor_view();
     let read_view = build_read_view();
-    let editor_stack = build_editor_stack(&editor_view, &read_view);
+    let page_extras_before = build_page_extras_box();
+    let page_extras_after = build_page_extras_box();
+    let editor_stack = build_editor_stack(
+        &editor_view,
+        &read_view,
+        &page_extras_before,
+        &page_extras_after,
+    );
     let note_title_entry = build_note_title_entry();
     let read_title_label = build_read_title_label();
     let title_error_label = build_title_error_label();
@@ -550,6 +617,8 @@ fn build_content_stack() -> ContentWidgets {
         editor_stack,
         editor_view,
         read_view,
+        page_extras_before,
+        page_extras_after,
         read_title_label,
         note_title_entry,
         title_error_label,
@@ -588,18 +657,39 @@ fn build_read_view() -> gtk::TextView {
     view
 }
 
-fn build_editor_stack(editor_view: &gtk::TextView, read_view: &gtk::TextView) -> gtk::Stack {
+fn build_page_extras_box() -> gtk::Box {
+    let container = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    container.set_margin_start(12);
+    container.set_margin_end(12);
+    container.set_margin_top(6);
+    container.set_margin_bottom(6);
+    container.set_visible(false);
+    container
+}
+
+fn build_editor_stack(
+    editor_view: &gtk::TextView,
+    read_view: &gtk::TextView,
+    page_extras_before: &gtk::Box,
+    page_extras_after: &gtk::Box,
+) -> gtk::Stack {
     let editor_scroll = gtk::ScrolledWindow::new();
     editor_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
     editor_scroll.set_vexpand(true);
     editor_scroll.set_hexpand(true);
     editor_scroll.set_child(Some(editor_view));
 
+    let read_page = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    read_page.set_hexpand(true);
+    read_page.append(page_extras_before);
+    read_page.append(read_view);
+    read_page.append(page_extras_after);
+
     let read_scroll = gtk::ScrolledWindow::new();
     read_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
     read_scroll.set_vexpand(true);
     read_scroll.set_hexpand(true);
-    read_scroll.set_child(Some(read_view));
+    read_scroll.set_child(Some(&read_page));
 
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
@@ -797,6 +887,7 @@ fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
         ui.request_prompt_folder(FolderPurpose::New);
     });
     add_action(window, ui, "about", |ui| ui.show_about());
+    add_action(window, ui, "preferences", ShellUi::show_preferences);
     add_open_page_action(window, ui, "move-note", ShellUi::request_move_page);
     add_open_page_action(window, ui, "delete-note", ShellUi::request_delete_page);
     add_action(window, ui, "properties", ShellUi::request_properties);
@@ -1170,6 +1261,9 @@ impl ShellUi {
     fn clear_editor(&self) {
         self.set_editor_text("");
         self.read_view.buffer().set_text("");
+        extras::clear_box(&self.page_extras_before);
+        extras::clear_box(&self.page_extras_after);
+        self.state.borrow_mut().preview_headings.clear();
     }
 
     /// Requests opening a note after flushing pending edits.
@@ -1673,13 +1767,84 @@ impl ShellUi {
         }
     }
 
-    /// Renders the current editor buffer and display title into the Read view.
+    /// Renders the current editor buffer, capabilities, and page extras into Read view.
     fn render_read_view(&self) {
         let text = self.current_body();
-        let document = render_document(&parse_markdown(&text));
-        apply_preview(&self.read_view.buffer(), &document);
+        let features = self.state.borrow().features.clone();
+        let context = PreviewContext::default();
+        let document = parse_markdown_with(&text, &features);
+        let preview = render_document_with_context(&document, &features, &context);
+        apply_preview(&self.read_view, &preview);
+        let page_extras = {
+            let state = self.state.borrow();
+            let root = state
+                .notebook
+                .as_ref()
+                .map(|notebook| notebook.root.as_path());
+            let relative_path = state
+                .selected_note
+                .as_deref()
+                .and_then(|path| root.and_then(|root| path.strip_prefix(root).ok()));
+            let page_context = PageContext {
+                document: &document,
+                relative_path,
+                note: state.note.as_ref(),
+                notebook_root: root,
+                notebook: state.notebook.as_ref(),
+            };
+            features.page_extras(&page_context)
+        };
+        self.state.borrow_mut().preview_headings = preview.headings;
         let heading = self.read_display_title();
         self.read_title_label.set_label(&heading);
+
+        let weak = self.self_weak.clone();
+        let on_action: Rc<dyn Fn(PageExtraAction)> = Rc::new(move |action| {
+            if let Some(ui) = weak.upgrade() {
+                ui.activate_page_extra_action(&action);
+            }
+        });
+        extras::render_page_extras(
+            &page_extras,
+            &self.page_extras_before,
+            &self.page_extras_after,
+            &on_action,
+        );
+    }
+
+    /// Activates a page-extra entry action through existing Read/navigation flows.
+    fn activate_page_extra_action(&self, action: &PageExtraAction) {
+        match action {
+            PageExtraAction::HeadingAnchor { ordinal } => self.scroll_to_heading(*ordinal),
+            PageExtraAction::OpenPage { relative_path } => {
+                if let Some(root) = self.notebook_root()
+                    && let Some(ui) = self.self_weak.upgrade()
+                {
+                    ui.request_open_note(&root.join(relative_path));
+                }
+            }
+            PageExtraAction::None => {}
+        }
+    }
+
+    /// Scrolls the Read view to a heading ordinal, places the cursor, and focuses it.
+    fn scroll_to_heading(&self, ordinal: usize) {
+        let offset = self
+            .state
+            .borrow()
+            .preview_headings
+            .iter()
+            .find(|heading| heading.ordinal == ordinal)
+            .and_then(|heading| i32::try_from(heading.char_offset).ok());
+        let Some(offset) = offset else {
+            return;
+        };
+        let buffer = self.read_view.buffer();
+        let mut iter = buffer.iter_at_offset(offset);
+        buffer.place_cursor(&iter);
+        let view = self.read_view.clone();
+        view.grab_focus();
+        view.scroll_to_iter(&mut iter, 0.1, true, 0.0, 0.0);
     }
 
     /// Resolves the display heading for the current page state.

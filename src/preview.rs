@@ -1,12 +1,15 @@
-//! Rendering parsed Markdown into styled preview runs.
+//! Rendering parsed Markdown into styled preview runs and extension elements.
 //!
 //! The preview model converts a [`Document`] from
-//! [`crate::markdown`] into flat text runs carrying semantic preview tags.
-//! The GTK preview view maps those tags to `GtkTextTag` styling, keeping the
-//! on-screen appearance independent from the parser and from the link-rewrite
-//! source-range bookkeeping.
+//! [`crate::markdown`] into an ordered sequence of text runs and declarative
+//! preview elements carrying semantic tags, fallback content, and heading
+//! metadata with character offsets. The GTK preview view maps text tags to
+//! `GtkTextTag` styling and renders supported elements or their fallback text,
+//! keeping the on-screen appearance independent from the parser and from the
+//! link-rewrite source-range bookkeeping.
 
-use crate::markdown::{Block, Document, Inline, ListItem};
+use crate::capabilities::FeatureSet;
+use crate::markdown::{Block, Document, Inline, ListItem, inline_text};
 
 /// Semantic style attached to a preview text run.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,47 +50,191 @@ pub struct PreviewRun {
     pub tags: Vec<PreviewTag>,
 }
 
+/// Theme and scale inputs supplied when accepting declarative preview elements.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PreviewContext {
+    /// Active foreground color in `#rrggbb` form.
+    pub foreground_color: String,
+    /// Active page background color in `#rrggbb` form.
+    pub background_color: String,
+    /// Whether the active theme uses high contrast.
+    pub high_contrast: bool,
+    /// Device scale factor for rasterization-sensitive capabilities.
+    pub scale: f64,
+}
+
+impl Default for PreviewContext {
+    fn default() -> Self {
+        Self {
+            foreground_color: "#000000".to_owned(),
+            background_color: "#ffffff".to_owned(),
+            high_contrast: false,
+            scale: 1.0,
+        }
+    }
+}
+
+/// Layout placement of a declarative preview element.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PreviewElementDisplay {
+    /// Flows within the surrounding paragraph text.
+    Inline,
+    /// Occupies its own block between surrounding blocks.
+    Block,
+}
+
+/// Supported payload of a declarative preview element.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PreviewElementKind {
+    /// The current renderer cannot display this element and shows its fallback.
+    Unsupported,
+}
+
+/// Declarative non-text element contributed by an active capability.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreviewElement {
+    /// Identifier of the capability that produced this element.
+    pub capability_id: String,
+    /// Accessible name or source text describing the element.
+    pub accessible_source: String,
+    /// Literal fallback text shown when the element cannot be rendered.
+    pub fallback_text: String,
+    /// Whether the element is inline or block-level.
+    pub display: PreviewElementDisplay,
+    /// Declarative content payload.
+    pub kind: PreviewElementKind,
+}
+
+/// Ordered preview content item: styled text or a declarative element.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PreviewContent {
+    /// Styled text run.
+    Run(PreviewRun),
+    /// Declarative embedded element with fallback content.
+    Element(PreviewElement),
+}
+
+/// Metadata for one rendered heading used by page-extra navigation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreviewHeading {
+    /// Zero-based heading ordinal in document order.
+    pub ordinal: usize,
+    /// Heading level from 1 through 6.
+    pub level: u8,
+    /// Plain-text heading label with surrounding whitespace trimmed.
+    pub text: String,
+    /// Unicode scalar character offset where the heading starts in the preview text.
+    pub char_offset: usize,
+}
+
 /// Rendered preview representation of a Markdown document.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PreviewDocument {
-    /// Styled text runs in reading order.
-    pub runs: Vec<PreviewRun>,
+    /// Ordered styled runs and declarative elements.
+    pub items: Vec<PreviewContent>,
+    /// Heading metadata in document order.
+    pub headings: Vec<PreviewHeading>,
 }
 
 impl PreviewDocument {
-    /// Concatenates all run text into a single string.
+    /// Concatenates all rendered text, including fallback text for elements.
     #[must_use]
     pub fn text(&self) -> String {
-        self.runs.iter().map(|run| run.text.as_str()).collect()
+        let mut output = String::new();
+        for item in &self.items {
+            match item {
+                PreviewContent::Run(run) => output.push_str(&run.text),
+                PreviewContent::Element(element) => output.push_str(&element.fallback_text),
+            }
+        }
+        output
+    }
+
+    /// Iterates styled text runs in order.
+    pub fn runs(&self) -> impl Iterator<Item = &PreviewRun> {
+        self.items.iter().filter_map(|item| match item {
+            PreviewContent::Run(run) => Some(run),
+            PreviewContent::Element(_) => None,
+        })
+    }
+
+    /// Iterates declarative elements in order.
+    pub fn elements(&self) -> impl Iterator<Item = &PreviewElement> {
+        self.items.iter().filter_map(|item| match item {
+            PreviewContent::Element(element) => Some(element),
+            PreviewContent::Run(_) => None,
+        })
+    }
+
+    /// Returns the character length of one item's rendered text.
+    #[must_use]
+    pub fn item_char_len(item: &PreviewContent) -> usize {
+        match item {
+            PreviewContent::Run(run) => run.text.chars().count(),
+            PreviewContent::Element(element) => element.fallback_text.chars().count(),
+        }
     }
 }
 
-/// Renders a parsed Markdown document into styled preview runs.
+/// Renders a parsed Markdown document with the strict baseline only.
 #[must_use]
 pub fn render_document(document: &Document) -> PreviewDocument {
-    let mut renderer = Renderer::default();
+    render_document_with_context(document, &FeatureSet::empty(), &PreviewContext::default())
+}
+
+/// Renders a parsed Markdown document using default preview context values.
+#[must_use]
+pub fn render_document_with(document: &Document, features: &FeatureSet) -> PreviewDocument {
+    render_document_with_context(document, features, &PreviewContext::default())
+}
+
+/// Renders a parsed Markdown document with active capabilities and theme context.
+#[must_use]
+pub fn render_document_with_context(
+    document: &Document,
+    features: &FeatureSet,
+    context: &PreviewContext,
+) -> PreviewDocument {
+    let mut renderer = Renderer {
+        features,
+        context,
+        items: Vec::new(),
+        headings: Vec::new(),
+        char_offset: 0,
+    };
     render_blocks(&document.blocks, &[], 0, 0, &mut renderer);
     PreviewDocument {
-        runs: renderer.runs,
+        items: renderer.items,
+        headings: renderer.headings,
     }
 }
 
-/// Accumulates styled preview runs while walking parsed blocks.
-#[derive(Default)]
-struct Renderer {
-    runs: Vec<PreviewRun>,
+/// Accumulates preview items and heading offsets while walking parsed blocks.
+struct Renderer<'a> {
+    features: &'a FeatureSet,
+    context: &'a PreviewContext,
+    items: Vec<PreviewContent>,
+    headings: Vec<PreviewHeading>,
+    char_offset: usize,
 }
 
-impl Renderer {
-    /// Appends a run with copied tags, ignoring empty text.
+impl Renderer<'_> {
+    /// Appends a text run with copied tags, ignoring empty text.
     fn push(&mut self, text: &str, tags: &[PreviewTag]) {
         if text.is_empty() {
             return;
         }
-        self.runs.push(PreviewRun {
+        self.char_offset += text.chars().count();
+        self.items.push(PreviewContent::Run(PreviewRun {
             text: text.to_owned(),
             tags: tags.to_vec(),
-        });
+        }));
+    }
+
+    /// Appends a declarative element and accounts for its fallback text length.
+    fn push_element(&mut self, element: PreviewElement) {
+        self.char_offset += element.fallback_text.chars().count();
+        self.items.push(PreviewContent::Element(element));
     }
 }
 
@@ -97,7 +244,7 @@ fn render_blocks(
     tags: &[PreviewTag],
     list_depth: usize,
     quote_depth: usize,
-    renderer: &mut Renderer,
+    renderer: &mut Renderer<'_>,
 ) {
     for (index, block) in blocks.iter().enumerate() {
         if index > 0 {
@@ -113,10 +260,22 @@ fn render_block(
     tags: &[PreviewTag],
     list_depth: usize,
     quote_depth: usize,
-    renderer: &mut Renderer,
+    renderer: &mut Renderer<'_>,
 ) {
+    if let Some(element) = renderer.features.preview_block(block, renderer.context) {
+        renderer.push_element(element);
+        return;
+    }
     match block {
         Block::Heading { level, spans } => {
+            let offset = renderer.char_offset;
+            let ordinal = renderer.headings.len();
+            renderer.headings.push(PreviewHeading {
+                ordinal,
+                level: *level,
+                text: inline_text(spans),
+                char_offset: offset,
+            });
             let mut heading_tags = tags.to_vec();
             heading_tags.push(PreviewTag::Heading(*level));
             render_inlines(spans, &heading_tags, renderer);
@@ -179,7 +338,7 @@ fn render_list(
     tags: &[PreviewTag],
     list_depth: usize,
     quote_depth: usize,
-    renderer: &mut Renderer,
+    renderer: &mut Renderer<'_>,
 ) {
     for (index, item) in items.iter().enumerate() {
         let marker = if ordered {
@@ -215,8 +374,12 @@ fn render_list(
 }
 
 /// Renders inline nodes in order, nesting style tags for emphasis, links, and code.
-fn render_inlines(inlines: &[Inline], tags: &[PreviewTag], renderer: &mut Renderer) {
+fn render_inlines(inlines: &[Inline], tags: &[PreviewTag], renderer: &mut Renderer<'_>) {
     for inline in inlines {
+        if let Some(element) = renderer.features.preview_inline(inline, renderer.context) {
+            renderer.push_element(element);
+            continue;
+        }
         match inline {
             Inline::Text(text) => renderer.push(text, tags),
             Inline::Code(code) => {
@@ -270,7 +433,11 @@ fn render_inlines(inlines: &[Inline], tags: &[PreviewTag], renderer: &mut Render
 
 #[cfg(test)]
 mod tests {
-    use super::{PreviewDocument, PreviewRun, PreviewTag, render_document};
+    use super::{
+        PreviewContent, PreviewDocument, PreviewElement, PreviewElementDisplay, PreviewElementKind,
+        PreviewHeading, PreviewRun, PreviewTag, render_document, render_document_with,
+    };
+    use crate::capabilities::{FeatureSet, RequestedPreferences};
     use crate::markdown::parse_markdown;
 
     fn preview(markdown: &str) -> PreviewDocument {
@@ -279,10 +446,9 @@ mod tests {
 
     fn find_run<'a>(document: &'a PreviewDocument, text: &str) -> &'a PreviewRun {
         document
-            .runs
-            .iter()
+            .runs()
             .find(|run| run.text == text)
-            .unwrap_or_else(|| panic!("missing run {text:?} in {:?}", document.runs))
+            .unwrap_or_else(|| panic!("missing run {text:?} in {:?}", document.items))
     }
 
     #[test]
@@ -323,12 +489,11 @@ mod tests {
         assert!(document.text().contains("3. three\n"));
         assert!(
             document
-                .runs
-                .iter()
+                .runs()
                 .any(|run| run.text == "• " && run.tags.contains(&PreviewTag::ListMarker))
         );
         assert!(
-            document.runs.iter().any(|run| {
+            document.runs().any(|run| {
                 run.text == "nested" && run.tags.contains(&PreviewTag::ListDepth(1))
             })
         );
@@ -343,16 +508,14 @@ mod tests {
                 .contains(&PreviewTag::BlockQuote(1))
         );
         let code = document
-            .runs
-            .iter()
+            .runs()
             .find(|run| run.tags.contains(&PreviewTag::CodeBlock))
             .expect("code block run");
         assert_eq!(code.text, "fn main() {}\n");
         assert!(document.text().contains("────────"));
         assert!(
             document
-                .runs
-                .iter()
+                .runs()
                 .any(|run| run.tags.contains(&PreviewTag::ThematicBreak))
         );
     }
@@ -387,7 +550,7 @@ mod tests {
     #[test]
     fn nested_inline_styles_combine_tags() {
         let document = preview("**bold *and emphasized***");
-        assert!(document.runs.iter().any(|run| {
+        assert!(document.runs().any(|run| {
             run.text == "and emphasized"
                 && run.tags.contains(&PreviewTag::Strong)
                 && run.tags.contains(&PreviewTag::Emphasis)
@@ -400,12 +563,88 @@ mod tests {
         assert!(document.text().contains("☐ Pending\n"));
         assert!(document.text().contains("☑ Done\n"));
         let examples = document
-            .runs
-            .iter()
+            .runs()
             .filter(|run| run.tags.contains(&PreviewTag::CodeBlock))
             .map(|run| run.text.as_str())
             .collect::<String>();
         assert_eq!(examples, "- [ ] Example\n");
+    }
+
+    #[test]
+    fn heading_metadata_tracks_unicode_character_offsets_and_duplicates() {
+        let document = preview("αβγ\n\n# Café\n\nBody é\n\n## Café");
+        let rendered = document.text();
+        let occurrences: Vec<usize> = rendered
+            .match_indices("Café")
+            .map(|(byte_index, _)| rendered[..byte_index].chars().count())
+            .collect();
+        assert_eq!(occurrences.len(), 2);
+        assert_eq!(
+            document.headings,
+            vec![
+                PreviewHeading {
+                    ordinal: 0,
+                    level: 1,
+                    text: "Café".to_owned(),
+                    char_offset: occurrences[0],
+                },
+                PreviewHeading {
+                    ordinal: 1,
+                    level: 2,
+                    text: "Café".to_owned(),
+                    char_offset: occurrences[1],
+                },
+            ]
+        );
+        assert_ne!(
+            document.headings[0].char_offset,
+            document.headings[1].char_offset
+        );
+    }
+
+    #[test]
+    fn extension_elements_keep_order_and_fallback_text() {
+        let document = PreviewDocument {
+            items: vec![
+                PreviewContent::Run(PreviewRun {
+                    text: "Before ".to_owned(),
+                    tags: Vec::new(),
+                }),
+                PreviewContent::Element(PreviewElement {
+                    capability_id: "sample".to_owned(),
+                    accessible_source: "Sample source".to_owned(),
+                    fallback_text: "[fallback]".to_owned(),
+                    display: PreviewElementDisplay::Inline,
+                    kind: PreviewElementKind::Unsupported,
+                }),
+                PreviewContent::Run(PreviewRun {
+                    text: " after".to_owned(),
+                    tags: Vec::new(),
+                }),
+            ],
+            headings: Vec::new(),
+        };
+        assert_eq!(document.text(), "Before [fallback] after");
+        assert_eq!(document.elements().count(), 1);
+        let lengths: Vec<usize> = document
+            .items
+            .iter()
+            .map(PreviewDocument::item_char_len)
+            .collect();
+        assert_eq!(lengths, vec![7, 10, 6]);
+    }
+
+    #[test]
+    fn enabled_toc_capability_keeps_strict_preview_output() {
+        let markdown = "# Heading\n\nWith **bold** text";
+        let mut requested = RequestedPreferences::default();
+        assert!(requested.set_requested("toc", true));
+        let features = FeatureSet::from_requested(&requested);
+        let document = parse_markdown(markdown);
+        assert_eq!(
+            render_document_with(&document, &features),
+            render_document(&document)
+        );
     }
 
     #[test]
