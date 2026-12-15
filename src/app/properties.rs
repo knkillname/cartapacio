@@ -18,7 +18,7 @@ use libadwaita as adw;
 use cartapacio::note::{Note, NoteError, load_note, save_new_note_file, save_note};
 use cartapacio::notebook::{page_content_path, page_display_title};
 
-use super::{ShellUi, is_real_directory, is_regular_file, set_accessible_label};
+use super::{ShellUi, ViewMode, is_real_directory, is_regular_file, set_accessible_label};
 
 /// A page targeted by the properties dialog, whether or not it is open in the editor.
 #[derive(Clone)]
@@ -36,8 +36,8 @@ struct PropertiesTarget {
 /// Control that should regain focus after the properties dialog closes.
 #[derive(Clone)]
 enum PropertiesFocus {
-    /// Return to the open page's inline title field.
-    TitleEntry,
+    /// Return to the open page's title field in Edit or its Read view in Read.
+    OpenPage,
     /// Return to the originating sidebar page row (or the sidebar list).
     Sidebar(PathBuf),
 }
@@ -224,7 +224,7 @@ impl ShellUi {
         let Some(page_base) = self.selected_page_base() else {
             return;
         };
-        self.open_properties_for_page(&page_base, PropertiesFocus::TitleEntry);
+        self.open_properties_for_page(&page_base, PropertiesFocus::OpenPage);
     }
 
     /// Opens properties for a clicked sidebar page row without switching the open page.
@@ -387,7 +387,13 @@ impl ShellUi {
     /// Returns focus to the control that opened the properties dialog.
     fn focus_after_properties(&self, focus: PropertiesFocus) {
         match focus {
-            PropertiesFocus::TitleEntry => self.focus_title_entry(),
+            PropertiesFocus::OpenPage => {
+                if self.state.borrow().view_mode == ViewMode::Edit {
+                    self.focus_title_entry();
+                } else {
+                    self.focus_read_view();
+                }
+            }
             PropertiesFocus::Sidebar(page_base) => self.focus_sidebar_row(&page_base),
         }
     }

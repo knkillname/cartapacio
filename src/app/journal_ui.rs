@@ -16,7 +16,7 @@ use libadwaita as adw;
 use cartapacio::journal::open_journal_note;
 
 use super::manage::ActionDialog;
-use super::{ShellUi, set_accessible_label};
+use super::{ShellUi, ViewMode, set_accessible_label};
 
 /// Converts the selected GTK calendar date into a valid calendar date.
 fn calendar_date(calendar: &gtk::Calendar) -> Option<NaiveDate> {
@@ -105,7 +105,12 @@ impl ShellUi {
                 if !self.reload_notebook_from_disk() {
                     return;
                 }
-                let _ = self.open_relative_note(&journal.relative_path);
+                let mode = if journal.created {
+                    ViewMode::Edit
+                } else {
+                    ViewMode::Read
+                };
+                let _ = self.open_relative_note_with_mode(&journal.relative_path, mode);
             }
             Err(_) => self.show_toast("Couldn't open journal"),
         }

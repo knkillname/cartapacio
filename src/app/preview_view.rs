@@ -1,7 +1,7 @@
-//! Mapping rendered preview runs onto a GTK text buffer and hit-testing links.
+//! Mapping rendered Read view runs onto a GTK text buffer and hit-testing links.
 //!
-//! [`apply_preview`] inserts text run by run and attaches `GtkTextTag`s named
-//! after each [`PreviewTag`]. Link tags encode their destination in the tag
+//! [`apply_preview`] inserts rendered Markdown runs into the Read view buffer
+//! and attaches `GtkTextTag`s named after each [`PreviewTag`]. Link tags encode their destination in the tag
 //! name (`link:<destination>`), letting pointer and keyboard handlers recover
 //! the target destination from the text iterator under the cursor without a
 //! parallel link index. GTK text buffer offsets count characters, so tag
@@ -37,7 +37,7 @@ const fn coords(value: f64) -> i32 {
     value.round() as i32
 }
 
-/// Replaces a text buffer's contents with rendered runs and applies semantic tags.
+/// Replaces the Read view buffer's contents with rendered runs and applies semantic tags.
 ///
 /// Buffer offsets count Unicode scalar values rather than UTF-8 bytes, so each
 /// run advances by `chars().count()`. Tags are created lazily and reused from

@@ -7,12 +7,12 @@ Cartapacio treats an ordinary folder on your disk as a notebook. There is no dat
 ## ✨ Highlights
 
 - **Plain-folder notebooks** — open any folder and browse its pages and subpages in a nested sidebar tree.
-- **Markdown editor and preview** — edit raw CommonMark with YAML front matter and toggle a rendered preview at any time.
+- **Read-first Markdown pages** — open pages as rendered strict CommonMark documents and switch to Edit mode to edit raw Markdown with YAML front matter.
 - **Page management** — create, rename inline, move, and delete pages with their subpages, autosave, undo, and inline validation.
 - **Page metadata** — edit page tags in a Properties dialog while managed timestamps and unknown YAML stay safe.
 - **Pending tasks** — see every open `- [ ]` task across the notebook and mark it done from one place.
 - **Journal** — jump to today's entry or pick a date; entries are stored as normal notes under `Journal/YYYY/MM/`.
-- **Internal links** — follow relative `.md` links in the preview, navigate back and forward, and keep link targets updated when notes are renamed or moved.
+- **Internal links** — follow relative `.md` links in the Read view, navigate back and forward, and keep link targets updated when notes are renamed or moved.
 - **Native GNOME experience** — libadwaita styling, accessible controls, light/dark and high-contrast support, and host file-chooser integration.
 
 ## 🚀 Quick Start
@@ -43,26 +43,26 @@ GSK_RENDERER=cairo cargo run
 
 - Open an existing folder with **Open Notebook…** (`Ctrl+O`) or create a new one with **New Notebook…**. A new notebook must not already contain pages.
 - Non-hidden folders and `.md` files form one unified page tree. A page `Projects` stores its content in `Projects.md` beside a `Projects/` folder holding its subpages; a folder without a sibling `.md` file is an implicit directory-backed page. Hidden entries, symlinks, and other files are ignored.
-- Every sidebar row is an activatable page with the same page iconography and indentation for subpages. Selecting a directory-backed page opens it in the editor just like any other page.
+- Every sidebar row is an activatable page with the same page iconography and indentation for subpages. Existing pages open in the rendered Read view; selecting a directory-backed implicit page opens an empty draft in Edit view.
 - Cartapacio remembers the last notebook and restores window size and maximized state. State lives under `$XDG_STATE_HOME/cartapacio/state.conf` (or `$HOME/.local/state/cartapacio/state.conf`), never inside the notebook.
 - At narrow widths the sidebar collapses and remains reachable from the header bar.
 
-### ✏️ Editing Pages
+### 📖 Reading and Editing Pages
 
-- Select any page, including an implicit directory-backed page, to edit its Markdown source. Use the header bar toggle to preview with strict CommonMark and toggle back to edit.
-- The page title is an inline text field. Commit a new title with Return or by moving focus away to rename the page's `.md` file and same-named folder, update YAML `title`, and rewrite links; press `Esc` to restore the previous title. Collisions show an inline error and keep the old filename.
+- Existing pages open in the rendered Read view using strict CommonMark, with the page title as a static heading. Use the header bar **Edit** button or `Ctrl+E` to enter Edit view; the button becomes **Done**, and **Done** or `Ctrl+E` flushes pending changes before returning to Read. If flushing fails, Edit stays open with the page banner and **Retry** action.
+- In Edit view the page title is an inline text field; Read view never shows an editable title field. Commit a new title with Return or by moving focus away to rename the page's `.md` file and same-named folder, update YAML `title`, and rewrite links; press `Esc` to restore the previous title. Collisions show an inline error and keep the old filename.
 - Untitled pages display placeholders `Unnamed Page 1`, `Unnamed Page 2`, and so on with slug bases such as `unnamed-page-1`; clearing and committing a title renames the page to the next available placeholder. Untitled front matter omits `title`.
-- Body edits autosave after a short pause and flush before switching pages, notebooks, views, history, or closing the window. `Ctrl+S` flushes immediately; there is no Save button or unsaved-changes dialog. A failed save keeps edits in memory and shows a persistent page banner with **Retry**.
-- Opening an implicit page shows an empty editable draft titled with the directory name without creating a file until its body or title is edited.
+- Body edits autosave after a short pause and flush before leaving Edit, switching pages or notebooks, navigating history, or closing the window. `Ctrl+S` flushes immediately; there is no Save button or unsaved-changes dialog. A failed save keeps edits in memory and shows a persistent page banner with **Retry**.
+- Opening an implicit page shows an empty editable draft in Edit view titled with the directory name without creating a file until its body or title is edited. New notes and newly created journal entries also open in Edit view; existing journal entries open in Read view.
 - Saving is atomic, refreshes the `updated` timestamp, and preserves unknown YAML metadata.
 - Choose **Properties** from the Note Menu or any sidebar page-row context menu to edit string `tags` tokens and inspect read-only `Created` and `Updated` timestamps; context-menu properties target the clicked page without changing the open editor, and unexpected `tags` shapes stay read-only and unchanged.
 - Malformed front matter opens an error placeholder without modifying the file.
 
 ### 🗂️ Managing Pages
 
-- Create a page with **New Note** (`Ctrl+N`). It immediately creates and opens the next `Unnamed Page N` in the notebook root or inside the current page's subpage folder and focuses the title field. Type a title to rename it to a lowercase hyphenated slug; create nested destinations with **New Folder…** first when needed.
-- Create directory-backed implicit pages directly from the main menu with **New Folder…**; the folder is created in the notebook root or inside the selected page and opens as an unmodified draft without a `.md` file.
-- Use the **Note Menu** in the header bar for **Move…**, **Properties**, and **Delete**. Right-click any page row in the sidebar (or press the Menu key / `Shift+F10` on a focused page row) for **New Note in Folder**, **Rename…**, **Move…**, **Properties**, and **Delete**; edit an open page's title inline or use **Rename…** from the sidebar.
+- Create a page with **New Note** (`Ctrl+N`). It immediately creates and opens the next `Unnamed Page N` in Edit view in the notebook root or inside the current page's subpage folder and focuses the title field. Type a title to rename it to a lowercase hyphenated slug; create nested destinations with **New Folder…** first when needed.
+- Create directory-backed implicit pages directly from the main menu with **New Folder…**; the folder is created in the notebook root or inside the selected page and opens in Edit view as an unmodified draft without a `.md` file.
+- Use the **Note Menu** in the header bar for **Move…**, **Properties**, and **Delete**. Right-click any page row in the sidebar (or press the Menu key / `Shift+F10` on a focused page row) for **New Note in Folder**, **Rename…**, **Move…**, **Properties**, and **Delete**; edit an open page's title in Edit view or use **Rename…** from the sidebar.
 - Moving a page moves its `.md` file and same-named subpage folder together, preserves subpage contents, rejects collisions and moves into itself or its subpages, and updates relative links to the page and all moved descendants.
 - Delete snapshots and removes the page content file and its complete subpage folder, and shows a **Note deleted** toast with **Undo** that restores the entire subtree while the toast is active.
 - Operations never overwrite another page; validation and collision errors appear inline in the title field or open dialog.
@@ -77,11 +77,11 @@ GSK_RENDERER=cairo cargo run
 
 - Open **Today's Journal** (`Ctrl+J`) or **Journal for Date…** from the main menu.
 - Entries are ordinary notes at `Journal/YYYY/MM/YYYY-MM-DD.md` with managed timestamps. Missing folders are created as needed.
-- Journal notes behave like any other note for editing, previewing, renaming, moving, deleting, and undo.
+- Journal notes behave like any other note for reading, editing, renaming, moving, deleting, and undo.
 
 ### 🔗 Links
 
-- Standard inline Markdown links such as `[Other](other.md)` open relative `.md` pages in Cartapacio, including implicit directory pages that do not have a `.md` file yet; relative paths must stay inside the notebook.
+- Standard inline Markdown links such as `[Other](other.md)` open relative `.md` pages in Read view, including implicit directory pages that open in Edit view when they do not have a `.md` file yet; relative paths must stay inside the notebook.
 - `http`, `https`, and `mailto` links open with the system default handler.
 - Internal navigation records history with **Back** and **Forward** (`Alt+←` / `Alt+→`), following renamed/moved page paths.
 - Renaming or moving a page rewrites relative `.md` destinations for that page and its subpages while preserving unrelated bytes.

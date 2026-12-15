@@ -1,7 +1,12 @@
 //! GTK4 and libadwaita shell for Cartapacio.
 //!
-//! Builds the split-view window, header actions, editor/preview stack, status
+//! Builds the split-view window, header actions, Read/Edit page stack, status
 //! pages, and task view, then connects window actions and input controllers.
+//! Existing pages open in the rendered Read view by default; Edit is a
+//! temporary secondary mode entered through the labelled Edit button or
+//! `Ctrl+E`, exposing the inline title field and Markdown source editor.
+//! Leaving Edit through Done or `Ctrl+E` flushes pending autosave changes
+//! first and keeps Edit open with the save-failure banner if flushing fails.
 //! Mutable UI state lives in [`ShellState`] behind `Rc<RefCell<...>>` on
 //! [`ShellUi`]; handlers borrow it briefly, release the borrow before touching
 //! widgets, and flush pending autosave edits before navigation or mutations.
@@ -60,9 +65,9 @@ const NOTE_MENU_ITEMS: [(&str, &str); 3] = [
 const AUTOSAVE_DELAY: Duration = Duration::from_millis(500);
 const REQUIRED_ICONS: &[&str] = &[
     "open-menu-symbolic",
-    "document-print-preview-symbolic",
     "document-new-symbolic",
     "document-edit-symbolic",
+    "object-select-symbolic",
     "go-previous-symbolic",
     "go-next-symbolic",
     "checkbox-checked-symbolic",
@@ -122,13 +127,23 @@ impl FolderPurpose {
     }
 }
 
-/// Which editor surface is currently shown for the open note.
+/// Which page surface is currently shown for the open note.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ViewMode {
-    /// Raw Markdown editor.
-    Editor,
-    /// Rendered preview view.
-    Preview,
+    /// Rendered, read-only page view.
+    Read,
+    /// Raw Markdown editor with inline title field.
+    Edit,
+}
+
+impl ViewMode {
+    /// Returns the page stack child name for this mode.
+    const fn stack_child(self) -> &'static str {
+        match self {
+            Self::Read => "read",
+            Self::Edit => "edit",
+        }
+    }
 }
 
 /// Navigation direction for history actions.
@@ -185,7 +200,7 @@ struct ShellState {
     note: Option<Note>,
     /// Whether the open page is an implicit directory page without a content file yet.
     draft: bool,
-    /// Active editor or preview mode.
+    /// Active Read or Edit mode.
     view_mode: ViewMode,
     /// Pending debounce timer for autosaving the editor body.
     autosave_source: Option<glib::SourceId>,
@@ -213,11 +228,13 @@ struct ShellUi {
     note_error_page: adw::StatusPage,
     editor_stack: gtk::Stack,
     editor_view: gtk::TextView,
-    preview_view: gtk::TextView,
+    read_view: gtk::TextView,
+    read_title_label: gtk::Label,
     note_title_entry: gtk::Entry,
     title_error_label: gtk::Label,
     save_banner: adw::Banner,
-    preview_button: gtk::Button,
+    edit_button: gtk::Button,
+    edit_button_content: adw::ButtonContent,
     note_menu_button: gtk::MenuButton,
     back_button: gtk::Button,
     forward_button: gtk::Button,
@@ -225,7 +242,7 @@ struct ShellUi {
     tasks_stack: gtk::Stack,
     tasks_list_view: gtk::ListView,
     task_row_cells: TaskRowCells,
-    toggle_preview_action: gio::SimpleAction,
+    edit_action: gio::SimpleAction,
     new_note_action: gio::SimpleAction,
     new_folder_action: gio::SimpleAction,
     back_action: gio::SimpleAction,
@@ -240,7 +257,8 @@ struct ContentWidgets {
     note_error_page: adw::StatusPage,
     editor_stack: gtk::Stack,
     editor_view: gtk::TextView,
-    preview_view: gtk::TextView,
+    read_view: gtk::TextView,
+    read_title_label: gtk::Label,
     note_title_entry: gtk::Entry,
     title_error_label: gtk::Label,
     save_banner: adw::Banner,
@@ -250,7 +268,8 @@ struct ContentWidgets {
 
 /// Header bar buttons and toggle built once and shared with [`ShellUi`].
 struct HeaderActions {
-    preview: gtk::Button,
+    edit: gtk::Button,
+    edit_content: adw::ButtonContent,
     new_note: gtk::Button,
     note_menu: gtk::MenuButton,
     back: gtk::Button,
@@ -277,6 +296,7 @@ pub fn build_ui(app: &adw::Application) {
     app.set_accels_for_action("win.go-back", &["<Alt>Left"]);
     app.set_accels_for_action("win.go-forward", &["<Alt>Right"]);
     app.set_accels_for_action("win.today-journal", &["<Control>j"]);
+    app.set_accels_for_action("win.edit-page", &["<Control>e"]);
 
     let window = adw::ApplicationWindow::builder()
         .application(app)
@@ -309,7 +329,7 @@ pub fn build_ui(app: &adw::Application) {
     toast_overlay.set_child(Some(&split_view));
     window.set_content(Some(&toast_overlay));
 
-    let toggle_preview_action = disabled_action("toggle-preview");
+    let edit_action = disabled_action("edit-page");
     let new_note_action = disabled_action("new-note");
     let new_folder_action = disabled_action("new-folder");
     let back_action = disabled_action("go-back");
@@ -324,11 +344,13 @@ pub fn build_ui(app: &adw::Application) {
         note_error_page: content.note_error_page,
         editor_stack: content.editor_stack,
         editor_view: content.editor_view,
-        preview_view: content.preview_view,
+        read_view: content.read_view,
+        read_title_label: content.read_title_label,
         note_title_entry: content.note_title_entry,
         title_error_label: content.title_error_label,
         save_banner: content.save_banner,
-        preview_button: actions.preview,
+        edit_button: actions.edit,
+        edit_button_content: actions.edit_content,
         note_menu_button: actions.note_menu,
         back_button: actions.back,
         forward_button: actions.forward,
@@ -336,7 +358,7 @@ pub fn build_ui(app: &adw::Application) {
         tasks_stack: content.tasks_stack,
         tasks_list_view: content.tasks_list_view,
         task_row_cells: Rc::new(RefCell::new(HashMap::new())),
-        toggle_preview_action,
+        edit_action,
         new_note_action,
         new_folder_action,
         back_action,
@@ -349,7 +371,7 @@ pub fn build_ui(app: &adw::Application) {
             selected_note: None,
             note: None,
             draft: false,
-            view_mode: ViewMode::Editor,
+            view_mode: ViewMode::Read,
             autosave_source: None,
             save_error: None,
             sidebar_entries: Vec::new(),
@@ -437,11 +459,16 @@ fn build_sidebar_page(list: &gtk::ListBox, menu_button: &gtk::MenuButton) -> adw
 }
 
 fn build_header_actions() -> HeaderActions {
-    let preview_button = gtk::Button::from_icon_name("document-print-preview-symbolic");
-    preview_button.set_action_name(Some("win.toggle-preview"));
-    preview_button.set_tooltip_text(Some("Preview Markdown"));
-    set_accessible_label(&preview_button, "Preview Markdown");
-    preview_button.set_visible(false);
+    let edit_content = adw::ButtonContent::builder()
+        .icon_name("document-edit-symbolic")
+        .label("Edit")
+        .build();
+    let edit_button = gtk::Button::new();
+    edit_button.set_child(Some(&edit_content));
+    edit_button.set_action_name(Some("win.edit-page"));
+    edit_button.set_tooltip_text(Some("Edit Markdown"));
+    set_accessible_label(&edit_button, "Edit Page");
+    edit_button.set_visible(false);
 
     let new_note_button = gtk::Button::from_icon_name("document-new-symbolic");
     new_note_button.set_action_name(Some("win.new-note"));
@@ -475,7 +502,8 @@ fn build_header_actions() -> HeaderActions {
     set_accessible_label(&tasks_toggle, "Tasks");
 
     HeaderActions {
-        preview: preview_button,
+        edit: edit_button,
+        edit_content,
         new_note: new_note_button,
         note_menu: note_menu_button,
         back: back_button,
@@ -496,14 +524,16 @@ fn build_content_stack() -> ContentWidgets {
     stack.add_named(&note_error_page, Some("note-error"));
 
     let editor_view = build_editor_view();
-    let preview_view = build_preview_view();
-    let editor_stack = build_editor_stack(&editor_view, &preview_view);
+    let read_view = build_read_view();
+    let editor_stack = build_editor_stack(&editor_view, &read_view);
     let note_title_entry = build_note_title_entry();
+    let read_title_label = build_read_title_label();
     let title_error_label = build_title_error_label();
     let save_banner = build_save_banner();
     let note_page = build_note_page(
         &save_banner,
         &note_title_entry,
+        &read_title_label,
         &title_error_label,
         &editor_stack,
     );
@@ -519,7 +549,8 @@ fn build_content_stack() -> ContentWidgets {
         note_error_page,
         editor_stack,
         editor_view,
-        preview_view,
+        read_view,
+        read_title_label,
         note_title_entry,
         title_error_label,
         save_banner,
@@ -541,7 +572,7 @@ fn build_editor_view() -> gtk::TextView {
     view
 }
 
-fn build_preview_view() -> gtk::TextView {
+fn build_read_view() -> gtk::TextView {
     let view = gtk::TextView::new();
     view.set_wrap_mode(gtk::WrapMode::WordChar);
     view.set_editable(false);
@@ -552,28 +583,30 @@ fn build_preview_view() -> gtk::TextView {
     view.set_bottom_margin(12);
     view.set_hexpand(true);
     view.set_vexpand(true);
+    view.set_can_focus(true);
+    set_accessible_label(&view, "Page content");
     view
 }
 
-fn build_editor_stack(editor_view: &gtk::TextView, preview_view: &gtk::TextView) -> gtk::Stack {
+fn build_editor_stack(editor_view: &gtk::TextView, read_view: &gtk::TextView) -> gtk::Stack {
     let editor_scroll = gtk::ScrolledWindow::new();
     editor_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
     editor_scroll.set_vexpand(true);
     editor_scroll.set_hexpand(true);
     editor_scroll.set_child(Some(editor_view));
 
-    let preview_scroll = gtk::ScrolledWindow::new();
-    preview_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
-    preview_scroll.set_vexpand(true);
-    preview_scroll.set_hexpand(true);
-    preview_scroll.set_child(Some(preview_view));
+    let read_scroll = gtk::ScrolledWindow::new();
+    read_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    read_scroll.set_vexpand(true);
+    read_scroll.set_hexpand(true);
+    read_scroll.set_child(Some(read_view));
 
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
     stack.set_hexpand(true);
-    stack.add_named(&editor_scroll, Some("editor"));
-    stack.add_named(&preview_scroll, Some("preview"));
-    stack.set_visible_child_name("editor");
+    stack.add_named(&editor_scroll, Some("edit"));
+    stack.add_named(&read_scroll, Some("read"));
+    stack.set_visible_child_name("read");
     stack
 }
 
@@ -588,6 +621,20 @@ fn build_note_title_entry() -> gtk::Entry {
     entry.set_margin_bottom(6);
     set_accessible_label(&entry, "Page title");
     entry
+}
+
+fn build_read_title_label() -> gtk::Label {
+    let label = gtk::Label::builder()
+        .xalign(0.0)
+        .wrap(true)
+        .hexpand(true)
+        .build();
+    label.add_css_class("title-2");
+    label.set_margin_start(12);
+    label.set_margin_end(12);
+    label.set_margin_top(18);
+    label.set_margin_bottom(6);
+    label
 }
 
 fn build_title_error_label() -> gtk::Label {
@@ -614,6 +661,7 @@ fn build_save_banner() -> adw::Banner {
 fn build_note_page(
     save_banner: &adw::Banner,
     title_entry: &gtk::Entry,
+    read_title_label: &gtk::Label,
     title_error_label: &gtk::Label,
     editor_stack: &gtk::Stack,
 ) -> gtk::Box {
@@ -621,6 +669,7 @@ fn build_note_page(
     container.set_hexpand(true);
     container.set_vexpand(true);
     container.append(save_banner);
+    container.append(read_title_label);
     container.append(title_entry);
     container.append(title_error_label);
     container.append(editor_stack);
@@ -651,7 +700,7 @@ fn build_content_page(
     header.pack_start(&actions.new_note);
     header.pack_end(&actions.note_menu);
     header.pack_end(&actions.tasks);
-    header.pack_end(&actions.preview);
+    header.pack_end(&actions.edit);
     header.set_title_widget(Some(window_title));
 
     let clamp = adw::Clamp::new();
@@ -777,9 +826,9 @@ fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
     window.add_action(&ui.new_folder_action);
 
     let ui_toggle = Rc::clone(ui);
-    ui.toggle_preview_action
-        .connect_activate(move |_, _| ui_toggle.toggle_preview());
-    window.add_action(&ui.toggle_preview_action);
+    ui.edit_action
+        .connect_activate(move |_, _| ui_toggle.toggle_edit());
+    window.add_action(&ui.edit_action);
 
     let ui_back = Rc::clone(ui);
     ui.back_action
@@ -823,7 +872,7 @@ fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
     });
 
     connect_sidebar_context_menu(ui);
-    connect_preview_links(ui);
+    connect_read_view_links(ui);
     connect_tasks_ui(ui);
 }
 
@@ -956,15 +1005,15 @@ fn connect_close_request(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
     });
 }
 
-/// Connects preview tooltips, pointer cursor feedback, click activation, and keyboard link opening.
+/// Connects Read view tooltips, pointer cursor feedback, click activation, and keyboard link opening.
 ///
 /// Return and keypad Enter open the link at the text cursor so link navigation stays
 /// keyboard-accessible, while hover changes the cursor and shows the
 /// destination in a tooltip.
-fn connect_preview_links(ui: &Rc<ShellUi>) {
-    ui.preview_view.set_has_tooltip(true);
-    let view_tooltip = ui.preview_view.clone();
-    ui.preview_view
+fn connect_read_view_links(ui: &Rc<ShellUi>) {
+    ui.read_view.set_has_tooltip(true);
+    let view_tooltip = ui.read_view.clone();
+    ui.read_view
         .connect_query_tooltip(move |_, x, y, _, tooltip| {
             link_destination_at_position(&view_tooltip, f64::from(x), f64::from(y)).is_some_and(
                 |destination| {
@@ -975,21 +1024,21 @@ fn connect_preview_links(ui: &Rc<ShellUi>) {
         });
 
     let motion = gtk::EventControllerMotion::new();
-    let view_motion = ui.preview_view.clone();
+    let view_motion = ui.read_view.clone();
     motion.connect_motion(move |_, x, y| {
         let cursor = link_destination_at_position(&view_motion, x, y).map(|_| "pointer");
         view_motion.set_cursor_from_name(cursor);
     });
-    let view_leave = ui.preview_view.clone();
+    let view_leave = ui.read_view.clone();
     motion.connect_leave(move |_| {
         view_leave.set_cursor_from_name(None);
     });
-    ui.preview_view.add_controller(motion);
+    ui.read_view.add_controller(motion);
 
     let click = gtk::GestureClick::new();
     click.set_button(1);
     let ui_click = Rc::clone(ui);
-    let view_click = ui.preview_view.clone();
+    let view_click = ui.read_view.clone();
     click.connect_released(move |_, n_press, x, y| {
         if n_press == 1
             && let Some(destination) = link_destination_at_position(&view_click, x, y)
@@ -997,13 +1046,13 @@ fn connect_preview_links(ui: &Rc<ShellUi>) {
             ui_click.activate_link(&destination);
         }
     });
-    ui.preview_view.add_controller(click);
+    ui.read_view.add_controller(click);
 
     let keys = gtk::EventControllerKey::new();
     let ui_keys = Rc::clone(ui);
     keys.connect_key_pressed(move |_, key, _, _| {
         if matches!(key, gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter) {
-            let buffer = ui_keys.preview_view.buffer();
+            let buffer = ui_keys.read_view.buffer();
             let iter = buffer.iter_at_mark(&buffer.get_insert());
             if let Some(destination) = link_destination_at_iter(&iter) {
                 ui_keys.activate_link(&destination);
@@ -1012,7 +1061,7 @@ fn connect_preview_links(ui: &Rc<ShellUi>) {
         }
         glib::Propagation::Proceed
     });
-    ui.preview_view.add_controller(keys);
+    ui.read_view.add_controller(keys);
 }
 
 impl ShellUi {
@@ -1090,7 +1139,7 @@ impl ShellUi {
             state.selected_note = None;
             state.note = None;
             state.draft = false;
-            state.view_mode = ViewMode::Editor;
+            state.view_mode = ViewMode::Read;
             state.save_error = None;
             state.history = NavigationHistory::default();
             state.showing_tasks = false;
@@ -1100,7 +1149,7 @@ impl ShellUi {
         self.clear_editor();
         self.clear_title_widgets();
         self.hide_save_banner();
-        self.editor_stack.set_visible_child_name("editor");
+        self.apply_view_mode_widgets(ViewMode::Read);
         let has_pages = self
             .state
             .borrow()
@@ -1120,7 +1169,7 @@ impl ShellUi {
 
     fn clear_editor(&self) {
         self.set_editor_text("");
-        self.preview_view.buffer().set_text("");
+        self.read_view.buffer().set_text("");
     }
 
     /// Requests opening a note after flushing pending edits.
@@ -1138,7 +1187,7 @@ impl ShellUi {
         }
     }
 
-    /// Resolves and opens a preview link from the active note.
+    /// Resolves and opens a Read view link from the active note.
     ///
     /// Internal links flush pending edits through normal page navigation,
     /// external URIs launch with the system handler, and unsupported or
@@ -1246,18 +1295,20 @@ impl ShellUi {
                 }
             }
         }
-        self.open_note_inner(&target, false);
+        self.open_note_inner(&target, false, None);
     }
 
     fn open_note(&self, path: &Path) {
-        self.open_note_inner(path, true);
+        self.open_note_inner(path, true, None);
     }
 
     /// Loads a page file or implicit page draft into the editor, then refreshes sidebar and controls.
     ///
     /// `record_history` is false only when traversal itself already moved the
     /// history cursor (back/forward), preventing duplicate entries.
-    fn open_note_inner(&self, path: &Path, record_history: bool) {
+    /// `initial_mode` overrides the default of Read for existing pages and
+    /// Edit for implicit drafts when a creation flow or in-place move requires it.
+    fn open_note_inner(&self, path: &Path, record_history: bool, initial_mode: Option<ViewMode>) {
         self.cancel_autosave_timer();
         self.title_error_label.set_visible(false);
         let content_exists = is_regular_file(path);
@@ -1267,23 +1318,23 @@ impl ShellUi {
             match load_note(path) {
                 Ok(note) => {
                     self.set_editor_text(&note.body);
-                    self.preview_view.buffer().set_text("");
+                    self.read_view.buffer().set_text("");
                     let display = page_display_title(&note.title, base.as_deref().unwrap_or(path));
                     self.set_title_widget(&note.title, base.as_deref());
                     self.window_title.set_subtitle(&display);
                     self.hide_save_banner();
                     self.set_note_state(path, Some(note), false);
-                    self.editor_stack.set_visible_child_name("editor");
                     self.content_stack.set_visible_child_name("note");
+                    self.enter_view_mode(initial_mode.unwrap_or(ViewMode::Read));
                     if record_history {
                         self.state.borrow_mut().history.push(path.to_path_buf());
                     }
                 }
                 Err(error) => {
                     self.set_editor_text("");
-                    self.preview_view.buffer().set_text("");
+                    self.read_view.buffer().set_text("");
                     self.set_note_state(path, None, false);
-                    self.editor_stack.set_visible_child_name("editor");
+                    self.apply_view_mode_widgets(ViewMode::Read);
                     self.clear_title_widgets();
                     self.hide_save_banner();
                     let display = self.display_note_path(path);
@@ -1301,13 +1352,13 @@ impl ShellUi {
             );
             let draft = Note::draft(&title, "", Local::now().fixed_offset());
             self.set_editor_text("");
-            self.preview_view.buffer().set_text("");
+            self.read_view.buffer().set_text("");
             self.set_title_widget(&title, base.as_deref());
             self.window_title.set_subtitle(&title);
             self.hide_save_banner();
             self.set_note_state(path, Some(draft), true);
-            self.editor_stack.set_visible_child_name("editor");
             self.content_stack.set_visible_child_name("note");
+            self.enter_view_mode(initial_mode.unwrap_or(ViewMode::Edit));
             if record_history {
                 self.state.borrow_mut().history.push(path.to_path_buf());
             }
@@ -1333,7 +1384,7 @@ impl ShellUi {
         self.state.borrow_mut().transient.title.updating = false;
     }
 
-    /// Sets the inline title text, placeholder, and clears any previous inline error.
+    /// Sets the inline title text, placeholder, Read heading, and clears any previous inline error.
     fn set_title_widget(&self, title: &str, base: Option<&Path>) {
         let placeholder = self.title_placeholder(base);
         self.state.borrow_mut().transient.title.updating = true;
@@ -1341,16 +1392,19 @@ impl ShellUi {
         self.note_title_entry
             .set_placeholder_text(Some(&placeholder));
         self.state.borrow_mut().transient.title.updating = false;
+        let heading = resolved_display_title(title, base, &placeholder);
+        self.read_title_label.set_label(&heading);
         self.title_error_label.set_visible(false);
     }
 
-    /// Clears the inline title field and restores its generic placeholder.
+    /// Clears the inline title field, Read heading, and restores the generic placeholder.
     fn clear_title_widgets(&self) {
         self.state.borrow_mut().transient.title.updating = true;
         self.note_title_entry.set_text("");
         self.note_title_entry
             .set_placeholder_text(Some("Page Title"));
         self.state.borrow_mut().transient.title.updating = false;
+        self.read_title_label.set_label("");
         self.title_error_label.set_visible(false);
     }
 
@@ -1381,7 +1435,7 @@ impl ShellUi {
         state.selected_note = Some(path.to_path_buf());
         state.note = note;
         state.draft = draft;
-        state.view_mode = ViewMode::Editor;
+        state.view_mode = ViewMode::Read;
         state.showing_tasks = false;
     }
 
@@ -1608,26 +1662,70 @@ impl ShellUi {
         true
     }
 
-    /// Switches between editing Markdown and rendering the current buffer as a preview.
-    fn toggle_preview(&self) {
-        let view_mode = self.state.borrow().view_mode;
-        match view_mode {
-            ViewMode::Editor => {
-                let buffer = self.editor_view.buffer();
-                let text = buffer
-                    .text(&buffer.start_iter(), &buffer.end_iter(), true)
-                    .to_string();
-                let document = render_document(&parse_markdown(&text));
-                apply_preview(&self.preview_view.buffer(), &document);
-                self.editor_stack.set_visible_child_name("preview");
-                self.state.borrow_mut().view_mode = ViewMode::Preview;
+    /// Applies mode-specific page stack and title visibility without rendering or syncing controls.
+    fn apply_view_mode_widgets(&self, mode: ViewMode) {
+        self.editor_stack.set_visible_child_name(mode.stack_child());
+        let editing = mode == ViewMode::Edit;
+        self.note_title_entry.set_visible(editing);
+        self.read_title_label.set_visible(!editing);
+        if !editing {
+            self.title_error_label.set_visible(false);
+        }
+    }
+
+    /// Renders the current editor buffer and display title into the Read view.
+    fn render_read_view(&self) {
+        let text = self.current_body();
+        let document = render_document(&parse_markdown(&text));
+        apply_preview(&self.read_view.buffer(), &document);
+        let heading = self.read_display_title();
+        self.read_title_label.set_label(&heading);
+    }
+
+    /// Resolves the display heading for the current page state.
+    fn read_display_title(&self) -> String {
+        let (title, base) = {
+            let state = self.state.borrow();
+            let title = state
+                .note
+                .as_ref()
+                .map_or_else(String::new, |note| note.title.clone());
+            let base = state.selected_note.as_deref().and_then(|path| {
+                let root = state.notebook.as_ref()?.root.as_path();
+                let relative = path.strip_prefix(root).ok()?;
+                page_base_from_content(relative)
+            });
+            (title, base)
+        };
+        let base = base.as_deref();
+        resolved_display_title(&title, base, &self.title_placeholder(base))
+    }
+
+    /// Enters a page mode, rendering the current buffer when entering Read.
+    fn enter_view_mode(&self, mode: ViewMode) {
+        if mode == ViewMode::Read {
+            self.render_read_view();
+        }
+        self.state.borrow_mut().view_mode = mode;
+        self.apply_view_mode_widgets(mode);
+        self.sync_controls();
+    }
+
+    /// Toggles Read and Edit modes, flushing pending edits before leaving Edit.
+    fn toggle_edit(&self) {
+        let mode = self.state.borrow().view_mode;
+        match mode {
+            ViewMode::Read => {
+                self.enter_view_mode(ViewMode::Edit);
+                self.focus_editor_view();
             }
-            ViewMode::Preview => {
-                self.editor_stack.set_visible_child_name("editor");
-                self.state.borrow_mut().view_mode = ViewMode::Editor;
+            ViewMode::Edit => {
+                if self.flush_pending_changes() {
+                    self.enter_view_mode(ViewMode::Read);
+                    self.focus_read_view();
+                }
             }
         }
-        self.sync_controls();
     }
 
     /// Saves the current buffer through the note module and updates the saved baseline.
@@ -1743,23 +1841,24 @@ impl ShellUi {
         self.new_folder_action.set_enabled(has_notebook);
         self.note_menu_button
             .set_visible(has_note && !showing_tasks);
-        self.preview_button.set_visible(has_note && !showing_tasks);
-        self.toggle_preview_action
-            .set_enabled(has_note && !showing_tasks);
+        self.edit_button.set_visible(has_note && !showing_tasks);
+        self.edit_action.set_enabled(has_note && !showing_tasks);
         self.tasks_toggle.set_sensitive(has_notebook);
         self.set_tasks_toggle_active(showing_tasks);
         match mode {
-            ViewMode::Editor => {
-                self.preview_button
-                    .set_icon_name("document-print-preview-symbolic");
-                self.preview_button
-                    .set_tooltip_text(Some("Preview Markdown"));
-                set_accessible_label(&self.preview_button, "Preview Markdown");
+            ViewMode::Read => {
+                self.edit_button_content
+                    .set_icon_name("document-edit-symbolic");
+                self.edit_button_content.set_label("Edit");
+                self.edit_button.set_tooltip_text(Some("Edit Markdown"));
+                set_accessible_label(&self.edit_button, "Edit Page");
             }
-            ViewMode::Preview => {
-                self.preview_button.set_icon_name("document-edit-symbolic");
-                self.preview_button.set_tooltip_text(Some("Edit Markdown"));
-                set_accessible_label(&self.preview_button, "Edit Markdown");
+            ViewMode::Edit => {
+                self.edit_button_content
+                    .set_icon_name("object-select-symbolic");
+                self.edit_button_content.set_label("Done");
+                self.edit_button.set_tooltip_text(Some("Finish Editing"));
+                set_accessible_label(&self.edit_button, "Done Editing");
             }
         }
     }
@@ -1844,12 +1943,12 @@ impl ShellUi {
         }
     }
 
-    /// Opens a notebook-relative note path directly, returning false if no notebook is open.
-    pub(super) fn open_relative_note(&self, relative: &Path) -> bool {
+    /// Opens a notebook-relative note path in a specific mode, returning false if no notebook is open.
+    pub(super) fn open_relative_note_with_mode(&self, relative: &Path, mode: ViewMode) -> bool {
         let Some(root) = self.notebook_root() else {
             return false;
         };
-        self.open_note(&root.join(relative));
+        self.open_note_inner(&root.join(relative), true, Some(mode));
         true
     }
 
@@ -1869,6 +1968,22 @@ impl ShellUi {
         let entry = self.note_title_entry.clone();
         let _ = glib::idle_add_local_once(move || {
             let _ = entry.grab_focus();
+        });
+    }
+
+    /// Focuses the Markdown source editor on the next idle turn.
+    fn focus_editor_view(&self) {
+        let view = self.editor_view.clone();
+        let _ = glib::idle_add_local_once(move || {
+            let _ = view.grab_focus();
+        });
+    }
+
+    /// Focuses the Read view on the next idle turn.
+    pub(super) fn focus_read_view(&self) {
+        let view = self.read_view.clone();
+        let _ = glib::idle_add_local_once(move || {
+            let _ = view.grab_focus();
         });
     }
 
@@ -1921,6 +2036,15 @@ fn buffer_is_modified(buffer: &str, baseline: &str) -> bool {
     buffer != baseline
 }
 
+/// Resolves the display title for a page title, page base, and fallback placeholder.
+fn resolved_display_title(title: &str, base: Option<&Path>, fallback: &str) -> String {
+    match base {
+        Some(base) => page_display_title(title, base),
+        None if title.trim().is_empty() => fallback.to_owned(),
+        None => title.to_owned(),
+    }
+}
+
 /// Reports whether a path exists as a regular non-symlink file.
 fn is_regular_file(path: &Path) -> bool {
     fs::symlink_metadata(path)
@@ -1951,8 +2075,36 @@ fn action_button(label: &str, action: &str, suggested: bool) -> gtk::Button {
 
 #[cfg(test)]
 mod tests {
-    use super::{NOTE_MENU_ITEMS, buffer_is_modified, coordinate_to_i32, is_context_menu_key};
+    use std::path::Path;
+
+    use super::{
+        NOTE_MENU_ITEMS, ViewMode, buffer_is_modified, coordinate_to_i32, is_context_menu_key,
+        resolved_display_title,
+    };
     use gtk4 as gtk;
+
+    #[test]
+    fn view_mode_maps_to_page_stack_child() {
+        assert_eq!(ViewMode::Read.stack_child(), "read");
+        assert_eq!(ViewMode::Edit.stack_child(), "edit");
+    }
+
+    #[test]
+    fn resolved_display_title_follows_page_fallbacks() {
+        assert_eq!(
+            resolved_display_title("Welcome", Some(Path::new("welcome")), "Fallback"),
+            "Welcome"
+        );
+        assert_eq!(
+            resolved_display_title("", Some(Path::new("unnamed-page-2")), "Fallback"),
+            "Unnamed Page 2"
+        );
+        assert_eq!(
+            resolved_display_title("", Some(Path::new("Projects")), "Fallback"),
+            "Projects"
+        );
+        assert_eq!(resolved_display_title("", None, "Page Title"), "Page Title");
+    }
 
     #[test]
     fn buffer_dirty_state_compares_against_loaded_baseline() {

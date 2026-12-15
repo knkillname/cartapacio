@@ -205,7 +205,7 @@ impl ShellUi {
         match create_untitled_note(&root, parent, Local::now().fixed_offset()) {
             Ok(relative) => {
                 if self.reload_notebook_from_disk() {
-                    let _ = self.open_relative_note(&relative);
+                    let _ = self.open_relative_note_with_mode(&relative, ViewMode::Edit);
                     self.focus_title_entry();
                 }
             }
@@ -258,7 +258,7 @@ impl ShellUi {
         if !self.reload_notebook_from_disk() {
             return;
         }
-        let _ = self.open_relative_note(&page_content_path(relative));
+        let _ = self.open_relative_note_with_mode(&page_content_path(relative), ViewMode::Edit);
         self.refresh_sidebar();
         self.sync_controls();
     }
@@ -360,9 +360,13 @@ impl ShellUi {
         let Some(root) = self.notebook_root() else {
             return;
         };
-        let (selected_path, was_showing_tasks) = {
+        let (selected_path, was_showing_tasks, current_mode) = {
             let state = self.state.borrow();
-            (state.selected_note.clone(), state.showing_tasks)
+            (
+                state.selected_note.clone(),
+                state.showing_tasks,
+                state.view_mode,
+            )
         };
         let mapped_selected = selected_path.as_deref().and_then(|path| {
             let relative = path.strip_prefix(&root).ok()?;
@@ -378,7 +382,7 @@ impl ShellUi {
             return;
         }
         if let Some(mapped) = mapped_selected {
-            let _ = self.open_relative_note(&mapped);
+            let _ = self.open_relative_note_with_mode(&mapped, current_mode);
             if was_showing_tasks {
                 self.state.borrow_mut().showing_tasks = true;
                 self.content_stack.set_visible_child_name("tasks");
@@ -511,13 +515,13 @@ impl ShellUi {
                         state.selected_note = None;
                         state.note = None;
                         state.draft = false;
-                        state.view_mode = ViewMode::Editor;
+                        state.view_mode = ViewMode::Read;
                         state.save_error = None;
                     }
                     self.clear_editor();
                     self.clear_title_widgets();
                     self.hide_save_banner();
-                    self.editor_stack.set_visible_child_name("editor");
+                    self.apply_view_mode_widgets(ViewMode::Read);
                 }
                 self.refresh_after_disk_change();
                 self.show_undo_toast(deleted);

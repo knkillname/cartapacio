@@ -6,26 +6,26 @@ Opens notes from the sidebar, edits Markdown source with a strict Markdown previ
 ## Requirements
 
 ### Requirement: Open a note from the sidebar
-Selecting a page in the sidebar MUST open it in the content area, loading its Markdown body through the note codec when a content file exists or opening an editable implicit draft when it does not, with the active page indicated in the sidebar by more than color alone and by an accessible selected state.
+Selecting a page in the sidebar MUST open it in the content area: existing Markdown pages open in Read view, implicit directory pages open in Edit view as drafts, and the active page is indicated in the sidebar by more than color alone and an accessible selected state.
 
 #### Scenario: Selecting a valid note
 - **WHEN** the user selects a readable `.md` page in the sidebar
-- **THEN** its Markdown body opens in the editor and its sidebar row shows both selected and non-color active cues
+- **THEN** its rendered page opens in Read view with a static title heading and its sidebar row shows both selected and non-color active cues
 
 #### Scenario: Selecting an implicit directory page
 - **WHEN** the user selects a sidebar page backed by a folder with no sibling `.md` file
-- **THEN** an editable draft opens with the directory name as title and an empty body without creating a file
+- **THEN** an Edit view draft opens with the directory name as its title and an empty body without creating a file
 
 #### Scenario: Switching to another note
-- **WHEN** the user selects a different page
-- **THEN** pending saves for the current page flush and the newly selected page opens and becomes the active sidebar row
+- **WHEN** the user selects a different existing `.md` page
+- **THEN** pending saves for the current page flush and the newly selected page opens in Read view and becomes the active sidebar row
 
 ### Requirement: Display note title from metadata
-The application MUST display a page's YAML `title` as its editable display title in the sidebar and page area when its content file has front matter, falling back to the file stem for plain Markdown pages, the directory name for implicit directory pages, and an `Unnamed Page N` placeholder for pages with an empty title.
+The application MUST display a page's YAML `title` in the sidebar and page area when its content file has front matter, falling back to the file stem for plain Markdown pages, the directory name for implicit directory pages, and `Unnamed Page N` for pages with an empty title. Read view shows the title as a static heading; Edit view shows it in the inline title field.
 
 #### Scenario: YAML title is displayed
 - **WHEN** a page's content file has front matter with a non-empty `title`
-- **THEN** the sidebar and page title field show that title instead of the raw file name
+- **THEN** the sidebar and page title show that title instead of the raw file name
 
 #### Scenario: Plain note uses file stem
 - **WHEN** a Markdown page has no front matter
@@ -33,11 +33,11 @@ The application MUST display a page's YAML `title` as its editable display title
 
 #### Scenario: Implicit directory page uses directory name
 - **WHEN** a page is backed only by a directory without a sibling `.md` file
-- **THEN** its display title is the directory name in the sidebar and page title field
+- **THEN** its display title is the directory name in the sidebar and page area
 
 #### Scenario: Untitled page uses placeholder
 - **WHEN** a page has an empty title and its base path uses an `unnamed-page-N` placeholder
-- **THEN** the sidebar and empty title field show `Unnamed Page N` as the placeholder
+- **THEN** the sidebar and Read title heading show `Unnamed Page N`, and the Edit title field uses it as placeholder
 
 ### Requirement: Malformed note error state
 When a selected note has malformed YAML front matter, the content area MUST show a placeholder page with an error heading and guidance for that note and MUST NOT modify or discard its file.
@@ -46,27 +46,46 @@ When a selected note has malformed YAML front matter, the content area MUST show
 - **WHEN** the user selects a note whose front matter is invalid YAML
 - **THEN** the content area shows an error placeholder identifying the note and the note file remains unchanged
 
-### Requirement: Editor and preview toggle
-The content area MUST let the user switch between the Markdown source editor and the rendered preview through an accessible toggle, and the preview MUST reflect the current editor content including changes not yet flushed to disk for existing pages and implicit drafts.
+### Requirement: Read-first page view
+Opening an existing page MUST show the rendered Read view by default instead of the Markdown editor. Read view MUST render the page body using strict Markdown rules with the page title shown as a static heading above it.
 
-#### Scenario: Switching to preview
-- **WHEN** the user switches the content area to preview while a valid page or implicit draft is open
-- **THEN** the preview shows the strict Markdown rendering of the current editor content
+#### Scenario: Existing page opens rendered
+- **WHEN** the user opens a readable `.md` page from the sidebar, history, or a link
+- **THEN** the content area shows the Read view with the static title heading and rendered Markdown body instead of the source editor
 
-#### Scenario: Returning to the editor
-- **WHEN** the user switches back to the editor after previewing
-- **THEN** the editor still contains the same Markdown text that was shown before preview
+#### Scenario: Navigation resets to Read
+- **WHEN** the user is in Edit view and opens a different existing page after pending changes flush
+- **THEN** the newly opened page is shown in Read view
 
-### Requirement: Strict Markdown preview rendering
-The preview MUST render the note body using strict Markdown rules, excluding YAML front matter from display and leaving CamelCase or bare-URL text as plain text.
+#### Scenario: In-place page change preserves mode
+- **WHEN** the open page is renamed or moved while the user is in Read or Edit view
+- **THEN** the same page remains open in the same view mode
 
-#### Scenario: Standard Markdown renders in preview
-- **WHEN** the note body contains headings, lists, emphasis, code blocks, blockquotes, and standard Markdown links
-- **THEN** the preview displays each construct with its standard Markdown visual structure
+### Requirement: Read view Markdown rendering
+Read view MUST render the note body using strict CommonMark rules, excluding YAML front matter from display and leaving CamelCase or bare-URL text as plain text.
+
+#### Scenario: Standard Markdown renders in Read view
+- **WHEN** the page body contains headings, lists, emphasis, code blocks, blockquotes, and standard Markdown links
+- **THEN** Read view displays each construct with its standard Markdown visual structure
 
 #### Scenario: Front matter and CamelCase stay out of links
 - **WHEN** the note has YAML front matter and its body contains `SomePageName` or a bare URL
-- **THEN** the preview omits the front matter metadata and displays those words as plain text rather than links
+- **THEN** Read view omits the front matter metadata and displays those words as plain text rather than links
+
+### Requirement: Read and edit mode controls
+The header bar MUST show a visible labelled mode button: pencil icon plus `Edit` in Read view and check icon plus `Done` in Edit view. The button MUST have header-capitalized tooltips and accessible names, and `Ctrl+E` MUST toggle between Read and Edit without discarding editor content.
+
+#### Scenario: Read header shows Edit
+- **WHEN** a page is shown in Read view with no error or tasks page active
+- **THEN** the header bar shows a visible `Edit` button with tooltip `Edit Markdown` and accessible name `Edit Page`, and activating it opens Edit view with the current page content preserved
+
+#### Scenario: Edit header shows Done
+- **WHEN** a page is shown in Edit view
+- **THEN** the header bar shows a visible `Done` button with tooltip `Finish Editing` and accessible name `Done Editing`
+
+#### Scenario: Ctrl+E toggles mode
+- **WHEN** the user presses `Ctrl+E` in Read view
+- **THEN** Edit view opens with the current content preserved; when pressed in Edit view it follows the same flush-and-return behavior as Done
 
 ### Requirement: Readable adaptive content layout
 The editor and preview MUST constrain text to a readable maximum width in wide windows and MUST use system typography or relative scaling that responds to large-text settings and stays readable in high-contrast mode.
@@ -80,15 +99,19 @@ The editor and preview MUST constrain text to a readable maximum width in wide w
 - **THEN** editor and preview text remains readable and controls remain distinguishable without relying on color alone
 
 ### Requirement: Accessible editor controls
-The page title field and editor/preview toggle MUST expose short accessible names and header-capitalized tooltips, and header bar controls MUST change appropriately with the editor or preview state.
+The title field and Read/Edit header controls MUST expose short accessible names and header-capitalized tooltips, and header bar controls MUST change appropriately between Read and Edit modes. The Read view MUST expose an accessible name identifying the page content.
 
 #### Scenario: Editor controls are accessible
-- **WHEN** the page title field and editor header bar and menu controls are inspected
-- **THEN** each interactive control has an accessible name and tooltip describing its action and matches the current editor or preview mode
+- **WHEN** the page title field, Read view, and header bar controls are inspected
+- **THEN** each interactive control has an accessible name and tooltip describing its action and matches the current Read or Edit mode
 
 #### Scenario: Title field state is announced
-- **WHEN** the page title field is focused, edited, or has a validation error
+- **WHEN** the page title field is focused, edited, or has a validation error in Edit view
 - **THEN** its accessible name identifies it as the page title and the validation message is available to assistive technology
+
+#### Scenario: Read view is accessible
+- **WHEN** a page is shown in Read view
+- **THEN** the reading surface exposes the accessible name `Page content`, keeps text selectable, supports keyboard scrolling, and keeps links keyboard-operable
 
 ### Requirement: Editor error feedback
 When saving a page fails, the application MUST show a persistent banner on the page with a Retry action and keep the current editor content intact, without creating a partial or empty file for an implicit directory page.
@@ -106,15 +129,15 @@ When saving a page fails, the application MUST show a persistent banner on the p
 - **THEN** the page is written, the error banner disappears, and the editor stays on the page
 
 ### Requirement: Open implicit directory pages as drafts
-An implicit directory page MUST open as an editable draft with the directory name as its title and an empty body. Opening the draft MUST NOT create its `.md` file, and no file is created until the draft's body or title is changed and autosaved.
+An implicit directory page MUST open in Edit view as an editable draft with the directory name as its title and an empty body. Opening the draft MUST NOT create its `.md` file, and no file is created until the draft's body or title is changed and autosaved.
 
 #### Scenario: Opening an implicit page creates no file
 - **WHEN** the user selects a directory-backed page without a sibling `.md` file
-- **THEN** the editor opens the draft with the directory title and no `.md` file is created
+- **THEN** Edit view opens the draft with the directory title and no `.md` file is created
 
 #### Scenario: Leaving an unedited draft creates no file
 - **WHEN** the user opens an implicit page and then selects another page without editing it
-- **THEN** no `.md` file is created and the other page opens
+- **THEN** no `.md` file is created and the other page opens in Read view
 
 ### Requirement: Content-based modified state
 A page MUST be considered changed only while its editor body or title differs from the loaded saved values. Reverting all edits before an autosave MUST leave the page unmodified and MUST NOT write to disk.
@@ -139,14 +162,14 @@ The `.md` content file for an implicit directory page MUST be created only when 
 - **THEN** no partial `.md` file remains and the draft content and error banner stay visible
 
 ### Requirement: Edit page title inline
-The page area MUST present the title as an editable single-line text field. Submitting a changed non-colliding title on Return or focus loss MUST rename the page and update its YAML `title`; `Esc` MUST restore the previous title, and an empty field MUST show the page's `Unnamed Page N` placeholder.
+In Edit view, the page area MUST present the title as an editable single-line text field. Submitting a changed non-colliding title on Return or focus loss MUST rename the page and update its YAML `title`; `Esc` MUST restore the previous title, and an empty field MUST show `Unnamed Page N`. Read view MUST NOT show an editable title field.
 
 #### Scenario: Commit title on Return
-- **WHEN** the user edits the title field and presses Return
+- **WHEN** the user edits the title field in Edit view and presses Return
 - **THEN** the page file or folder and YAML `title` update to the new title and the sidebar label refreshes
 
 #### Scenario: Commit title on focus loss
-- **WHEN** the user edits the title field and moves focus away
+- **WHEN** the user edits the title field in Edit view and moves focus away
 - **THEN** the new title is committed using the same rename and sidebar refresh flow
 
 #### Scenario: Escape reverts title edit
@@ -160,6 +183,10 @@ The page area MUST present the title as an editable single-line text field. Subm
 #### Scenario: Clearing the title uses placeholder
 - **WHEN** the user clears an existing title and commits the empty field
 - **THEN** the page is renamed to the next available `unnamed-page-N` base and the empty field shows `Unnamed Page N` as its placeholder
+
+#### Scenario: Read view has no title field
+- **WHEN** a page is shown in Read view
+- **THEN** the page title is a static heading and no editable title field is present
 
 ### Requirement: Autosave page changes
 The application MUST automatically save body changes after a short debounce without an explicit Save button, refreshing `updated` and preserving unknown metadata, and MUST keep `Ctrl+S` as an explicit shortcut to flush pending changes immediately.
@@ -190,3 +217,25 @@ Before opening another page or notebook, switching to the tasks view, navigating
 #### Scenario: Failed flush blocks silent loss
 - **WHEN** flushing pending changes fails during navigation or window close
 - **THEN** the current page or window stays open, the editor content remains intact, and the save-failure banner with Retry is shown
+
+### Requirement: New pages open in Edit mode
+Creating a new note or opening an implicit directory draft MUST open the page in Edit view. New Note MUST focus its inline title field.
+
+#### Scenario: New note opens in Edit
+- **WHEN** the user activates New Note
+- **THEN** the new unnamed page opens in Edit view with its title field focused
+
+#### Scenario: New folder draft opens in Edit
+- **WHEN** the user creates a folder and its implicit page opens
+- **THEN** the page opens in Edit view as an editable draft without creating a `.md` file
+
+### Requirement: Finish editing flushes pending changes
+Activating Done or pressing `Ctrl+E` in Edit view MUST flush pending body and title changes before switching to Read view. A successful flush MUST render the current content in Read view; a failed flush MUST keep Edit view open with the save-failure banner and Retry action.
+
+#### Scenario: Done saves and shows Read view
+- **WHEN** the user activates Done or `Ctrl+E` in Edit view while changes are pending
+- **THEN** pending changes are written before Read view renders the current content
+
+#### Scenario: Failed flush keeps Edit view
+- **WHEN** flushing pending changes while leaving Edit view fails
+- **THEN** Edit view stays open with the current content intact and the save-failure banner with Retry visible

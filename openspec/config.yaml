@@ -6,9 +6,9 @@ context: |
   user-facing strings. Only the conversation with the user may be in Spanish.
 
 rules:
-  proposal:
-    - "Before drafting the proposal, design the solution with Mermaid UML diagrams
-      showcasing a SOLID, DRY, and KISS principles-based design in the proposal."
+  design:
+    - "Include Mermaid UML diagrams showcasing a SOLID, DRY, and KISS
+      principles-based design in the design document."
   tasks:
     - "End every task list with a refactoring task that simplifies the code
       changed by the change without altering specified behavior, verified by the
