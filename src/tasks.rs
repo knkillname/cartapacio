@@ -1,3 +1,10 @@
+//! Extraction, aggregation, and completion of Markdown task list items.
+//!
+//! Task markers are recognized through the Markdown parser, so task-like text
+//! inside code blocks is not treated as a task. Completion edits only the
+//! exact `[ ]` marker range after re-reading the note, then saves through the
+//! normal note path to refresh the update timestamp atomically.
+
 use std::ffi::OsStr;
 use std::ops::Range;
 use std::path::{Component, Path, PathBuf};
@@ -9,37 +16,69 @@ use crate::markdown::markdown_options;
 use crate::note::{NoteError, load_note, save_note};
 use crate::notebook::Notebook;
 
+/// A task list marker found in a Markdown note body.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Task {
+    /// Byte range of the checkbox marker in the note body.
     pub marker_range: Range<usize>,
+    /// Whether the marker is checked (`[x]` or `[X]`).
     pub checked: bool,
+    /// Trimmed task text following the marker on the same line.
     pub text: String,
 }
 
+/// A pending task associated with its source note.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingTask {
+    /// Source note path relative to the notebook root.
     pub note_relative_path: PathBuf,
+    /// Source note title.
     pub note_title: String,
+    /// Trimmed task text.
     pub text: String,
+    /// Byte range of the pending marker in the source note body.
     pub marker_range: Range<usize>,
 }
 
+/// Aggregated pending tasks across a notebook and notes that could not be read.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PendingTasks {
+    /// Unchecked tasks collected from readable notes.
     pub tasks: Vec<PendingTask>,
+    /// Note paths that could not be read or parsed and were skipped.
     pub skipped_notes: Vec<PathBuf>,
 }
 
+/// Errors returned while completing a task.
 #[derive(Debug, thiserror::Error)]
 pub enum TaskError {
+    /// The note path is absolute, hidden, not Markdown, or otherwise invalid.
     #[error("invalid note path")]
     InvalidPath,
+    /// The expected `[ ]` marker no longer exists at the provided range.
     #[error("task marker changed or is invalid")]
     MarkerMismatch,
+    /// Reading or saving the source note failed.
     #[error(transparent)]
     Note(#[from] NoteError),
 }
 
+/// Extracts all task list markers from a Markdown note body.
+///
+/// Markers inside code blocks are ignored because detection uses the Markdown
+/// parser. Returned ranges refer to byte offsets in `body`.
+///
+/// # Examples
+///
+/// ```
+/// use cartapacio::tasks::extract_tasks;
+///
+/// let tasks = extract_tasks("- [ ] Buy milk\n- [x] Send letter\n");
+/// assert_eq!(tasks.len(), 2);
+/// assert!(!tasks[0].checked);
+/// assert_eq!(tasks[0].text, "Buy milk");
+/// assert!(tasks[1].checked);
+/// ```
 #[must_use]
 pub fn extract_tasks(body: &str) -> Vec<Task> {
     let mut tasks = Vec::new();
@@ -57,6 +96,7 @@ pub fn extract_tasks(body: &str) -> Vec<Task> {
     tasks
 }
 
+/// Returns trimmed task text from the end of the marker to the next line break.
 fn task_text_after_marker(body: &str, marker_range: &Range<usize>) -> String {
     let line_end = body
         .get(marker_range.end..)
@@ -66,6 +106,10 @@ fn task_text_after_marker(body: &str, marker_range: &Range<usize>) -> String {
         .map_or_else(String::new, |value| value.trim().to_owned())
 }
 
+/// Collects unchecked tasks from every note in a scanned notebook.
+///
+/// Notes that fail to load are recorded in [`PendingTasks::skipped_notes`]
+/// instead of aborting the whole collection.
 #[must_use]
 pub fn collect_pending_tasks(notebook: &Notebook) -> PendingTasks {
     let mut result = PendingTasks::default();
@@ -75,6 +119,7 @@ pub fn collect_pending_tasks(notebook: &Notebook) -> PendingTasks {
     result
 }
 
+/// Loads one note and appends its unchecked tasks, recording read failures instead of aborting.
 fn collect_note_tasks(root: &Path, relative_path: &Path, result: &mut PendingTasks) {
     match load_note(&root.join(relative_path)) {
         Ok(note) => {
@@ -94,6 +139,11 @@ fn collect_note_tasks(root: &Path, relative_path: &Path, result: &mut PendingTas
 }
 
 /// Marks the exact pending task marker at the given body range as done and saves the note.
+///
+/// The note is re-read and the range is checked against `[ ]` before editing,
+/// preventing a stale UI row from changing a different character if the file
+/// changed on disk. Only the marker is replaced; the refreshed update
+/// timestamp comes from the normal note save path.
 ///
 /// # Errors
 ///
@@ -116,6 +166,10 @@ pub fn complete_task(
     Ok(())
 }
 
+/// Validates that a task's source path is a non-hidden relative `.md` path.
+///
+/// Every component must be a normal non-hidden name; parent segments,
+/// absolute paths, and hidden files are rejected before constructing a path.
 fn validate_note_path(path: &Path) -> Result<(), TaskError> {
     if path.is_absolute() || path.extension() != Some(OsStr::new("md")) {
         return Err(TaskError::InvalidPath);

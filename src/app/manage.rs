@@ -1,3 +1,11 @@
+//! Note and folder management dialogs and undo flow.
+//!
+//! Provides the shared [`ActionDialog`] shell for creation, rename, and move
+//! prompts, target-aware context menus for sidebar rows, and handlers that
+//! route mutations through `cartapacio::notebook` before refreshing the
+//! notebook, sidebar, and empty-state placeholders. Deletes keep an exact byte
+//! snapshot in the undo toast until its button or dismissal consumes it.
+
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -18,15 +26,22 @@ use cartapacio::notebook::{
 use super::sidebar::SidebarEntry;
 use super::{PendingAction, ShellUi, ViewMode, build_note_menu, set_accessible_label};
 
+/// Shared modal dialog shell with a body area and inline validation message.
 pub(super) struct ActionDialog {
+    /// The underlying libadwaita dialog.
     pub(super) dialog: adw::Dialog,
+    /// Affirmative action button shared by Enter activation and validation handlers.
     pub(super) confirm: gtk::Button,
+    /// Container for dialog-specific inputs such as entries or a calendar.
     body: gtk::Box,
+    /// Warning row hidden until validation or operation failure sets a message.
     error_box: gtk::Box,
+    /// Label displaying the current inline error.
     error_label: gtk::Label,
 }
 
 impl ActionDialog {
+    /// Builds a dialog with a header bar, heading, empty body, and hidden error row.
     pub(super) fn new(heading: &str, affirmative: &str) -> Self {
         let dialog = adw::Dialog::builder()
             .title(heading)
@@ -93,25 +108,30 @@ impl ActionDialog {
         }
     }
 
+    /// Appends a widget to the dialog body.
     pub(super) fn add_body(&self, widget: &impl IsA<gtk::Widget>) {
         self.body.append(widget);
     }
 
+    /// Shows an inline error message below the dialog body.
     pub(super) fn set_error(&self, message: &str) {
         self.error_label.set_label(message);
         self.error_box.set_visible(true);
     }
 
+    /// Hides the inline error row after the user edits the input.
     fn clear_error(&self) {
         self.error_label.set_label("");
         self.error_box.set_visible(false);
     }
 
+    /// Presents the dialog modally over `parent`.
     pub(super) fn present(&self, parent: &impl IsA<gtk::Widget>) {
         self.dialog.present(Some(parent));
     }
 }
 
+/// Adds a labelled text entry to a dialog and wires its accessible name.
 fn add_name_entry(
     dialog: &ActionDialog,
     initial: &str,
@@ -132,6 +152,7 @@ fn add_name_entry(
     entry
 }
 
+/// Clears inline errors as the entry changes and submits the dialog on Enter.
 fn wire_title_entry(action: &Rc<ActionDialog>, entry: &gtk::Entry) {
     let action_changed = Rc::clone(action);
     entry.connect_changed(move |_| action_changed.clear_error());
@@ -139,6 +160,10 @@ fn wire_title_entry(action: &Rc<ActionDialog>, entry: &gtk::Entry) {
     entry.connect_activate(move |_| action_enter.confirm.emit_clicked());
 }
 
+/// Presents a dialog and focuses its primary input on the next idle turn.
+///
+/// Focusing after presentation ensures the dialog window has mapped before
+/// `grab_focus` runs, which is required on GTK4 dialogs.
 fn present_with_focus<W: IsA<gtk::Widget> + Clone + 'static>(
     action: &ActionDialog,
     parent: &impl IsA<gtk::Widget>,
@@ -151,6 +176,7 @@ fn present_with_focus<W: IsA<gtk::Widget> + Clone + 'static>(
 }
 
 impl ShellUi {
+    /// Reloads notebook, placeholder, sidebar, and controls after a disk mutation failure or undo.
     fn refresh_after_disk_change(&self) {
         let _ = self.reload_notebook_from_disk();
         self.refresh_empty_state();
@@ -250,6 +276,7 @@ impl ShellUi {
         present_with_focus(&action, &self.window, entry);
     }
 
+    /// Refreshes the sidebar, selects the newly created folder row, and shows its placeholder.
     fn after_folder_created(&self, relative: &Path) {
         if !self.reload_notebook_from_disk() {
             return;
@@ -363,6 +390,9 @@ impl ShellUi {
         present_with_focus(&action, &self.window, entry);
     }
 
+    /// Refreshes the notebook after rename or move, reopening the note only if it was open.
+    ///
+    /// Acting on a non-open note keeps the current editor content and selection.
     fn finish_note_change(&self, new_relative: &Path, was_open: bool) {
         if !self.reload_notebook_from_disk() {
             return;
@@ -511,6 +541,10 @@ impl ShellUi {
         }
     }
 
+    /// Shows the delete toast with an Undo button and a one-shot snapshot.
+    ///
+    /// The undo button takes the snapshot so repeated activation cannot restore
+    /// twice, and dismissal drops the snapshot to release the deleted bytes.
     fn show_undo_toast(self: &Rc<Self>, deleted: DeletedNote) {
         let toast = adw::Toast::new("Note deleted");
         toast.set_button_label(Some("Undo"));
@@ -546,6 +580,11 @@ impl ShellUi {
     }
 }
 
+/// Attaches a popover to a sidebar row, presents it, and unparents it after closing.
+///
+/// Unparenting is deferred to an idle callback because GTK emits `closed`
+/// before the popover finishes activating a selected menu action; destroying
+/// the popover synchronously there can drop the action invocation.
 fn present_row_popover(row: &gtk::ListBoxRow, popover: &gtk::PopoverMenu) {
     popover.set_parent(row);
     // Unparent after the closed signal finishes so menu action activation can complete.
@@ -561,6 +600,7 @@ fn present_row_popover(row: &gtk::ListBoxRow, popover: &gtk::PopoverMenu) {
     popover.popup();
 }
 
+/// Registers a per-popover action that captures its target path explicitly.
 fn add_note_context_action(
     group: &gio::SimpleActionGroup,
     name: &str,
@@ -575,6 +615,7 @@ fn add_note_context_action(
     group.add_action(&action_item);
 }
 
+/// Appends folder rows depth-first and pushes matching relative paths in row order.
 fn add_section_rows(
     list: &gtk::ListBox,
     section: &Section,
@@ -588,11 +629,13 @@ fn add_section_rows(
     }
 }
 
+/// Adds one selectable folder destination row with indentation and decorative icon.
 fn add_folder_row(list: &gtk::ListBox, label: &str, depth: usize) {
     let row = gtk::ListBoxRow::new();
     row.set_activatable(true);
     row.set_selectable(true);
     let container = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    // Match the sidebar's indentation cap so deep trees remain readable.
     let depth = i32::try_from(depth.min(6)).unwrap_or_default();
     container.set_margin_start(12 + depth * 16);
     container.set_margin_end(12);
@@ -611,6 +654,7 @@ fn add_folder_row(list: &gtk::ListBox, label: &str, depth: usize) {
     list.append(&row);
 }
 
+/// Maps folder creation errors to user-facing inline messages.
 fn folder_inline_message(error: &NoteManagementError) -> String {
     match error {
         NoteManagementError::EmptyName => "Enter a folder name".to_owned(),
@@ -619,6 +663,7 @@ fn folder_inline_message(error: &NoteManagementError) -> String {
     }
 }
 
+/// Maps note management errors to inline dialog validation messages.
 fn inline_message(error: &NoteManagementError) -> String {
     match error {
         NoteManagementError::EmptyTitle => "Enter a title".to_owned(),
@@ -635,6 +680,7 @@ fn inline_message(error: &NoteManagementError) -> String {
     }
 }
 
+/// Selects a short toast message for note deletion failures.
 const fn toast_message(error: &NoteManagementError) -> &'static str {
     match error {
         NoteManagementError::NotFound { .. } => "The note no longer exists",
@@ -642,6 +688,7 @@ const fn toast_message(error: &NoteManagementError) -> &'static str {
     }
 }
 
+/// Selects a short toast message for undo restoration failures.
 const fn restore_error_message(error: &NoteManagementError) -> &'static str {
     match error {
         NoteManagementError::AlreadyExists => "A note already exists at that path",

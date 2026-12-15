@@ -1,3 +1,12 @@
+//! Mapping rendered preview runs onto a GTK text buffer and hit-testing links.
+//!
+//! [`apply_preview`] inserts text run by run and attaches `GtkTextTag`s named
+//! after each [`PreviewTag`]. Link tags encode their destination in the tag
+//! name (`link:<destination>`), letting pointer and keyboard handlers recover
+//! the target destination from the text iterator under the cursor without a
+//! parallel link index. GTK text buffer offsets count characters, so tag
+//! ranges are computed from character counts rather than UTF-8 byte lengths.
+
 use gtk4 as gtk;
 use libadwaita as adw;
 
@@ -6,6 +15,7 @@ use gtk::glib::translate::IntoGlib;
 
 use cartapacio::preview::{PreviewDocument, PreviewTag};
 
+/// Returns the link destination encoded in the first `link:` tag at a text iterator.
 pub(super) fn link_destination_at_iter(iter: &gtk::TextIter) -> Option<String> {
     iter.tags().into_iter().find_map(|tag| {
         tag.name()
@@ -13,6 +23,7 @@ pub(super) fn link_destination_at_iter(iter: &gtk::TextIter) -> Option<String> {
     })
 }
 
+/// Hit-tests widget coordinates to find a link destination under the pointer.
 pub(super) fn link_destination_at_position(view: &gtk::TextView, x: f64, y: f64) -> Option<String> {
     let (buffer_x, buffer_y) =
         view.window_to_buffer_coords(gtk::TextWindowType::Widget, coords(x), coords(y));
@@ -20,11 +31,17 @@ pub(super) fn link_destination_at_position(view: &gtk::TextView, x: f64, y: f64)
     link_destination_at_iter(&iter)
 }
 
+/// Rounds a widget coordinate to the integer coordinates expected by GTK text lookup.
 #[allow(clippy::cast_possible_truncation)]
 const fn coords(value: f64) -> i32 {
     value.round() as i32
 }
 
+/// Replaces a text buffer's contents with rendered runs and applies semantic tags.
+///
+/// Buffer offsets count Unicode scalar values rather than UTF-8 bytes, so each
+/// run advances by `chars().count()`. Tags are created lazily and reused from
+/// the buffer tag table across renders.
 pub(super) fn apply_preview(buffer: &gtk::TextBuffer, document: &PreviewDocument) {
     buffer.set_text("");
     let mut offset = 0;
@@ -43,6 +60,7 @@ pub(super) fn apply_preview(buffer: &gtk::TextBuffer, document: &PreviewDocument
     }
 }
 
+/// Looks up a buffer text tag by semantic name or creates and configures it.
 fn get_or_create_tag(buffer: &gtk::TextBuffer, tag: &PreviewTag) -> gtk::TextTag {
     let name = tag_name(tag);
     let table = buffer.tag_table();
@@ -55,6 +73,7 @@ fn get_or_create_tag(buffer: &gtk::TextBuffer, tag: &PreviewTag) -> gtk::TextTag
     text_tag
 }
 
+/// Maps a preview tag to a stable GTK text-tag name, embedding link destinations.
 fn tag_name(tag: &PreviewTag) -> String {
     match tag {
         PreviewTag::Heading(level) => format!("heading-{level}"),
@@ -70,6 +89,7 @@ fn tag_name(tag: &PreviewTag) -> String {
     }
 }
 
+/// Applies Pango styling attributes for one preview tag.
 fn configure_tag(tag: &gtk::TextTag, preview_tag: &PreviewTag) {
     match preview_tag {
         PreviewTag::Heading(level) => {
@@ -93,10 +113,12 @@ fn configure_tag(tag: &gtk::TextTag, preview_tag: &PreviewTag) {
     }
 }
 
+/// Computes left indentation in pixels from a quote or list nesting depth.
 fn scaled_margin(depth: usize) -> i32 {
     i32::try_from(depth).unwrap_or(i32::MAX).saturating_mul(18)
 }
 
+/// Returns the relative Pango font scale for a Markdown heading level.
 const fn heading_scale(level: u8) -> f64 {
     match level {
         1 => 1.6,

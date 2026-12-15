@@ -1,3 +1,10 @@
+//! Journal actions and date-picker dialog.
+//!
+//! Today's journal and a chosen calendar date both open through
+//! `cartapacio::journal`, reload the notebook tree from disk, and open the
+//! resulting note. Requests with unsaved editor changes store a
+//! [`PendingAction`] variant and resume after the unsaved-changes dialog.
+
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -11,6 +18,7 @@ use cartapacio::journal::open_journal_note;
 use super::manage::ActionDialog;
 use super::{PendingAction, ShellUi, set_accessible_label};
 
+/// Converts the selected GTK calendar date into a valid calendar date.
 fn calendar_date(calendar: &gtk::Calendar) -> Option<NaiveDate> {
     let selected = calendar.date();
     let month = u32::try_from(selected.month()).ok()?;
@@ -19,6 +27,7 @@ fn calendar_date(calendar: &gtk::Calendar) -> Option<NaiveDate> {
 }
 
 impl ShellUi {
+    /// Requests today's journal entry, requiring a notebook and resolving unsaved changes first.
     pub(super) fn request_today_journal(self: &Rc<Self>) {
         if self.state.borrow().notebook.is_none() {
             self.show_toast("Open a notebook first");
@@ -32,10 +41,12 @@ impl ShellUi {
         }
     }
 
+    /// Opens today's journal entry after any unsaved-changes guard has been resolved.
     pub(super) fn perform_today_journal(self: &Rc<Self>) {
         self.open_journal_for_date(Local::now().date_naive());
     }
 
+    /// Requests the journal date picker, requiring a notebook and resolving unsaved changes first.
     pub(super) fn request_journal_date(self: &Rc<Self>) {
         if self.state.borrow().notebook.is_none() {
             self.show_toast("Open a notebook first");
@@ -49,6 +60,7 @@ impl ShellUi {
         }
     }
 
+    /// Shows the calendar date dialog, defaulting to today and focusing the calendar on open.
     pub(super) fn show_journal_date_dialog(self: &Rc<Self>) {
         let action = Rc::new(ActionDialog::new("Journal for Date", "Open"));
         let calendar = gtk::Calendar::new();
@@ -88,6 +100,7 @@ impl ShellUi {
         });
     }
 
+    /// Creates or reuses a dated journal note, refreshes the notebook, and opens the note.
     fn open_journal_for_date(self: &Rc<Self>, date: NaiveDate) {
         let Some(root) = self.notebook_root() else {
             self.show_toast("Couldn't open journal");

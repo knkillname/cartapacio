@@ -1,3 +1,5 @@
+//! Shared temporary-directory fixture for unit tests.
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};

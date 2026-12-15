@@ -1,3 +1,10 @@
+//! Reading, parsing, serializing, and atomically saving Markdown note files.
+//!
+//! A note is a UTF-8 Markdown file with optional YAML front matter delimited
+//! by `---` lines. The managed fields `title`, `created`, and `updated` are
+//! interpreted while unknown YAML keys are preserved. Plain Markdown files
+//! without front matter receive fallback metadata rather than being rejected.
+
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -6,50 +13,80 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use chrono::{DateTime, FixedOffset, Local};
 use serde_yaml_ng::{Mapping, Value};
 
+/// A parsed Markdown note and its YAML metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Note {
+    /// Managed note title stored in YAML front matter.
     pub title: String,
+    /// Managed creation timestamp stored in RFC 3339 format.
     pub created: DateTime<FixedOffset>,
+    /// Managed last-updated timestamp stored in RFC 3339 format.
     pub updated: DateTime<FixedOffset>,
+    /// Markdown body after any front matter.
     pub body: String,
+    /// Complete YAML mapping including preserved unknown metadata.
     pub metadata: Mapping,
 }
 
+/// Errors returned while reading, parsing, serializing, or saving a note.
 #[derive(Debug, thiserror::Error)]
 pub enum NoteError {
+    /// A note file could not be read or its metadata could not be inspected.
     #[error("cannot read {path}: {source}")]
     Read {
+        /// Path of the note that could not be read.
         path: PathBuf,
+        /// Underlying filesystem error.
         #[source]
         source: io::Error,
     },
+    /// A note file could not be written or atomically replaced.
     #[error("cannot write {path}: {source}")]
     Write {
+        /// Path of the note that could not be written.
         path: PathBuf,
+        /// Underlying filesystem error.
         #[source]
         source: io::Error,
     },
+    /// The note file bytes are not valid UTF-8.
     #[error("note is not valid UTF-8")]
     InvalidUtf8(#[from] std::string::FromUtf8Error),
+    /// YAML front matter failed to parse.
     #[error("malformed YAML front matter: {source}")]
     InvalidFrontMatter {
+        /// Underlying YAML parser error.
         #[source]
         source: serde_yaml_ng::Error,
     },
+    /// YAML front matter parsed successfully but was not a mapping.
     #[error("front matter must be a YAML mapping")]
     FrontMatterNotMapping,
+    /// A managed YAML field has the wrong type.
     #[error("invalid managed field `{field}`")]
-    InvalidManagedField { field: &'static str },
+    InvalidManagedField {
+        /// Name of the managed field with an unexpected type.
+        field: &'static str,
+    },
+    /// A managed timestamp field is not valid RFC 3339.
     #[error("invalid RFC 3339 timestamp in `{field}`: {value}")]
-    InvalidTimestamp { field: &'static str, value: String },
+    InvalidTimestamp {
+        /// Name of the timestamp field.
+        field: &'static str,
+        /// Invalid raw field value.
+        value: String,
+    },
+    /// YAML front matter could not be serialized.
     #[error("cannot serialize YAML front matter: {source}")]
     Serialize {
+        /// Underlying YAML serializer error.
         #[source]
         source: serde_yaml_ng::Error,
     },
 }
 
 impl Note {
+    /// Creates an empty note with managed timestamps set to `now`.
     #[must_use]
     pub fn new(title: &str, body: &str, now: DateTime<FixedOffset>) -> Self {
         Self {
@@ -64,15 +101,36 @@ impl Note {
 
 /// Serializes a note with its managed YAML fields followed by its Markdown body.
 ///
+/// Managed fields override any same-named entries in `note.metadata`, while
+/// unknown fields are preserved.
+///
 /// # Errors
 ///
 /// Returns an error if the YAML front matter cannot be serialized.
+///
+/// # Examples
+///
+/// ```
+/// use cartapacio::note::{Note, parse_note, serialize_note};
+/// use chrono::DateTime;
+///
+/// let now = DateTime::parse_from_rfc3339("2026-12-14T10:00:00+00:00").unwrap();
+/// let note = Note::new("Welcome", "# Hello\n", now);
+/// let serialized = serialize_note(&note).unwrap();
+/// assert!(serialized.contains("title: Welcome"));
+/// let parsed = parse_note(&serialized, "Fallback", now, now).unwrap();
+/// assert_eq!(parsed.title, "Welcome");
+/// assert_eq!(parsed.body, "# Hello\n");
+/// ```
 pub fn serialize_note(note: &Note) -> Result<String, NoteError> {
     let metadata = managed_metadata(note);
     serialize_with_metadata(&metadata, &note.body)
 }
 
 /// Parses note contents, using fallback title and timestamps for plain or incomplete notes.
+///
+/// A missing closing front-matter delimiter is treated as plain Markdown body.
+/// Malformed or non-mapping front matter is rejected.
 ///
 /// # Errors
 ///
@@ -111,6 +169,9 @@ pub fn parse_note(
 
 /// Reads and parses a note file from disk.
 ///
+/// Filesystem creation and modification times provide fallback timestamps and
+/// the file stem provides the fallback title when front matter omits them.
+///
 /// # Errors
 ///
 /// Returns an error when the file cannot be read, is not UTF-8, or has invalid front matter.
@@ -143,6 +204,9 @@ pub fn load_note(path: &Path) -> Result<Note, NoteError> {
 
 /// Writes a note file atomically without changing its timestamps.
 ///
+/// The contents are written to a sibling temporary file and renamed into
+/// place so a partial write cannot corrupt an existing note.
+///
 /// # Errors
 ///
 /// Returns an error when the note cannot be serialized or the file cannot be written or renamed.
@@ -152,6 +216,10 @@ pub fn write_note_file(path: &Path, note: &Note) -> Result<(), NoteError> {
 }
 
 /// Updates the note timestamp and atomically saves it through a temporary file.
+///
+/// On success `note.updated` and `note.metadata` reflect the saved file. On
+/// failure the in-memory note may have its `updated` timestamp changed, but
+/// the on-disk note is left untouched.
 ///
 /// # Errors
 ///
@@ -169,6 +237,11 @@ pub fn save_note(
     Ok(())
 }
 
+/// Splits a note into optional YAML front matter and body.
+///
+/// Front matter exists only when the first line is `---` and a later closing
+/// `---` line follows. Offsets are accumulated from the original string so
+/// the returned slices preserve the exact bytes after the delimiters.
 fn split_front_matter(contents: &str) -> Option<(&str, &str)> {
     let mut lines = contents.split_inclusive('\n');
     let first = lines.next()?;
@@ -189,11 +262,13 @@ fn split_front_matter(contents: &str) -> Option<(&str, &str)> {
     None
 }
 
+/// Removes one trailing `\n` and optional `\r` from a line for delimiter comparison.
 fn strip_line_ending(line: &str) -> &str {
     let line = line.strip_suffix('\n').unwrap_or(line);
     line.strip_suffix('\r').unwrap_or(line)
 }
 
+/// Parses YAML front matter into a mapping, treating blank or null YAML as empty.
 fn parse_metadata(yaml: &str) -> Result<Mapping, NoteError> {
     if yaml.trim().is_empty() {
         return Ok(Mapping::new());
@@ -207,6 +282,7 @@ fn parse_metadata(yaml: &str) -> Result<Mapping, NoteError> {
     }
 }
 
+/// Reads an optional RFC 3339 timestamp field, using `fallback` when absent.
 fn parse_timestamp(
     metadata: &Mapping,
     field: &'static str,
@@ -224,6 +300,7 @@ fn parse_timestamp(
     }
 }
 
+/// Returns a copy of unknown metadata with managed fields overwritten from the note.
 fn managed_metadata(note: &Note) -> Mapping {
     let mut mapping = note.metadata.clone();
     mapping.insert(Value::from("title"), Value::from(note.title.as_str()));
@@ -238,6 +315,7 @@ fn managed_metadata(note: &Note) -> Mapping {
     mapping
 }
 
+/// Encloses serialized YAML in front-matter delimiters followed by the body.
 fn serialize_with_metadata(metadata: &Mapping, body: &str) -> Result<String, NoteError> {
     let yaml = serde_yaml_ng::to_string(&Value::Mapping(metadata.clone()))
         .map_err(|source| NoteError::Serialize { source })?;
@@ -252,10 +330,15 @@ fn serialize_with_metadata(metadata: &Mapping, body: &str) -> Result<String, Not
     Ok(output)
 }
 
+/// Converts a filesystem timestamp into the local timezone with a fixed offset.
 fn to_fixed_offset(time: std::time::SystemTime) -> DateTime<FixedOffset> {
     DateTime::<Local>::from(time).fixed_offset()
 }
 
+/// Writes `contents` to a sibling temporary file and renames it over `path`.
+///
+/// Temporary files live in the same directory as the target so the rename
+/// stays atomic on one filesystem; failed renames remove the temporary file.
 pub(crate) fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), NoteError> {
     let temporary = temporary_path(path);
     fs::write(&temporary, contents).map_err(|source| NoteError::Write {
@@ -272,6 +355,11 @@ pub(crate) fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), NoteError
     Ok(())
 }
 
+/// Builds a hidden temporary path beside `path` with a process and counter suffix.
+///
+/// Combining the process id with a per-process atomic counter avoids collisions
+/// between concurrent writers while keeping the temporary file on the same
+/// filesystem for an atomic rename.
 fn temporary_path(path: &Path) -> PathBuf {
     static NEXT_ID: AtomicU64 = AtomicU64::new(0);
     let parent = path.parent().unwrap_or_else(|| Path::new(""));

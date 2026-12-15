@@ -1,3 +1,15 @@
+//! GTK4 and libadwaita shell for Cartapacio.
+//!
+//! Builds the split-view window, header actions, editor/preview stack, status
+//! pages, and task view, then connects window actions and input controllers.
+//! Mutable UI state lives in [`ShellState`] behind `Rc<RefCell<...>>` on
+//! [`ShellUi`]; handlers borrow it briefly, release the borrow before touching
+//! widgets, and use [`PendingAction`] to resume an action after the unsaved
+//! changes dialog. The `transient` flags suppress callbacks triggered while
+//! code is programmatically updating the editor or task toggle. Sidebar rows
+//! are mirrored by index in `sidebar_entries`, which is the single source of
+//! truth for mapping row activation and context menus back to paths.
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -57,6 +69,11 @@ const REQUIRED_ICONS: &[&str] = &[
     APP_ID,
 ];
 
+/// Registers the bundled app icon resource and falls back to Adwaita if required icons are missing.
+///
+/// Some container or minimal-desktop environments lack a complete inherited
+/// icon theme; switching to `Adwaita` in that case keeps symbolic header icons
+/// and status placeholders visible.
 fn ensure_icon_theme_fallback() {
     gio::resources_register_include!("cartapacio.gresource")
         .expect("bundled application icon resource is valid");
@@ -73,9 +90,12 @@ fn ensure_icon_theme_fallback() {
     gtk::Window::set_default_icon_name(APP_ID);
 }
 
+/// Whether the folder chooser opens an existing notebook or creates a new one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum FolderPurpose {
+    /// Open any folder as a notebook, including one that already has notes.
     Open,
+    /// Accept a new folder only when it contains no Markdown notes.
     New,
 }
 
@@ -95,60 +115,108 @@ impl FolderPurpose {
     }
 }
 
+/// Which editor surface is currently shown for the open note.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ViewMode {
+    /// Raw Markdown editor.
     Editor,
+    /// Rendered preview view.
     Preview,
 }
 
+/// Navigation direction for history actions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum HistoryDirection {
+    /// Navigate to the previous note.
     Back,
+    /// Navigate to the next note.
     Forward,
 }
 
+/// Action deferred while the Save / Discard / Cancel dialog is open.
+///
+/// Each variant captures the target path or choice needed to resume the
+/// original user request after the dialog is answered; the editor save and
+/// buffer state stay untouched until then.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum PendingAction {
+    /// Open a note after resolving unsaved changes.
     OpenNote(PathBuf),
+    /// Show the folder chooser for opening or creating a notebook.
     PromptFolder(FolderPurpose),
+    /// Show the new-note dialog targeting a section path.
     NewNote(PathBuf),
+    /// Show the rename dialog for a note path.
     RenameNote(PathBuf),
+    /// Show the move dialog for a note path.
     MoveNote(PathBuf),
+    /// Delete a note path.
     DeleteNote(PathBuf),
+    /// Perform a back or forward history navigation.
     History(HistoryDirection),
+    /// Open today's journal entry.
     TodayJournal,
+    /// Show the journal date picker.
     JournalDate,
+    /// Switch the content area to the tasks view.
     ShowTasks,
+    /// Save state and close the window.
     CloseWindow,
 }
 
+/// Re-entrancy guards for callbacks caused by programmatic widget updates.
 #[derive(Debug, Default)]
 struct TransientState {
+    /// Set while loading note text into the editor so `changed` is not treated as an edit.
     loading_note: bool,
+    /// Set while syncing the tasks toggle so its `toggled` handler does not run.
     updating_tasks_toggle: bool,
 }
 
+/// Shared slot holding the currently bound task for one recycled list-row checkbox.
 type TaskCell = Rc<RefCell<Option<PendingTask>>>;
+/// Map from checkbox widget address to its bound task cell.
 type TaskRowCells = Rc<RefCell<HashMap<usize, TaskCell>>>;
 
+/// Mutable shell state independent of GTK widget lifetimes.
+///
+/// Widget callbacks mutate this through [`ShellUi::state`]; borrows are kept
+/// short and never held across widget calls that could synchronously invoke
+/// another callback.
 struct ShellState {
+    /// Currently scanned notebook tree.
     notebook: Option<Notebook>,
+    /// Persisted state file path, if environment variables resolve one.
     state_path: Option<PathBuf>,
+    /// Last non-maximized window dimensions preserved while maximized.
     normal_width: i32,
+    /// Last non-maximized window height preserved while maximized.
     normal_height: i32,
+    /// Absolute path of the open note, including when loading it failed.
     selected_note: Option<PathBuf>,
+    /// Parsed content of the open note, absent when opening failed.
     note: Option<Note>,
+    /// Whether the editor buffer differs from the loaded note.
     modified: bool,
+    /// Active editor or preview mode.
     view_mode: ViewMode,
+    /// Deferred action waiting for unsaved-changes resolution.
     pending_action: Option<PendingAction>,
+    /// Selected sidebar section for new-note and new-folder targets.
     selected_section: Option<PathBuf>,
+    /// Sidebar entries parallel to list row indexes.
     sidebar_entries: Vec<SidebarEntry>,
+    /// Back/forward note navigation history.
     history: NavigationHistory,
+    /// Whether the tasks view is currently active.
     showing_tasks: bool,
+    /// Snapshot of pending tasks currently displayed in the tasks view.
     pending_tasks: Vec<PendingTask>,
+    /// Callback re-entrancy guards.
     transient: TransientState,
 }
 
+/// Main window widgets, actions, and shared state passed to UI callbacks.
 struct ShellUi {
     window: adw::ApplicationWindow,
     toast_overlay: adw::ToastOverlay,
@@ -178,6 +246,7 @@ struct ShellUi {
     state: Rc<RefCell<ShellState>>,
 }
 
+/// Widgets created for the main content stack before being moved into [`ShellUi`].
 struct ContentWidgets {
     stack: gtk::Stack,
     window_title: adw::WindowTitle,
@@ -190,6 +259,7 @@ struct ContentWidgets {
     tasks_list_view: gtk::ListView,
 }
 
+/// Header bar buttons and toggle built once and shared with [`ShellUi`].
 struct HeaderActions {
     preview: gtk::Button,
     save: gtk::Button,
@@ -200,6 +270,12 @@ struct HeaderActions {
     tasks: gtk::ToggleButton,
 }
 
+/// Builds the Cartapacio window, restores persisted state, and presents the application.
+///
+/// Startup wires all window actions and input controllers, restores the last
+/// notebook from disk if present, and presents the window using saved
+/// geometry. Any failure to reopen the last notebook is reported as a toast
+/// while leaving the shell usable.
 pub fn build_ui(app: &adw::Application) {
     ensure_icon_theme_fallback();
     let state_path = AppState::path();
@@ -314,12 +390,14 @@ pub fn build_ui(app: &adw::Application) {
     }
 }
 
+/// Creates a window action that starts disabled until shell state enables it.
 fn disabled_action(name: &str) -> gio::SimpleAction {
     let action = gio::SimpleAction::new(name, None);
     action.set_enabled(false);
     action
 }
 
+/// Builds the shared Rename/Move/Delete menu for the header bar or a context popover.
 fn build_note_menu(action_prefix: &str) -> gio::Menu {
     let menu = gio::Menu::new();
     for (label, action) in NOTE_MENU_ITEMS {
@@ -633,6 +711,7 @@ fn load_illustration() -> Option<gtk::gdk::Texture> {
     gtk::gdk::Texture::from_bytes(&bytes).ok()
 }
 
+/// Registers a parameterless window action that calls `callback` with shared UI state.
 fn add_action<F>(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>, name: &str, callback: F)
 where
     F: Fn(&Rc<ShellUi>) + 'static,
@@ -643,6 +722,7 @@ where
     window.add_action(&action);
 }
 
+/// Registers a window action that runs `action` on the currently open note, if any.
 fn add_open_note_action(
     window: &adw::ApplicationWindow,
     ui: &Rc<ShellUi>,
@@ -656,6 +736,7 @@ fn add_open_note_action(
     });
 }
 
+/// Connects the header, menu, journal, and note-management window actions.
 fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
     add_action(window, ui, "open-notebook", |ui| {
         ui.request_prompt_folder(FolderPurpose::Open);
@@ -705,6 +786,11 @@ fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
     window.add_action(&ui.forward_action);
 }
 
+/// Connects editor change tracking, sidebar activation/selection, and submodule controllers.
+///
+/// Row indexes are resolved against the current `sidebar_entries` snapshot at
+/// event time rather than captured paths, so rebuilt sidebars never leave
+/// callbacks pointing at stale entries.
 fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
     let ui_changed = Rc::clone(ui);
     ui.editor_view
@@ -752,6 +838,10 @@ fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
     });
 }
 
+/// Installs secondary-click and Menu / Shift+F10 keyboard controllers for sidebar context menus.
+///
+/// The controllers only locate the target row; opening a popover keeps the
+/// open note and sidebar selection unchanged.
 fn connect_sidebar_context_menu(ui: &Rc<ShellUi>) {
     let click = gtk::GestureClick::new();
     click.set_button(3);
@@ -791,6 +881,10 @@ fn connect_sidebar_context_menu(ui: &Rc<ShellUi>) {
     ui.sidebar_list.add_controller(keys);
 }
 
+/// Opens the matching note or folder context menu for a sidebar row.
+///
+/// Returns `false` when the row index does not map to a current sidebar entry
+/// or the row is neither a note nor a folder.
 fn open_sidebar_context_menu(ui: &Rc<ShellUi>, row: &gtk::ListBoxRow) -> bool {
     let Some(index) = usize::try_from(row.index()).ok() else {
         return false;
@@ -815,15 +909,18 @@ fn open_sidebar_context_menu(ui: &Rc<ShellUi>, row: &gtk::ListBoxRow) -> bool {
     }
 }
 
+/// Converts a pointer coordinate to a rounded GTK integer, rejecting non-finite values.
 fn coordinate_to_i32(value: f64) -> Option<i32> {
     value.round().to_string().parse().ok()
 }
 
+/// Matches the standard context-menu keys: Menu, `ContextMenu`, and Shift+F10.
 fn is_context_menu_key(key: gtk::gdk::Key, state: gtk::gdk::ModifierType) -> bool {
     matches!(key, gtk::gdk::Key::Menu | gtk::gdk::Key::ContextMenu)
         || (key == gtk::gdk::Key::F10 && state.contains(gtk::gdk::ModifierType::SHIFT_MASK))
 }
 
+/// Intercepts window close while edits are unsaved; otherwise saves state and closes normally.
 fn connect_close_request(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
     let ui_close = Rc::clone(ui);
     window.connect_close_request(move |_| {
@@ -838,6 +935,11 @@ fn connect_close_request(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
     });
 }
 
+/// Connects preview tooltips, pointer cursor feedback, click activation, and keyboard link opening.
+///
+/// Return and keypad Enter open the link at the text cursor so link navigation stays
+/// keyboard-accessible, while hover changes the cursor and shows the
+/// destination in a tooltip.
 fn connect_preview_links(ui: &Rc<ShellUi>) {
     ui.preview_view.set_has_tooltip(true);
     let view_tooltip = ui.preview_view.clone();
@@ -893,6 +995,7 @@ fn connect_preview_links(ui: &Rc<ShellUi>) {
 }
 
 impl ShellUi {
+    /// Requests opening or creating a notebook, guarding unsaved editor changes first.
     fn request_prompt_folder(self: &Rc<Self>, purpose: FolderPurpose) {
         if self.state.borrow().modified {
             self.state.borrow_mut().pending_action = Some(PendingAction::PromptFolder(purpose));
@@ -931,6 +1034,10 @@ impl ShellUi {
         );
     }
 
+    /// Validates a chosen folder and applies it as the active notebook.
+    ///
+    /// A folder chosen for a new notebook is rejected if it already contains
+    /// readable notes; opening an existing notebook accepts any scanned tree.
     fn open_selected_folder(&self, path: &Path, purpose: FolderPurpose) {
         match scan_notebook(path) {
             Ok(notebook) => {
@@ -951,6 +1058,7 @@ impl ShellUi {
         }
     }
 
+    /// Installs a scanned notebook, resetting editor, history, task, and section state.
     fn apply_notebook(&self, notebook: Notebook) {
         let subtitle = notebook
             .root
@@ -996,6 +1104,10 @@ impl ShellUi {
         self.preview_view.buffer().set_text("");
     }
 
+    /// Requests opening a note, deferring through the unsaved-changes dialog when needed.
+    ///
+    /// Re-selecting the already open, modified note is a no-op so sidebar
+    /// activation does not prompt unnecessarily.
     fn request_open_note(self: &Rc<Self>, path: PathBuf) {
         {
             let state = self.state.borrow();
@@ -1013,6 +1125,11 @@ impl ShellUi {
         }
     }
 
+    /// Resolves and opens a preview link from the active note.
+    ///
+    /// Internal links navigate through the unsaved-changes guard, external
+    /// URIs launch with the system handler, and unsupported or invalid links
+    /// produce user-facing toast feedback.
     fn activate_link(self: &Rc<Self>, destination: &str) {
         let Some(root) = self.notebook_root() else {
             return;
@@ -1062,6 +1179,7 @@ impl ShellUi {
         .map(Path::to_path_buf)
     }
 
+    /// Requests back or forward navigation, guarding unsaved changes first.
     fn request_history(self: &Rc<Self>, direction: HistoryDirection) {
         if !self.history_available(direction) {
             return;
@@ -1074,6 +1192,10 @@ impl ShellUi {
         }
     }
 
+    /// Moves history and opens the target note without recording a new history entry.
+    ///
+    /// The target is verified before moving the history cursor so a deleted
+    /// note does not strand navigation on a missing path.
     fn perform_history(&self, direction: HistoryDirection) {
         let Some(target) = self.history_target(direction) else {
             return;
@@ -1104,6 +1226,10 @@ impl ShellUi {
         self.open_note_inner(path, true);
     }
 
+    /// Loads a note into the editor or shows the error page, then refreshes sidebar and controls.
+    ///
+    /// `record_history` is false only when traversal itself already moved the
+    /// history cursor (back/forward), preventing duplicate entries.
     fn open_note_inner(&self, path: &Path, record_history: bool) {
         match load_note(path) {
             Ok(note) => {
@@ -1136,6 +1262,7 @@ impl ShellUi {
         self.sync_controls();
     }
 
+    /// Replaces editor text while suppressing the dirty-state callback.
     fn set_editor_text(&self, text: &str) {
         self.state.borrow_mut().transient.loading_note = true;
         self.editor_view.buffer().set_text(text);
@@ -1167,6 +1294,10 @@ impl ShellUi {
             .to_string()
     }
 
+    /// Marks the note modified on user edits and updates save/preview controls once.
+    ///
+    /// Programmatic loads, missing notes, and edits after the note is already
+    /// marked modified skip the state transition and control sync.
     fn on_editor_changed(&self) {
         let should_sync = {
             let mut state = self.state.borrow_mut();
@@ -1186,6 +1317,7 @@ impl ShellUi {
         }
     }
 
+    /// Switches between editing Markdown and rendering the current buffer as a preview.
     fn toggle_preview(&self) {
         let view_mode = self.state.borrow().view_mode;
         match view_mode {
@@ -1211,6 +1343,10 @@ impl ShellUi {
         let _ = self.perform_save();
     }
 
+    /// Saves the current buffer through the note module and updates dirty state.
+    ///
+    /// Returns `false` without changing state when no loaded note is open or
+    /// when saving fails, showing an error dialog on failure.
     fn perform_save(&self) -> bool {
         let path = self.state.borrow().selected_note.clone();
         let note = self.state.borrow().note.clone();
@@ -1247,6 +1383,10 @@ impl ShellUi {
         dialog.present(Some(&self.window));
     }
 
+    /// Presents the HIG Save / Discard / Cancel dialog with Save as default.
+    ///
+    /// The pending action is consumed only when the response is handled, so
+    /// cancelling leaves editor content and pending state unchanged.
     fn show_unsaved_dialog(self: &Rc<Self>) {
         let dialog = adw::AlertDialog::new(
             Some("Save Changes?"),
@@ -1267,6 +1407,10 @@ impl ShellUi {
         });
     }
 
+    /// Resolves the unsaved dialog: saves or discards then continues, or cancels and restores.
+    ///
+    /// If saving fails, the pending action is dropped and the sidebar selection
+    /// is restored so the UI matches the still-open note.
     fn handle_unsaved_response(self: &Rc<Self>, response: &str) {
         let pending = self.state.borrow_mut().pending_action.take();
         match response {
@@ -1290,12 +1434,14 @@ impl ShellUi {
         }
     }
 
+    /// Re-selects the active sidebar row after a cancelled note-open request.
     fn restore_sidebar_after_cancel(&self, pending: Option<&PendingAction>) {
         if matches!(pending, Some(PendingAction::OpenNote(_))) {
             self.refresh_sidebar();
         }
     }
 
+    /// Resumes the action that was deferred behind the unsaved-changes dialog.
     fn continue_pending(self: &Rc<Self>, pending: Option<PendingAction>) {
         match pending {
             Some(PendingAction::OpenNote(path)) => self.open_note(&path),
@@ -1316,6 +1462,7 @@ impl ShellUi {
         }
     }
 
+    /// Rebuilds sidebar rows from the current notebook and replaces the row index map.
     fn refresh_sidebar(&self) {
         let notebook = self.state.borrow().notebook.clone();
         let active = self.state.borrow().selected_note.clone();
@@ -1328,6 +1475,10 @@ impl ShellUi {
         self.state.borrow_mut().sidebar_entries = entries;
     }
 
+    /// Updates widget visibility, sensitivity, labels, and accessible names to match shell state.
+    ///
+    /// Called after any state transition so header controls always reflect
+    /// whether a notebook, note, unsaved changes, history, or tasks view is active.
     fn sync_controls(&self) {
         let (
             has_notebook,
@@ -1383,6 +1534,7 @@ impl ShellUi {
         }
     }
 
+    /// Restores the editor buffer from the loaded note after choosing Discard.
     fn revert_editor_to_loaded_note(&self) {
         let note = self.state.borrow().note.clone();
         let body = note.map_or_else(String::new, |note| note.body);
@@ -1398,6 +1550,7 @@ impl ShellUi {
         }
     }
 
+    /// Returns the canonical root of the active notebook, if any.
     pub(super) fn notebook_root(&self) -> Option<PathBuf> {
         self.state
             .borrow()
@@ -1406,6 +1559,7 @@ impl ShellUi {
             .map(|notebook| notebook.root.clone())
     }
 
+    /// Re-scans the active notebook and replaces its tree, showing a toast on failure.
     pub(super) fn reload_notebook_from_disk(&self) -> bool {
         let Some(root) = self.notebook_root() else {
             return false;
@@ -1422,12 +1576,16 @@ impl ShellUi {
         )
     }
 
+    /// Updates the tasks toggle without triggering its user-facing `toggled` handler.
     pub(super) fn set_tasks_toggle_active(&self, active: bool) {
         self.state.borrow_mut().transient.updating_tasks_toggle = true;
         self.tasks_toggle.set_active(active);
         self.state.borrow_mut().transient.updating_tasks_toggle = false;
     }
 
+    /// Shows the selection or empty-folder placeholder for a selected folder when no note is open.
+    ///
+    /// An open note or the tasks view keeps priority over the folder placeholder.
     pub(super) fn show_folder_content(&self, section: &Path) {
         let (has_note_open, showing_tasks, has_notes) = {
             let state = self.state.borrow();
@@ -1452,6 +1610,7 @@ impl ShellUi {
         self.content_stack.set_visible_child_name(page);
     }
 
+    /// Refreshes the no-note placeholder and window subtitle after notebook disk changes.
     pub(super) fn refresh_empty_state(&self) {
         let (has_selection, has_notes, subtitle) = {
             let state = self.state.borrow();
@@ -1475,6 +1634,7 @@ impl ShellUi {
         self.content_stack.set_visible_child_name(page);
     }
 
+    /// Opens a notebook-relative note path directly, returning false if no notebook is open.
     pub(super) fn open_relative_note(&self, relative: &Path) -> bool {
         let Some(root) = self.notebook_root() else {
             return false;
@@ -1498,6 +1658,10 @@ impl ShellUi {
         self.toast_overlay.add_toast(adw::Toast::new(title));
     }
 
+    /// Persists last notebook, non-maximized geometry, and maximized flag, ignoring save errors.
+    ///
+    /// While maximized, the last known normal width and height are kept so
+    /// unmaximizing after restart does not restore full-screen dimensions.
     fn save_state(&self) {
         let mut state = self.state.borrow_mut();
         let Some(path) = state.state_path.clone() else {
@@ -1527,6 +1691,7 @@ impl ShellUi {
     }
 }
 
+/// Recursively finds a section by notebook-relative path.
 fn find_section<'a>(sections: &'a [Section], path: &Path) -> Option<&'a Section> {
     for section in sections {
         if section.relative_path == path {
@@ -1539,14 +1704,17 @@ fn find_section<'a>(sections: &'a [Section], path: &Path) -> Option<&'a Section>
     None
 }
 
+/// Reports whether a folder section exists and contains notes in itself or a descendant.
 fn section_has_notes(sections: &[Section], path: &Path) -> bool {
     find_section(sections, path).is_some_and(Section::has_notes)
 }
 
+/// Sets the accessible label property used by screen readers for an icon or text control.
 fn set_accessible_label(widget: &impl IsA<gtk::Accessible>, label: &str) {
     widget.update_property(&[gtk::accessible::Property::Label(label)]);
 }
 
+/// Builds a labelled button bound to a window action with an accessible name.
 fn action_button(label: &str, action: &str, suggested: bool) -> gtk::Button {
     let button = gtk::Button::with_label(label);
     if suggested {

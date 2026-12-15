@@ -1,3 +1,8 @@
+//! Cartapacio desktop binary entry point.
+//!
+//! Creates the libadwaita application with Cartapacio's application id and
+//! delegates window and UI construction to [`app::build_ui`].
+
 mod app;
 
 use libadwaita as adw;

@@ -18,15 +18,19 @@ cargo fmt --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test
 cargo build
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items
 openspec validate --all --strict
 ```
 
-Automated unit tests live alongside the core library and UI helpers. Visual verification uses `cargo run` on the host desktop; without `/dev/dri`, fall back to `GSK_RENDERER=cairo`.
+Automated unit tests live alongside the core library and UI helpers; `cargo test` also runs doc examples as doctests (`cargo test --doc` runs only doctests). Visual verification uses `cargo run` on the host desktop; without `/dev/dri`, fall back to `GSK_RENDERER=cairo`.
+
+To browse API documentation locally, run `cargo doc --no-deps --document-private-items --open`. The warning-free check above treats rustdoc warnings and broken intra-doc links as errors.
 
 ## Conventions
 
-- Strict lints are enforced in `Cargo.toml` (`unsafe_code = "forbid"`; Clippy `all`, `pedantic`, and `nursery` set to `deny`) and formatting in `rustfmt.toml` (edition 2024, Unix newlines).
+- Strict lints are enforced in `Cargo.toml` (`unsafe_code = "forbid"`; Clippy `all`, `pedantic`, and `nursery` set to `deny`) and formatting in `rustfmt.toml` (edition 2024, Unix newlines). `missing_docs` is enabled for the library crate, with a narrow allowance on test-only support code.
 - All repository content must be written in English (code, docs, configs, OpenSpec artifacts). Only conversation with the user may be in Spanish.
+- Document code with rustdoc comments: use `//!` overviews for the crate root and every module, `///` documentation on public library items and their fields, and concise doc or inline comments for non-trivial internal algorithms, invariants, and GTK/accessibility constraints. Include runnable doc examples for representative core library workflows.
 - UI code uses `gtk4` and `libadwaita` directly without Relm4 or Blueprint.
 - Follow the GNOME Human Interface Guidelines for all UI work.
 

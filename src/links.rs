@@ -1,3 +1,12 @@
+//! Markdown link resolution, navigation history, and link rewriting.
+//!
+//! Internal destinations are resolved lexically relative to the current note
+//! and must stay inside the notebook root; external schemes open through the
+//! system handler, and unsupported targets are reported without failing.
+//! Rewriting parses each note body, finds source ranges for link
+//! destinations, and applies replacements from the end of the file backwards
+//! so earlier byte offsets remain valid.
+
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::ops::Range;
@@ -9,38 +18,87 @@ use crate::markdown::{Block, Inline, parse_markdown};
 use crate::note::{load_note, save_note};
 use crate::notebook::scan_notebook;
 
+/// Classification of a Markdown link destination.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LinkTarget {
-    Internal { relative_path: PathBuf },
+    /// An existing regular Markdown note inside the notebook.
+    Internal {
+        /// Target path relative to the notebook root.
+        relative_path: PathBuf,
+    },
+    /// An external URI suitable for the system launcher.
     External(String),
+    /// A destination that is not a supported note link or external URI.
     Unsupported,
 }
 
+/// Errors returned while resolving an internal Markdown link.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum LinkError {
+    /// The resolved internal target is missing, not a file, or a symlink.
     #[error("link target is missing")]
     Missing,
+    /// The destination escapes the notebook root or is absolute.
     #[error("link target escapes the notebook")]
     EscapesNotebook,
 }
 
+/// Back/forward navigation history for opened notes.
+///
+/// Stores up to `MAX_HISTORY` paths with a cursor pointing at the current
+/// entry. Pushing after going back discards forward entries; pushing the
+/// current path again keeps the existing stack.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct NavigationHistory {
     entries: Vec<PathBuf>,
     index: usize,
 }
 
+/// Failure to rewrite internal links in one note after a rename or move.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LinkRewriteError {
+    /// Relative path of the note whose links could not be saved.
     pub note_path: PathBuf,
+    /// Error message describing why the rewrite failed.
     pub message: String,
 }
 
 /// Resolves a Markdown destination relative to the current note.
 ///
+/// External `http`, `https`, and `mailto` destinations are returned as
+/// [`LinkTarget::External`]. Other URI schemes and relative non-Markdown,
+/// empty, fragment-only, or query destinations are unsupported. Relative
+/// `.md` targets must resolve within the notebook root and exist as regular
+/// non-symlink files; absolute paths are rejected as escaping the notebook.
+///
 /// # Errors
 ///
 /// Returns an error when an internal note link is missing or escapes the notebook root.
+///
+/// # Examples
+///
+/// ```
+/// use std::fs;
+/// use std::path::{Path, PathBuf};
+///
+/// use cartapacio::links::{LinkTarget, resolve_link};
+///
+/// let root = std::env::temp_dir().join(format!(
+///     "cartapacio-doc-link-{}",
+///     std::process::id()
+/// ));
+/// fs::create_dir_all(root.join("notes")).unwrap();
+/// fs::write(root.join("notes/target.md"), "# Target\n").unwrap();
+///
+/// let target = resolve_link(&root, Path::new("current.md"), "notes/target.md").unwrap();
+/// assert_eq!(
+///     target,
+///     LinkTarget::Internal {
+///         relative_path: PathBuf::from("notes/target.md"),
+///     },
+/// );
+/// let _ = fs::remove_dir_all(&root);
+/// ```
 pub fn resolve_link(
     root: &Path,
     current_note_rel: &Path,
@@ -65,6 +123,10 @@ pub fn resolve_link(
     }
 }
 
+/// Builds a forward-slash relative destination from one notebook-relative note path to another.
+///
+/// Shared directory prefixes are omitted and `..` segments climb from the
+/// source note's parent directory to the target.
 #[must_use]
 pub fn relative_link_path(from_note_rel: &Path, target_rel: &Path) -> String {
     let from_components =
@@ -81,6 +143,10 @@ pub fn relative_link_path(from_note_rel: &Path, target_rel: &Path) -> String {
     parts.join("/")
 }
 
+/// Extracts a URI scheme following RFC 3986's `scheme:` shape, if present.
+///
+/// A destination with a colon whose prefix is not a valid scheme (for example
+/// `notes/file:name.md`) is treated as a path rather than a URI.
 fn scheme_of(destination: &str) -> Option<&str> {
     let colon = destination.find(':')?;
     let scheme = &destination[..colon];
@@ -97,6 +163,7 @@ fn scheme_of(destination: &str) -> Option<&str> {
     Some(scheme)
 }
 
+/// Returns whether a URI scheme is handled by the system's default launcher.
 fn is_external_scheme(scheme: &str) -> bool {
     matches!(
         scheme.to_ascii_lowercase().as_str(),
@@ -104,6 +171,10 @@ fn is_external_scheme(scheme: &str) -> bool {
     )
 }
 
+/// Extracts only normal path components as UTF-8-ish display strings.
+///
+/// Both inputs are validated notebook-relative paths, so dropping other
+/// component kinds is safe and makes relative-path comparison simple.
 fn normal_components(path: &Path) -> Vec<String> {
     path.components()
         .filter_map(|component| match component {
@@ -113,6 +184,10 @@ fn normal_components(path: &Path) -> Vec<String> {
         .collect()
 }
 
+/// Resolves a destination lexically against the current note without touching disk.
+///
+/// Returns `Ok(None)` for non-note destinations the preview does not navigate,
+/// and an error when a `.md` destination tries to leave the notebook root.
 fn resolve_lexical_target(
     current_note_rel: &Path,
     destination: &str,
@@ -127,6 +202,8 @@ fn resolve_lexical_target(
         return Ok(None);
     }
 
+    // Resolve `..` by popping components lexically; popping an empty stack
+    // means the link climbed above the notebook root.
     let base = current_note_rel.parent().unwrap_or_else(|| Path::new(""));
     let mut components: Vec<OsString> = base
         .components()
@@ -160,26 +237,31 @@ fn resolve_lexical_target(
 }
 
 impl NavigationHistory {
+    /// Returns the number of stored history entries.
     #[must_use]
     pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
+    /// Returns whether the history contains no entries.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
+    /// Returns whether a previous entry exists before the current position.
     #[must_use]
     pub const fn can_go_back(&self) -> bool {
         !self.entries.is_empty() && self.index > 0
     }
 
+    /// Returns whether a later entry exists after the current position.
     #[must_use]
     pub const fn can_go_forward(&self) -> bool {
         !self.entries.is_empty() && self.index + 1 < self.entries.len()
     }
 
+    /// Records a newly opened note, dropping forward history and old entries past the limit.
     pub fn push(&mut self, path: PathBuf) {
         if self.entries.is_empty() {
             self.entries.push(path);
@@ -200,6 +282,7 @@ impl NavigationHistory {
         self.index = self.entries.len().saturating_sub(1);
     }
 
+    /// Returns the previous entry without moving the cursor.
     #[must_use]
     pub fn peek_back(&self) -> Option<&Path> {
         if self.can_go_back() {
@@ -209,6 +292,7 @@ impl NavigationHistory {
         }
     }
 
+    /// Returns the next entry without moving the cursor.
     #[must_use]
     pub fn peek_forward(&self) -> Option<&Path> {
         if self.can_go_forward() {
@@ -218,6 +302,7 @@ impl NavigationHistory {
         }
     }
 
+    /// Moves the cursor one entry back and returns that path, if available.
     pub fn back(&mut self) -> Option<PathBuf> {
         if !self.can_go_back() {
             return None;
@@ -226,6 +311,7 @@ impl NavigationHistory {
         self.entries.get(self.index).cloned()
     }
 
+    /// Moves the cursor one entry forward and returns that path, if available.
     pub fn forward(&mut self) -> Option<PathBuf> {
         if !self.can_go_forward() {
             return None;
@@ -235,6 +321,13 @@ impl NavigationHistory {
     }
 }
 
+/// Rewrites internal links to `old_rel` in all other notes to point at `new_rel`.
+///
+/// Scans the notebook fresh, skips the old and new note paths, and saves only
+/// notes whose bodies contain matching internal link destinations. Notes that
+/// cannot be read are skipped silently; save failures are collected as
+/// [`LinkRewriteError`] values so the caller can report them without failing
+/// the rename or move.
 #[must_use]
 pub fn rewrite_links(
     root: &Path,
@@ -269,8 +362,10 @@ pub fn rewrite_links(
     errors
 }
 
+/// Maximum number of entries retained in a [`NavigationHistory`].
 const MAX_HISTORY: usize = 50;
 
+/// Computes byte-range replacements for links in one note that point at `old_rel`.
 fn destination_rewrites(
     body: &str,
     note_rel: &Path,
@@ -296,6 +391,7 @@ fn destination_rewrites(
     rewrites
 }
 
+/// Recursively collects link destinations and source ranges from blocks.
 fn collect_link_spans<'a>(blocks: &'a [Block], links: &mut Vec<(&'a str, Range<usize>)>) {
     for block in blocks {
         match block {
@@ -313,6 +409,7 @@ fn collect_link_spans<'a>(blocks: &'a [Block], links: &mut Vec<(&'a str, Range<u
     }
 }
 
+/// Recursively collects links nested inside inline containers.
 fn collect_inline_spans<'a>(inlines: &'a [Inline], links: &mut Vec<(&'a str, Range<usize>)>) {
     for inline in inlines {
         match inline {
@@ -339,6 +436,11 @@ fn collect_inline_spans<'a>(inlines: &'a [Inline], links: &mut Vec<(&'a str, Ran
     }
 }
 
+/// Locates the destination bytes inside an inline link's source markup.
+///
+/// `pulldown-cmark` reports the range of the full link syntax rather than the
+/// destination itself, so the helper scans the label and `( ... )` wrapper
+/// and returns an absolute byte range suitable for [`apply_rewrites`].
 fn destination_range(body: &str, source_range: Range<usize>) -> Option<Range<usize>> {
     let slice = body.get(source_range.clone())?;
     let bytes = slice.as_bytes();
@@ -351,6 +453,10 @@ fn destination_range(body: &str, source_range: Range<usize>) -> Option<Range<usi
     Some(source_range.start + local.start..source_range.start + local.end)
 }
 
+/// Finds the byte index just after the matching `]` of a link label.
+///
+/// Tracks bracket depth and skips backslash-escaped bytes so nested brackets
+/// in labels do not end the label early.
 fn label_end(bytes: &[u8]) -> Option<usize> {
     if bytes.first() != Some(&b'[') {
         return None;
@@ -377,6 +483,7 @@ fn label_end(bytes: &[u8]) -> Option<usize> {
     None
 }
 
+/// Advances past ASCII whitespace between `(` and the link destination.
 const fn skip_destination_whitespace(bytes: &[u8], mut index: usize) -> usize {
     while index < bytes.len() && bytes[index].is_ascii_whitespace() {
         index += 1;
@@ -384,6 +491,7 @@ const fn skip_destination_whitespace(bytes: &[u8], mut index: usize) -> usize {
     index
 }
 
+/// Selects angle-bracket or bare destination scanning based on the first byte.
 fn destination_subrange(bytes: &[u8], start: usize) -> Option<Range<usize>> {
     if start >= bytes.len() {
         return None;
@@ -395,6 +503,7 @@ fn destination_subrange(bytes: &[u8], start: usize) -> Option<Range<usize>> {
     }
 }
 
+/// Scans an angle-bracketed destination until an unescaped `>`.
 const fn angle_destination_range(bytes: &[u8], start: usize) -> Option<Range<usize>> {
     let mut cursor = start;
     while cursor < bytes.len() {
@@ -407,6 +516,9 @@ const fn angle_destination_range(bytes: &[u8], start: usize) -> Option<Range<usi
     None
 }
 
+/// Scans a bare destination until whitespace or an unmatched closing parenthesis.
+///
+/// Balanced parentheses are valid inside destinations and are tracked by depth.
 fn bare_destination_range(bytes: &[u8], start: usize) -> Option<Range<usize>> {
     let mut cursor = start;
     let mut parentheses = 0_usize;
@@ -431,6 +543,10 @@ fn bare_destination_range(bytes: &[u8], start: usize) -> Option<Range<usize>> {
     (cursor > start).then_some(start..cursor)
 }
 
+/// Applies byte-range replacements from the highest offset downward.
+///
+/// Sorting backwards keeps earlier ranges valid as later text is replaced;
+/// out-of-bounds ranges are ignored defensively rather than panicking.
 fn apply_rewrites(body: &str, mut rewrites: Vec<(Range<usize>, String)>) -> String {
     rewrites.sort_by_key(|left| std::cmp::Reverse(left.0.start));
     let mut output = body.to_owned();

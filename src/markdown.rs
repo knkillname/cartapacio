@@ -1,57 +1,105 @@
+//! Strict `CommonMark` parsing into a block and inline tree.
+//!
+//! The parser wraps `pulldown-cmark` with task-list support enabled and
+//! preserves source byte ranges on links so the link-rewrite pass can locate
+//! the exact destination text inside the original note body. Tight list
+//! paragraphs are flushed lazily so they do not merge with following blocks.
+
+/// Parsed Markdown document containing top-level blocks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Document {
+    /// Top-level blocks in document order.
     pub blocks: Vec<Block>,
 }
 
+/// One item in a Markdown list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListItem {
+    /// Blocks contained in the list item.
     pub blocks: Vec<Block>,
 }
 
+/// Block-level Markdown element.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Block {
+    /// Section heading with a level from 1 to 6 and inline content.
     Heading {
+        /// Heading level from 1 (`#`) through 6 (`######`).
         level: u8,
+        /// Inline spans forming the heading text.
         spans: Vec<Inline>,
     },
+    /// Paragraph containing inline content.
     Paragraph(Vec<Inline>),
+    /// Ordered or unordered list.
     List {
+        /// Whether the list uses numeric ordered markers.
         ordered: bool,
+        /// Explicit starting number for ordered lists, if provided.
         start: Option<u64>,
+        /// List items in document order.
         items: Vec<ListItem>,
     },
+    /// Fenced or indented code block.
     CodeBlock {
+        /// Trimmed fence info string, if present and non-empty.
         language: Option<String>,
+        /// Literal code block text.
         text: String,
     },
+    /// Block quote containing nested blocks.
     BlockQuote(Vec<Self>),
+    /// Horizontal rule or other thematic break.
     ThematicBreak,
+    /// Raw HTML block.
     Html(String),
 }
 
+/// Inline Markdown element.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Inline {
+    /// Plain text run.
     Text(String),
+    /// Inline code span text.
     Code(String),
+    /// Emphasized inline content.
     Emphasis(Vec<Self>),
+    /// Strongly emphasized inline content.
     Strong(Vec<Self>),
+    /// Inline link with a destination and original source location.
     Link {
+        /// Inline spans forming the link label.
         label: Vec<Self>,
+        /// Link destination exactly as parsed.
         destination: String,
+        /// Optional link title.
         title: Option<String>,
+        /// Byte range of the original link markup in the source body.
         source_range: std::ops::Range<usize>,
     },
+    /// Image with alt text and destination.
     Image {
+        /// Inline spans forming the image alt text.
         alt: Vec<Self>,
+        /// Image destination exactly as parsed.
         destination: String,
+        /// Optional image title.
         title: Option<String>,
     },
+    /// Markdown task list checkbox marker.
     TaskMarker(bool),
+    /// Soft line break inside a paragraph.
     SoftBreak,
+    /// Hard line break inside a paragraph.
     HardBreak,
+    /// Raw inline HTML.
     Html(String),
 }
 
+/// Returns the `CommonMark` parser options used for notes and previews.
+///
+/// Task lists are enabled; all other extensions remain disabled so notes stay
+/// strict `CommonMark` apart from task checkboxes.
 #[must_use]
 pub const fn markdown_options() -> Options {
     Options::ENABLE_TASKLISTS
@@ -59,6 +107,11 @@ pub const fn markdown_options() -> Options {
 
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
+/// Open container while walking parser events before its closing tag arrives.
+///
+/// `pulldown-cmark` is a streaming event parser; this stack mirrors open tags
+/// so inline nodes can be attached to the nearest inline container and blocks
+/// to the nearest block container.
 enum Frame {
     Document(Vec<Block>),
     BlockQuote(Vec<Block>),
@@ -95,6 +148,7 @@ enum Frame {
 }
 
 impl Frame {
+    /// Returns the inline sink of this frame if it can hold inline nodes.
     const fn inline_mut(&mut self) -> Option<&mut Vec<Inline>> {
         match self {
             Self::Paragraph(spans)
@@ -113,6 +167,7 @@ impl Frame {
         }
     }
 
+    /// Returns the block sink of this frame if it can hold block nodes.
     const fn blocks_mut(&mut self) -> Option<&mut Vec<Block>> {
         match self {
             Self::Document(blocks) | Self::BlockQuote(blocks) | Self::ListItem(blocks) => {
@@ -123,12 +178,19 @@ impl Frame {
     }
 }
 
+/// Parses Markdown into a document tree.
+///
+/// Link nodes retain the byte range of their source markup so other modules
+/// can rewrite destinations without disturbing unrelated bytes. Task list
+/// markers are emitted as inline [`Inline::TaskMarker`] nodes.
 #[must_use]
 pub fn parse_markdown(body: &str) -> Document {
     let mut stack = vec![Frame::Document(Vec::new())];
     for (event, range) in Parser::new_ext(body, markdown_options()).into_offset_iter() {
         match event {
             Event::Start(tag) => {
+                // Tight list items emit inline events without a paragraph
+                // wrapper; close that implicit paragraph before a real block.
                 if is_block_start(&tag) {
                     flush_tight_paragraph(&mut stack);
                 }
@@ -172,6 +234,7 @@ pub fn parse_markdown(body: &str) -> Document {
     }
 }
 
+/// Returns whether a start tag begins a block container or block element.
 const fn is_block_start(tag: &Tag<'_>) -> bool {
     matches!(
         tag,
@@ -185,6 +248,7 @@ const fn is_block_start(tag: &Tag<'_>) -> bool {
     )
 }
 
+/// Converts an open implicit tight-list paragraph into a real paragraph block.
 fn flush_tight_paragraph(stack: &mut Vec<Frame>) {
     if matches!(stack.last(), Some(Frame::TightParagraph(_)))
         && let Some(Frame::TightParagraph(spans)) = stack.pop()
@@ -193,6 +257,7 @@ fn flush_tight_paragraph(stack: &mut Vec<Frame>) {
     }
 }
 
+/// Pushes the frame corresponding to an opening Markdown tag onto the stack.
 fn start_tag(stack: &mut Vec<Frame>, tag: Tag<'_>, range: std::ops::Range<usize>) {
     let frame = match tag {
         Tag::Paragraph => Frame::Paragraph(Vec::new()),
@@ -234,6 +299,7 @@ fn start_tag(stack: &mut Vec<Frame>, tag: Tag<'_>, range: std::ops::Range<usize>
     stack.push(frame);
 }
 
+/// Pops a completed frame and appends its finished node to the parent frame.
 fn end_tag(stack: &mut Vec<Frame>, tag: TagEnd) {
     match tag {
         TagEnd::Paragraph => {
@@ -335,6 +401,7 @@ fn end_tag(stack: &mut Vec<Frame>, tag: TagEnd) {
     }
 }
 
+/// Appends an inline node to the nearest inline container, creating a tight paragraph if needed.
 fn push_inline(stack: &mut Vec<Frame>, inline: Inline) {
     for frame in stack.iter_mut().rev() {
         if let Some(inlines) = frame.inline_mut() {
@@ -345,6 +412,7 @@ fn push_inline(stack: &mut Vec<Frame>, inline: Inline) {
     stack.push(Frame::TightParagraph(vec![inline]));
 }
 
+/// Appends a block node to the nearest enclosing block container.
 fn push_block(stack: &mut [Frame], block: Block) {
     for frame in stack.iter_mut().rev() {
         if let Some(blocks) = frame.blocks_mut() {
@@ -354,6 +422,7 @@ fn push_block(stack: &mut [Frame], block: Block) {
     }
 }
 
+/// Maps parser heading levels to numeric heading depths.
 const fn heading_level_number(level: HeadingLevel) -> u8 {
     match level {
         HeadingLevel::H1 => 1,
@@ -365,6 +434,7 @@ const fn heading_level_number(level: HeadingLevel) -> u8 {
     }
 }
 
+/// Extracts a non-empty fence info string as the code block language.
 fn code_language(kind: CodeBlockKind<'_>) -> Option<String> {
     match kind {
         CodeBlockKind::Indented => None,
@@ -375,6 +445,7 @@ fn code_language(kind: CodeBlockKind<'_>) -> Option<String> {
     }
 }
 
+/// Normalizes an empty link or image title to `None`.
 fn non_empty_title(title: &str) -> Option<String> {
     (!title.is_empty()).then(|| title.to_owned())
 }

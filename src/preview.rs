@@ -1,40 +1,68 @@
+//! Rendering parsed Markdown into styled preview runs.
+//!
+//! The preview model converts a [`Document`] from
+//! [`crate::markdown`] into flat text runs carrying semantic preview tags.
+//! The GTK preview view maps those tags to `GtkTextTag` styling, keeping the
+//! on-screen appearance independent from the parser and from the link-rewrite
+//! source-range bookkeeping.
+
 use crate::markdown::{Block, Document, Inline, ListItem};
 
+/// Semantic style attached to a preview text run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PreviewTag {
+    /// Heading with a level from 1 through 6.
     Heading(u8),
+    /// Emphasized text style.
     Emphasis,
+    /// Strongly emphasized text style.
     Strong,
+    /// Inline code style.
     CodeSpan,
+    /// Block-level code style.
     CodeBlock,
+    /// Block quote nesting depth, starting at 1.
     BlockQuote(usize),
+    /// List item marker style.
     ListMarker,
+    /// List nesting depth, starting at 0.
     ListDepth(usize),
+    /// Link styling carrying destination and optional title metadata.
     Link {
+        /// Link destination used to activate the link on click or Return.
         destination: String,
+        /// Optional link title.
         title: Option<String>,
     },
+    /// Thematic break style.
     ThematicBreak,
 }
 
+/// Contiguous text with the semantic tags that apply to it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreviewRun {
+    /// Text content of the run.
     pub text: String,
+    /// Tags that apply to the entire run.
     pub tags: Vec<PreviewTag>,
 }
 
+/// Rendered preview representation of a Markdown document.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PreviewDocument {
+    /// Styled text runs in reading order.
     pub runs: Vec<PreviewRun>,
 }
 
 impl PreviewDocument {
+    /// Concatenates all run text into a single string.
     #[must_use]
     pub fn text(&self) -> String {
         self.runs.iter().map(|run| run.text.as_str()).collect()
     }
 }
 
+/// Renders a parsed Markdown document into styled preview runs.
 #[must_use]
 pub fn render_document(document: &Document) -> PreviewDocument {
     let mut renderer = Renderer::default();
@@ -44,12 +72,14 @@ pub fn render_document(document: &Document) -> PreviewDocument {
     }
 }
 
+/// Accumulates styled preview runs while walking parsed blocks.
 #[derive(Default)]
 struct Renderer {
     runs: Vec<PreviewRun>,
 }
 
 impl Renderer {
+    /// Appends a run with copied tags, ignoring empty text.
     fn push(&mut self, text: &str, tags: &[PreviewTag]) {
         if text.is_empty() {
             return;
@@ -61,6 +91,7 @@ impl Renderer {
     }
 }
 
+/// Renders sibling blocks separated by a single newline.
 fn render_blocks(
     blocks: &[Block],
     tags: &[PreviewTag],
@@ -76,6 +107,7 @@ fn render_blocks(
     }
 }
 
+/// Renders one block, extending inherited tags with block-specific tags.
 fn render_block(
     block: &Block,
     tags: &[PreviewTag],
@@ -135,6 +167,11 @@ fn render_block(
     }
 }
 
+/// Renders list items with markers and depth-tagged content.
+///
+/// Ordered markers start at the explicit list start (or 1) and advance per
+/// item; nested lists inherit the parent's quote tags while increasing list
+/// depth so indentation accumulates in the GTK tag margins.
 fn render_list(
     ordered: bool,
     start: Option<u64>,
@@ -177,6 +214,7 @@ fn render_list(
     }
 }
 
+/// Renders inline nodes in order, nesting style tags for emphasis, links, and code.
 fn render_inlines(inlines: &[Inline], tags: &[PreviewTag], renderer: &mut Renderer) {
     for inline in inlines {
         match inline {

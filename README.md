@@ -118,10 +118,27 @@ cargo fmt --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test
 cargo build
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items
 openspec validate --all --strict
 ```
 
 All commands must exit with status code 0.
+
+### 📚 API Documentation
+
+Cartapacio documents its Rust code with rustdoc comments in the source files. Build private-item API documentation and open it in a browser with:
+
+```bash
+cargo doc --no-deps --document-private-items --open
+```
+
+Run the warning-free documentation check—catching broken intra-doc links and rustdoc warnings—as part of verification:
+
+```bash
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items
+```
+
+Documentation examples in core modules run as doctests through `cargo test` (or `cargo test --doc` to run only doctests).
 
 ## 🤝 Collaborating
 

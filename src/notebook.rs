@@ -1,3 +1,12 @@
+//! Notebook scanning and safe note and folder management.
+//!
+//! A notebook is an ordinary folder whose nested non-hidden subdirectories
+//! become sections and whose non-hidden `.md` files become notes; symlinks and
+//! other files are ignored. Mutation operations validate relative paths and
+//! reject hidden components, symlinks, and escapes from the notebook root.
+//! Renames and moves rewrite internal Markdown links in other notes, and
+//! deletes return the original bytes so the UI can offer undo.
+
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs;
@@ -9,30 +18,49 @@ use chrono::{DateTime, FixedOffset};
 use crate::links::{LinkRewriteError, rewrite_links};
 use crate::note::{Note, NoteError, load_note, write_note_file};
 
+/// A Markdown note discovered while scanning a notebook.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NoteEntry {
+    /// Display name derived from the file stem.
     pub name: String,
+    /// Path relative to the notebook root.
     pub relative_path: PathBuf,
 }
 
+/// A folder section within a notebook, including nested sections and notes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Section {
+    /// Folder display name.
     pub name: String,
+    /// Folder path relative to the notebook root.
     pub relative_path: PathBuf,
+    /// Nested subsections sorted alphabetically.
     pub sections: Vec<Self>,
+    /// Notes directly inside this section sorted alphabetically.
     pub notes: Vec<NoteEntry>,
 }
 
+/// Scanned notebook folder with its root-relative tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notebook {
+    /// Canonical absolute path of the notebook root.
     pub root: PathBuf,
+    /// Top-level sections sorted alphabetically.
     pub sections: Vec<Section>,
+    /// Notes directly inside the notebook root sorted alphabetically.
     pub notes: Vec<NoteEntry>,
 }
 
+/// Errors returned while scanning a notebook folder.
 #[derive(Debug)]
 pub enum NotebookError {
-    Io { path: PathBuf, source: io::Error },
+    /// A directory or entry could not be read during scanning.
+    Io {
+        /// Path that could not be read.
+        path: PathBuf,
+        /// Underlying filesystem error.
+        source: io::Error,
+    },
 }
 
 impl fmt::Display for NotebookError {
@@ -47,46 +75,75 @@ impl fmt::Display for NotebookError {
 
 impl std::error::Error for NotebookError {}
 
+/// Result of renaming or moving a note.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NoteChange {
+    /// Previous relative path, when a rename or move originated from a path.
     pub old_path: Option<PathBuf>,
+    /// New relative path of the note.
     pub new_path: PathBuf,
+    /// Notes whose internal links could not be rewritten after the change.
     pub rewrite_errors: Vec<LinkRewriteError>,
 }
 
+/// Snapshot of a deleted note sufficient for exact undo restoration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeletedNote {
+    /// Relative path from which the note was deleted.
     pub relative_path: PathBuf,
+    /// Exact original file bytes.
     pub bytes: Vec<u8>,
 }
 
+/// Errors returned by notebook note and folder management operations.
 #[derive(Debug, thiserror::Error)]
 pub enum NoteManagementError {
+    /// A path is syntactically invalid, hidden, a symlink, or escapes the root.
     #[error("invalid path: {reason}")]
-    InvalidPath { reason: String },
+    InvalidPath {
+        /// Human-readable explanation of why the path was rejected.
+        reason: String,
+    },
+    /// A note or folder already exists at the target path.
     #[error("a note with that name already exists")]
     AlreadyExists,
+    /// The requested note does not exist.
     #[error("note not found: {path}")]
-    NotFound { path: PathBuf },
+    NotFound {
+        /// Relative path of the missing note.
+        path: PathBuf,
+    },
+    /// The requested section folder does not exist.
     #[error("section not found: {path}")]
-    SectionNotFound { path: PathBuf },
+    SectionNotFound {
+        /// Relative path of the missing section.
+        path: PathBuf,
+    },
+    /// A note title was empty after trimming whitespace.
     #[error("title cannot be empty")]
     EmptyTitle,
+    /// A folder name was empty or contained no usable path segments.
     #[error("name cannot be empty")]
     EmptyName,
+    /// A move targeted the folder that already contains the note.
     #[error("note is already in that folder")]
     SameLocation,
+    /// A filesystem operation failed.
     #[error("cannot access {path}: {source}")]
     Io {
+        /// Path involved in the failed operation.
         path: PathBuf,
+        /// Underlying filesystem error.
         #[source]
         source: io::Error,
     },
+    /// A note-file operation failed.
     #[error(transparent)]
     Note(#[from] NoteError),
 }
 
 impl Section {
+    /// Reports whether this section or any descendant contains a note.
     #[must_use]
     pub fn has_notes(&self) -> bool {
         !self.notes.is_empty() || self.sections.iter().any(Self::has_notes)
@@ -94,11 +151,13 @@ impl Section {
 }
 
 impl Notebook {
+    /// Reports whether the notebook root or any section contains a note.
     #[must_use]
     pub fn has_notes(&self) -> bool {
         !self.notes.is_empty() || self.sections.iter().any(Section::has_notes)
     }
 
+    /// Returns all note paths relative to the notebook root in sidebar order.
     #[must_use]
     pub fn note_paths(&self) -> Vec<PathBuf> {
         let mut paths = self
@@ -114,6 +173,7 @@ impl Notebook {
 }
 
 impl Section {
+    /// Appends this section's note paths and recursively appends descendant notes.
     fn collect_note_paths(&self, paths: &mut Vec<PathBuf>) {
         paths.extend(self.notes.iter().map(|note| note.relative_path.clone()));
         for child in &self.sections {
@@ -148,6 +208,11 @@ pub fn scan_notebook(root: &Path) -> Result<Notebook, NotebookError> {
     Ok(notebook)
 }
 
+/// Recursively scans one directory, collecting sections and `.md` notes.
+///
+/// Hidden entries and symlinks are skipped so scanning never follows links out
+/// of the notebook root. Entry names are converted lossily only for display;
+/// actual relative paths keep the original OS strings.
 fn scan_directory(
     directory: &Path,
     relative: &Path,
@@ -172,6 +237,8 @@ fn scan_directory(
         if file_type.is_symlink() || is_hidden(&name) {
             continue;
         }
+        // Relative paths are built incrementally so every entry knows its
+        // notebook-relative location without re-joining parent directories.
         let relative_path = if relative.as_os_str().is_empty() {
             PathBuf::from(&name)
         } else {
@@ -207,10 +274,12 @@ fn scan_directory(
     Ok(())
 }
 
+/// Returns whether an entry name begins with a dot and should be ignored.
 fn is_hidden(name: &OsStr) -> bool {
     name.to_string_lossy().starts_with('.')
 }
 
+/// Sorts sections case-insensitively with a stable case-sensitive tiebreak.
 fn sort_sections(sections: &mut [Section]) {
     sections.sort_by(|left, right| {
         compare_entries(
@@ -220,6 +289,7 @@ fn sort_sections(sections: &mut [Section]) {
     });
 }
 
+/// Sorts notes using the same display ordering as sections.
 fn sort_notes(notes: &mut [NoteEntry]) {
     notes.sort_by(|left, right| {
         compare_entries(
@@ -229,6 +299,7 @@ fn sort_notes(notes: &mut [NoteEntry]) {
     });
 }
 
+/// Orders entries by lowercase name, then exact name, then full relative path.
 fn compare_entries(
     (left_name, left_path): (&str, &PathBuf),
     (right_name, right_path): (&str, &PathBuf),
@@ -240,6 +311,11 @@ fn compare_entries(
         .then_with(|| left_path.cmp(right_path))
 }
 
+/// Converts a title into a lowercase hyphenated filename slug.
+///
+/// Non-alphanumeric runs become a single separator between remaining
+/// characters. If no alphanumeric characters remain, returns `"note"` so the
+/// result is always usable as a non-empty file name.
 #[must_use]
 pub fn slugify_title(title: &str) -> String {
     let mut slug = String::new();
@@ -262,6 +338,10 @@ pub fn slugify_title(title: &str) -> String {
     }
 }
 
+/// Splits a title or folder name on `/` and `\` into trimmed non-empty segments.
+///
+/// Returning borrowed segments lets callers preserve the final segment as the
+/// display title while slugifying each segment for the filesystem path.
 fn split_name_segments(name: &str) -> Vec<&str> {
     name.split(['/', '\\'])
         .map(str::trim)
@@ -550,6 +630,7 @@ pub fn create_note_at_path(
     Ok(relative_path.to_path_buf())
 }
 
+/// Writes a new empty note with managed metadata at an already validated target path.
 fn write_new_note(
     target: &Path,
     title: &str,
@@ -560,6 +641,7 @@ fn write_new_note(
     Ok(())
 }
 
+/// Removes newly created empty parent directories in reverse creation order after a failure.
 fn cleanup_created_dirs(created_dirs: &[PathBuf]) {
     for directory in created_dirs.iter().rev() {
         let _ = fs::remove_dir(directory);
@@ -599,10 +681,12 @@ pub fn restore_deleted_note(
     Ok(deleted.relative_path.clone())
 }
 
+/// Canonicalizes the notebook root so later containment checks compare absolute paths.
 fn canonical_root(root: &Path) -> Result<PathBuf, NoteManagementError> {
     fs::canonicalize(root).map_err(|source| io_error(root, source))
 }
 
+/// Rejects absolute paths, hidden components, `.`, `..`, and rooted or prefixed paths.
 fn validate_relative_path(relative: &Path) -> Result<(), NoteManagementError> {
     if relative.is_absolute() {
         return Err(NoteManagementError::InvalidPath {
@@ -631,6 +715,7 @@ fn validate_relative_path(relative: &Path) -> Result<(), NoteManagementError> {
     Ok(())
 }
 
+/// Validates a relative note path and requires a `.md` file extension.
 fn validate_note_relative(note_path: &Path) -> Result<(), NoteManagementError> {
     validate_relative_path(note_path)?;
     let Some(file_name) = note_path.file_name() else {
@@ -646,22 +731,30 @@ fn validate_note_relative(note_path: &Path) -> Result<(), NoteManagementError> {
     Ok(())
 }
 
+/// Distinguishes whether a resolved relative path must end at a folder or a file.
 #[derive(Clone, Copy)]
 enum PathKind {
     Section,
     Note,
 }
 
+/// Validates and resolves an existing section folder inside the canonical root.
 fn resolve_section_folder(root: &Path, section: &Path) -> Result<PathBuf, NoteManagementError> {
     validate_relative_path(section)?;
     resolve_existing_path(root, section, PathKind::Section)
 }
 
+/// Validates and resolves an existing note file inside the canonical root.
 fn resolve_note_path(root: &Path, note_path: &Path) -> Result<PathBuf, NoteManagementError> {
     validate_note_relative(note_path)?;
     resolve_existing_path(root, note_path, PathKind::Note)
 }
 
+/// Walks a validated relative path without following symlinks and returns its canonical path.
+///
+/// Each intermediate component must be a real directory (and the final
+/// component a real file for notes), symlinks are rejected with
+/// `symlink_metadata`, and the canonical path must remain inside `root`.
 fn resolve_existing_path(
     root: &Path,
     relative: &Path,
@@ -712,6 +805,7 @@ fn resolve_existing_path(
     Ok(canonical)
 }
 
+/// Builds the missing-path error appropriate to the expected path kind.
 fn missing_path_error(relative_path: &Path, kind: PathKind) -> NoteManagementError {
     match kind {
         PathKind::Section => NoteManagementError::SectionNotFound {
@@ -723,6 +817,7 @@ fn missing_path_error(relative_path: &Path, kind: PathKind) -> NoteManagementErr
     }
 }
 
+/// Wraps an IO error with the path that caused it.
 fn io_error(path: &Path, source: io::Error) -> NoteManagementError {
     NoteManagementError::Io {
         path: path.to_path_buf(),
@@ -730,6 +825,9 @@ fn io_error(path: &Path, source: io::Error) -> NoteManagementError {
     }
 }
 
+/// Fails with [`NoteManagementError::AlreadyExists`] when any directory entry occupies `target`.
+///
+/// Uses `symlink_metadata` so dangling symlinks also count as occupied.
 fn ensure_target_free(target: &Path) -> Result<(), NoteManagementError> {
     match fs::symlink_metadata(target) {
         Ok(_) => Err(NoteManagementError::AlreadyExists),

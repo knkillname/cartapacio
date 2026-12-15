@@ -1,3 +1,11 @@
+//! Sidebar row flattening, rendering, and row-to-path mapping.
+//!
+//! [`rebuild_sidebar`] flattens the notebook tree (each section, its nested
+//! sections, then its notes, followed by root notes) into `GtkListBox` rows
+//! and returns a [`SidebarEntry`] vector parallel to row indexes. That index
+//! mapping is the invariant used by activation and context-menu handlers: a
+//! row's index always addresses the same entry in `SidebarEntry`.
+
 use std::path::{Path, PathBuf};
 
 use gtk4 as gtk;
@@ -8,26 +16,41 @@ use adw::prelude::*;
 use cartapacio::note::load_note;
 use cartapacio::notebook::{Notebook, Section};
 
+/// Distinguishes folder sections from note rows in the sidebar model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum SidebarRowKind {
+    /// Expandable notebook folder row.
     Section,
+    /// Selectable Markdown note row.
     Note,
 }
 
+/// Flattened display row before GTK widgets are created.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct SidebarRow {
+    /// Initial label before a note's YAML title is loaded.
     label: String,
+    /// Notebook-relative path of the section or note.
     relative_path: PathBuf,
+    /// Nesting depth used for left indentation.
     depth: usize,
+    /// Whether the row represents a folder or note.
     kind: SidebarRowKind,
 }
 
+/// Mapping from a sidebar list row index back to its section or note path.
+///
+/// Stored alongside rebuilt rows so callbacks can resolve the target after
+/// the `GtkListBox` has been repopulated.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum SidebarEntry {
+    /// Folder section at this relative path.
     Section(PathBuf),
+    /// Note at this absolute path inside the notebook root.
     Note(PathBuf),
 }
 
+/// Returns the absolute note path for a sidebar row, or `None` for folder rows and invalid indexes.
 pub(super) fn note_target_at(entries: &[SidebarEntry], index: usize) -> Option<PathBuf> {
     match entries.get(index)? {
         SidebarEntry::Note(path) => Some(path.clone()),
@@ -35,6 +58,7 @@ pub(super) fn note_target_at(entries: &[SidebarEntry], index: usize) -> Option<P
     }
 }
 
+/// Returns the relative section path for a sidebar row, or `None` for note rows and invalid indexes.
 pub(super) fn section_target_at(entries: &[SidebarEntry], index: usize) -> Option<PathBuf> {
     match entries.get(index)? {
         SidebarEntry::Section(path) => Some(path.clone()),
@@ -42,6 +66,11 @@ pub(super) fn section_target_at(entries: &[SidebarEntry], index: usize) -> Optio
     }
 }
 
+/// Rebuilds all sidebar rows for a notebook and returns the row-index mapping.
+///
+/// Note rows display the note's YAML title when readable, falling back to the
+/// file stem. The active note row is selected after rebuilding; clearing and
+/// repopulating the list invalidates old row pointers and indexes.
 pub(super) fn rebuild_sidebar(
     list: &gtk::ListBox,
     notebook: &Notebook,
@@ -76,6 +105,7 @@ pub(super) fn rebuild_sidebar(
     entries
 }
 
+/// Flattens the notebook tree into display rows: sections depth-first, then root notes.
 fn flatten_rows(notebook: &Notebook) -> Vec<SidebarRow> {
     let mut rows = Vec::new();
     for section in &notebook.sections {
@@ -90,6 +120,7 @@ fn flatten_rows(notebook: &Notebook) -> Vec<SidebarRow> {
     rows
 }
 
+/// Appends a section, its nested subsections, and its notes at the given depth.
 fn push_section_rows(section: &Section, depth: usize, rows: &mut Vec<SidebarRow>) {
     rows.push(SidebarRow {
         label: section.name.clone(),
@@ -108,12 +139,18 @@ fn push_section_rows(section: &Section, depth: usize, rows: &mut Vec<SidebarRow>
     }));
 }
 
+/// Builds one sidebar list row with clamped indentation, icon, label, and long-title tooltip.
+///
+/// Only note rows are activatable; folder rows remain selectable for
+/// section-targeted creation and context actions. The decorative icon is
+/// marked as presentational so screen readers announce only the row label.
 fn build_row(row: &SidebarRow, title: &str, active: bool) -> gtk::ListBoxRow {
     let list_row = gtk::ListBoxRow::new();
     list_row.set_activatable(row.kind == SidebarRowKind::Note);
     list_row.set_selectable(true);
 
     let container = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    // Cap indentation so deeply nested folders keep readable label width.
     let depth = i32::try_from(row.depth.min(6)).unwrap_or_default();
     container.set_margin_start(12 + depth * 16);
     container.set_margin_end(12);

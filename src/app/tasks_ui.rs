@@ -1,3 +1,12 @@
+//! Pending-tasks list view, GTK list-item factory, and task completion flow.
+//!
+//! The list uses a `GtkListView` with a `SignalListItemFactory`; recycled rows
+//! store their currently bound [`PendingTask`] in `task_row_cells`, keyed by
+//! the checkbox widget's memory address. Checking a box consumes that cell
+//! before writing to disk so failed completions can restore the row state,
+//! and a reload is scheduled through an idle callback to avoid mutating the
+//! list model from inside its own `toggled` signal.
+
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
@@ -13,11 +22,15 @@ use cartapacio::tasks::{PendingTask, collect_pending_tasks, complete_task};
 
 use super::{PendingAction, ShellUi, TaskRowCells};
 
+/// Stack and list widgets for the pending-tasks view.
 pub(super) struct TasksWidgets {
+    /// Switches between the empty placeholder and the list of tasks.
     pub(super) stack: gtk::Stack,
+    /// Virtualized list of pending task rows.
     pub(super) list_view: gtk::ListView,
 }
 
+/// Builds the tasks page widgets with an empty placeholder and single-click list.
 pub(super) fn build_tasks_page() -> TasksWidgets {
     let stack = gtk::Stack::new();
     stack.set_hexpand(true);
@@ -49,6 +62,7 @@ pub(super) fn build_tasks_page() -> TasksWidgets {
     TasksWidgets { stack, list_view }
 }
 
+/// Connects the task list factory, row activation, and tasks toggle.
 pub(super) fn connect_tasks_ui(ui: &Rc<ShellUi>) {
     setup_factory(ui);
 
@@ -62,6 +76,7 @@ pub(super) fn connect_tasks_ui(ui: &Rc<ShellUi>) {
         .connect_toggled(move |button| ui_toggle.on_tasks_toggled(button.is_active()));
 }
 
+/// Installs the list-item factory that builds and binds recycled task rows.
 fn setup_factory(ui: &Rc<ShellUi>) {
     let factory = gtk::SignalListItemFactory::new();
     let cells_setup = Rc::clone(&ui.task_row_cells);
@@ -85,6 +100,11 @@ fn setup_factory(ui: &Rc<ShellUi>) {
     ui.tasks_list_view.set_factory(Some(&factory));
 }
 
+/// Builds a reusable task row and registers its checkbox's task cell.
+///
+/// The checkbox handler takes the bound task before attempting completion; if
+/// completion fails it restores the checkbox and task cell so another click
+/// can retry.
 fn build_task_row(cells: &TaskRowCells, ui: &Weak<ShellUi>) -> gtk::Box {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     row.set_margin_start(12);
@@ -95,6 +115,8 @@ fn build_task_row(cells: &TaskRowCells, ui: &Weak<ShellUi>) -> gtk::Box {
     let checkbox = gtk::CheckButton::new();
     checkbox.set_valign(gtk::Align::Center);
     let cell = Rc::new(RefCell::new(None::<PendingTask>));
+    // Key by widget address because GtkListView recycles rows instead of
+    // assigning stable positions; bind_task_row refreshes the same key.
     cells
         .borrow_mut()
         .insert(checkbox.as_ptr().addr(), Rc::clone(&cell));
@@ -141,6 +163,11 @@ fn build_task_row(cells: &TaskRowCells, ui: &Weak<ShellUi>) -> gtk::Box {
     row
 }
 
+/// Binds a pending task to a recycled row widget and sets its accessible checkbox name.
+///
+/// The checkbox is cleared while its cell is empty so programmatic reset does
+/// not trigger completion of the previous task; the label announces the task
+/// text and completion effect for screen-reader users.
 fn bind_task_row(list_item: &gtk::ListItem, cells: &TaskRowCells) {
     let Some(item) = list_item.item() else {
         return;
@@ -195,6 +222,7 @@ fn bind_task_row(list_item: &gtk::ListItem, cells: &TaskRowCells) {
 }
 
 impl ShellUi {
+    /// Handles user activation of the tasks toggle, guarding unsaved editor changes.
     fn on_tasks_toggled(self: &Rc<Self>, active: bool) {
         if self.state.borrow().transient.updating_tasks_toggle {
             return;
@@ -212,6 +240,10 @@ impl ShellUi {
         }
     }
 
+    /// Reloads the notebook, collects pending tasks, and shows the tasks view.
+    ///
+    /// Disk reload ensures external edits are reflected before collection; if
+    /// reloading fails the toggle is reset and the previous content remains.
     pub(super) fn show_tasks_view(self: &Rc<Self>) {
         if !self.reload_notebook_from_disk() {
             self.set_tasks_toggle_active(false);
@@ -226,6 +258,7 @@ impl ShellUi {
         self.sync_controls();
     }
 
+    /// Leaves the tasks view and restores the current note or placeholder page.
     fn hide_tasks_view(&self) {
         self.state.borrow_mut().showing_tasks = false;
         self.set_tasks_toggle_active(false);
@@ -233,6 +266,7 @@ impl ShellUi {
         self.sync_controls();
     }
 
+    /// Shows the content page matching the current notebook, selection, and note load state.
     pub(super) fn show_current_note_page(&self) {
         let (has_notebook, has_notes, selected, has_note) = {
             let state = self.state.borrow();
@@ -257,6 +291,9 @@ impl ShellUi {
         self.content_stack.set_visible_child_name(page);
     }
 
+    /// Replaces the tasks list model from the notebook's current pending tasks.
+    ///
+    /// Skipped unreadable notes are surfaced as a toast naming the first one.
     pub(super) fn refresh_tasks_view(&self) {
         let notebook = self.state.borrow().notebook.clone();
         let Some(notebook) = notebook else {
@@ -283,6 +320,7 @@ impl ShellUi {
         }
     }
 
+    /// Opens the source note for a task row, or returns to it when it is already open.
     fn activate_task_at(self: &Rc<Self>, position: u32) {
         let index = usize::try_from(position).ok();
         let task = index.and_then(|index| self.state.borrow().pending_tasks.get(index).cloned());
@@ -300,6 +338,7 @@ impl ShellUi {
         }
     }
 
+    /// Writes the task marker completion to disk, reports failure, and schedules a refresh.
     fn complete_task_from_view(self: &Rc<Self>, task: &PendingTask) -> bool {
         let Some(root) = self.notebook_root() else {
             return false;
@@ -318,6 +357,10 @@ impl ShellUi {
         completed
     }
 
+    /// Refreshes the task list on the next idle turn if the tasks view is still active.
+    ///
+    /// Deferring avoids replacing the list model while a checkbox `toggled`
+    /// handler from that same model is still on the stack.
     fn schedule_tasks_refresh(self: &Rc<Self>) {
         let ui = Rc::clone(self);
         let _ = glib::idle_add_local_once(move || {

@@ -1,3 +1,29 @@
+//! Core, UI-independent library for Cartapacio.
+//!
+//! Cartapacio treats an ordinary folder as a Markdown notebook. This crate
+//! contains the parsing, note-file handling, notebook management, link,
+//! journal, task, and persisted-state logic used by the GTK front end:
+//!
+//! - [`note`] parses, serializes, loads, and atomically saves note files with
+//!   YAML front matter.
+//! - [`notebook`] scans notebook folders and creates, renames, moves, deletes,
+//!   and restores notes and folders.
+//! - [`markdown`] parses strict `CommonMark` into a block and inline tree with
+//!   source ranges for links.
+//! - [`preview`] renders that tree into styled preview runs for GTK.
+//! - [`links`] resolves internal and external Markdown links, maintains
+//!   back/forward history, and rewrites internal links after note moves.
+//! - [`tasks`] extracts Markdown task list items, collects pending tasks, and
+//!   marks them complete.
+//! - [`journal`] derives dated journal paths and creates journal notes.
+//! - [`state`] loads and saves window and last-notebook state outside the
+//!   notebook folder.
+//!
+//! All filesystem paths inside a notebook are validated to stay within the
+//! notebook root and to avoid symlinks and hidden entries.
+
+#![warn(missing_docs)]
+
 pub mod journal;
 pub mod links;
 pub mod markdown;
@@ -8,4 +34,5 @@ pub mod state;
 pub mod tasks;
 
 #[cfg(test)]
+#[allow(missing_docs)]
 mod test_support;

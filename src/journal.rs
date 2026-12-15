@@ -1,3 +1,10 @@
+//! Dated journal note conventions and creation.
+//!
+//! Journal entries are ordinary notes stored under
+//! `Journal/YYYY/MM/YYYY-MM-DD.md`. Opening an existing entry leaves its
+//! bytes untouched; opening a missing entry creates its parent folders and a
+//! note with the date as its title, rejecting blocked or non-regular paths.
+
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -6,12 +13,19 @@ use chrono::{DateTime, Datelike, FixedOffset, NaiveDate};
 
 use crate::notebook::{NoteManagementError, create_note_at_path};
 
+/// Result of opening a dated journal note.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JournalOpen {
+    /// Journal note path relative to the notebook root.
     pub relative_path: PathBuf,
+    /// Whether the note was created by this call.
     pub created: bool,
 }
 
+/// Returns the notebook-relative path for a date's journal entry.
+///
+/// The path mirrors `Journal/YYYY/MM/YYYY-MM-DD.md` with zero-padded month and
+/// day components.
 #[must_use]
 pub fn journal_relative_path(date: NaiveDate) -> PathBuf {
     let year = date.year();
@@ -22,6 +36,7 @@ pub fn journal_relative_path(date: NaiveDate) -> PathBuf {
     ))
 }
 
+/// Returns the ISO-style `YYYY-MM-DD` title used for a journal entry.
 #[must_use]
 pub fn journal_title(date: NaiveDate) -> String {
     let year = date.year();
@@ -31,6 +46,11 @@ pub fn journal_title(date: NaiveDate) -> String {
 }
 
 /// Opens the journal note for a date, creating it with managed front matter if missing.
+///
+/// Existing regular files are left byte-for-byte unchanged. Missing paths,
+/// including missing `Journal` folders, are created with the date as title.
+/// A path occupied by a directory, symlink, or other non-regular file is
+/// rejected without touching it.
 ///
 /// # Errors
 ///
