@@ -20,7 +20,8 @@
 		"apparmor=unconfined"
 	],
 	"mounts": [
-		"source=${localEnv:XDG_RUNTIME_DIR},target=/run/user/1000,type=bind"
+		"source=${localEnv:XDG_RUNTIME_DIR},target=/run/user/1000,type=bind",
+		"source=${localEnv:HOME},target=${localEnv:HOME},type=bind"
 	],
 	"containerEnv": {
 		"XDG_RUNTIME_DIR": "/run/user/1000",

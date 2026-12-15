@@ -13,6 +13,13 @@ The development container MUST be built from Ubuntu 26.04 and MUST include the R
 - **WHEN** the devcontainer is rebuilt
 - **THEN** the image builds successfully and `pkg-config --modversion gtk4 libadwaita-1` returns valid versions inside the container
 
+### Requirement: GNOME icon theme and resource tooling
+The development container MUST include the Adwaita icon theme and GLib resource compiler so the application can render its icons and bundle its application icon during builds.
+
+#### Scenario: Icon theme and resource compiler are available
+- **WHEN** the application builds and runs inside the container
+- **THEN** `glib-compile-resources` is on `PATH` and the Adwaita icon theme is available as an icon fallback
+
 ### Requirement: Development tools available on PATH
 The container MUST install OpenCode and OpenSpec as development tools and MUST expose the `opencode` and `openspec` commands on the container user's `PATH`, including in non-interactive shells.
 

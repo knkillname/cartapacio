@@ -1,107 +1,89 @@
-# Cartapacio
+# 📓 Cartapacio
 
-Desktop application for Ubuntu 26.04 written in Rust with GTK4 and libadwaita.
+Welcome to **Cartapacio** — a calm, local-first notebook for your Markdown notes, built with Rust, GTK4, and libadwaita for Ubuntu 26.04.
 
-## Development environment
+Cartapacio treats an ordinary folder on your disk as a notebook. There is no database, no proprietary format, and no manifest file: your notes are plain UTF-8 `.md` files you can read, sync, version, and edit with any other tool. Cartapacio simply gives them a thoughtful GNOME desktop home.
 
-The project is developed inside a devcontainer based on Ubuntu 26.04 that includes Rust, the GTK4/libadwaita build dependencies, OpenCode, OpenSpec, and access to the host Wayland graphical session.
+## ✨ Highlights
 
-### Host requirements
+- **Plain-folder notebooks** — open any folder and browse its Markdown notes in nested sidebar sections.
+- **Markdown editor and preview** — edit raw CommonMark with YAML front matter and toggle a rendered preview at any time.
+- **Note management** — create, rename, move, and delete notes with undo, inline validation, and unsaved-changes protection.
+- **Pending tasks** — see every open `- [ ]` task across the notebook and mark it done from one place.
+- **Journal** — jump to today's entry or pick a date; entries are stored as normal notes under `Journal/YYYY/MM/`.
+- **Internal links** — follow relative `.md` links in the preview, navigate back and forward, and keep link targets updated when notes are renamed or moved.
+- **Native GNOME experience** — libadwaita styling, accessible controls, light/dark and high-contrast support, and host file-chooser integration.
 
-- Linux with a GNOME Wayland session (`WAYLAND_DISPLAY` set).
-- User with UID 1000 (the container's `vscode` user also uses UID 1000).
-- Docker and, optionally, VS Code with the Dev Containers extension or the `@devcontainers/cli` CLI.
-- Host `XDG_RUNTIME_DIR` (usually `/run/user/1000`) containing the Wayland socket and the D-Bus session bus.
+## 🚀 Quick Start
 
-The container bind-mounts the entire `${XDG_RUNTIME_DIR}` at `/run/user/1000`, giving it access to the host user's Wayland session and D-Bus session bus. To allow D-Bus calls when AppArmor is enabled, the container starts with `--security-opt apparmor=unconfined`. This is intended for trusted local development; do not use it with untrusted code.
+### 📋 Prerequisites
 
-### Rebuild the container
+- Ubuntu 26.04 (or a similar GNOME/Linux desktop)
+- Rust toolchain
+- GTK4 and libadwaita development libraries (for example, `sudo apt install libgtk-4-dev libadwaita-1-dev libglib2.0-dev`)
 
-In VS Code, run `Dev Containers: Rebuild Container`. From a terminal:
+### ▶️ Run Cartapacio
 
-```bash
-npx --yes @devcontainers/cli up --workspace-folder . --remove-existing-container
-```
-
-### Check Wayland and D-Bus
-
-```bash
-npx --yes @devcontainers/cli exec --workspace-folder . sh -c 'test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" && echo "wayland_socket_ok"; test -S /run/user/1000/bus && echo "dbus_socket_ok"'
-```
-
-It must print `wayland_socket_ok` and `dbus_socket_ok`.
-
-## Build and run
-
-Inside the container, from the project root:
+From the project root:
 
 ```bash
-cargo build
 cargo run
 ```
 
-`cargo run` opens the application's GTK4/libadwaita window on the host desktop.
+`cargo run` builds the app and opens Cartapacio on your desktop. If the window does not render (for example, without `/dev/dri`), try:
 
-## Using Cartapacio
+```bash
+GSK_RENDERER=cairo cargo run
+```
 
-Cartapacio treats a plain local folder as a notebook. There is no database or manifest file inside the notebook.
+## 📖 Using Cartapacio
 
-- Use **Open Notebook…** in the main menu (above the sidebar) or the header bar button, or press `Ctrl+O`, to open an existing folder.
-- Use **New Notebook…** in the main menu or the no-notebook page to create a folder in the folder chooser or select an empty folder. A folder that already contains Markdown notes is rejected for a new notebook.
-- Non-hidden subfolders appear as nested sidebar sections at any depth. Non-hidden `.md` files appear as notes; hidden entries, symlinks, and other files are ignored.
-- The main menu also contains **About Cartapacio**.
-- Cartapacio remembers the last opened notebook and restores its window size and maximized state on the next launch. State is stored under `$XDG_STATE_HOME/cartapacio/state.conf` (or `$HOME/.local/state/cartapacio/state.conf`), never inside the notebook folder. If the last notebook is unavailable, the start page opens with a brief toast.
-- At narrow window widths the sidebar collapses and remains reachable from the header bar.
+### 📚 Notebooks
 
-## Editing notes
+- Open an existing folder with **Open Notebook…** (`Ctrl+O`) or create a new one with **New Notebook…**. A new notebook must not already contain Markdown notes.
+- Non-hidden subfolders appear as nested sidebar sections at any depth; non-hidden `.md` files appear as notes. Hidden entries, symlinks, and other files are ignored.
+- Cartapacio remembers the last notebook and restores window size and maximized state. State lives under `$XDG_STATE_HOME/cartapacio/state.conf` (or `$HOME/.local/state/cartapacio/state.conf`), never inside the notebook.
+- Selecting an empty folder with no note open shows an **Empty Folder** page with a **New Note…** button that creates the note inside that folder.
+- At narrow widths the sidebar collapses and remains reachable from the header bar.
 
-- Select a note in the sidebar to open its Markdown body in the source editor. The sidebar and note area show the YAML `title` when present, or the file stem for plain Markdown notes.
-- Use the header bar preview toggle (tooltip **Preview Markdown**) to render the current editor content with strict CommonMark and the toggle back (**Edit Markdown**) to return to the unchanged source. Preview omits front matter and keeps CamelCase words and bare URLs as plain text.
-- Save changes with the header bar Save button or `Ctrl+S`. Saving preserves unknown YAML metadata and refreshes the `updated` timestamp. If saving fails, an error dialog appears and the editor buffer stays intact.
-- Switching notes, opening another notebook, or closing the window with unsaved changes shows a Save / Discard / Cancel dialog. Cancel and `Esc` keep editing, Save (or `Return`) saves before continuing, and Discard is destructive and never the default.
-- A note with malformed front matter opens an error placeholder identifying the note without modifying its file.
-- Editor and preview content stay within a readable maximum width in wide windows, use relative heading scales, and follow system light/dark, high-contrast, and large-text settings.
+### ✏️ Editing Notes
 
-## Managing notes
+- Select a note to edit its Markdown source. Use the header bar toggle to preview with strict CommonMark and toggle back to edit.
+- Save with the Save button or `Ctrl+S`. Saving is atomic, refreshes the `updated` timestamp, and preserves unknown YAML metadata.
+- Switching notes, opening another notebook, or closing with unsaved changes shows a **Save / Discard / Cancel** dialog; Discard is never the default.
+- Malformed front matter opens an error placeholder without modifying the file.
 
-- Use the leading header bar **New Note…** action or `Ctrl+N` to create a note. Enter a title; the file name is a lowercase hyphenated slug such as `my-first-note.md` (falling back to `note.md` when the title has no usable characters). The note opens in the editor when created. New notes are created in the selected sidebar folder, or in the notebook root when no folder is selected.
-- When a note is open, the trailing **Note Menu** button contains **Rename…**, **Move…**, and **Delete**.
-- **Rename…** changes the file name and YAML `title` while keeping the body and other metadata. **Move…** lists the notebook root and folders in a boxed list and moves the file without changing its bytes. Both actions keep validation and filename-collision errors inline in the open dialog and never overwrite another note.
-- Action dialogs put **Cancel** before the affirmative button, focus the first control, close with `Esc`, and confirm with `Return`. Unsaved changes trigger the Save / Discard / Cancel guard before creating, renaming, moving, or deleting.
-- **Delete** removes the note immediately without a confirmation dialog and shows a **Note deleted** toast with an **Undo** action. Undo restores the exact original file while the toast is active. If another file now occupies the original path, a brief toast reports the conflict and the note stays deleted. The undo snapshot is lost when the app exits or the toast closes.
-- If an operation fails, short toast feedback appears and the sidebar refreshes to match disk.
+### 🗂️ Managing Notes
 
-## Tasks
+- Create a note with **New Note…** (`Ctrl+N`). The file name is a lowercase hyphenated slug derived from the title. Use `/` in the title (for example `foo/bar`) to create missing subfolders; the note is created as `foo/bar.md` with title `bar`.
+- Create subfolders directly from the main menu with **New Folder…**; the folder is created in the notebook root or inside the selected sidebar section.
+- Use the **Note Menu** in the header bar, or right-click a note row in the sidebar (or press the Menu key / `Shift+F10` on a focused note row), to **Rename…**, **Move…**, or **Delete** that note.
+- Right-click a folder row (or press the Menu key / `Shift+F10` on a focused folder row) and choose **New Note in Folder…** to create a note inside that folder.
+- Delete shows a **Note deleted** toast with **Undo** that restores the exact original file while the toast is active.
+- Operations never overwrite another note; validation and collision errors appear inline in the open dialog.
 
-- Markdown task list items use `- [ ]` for pending and `- [x]` or `- [X]` for done, for example `- [ ] Buy milk`. Task text is the trimmed content after the marker on the same line; continuation lines are not included.
-- Task-like lines inside fenced or indented code blocks are ignored. Other list items and plain text are not tasks.
-- The header bar **Tasks** toggle shows every pending task from all notes in the notebook, with the task text and its source note title. The empty view shows the symbolic **No Pending Tasks** placeholder.
-- Each task checkbox has an accessible label such as `Mark "Buy milk" as done`. Checking it replaces only the `[ ]` marker with `[x]` through the normal note save path, preserving other content and metadata and refreshing `updated`; the task disappears from the pending list. If saving fails, a short toast appears and the task stays pending.
-- Activating a task row outside its checkbox opens the source note and selects it in the sidebar. Switching to the Tasks view while the open note has unsaved changes uses the Save / Discard / Cancel guard.
-- Malformed or unreadable notes are skipped when collecting tasks and reported with a short toast.
-- The editor keeps raw Markdown checkbox syntax. Preview renders pending and done task items with distinct `☐` and `☑` shapes, not color alone. The Tasks view refreshes from disk when opened again after edits, new notes, deletes, renames, or moves; unchecking completed tasks from the Tasks view is not supported.
+### ✅ Tasks
 
-## Journal
+- Markdown task items use `- [ ]` for pending and `- [x]` or `- [X]` for done. Task-like lines in code blocks are ignored.
+- The header bar **Tasks** toggle shows pending tasks from every note with their source title.
+- Checking a task updates only the checkbox marker through the normal save path; activating a row opens the source note. Malformed or unreadable notes are skipped and reported with a toast.
 
-- The main menu above the sidebar contains **Today's Journal** (`Ctrl+J`) and **Journal for Date…**.
-- Journal entries are ordinary Markdown notes stored at `Journal/YYYY/MM/YYYY-MM-DD.md`, with the date `YYYY-MM-DD` as the YAML title and managed `created`/`updated` timestamps. Missing `Journal`, year, and month folders are created as needed.
-- Activating **Today's Journal** uses the local date at the moment the action runs. It opens the existing note unchanged or creates it if missing.
-- **Journal for Date…** opens a modal action dialog with a calendar for the date, **Cancel** before **Open**, initial focus on the calendar, `Esc` to cancel, and `Return` to open the selected date. Arrow keys navigate the calendar.
-- Journal notes appear and behave as normal nested notes under `Journal`, year, and month sections, including editor, preview, save, rename, move, delete, and undo.
-- If the journal path is blocked or the note cannot be created or read, a short toast reports the failure, no partial note file or newly created empty folders remain, and the current note stays open. Renaming or moving a journal note away from its canonical path means reopening that date creates a new note there.
+### 📅 Journal
 
-## Links
+- Open **Today's Journal** (`Ctrl+J`) or **Journal for Date…** from the main menu.
+- Entries are ordinary notes at `Journal/YYYY/MM/YYYY-MM-DD.md` with managed timestamps. Missing folders are created as needed.
+- Journal notes behave like any other note for editing, previewing, renaming, moving, deleting, and undo.
 
-- Standard inline Markdown links such as `[Other](other.md)` open relative `.md` notes in Cartapacio when activated in the preview. Relative paths resolve from the current note's folder and must stay inside the notebook.
-- `http`, `https`, and `mailto` links open with the system default handler. Missing, escaping, unsupported, or failed link activations show a short toast and keep the current note open.
-- CamelCase words such as `SomePageName` and bare URLs outside Markdown link syntax stay plain text.
-- In preview, single-click a link or move the text cursor onto it and press `Return`. Links are always underlined and show their destination in a tooltip; hovering over a link shows the pointer cursor.
-- Internal navigation records history and shows leading header bar **Back** and **Forward** buttons with `Alt+←` and `Alt+→`. Unsaved changes use the same Save / Discard / Cancel guard. Missing history targets show a toast and leave the current note unchanged.
-- Renaming or moving a note rewrites relative `.md` destinations in inline Markdown links of other notes, preserving labels, optional titles, surrounding Markdown, and unrelated bytes. External, broken, and unrelated links stay untouched. The renamed or moved note's own body is not rewritten. Fragment-only links, query strings, reference-style definitions, and autolinks are not rewritten.
+### 🔗 Links
 
-## Note format
+- Standard inline Markdown links such as `[Other](other.md)` open relative `.md` notes in Cartapacio; relative paths must stay inside the notebook.
+- `http`, `https`, and `mailto` links open with the system default handler.
+- Internal navigation records history with **Back** and **Forward** (`Alt+←` / `Alt+→`).
+- Renaming or moving a note rewrites relative `.md` destinations in other notes while preserving unrelated bytes.
 
-Each note is a UTF-8 `.md` file. Cartapacio writes a YAML front matter block first, delimited by `---` lines, followed by the Markdown body:
+## 📝 Note Format
+
+Each note is a UTF-8 `.md` file with optional YAML front matter:
 
 ```markdown
 ---
@@ -117,16 +99,19 @@ tags:
 Body text.
 ```
 
-- Managed fields are `title`, `created`, and `updated` using RFC 3339 timestamps. `created` is kept on later saves and `updated` is refreshed on every save.
-- Unknown YAML keys and values, including nested mappings and lists, are preserved when the note is saved. YAML comments and scalar formatting may be reserialized.
-- A `.md` file without front matter loads with its file stem as the title and filesystem timestamps; it is not rewritten until it is saved, and saving adds the managed front matter.
-- Malformed YAML front matter or invalid managed fields produce an error and never overwrite the file.
-- Saves are atomic: the note is written to a temporary file in the same folder and then renamed over the original.
-- Markdown uses strict CommonMark: headings, paragraphs, lists, emphasis, strong text, code spans, fenced and indented code blocks, blockquotes, thematic breaks, and standard Markdown links are parsed. CamelCase words and bare URLs are kept as plain text.
+- Managed fields are `title`, `created`, and `updated` (RFC 3339). `created` is kept and `updated` is refreshed on save.
+- Unknown YAML keys and values are preserved; comments and scalar formatting may be reserialized.
+- A plain `.md` file without front matter loads with its file stem as the title and is rewritten with managed front matter only when saved.
+- Malformed YAML or invalid managed fields produce an error and never overwrite the file.
+- Markdown follows strict CommonMark. CamelCase words and bare URLs remain plain text.
 
-### Strict checks
+## 🛠️ Development
 
-Formatting and lint configuration is versioned in `rustfmt.toml` and `Cargo.toml`. Inside the container, from the project root:
+The repository includes an Ubuntu 26.04 dev container with Rust, the GTK4/libadwaita dependencies, OpenCode, OpenSpec, and access to the host desktop session. Open it with VS Code Dev Containers or the `@devcontainers/cli` CLI.
+
+UI-independent logic lives in `src/lib.rs` modules with unit tests; GTK UI code lives in `src/app.rs` and `src/app/`. Code style is enforced by `rustfmt.toml` and strict Clippy lints in `Cargo.toml`. All repository content—code, docs, configs, and OpenSpec artifacts—is written in English.
+
+Run the full verification suite from the project root before submitting a change:
 
 ```bash
 cargo fmt --check
@@ -137,3 +122,21 @@ openspec validate --all --strict
 ```
 
 All commands must exit with status code 0.
+
+## 🤝 Collaborating
+
+Contributions are welcome! To keep changes smooth and reviewable:
+
+1. **Start with an issue or discussion** for bugs, ideas, and larger changes so the approach can be agreed on first.
+2. **Use OpenSpec** for new features or behavior changes. Proposals live under `openspec/changes/` and include Mermaid diagrams showing SOLID/DRY/KISS design, spec deltas, and a task list ending with a refactoring task verified by the strict checks.
+3. **Keep UI changes consistent** with the GNOME Human Interface Guidelines and existing libadwaita patterns, including keyboard access, focus order, labels, and light/dark and high-contrast support.
+4. **Add tests** for UI-independent logic and run the full verification suite above.
+5. **Write clear commits and pull requests** explaining what changed and why, with screenshots for visible UI changes when possible.
+
+By participating, you agree to be respectful and constructive; harassment or exclusionary behavior is not tolerated.
+
+## 📄 License
+
+Cartapacio is free and open-source software released under the [MIT License](LICENSE).
+
+Copyright © 2026 Cartapacio Contributors.

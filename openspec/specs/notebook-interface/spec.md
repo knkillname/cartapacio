@@ -38,16 +38,31 @@ The application MUST show a placeholder page with a heading and short guidance d
 - **WHEN** the open notebook contains no Markdown notes
 - **THEN** the content area shows a neutral symbolic placeholder page with a heading and guidance indicating that the notebook has no notes
 
+### Requirement: Empty folder placeholder
+When no note is open and the user selects a sidebar folder that contains no notes, the content area MUST show an Empty Folder placeholder with a `New Note…` action that opens the New Note dialog targeting that folder. Selecting a folder while a note is open or the Tasks view is active MUST keep the current content visible.
+
+#### Scenario: Empty folder selected
+- **WHEN** no note is open and the user selects a sidebar folder that contains no notes
+- **THEN** the content area shows an Empty Folder placeholder with a `New Note…` action
+
+#### Scenario: New Note from empty folder placeholder
+- **WHEN** the user activates `New Note…` on the Empty Folder placeholder and confirms a title
+- **THEN** the note is created inside the selected folder and opened for editing
+
+#### Scenario: Folder selected while note is open
+- **WHEN** a note is open and the user selects a sidebar folder
+- **THEN** the current note stays visible and the folder becomes the target section for new notes
+
 ### Requirement: Primary menu
-The application MUST place a primary menu button using the standard menu icon above the sidebar list, with the accessible name and tooltip `Main Menu`, containing `Open Notebook…`, `New Notebook…`, and `About Cartapacio`.
+The application MUST place a primary menu button using the standard menu icon above the sidebar list, with the accessible name and tooltip `Main Menu`, containing `Open Notebook…`, `New Notebook…`, `New Folder…`, `Today's Journal`, `Journal for Date…`, and `About Cartapacio`. `New Folder…` MUST be insensitive when no notebook is open.
 
 #### Scenario: Main menu placement and items
 - **WHEN** the main window is displayed
-- **THEN** the primary menu button appears above the sidebar list with the accessible name and tooltip `Main Menu`, and its menu contains `Open Notebook…`, `New Notebook…`, and `About Cartapacio`
+- **THEN** the primary menu button appears above the sidebar list with the accessible name and tooltip `Main Menu`, and its menu contains `Open Notebook…`, `New Notebook…`, `New Folder…`, `Today's Journal`, `Journal for Date…`, and `About Cartapacio`
 
 #### Scenario: About dialog opens
 - **WHEN** the user activates `About Cartapacio`
-- **THEN** a modal About dialog for Cartapacio opens with the application name and version
+- **THEN** a modal About dialog for Cartapacio opens with the application name, version, and bundled application icon
 
 ### Requirement: Keyboard shortcuts and accessible controls
 The Open Notebook action MUST support `Ctrl+O`, and all primary window controls MUST have accessible names, header bar controls MUST have tooltips, and every action MUST be operable using only the keyboard.

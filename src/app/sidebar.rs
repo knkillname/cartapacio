@@ -28,6 +28,20 @@ pub(super) enum SidebarEntry {
     Note(PathBuf),
 }
 
+pub(super) fn note_target_at(entries: &[SidebarEntry], index: usize) -> Option<PathBuf> {
+    match entries.get(index)? {
+        SidebarEntry::Note(path) => Some(path.clone()),
+        SidebarEntry::Section(_) => None,
+    }
+}
+
+pub(super) fn section_target_at(entries: &[SidebarEntry], index: usize) -> Option<PathBuf> {
+    match entries.get(index)? {
+        SidebarEntry::Section(path) => Some(path.clone()),
+        SidebarEntry::Note(_) => None,
+    }
+}
+
 pub(super) fn rebuild_sidebar(
     list: &gtk::ListBox,
     notebook: &Notebook,
@@ -136,7 +150,9 @@ fn build_row(row: &SidebarRow, title: &str, active: bool) -> gtk::ListBoxRow {
 
 #[cfg(test)]
 mod tests {
-    use super::{SidebarRow, SidebarRowKind, flatten_rows};
+    use super::{
+        SidebarEntry, SidebarRow, SidebarRowKind, flatten_rows, note_target_at, section_target_at,
+    };
     use cartapacio::notebook::{NoteEntry, Notebook, Section};
     use std::path::PathBuf;
 
@@ -203,5 +219,33 @@ mod tests {
             notes: Vec::new(),
         };
         assert_eq!(flatten_rows(&notebook), Vec::new());
+    }
+
+    #[test]
+    fn note_target_at_selects_only_note_rows() {
+        let note_path = PathBuf::from("/tmp/notebook/Projects/Plan.md");
+        let entries = vec![
+            SidebarEntry::Section(PathBuf::from("Projects")),
+            SidebarEntry::Note(note_path.clone()),
+        ];
+
+        assert_eq!(note_target_at(&entries, 0), None);
+        assert_eq!(note_target_at(&entries, 1), Some(note_path));
+        assert_eq!(note_target_at(&entries, 2), None);
+    }
+
+    #[test]
+    fn section_target_at_selects_only_folder_rows() {
+        let entries = vec![
+            SidebarEntry::Section(PathBuf::from("Projects")),
+            SidebarEntry::Note(PathBuf::from("/tmp/notebook/Projects/Plan.md")),
+        ];
+
+        assert_eq!(
+            section_target_at(&entries, 0),
+            Some(PathBuf::from("Projects"))
+        );
+        assert_eq!(section_target_at(&entries, 1), None);
+        assert_eq!(section_target_at(&entries, 2), None);
     }
 }

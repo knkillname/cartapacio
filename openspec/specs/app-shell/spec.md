@@ -17,6 +17,17 @@ The application MUST start as a GTK4 application with libadwaita and MUST show a
 - **WHEN** the user closes the main window
 - **THEN** the application process exits with status code 0
 
+### Requirement: Application identity and icons
+The application MUST bundle the `io.github.cartapacio.Cartapacio` application icon and display it in the About dialog and as the default window icon. If the active system icon theme lacks any required icon, the application MUST fall back to the Adwaita icon theme.
+
+#### Scenario: About dialog shows application icon
+- **WHEN** the user opens the About dialog
+- **THEN** the dialog shows the bundled Cartapacio application icon
+
+#### Scenario: Incomplete system icon theme
+- **WHEN** the active desktop icon theme is unavailable or lacks icons required by the interface
+- **THEN** the application falls back to the Adwaita icon theme so icons render instead of missing-icon placeholders
+
 ### Requirement: Linking against Ubuntu 26.04 system libraries
 The binary MUST be built against the GTK4 and libadwaita libraries from Ubuntu 26.04 and MUST link them dynamically without requiring additional library packages on an Ubuntu 26.04 desktop with GNOME.
 

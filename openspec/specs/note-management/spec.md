@@ -6,7 +6,7 @@ Creates, renames, moves, and deletes notes inside a notebook while keeping note 
 ## Requirements
 
 ### Requirement: Derive safe note file names
-A new or renamed note's filename MUST be derived from its title as a slug using lowercase Unicode alphanumeric characters joined by single hyphens, dropping punctuation and path separators, with `note` as the base name when no usable characters remain.
+A note's filename MUST be derived from a title segment as a slug using lowercase Unicode alphanumeric characters joined by single hyphens, dropping punctuation and path separators, with `note` as the base name when no usable characters remain. A renamed note MUST keep its current folder and drop path separators from its filename slug.
 
 #### Scenario: Title becomes slug filename
 - **WHEN** a note titled `My First Note!` is created or renamed
@@ -15,6 +15,13 @@ A new or renamed note's filename MUST be derived from its title as a slug using 
 #### Scenario: Title without usable characters
 - **WHEN** a note title contains only punctuation or path separators
 - **THEN** the slug base falls back to `note` and cannot escape the notebook folder
+
+### Requirement: Create nested folders from note titles
+A new note title MAY contain `/` or `\` separators. Each preceding segment MUST become a slugified nested folder under the selected section, and the final segment MUST become the note title.
+
+#### Scenario: Slash title creates nested folders
+- **WHEN** the user creates a new note titled `foo/bar` in the notebook root or a section
+- **THEN** missing folder `foo` is created under the target section, the note file is `foo/bar.md`, and its YAML `title` is `bar`
 
 ### Requirement: Create a note
 The user MUST be able to create a new note in the notebook root or inside a chosen section with a title, writing its `.md` file with managed YAML front matter and opening it for editing.
@@ -30,6 +37,59 @@ The user MUST be able to create a new note in the notebook root or inside a chos
 #### Scenario: Create collision is rejected
 - **WHEN** a note with the resulting file name already exists in the target folder
 - **THEN** no file is overwritten, an inline error is shown in the active dialog, and the existing note stays unchanged
+
+### Requirement: Create a folder
+The user MUST be able to create a new folder from the main menu with `New Folder…` in the notebook root or inside the selected section, including nested `/` or `\` separated names whose segments are slugified. The new folder MUST appear in the sidebar and become the selected section.
+
+#### Scenario: Create folder in the root
+- **WHEN** the user creates a folder while no section is selected
+- **THEN** the folder is created in the notebook root, appears in the sidebar, and is selected
+
+#### Scenario: Create nested or section folder
+- **WHEN** the user creates `foo/bar` while a section is selected
+- **THEN** missing folders `foo` and `bar` are created inside that section and `bar` appears under `foo` in the sidebar
+
+#### Scenario: Folder collision is rejected
+- **WHEN** the target folder already exists or a file blocks the path
+- **THEN** no file or folder is overwritten, an inline error is shown in the dialog, and the dialog stays open
+
+### Requirement: Sidebar note context menu
+The sidebar MUST open a context menu for a note row from secondary click or the keyboard Menu key / `Shift+F10`, containing `Rename…`, `Move…`, and `Delete`. The menu MUST target the note row that opened it and MUST reuse the existing note action dialogs, validation, unsaved-changes guard, undo toast, feedback, and sidebar refresh.
+
+#### Scenario: Secondary click opens context menu
+- **WHEN** the user secondary-clicks a note row in the sidebar
+- **THEN** a context menu anchored to that row opens with `Rename…`, `Move…`, and `Delete` and targets that note
+
+#### Scenario: Keyboard opens context menu
+- **WHEN** a note row has keyboard focus and the user presses the Menu key or `Shift+F10`
+- **THEN** the same context menu opens for that note and is operable with arrow keys, Return, and Esc
+
+#### Scenario: Context action targets the clicked note
+- **WHEN** the user opens the context menu on a note that is not the currently open note and chooses an action
+- **THEN** the action applies to that note without changing the open editor content, except that deleting the open note or a guarded change follows the existing open-note behavior
+
+#### Scenario: Context actions match the note menu
+- **WHEN** the user chooses `Rename…`, `Move…`, or `Delete` from the context menu
+- **THEN** the existing rename, move, or delete flow runs for the target note with the same dialogs, inline validation, Save / Discard / Cancel guard when the open note has unsaved changes, undo toast, sidebar refresh, and error feedback as the header bar Note Menu
+
+### Requirement: Sidebar folder context menu
+The sidebar MUST open a context menu for a folder row from secondary click or the keyboard Menu key / `Shift+F10`, containing `New Note in Folder…`. Choosing it MUST open the New Note dialog targeting that folder.
+
+#### Scenario: Folder context menu opens
+- **WHEN** the user secondary-clicks a folder row in the sidebar
+- **THEN** a context menu anchored to that row opens with `New Note in Folder…` targeting that folder
+
+#### Scenario: Keyboard opens folder context menu
+- **WHEN** a folder row has keyboard focus and the user presses the Menu key or `Shift+F10`
+- **THEN** the same folder context menu opens and is operable with arrow keys, Return, and Esc
+
+#### Scenario: Create note from folder context menu
+- **WHEN** the user chooses `New Note in Folder…` and confirms a title
+- **THEN** the note is created inside that folder, without changing the folder target to another selected sidebar row
+
+#### Scenario: Folder context action respects unsaved changes
+- **WHEN** the open note has unsaved changes and the user chooses `New Note in Folder…` from a folder context menu
+- **THEN** the Save / Discard / Cancel guard runs before the New Note dialog opens
 
 ### Requirement: Rename a note
 The user MUST be able to rename a note; the application MUST rename its `.md` file in the same folder and update its YAML `title` without changing the body or other metadata fields.
@@ -73,14 +133,14 @@ The user MUST be able to delete a note immediately; the application MUST remove 
 - **THEN** the note remains deleted
 
 ### Requirement: HIG action dialogs
-New Note, Rename, and Move MUST use modal action dialogs with a heading, Cancel before the affirmative button, a specific affirmative label, initial keyboard focus on the first control, Esc cancelling, and Return activating the affirmative action unless it is destructive.
+New Note, New Folder, Rename, and Move MUST use modal action dialogs with a heading, Cancel before the affirmative button, a specific affirmative label, initial keyboard focus on the first control, Esc cancelling, and Return activating the affirmative action unless it is destructive.
 
 #### Scenario: Dialog button order and keyboard behavior
-- **WHEN** a New Note, Rename, or Move dialog is open
+- **WHEN** a New Note, New Folder, Rename, or Move dialog is open
 - **THEN** Cancel appears before the affirmative button, the first control has focus, Esc cancels without changing files, and Return performs the affirmative action
 
 #### Scenario: Inline validation stays in the dialog
-- **WHEN** creating or renaming a note produces a validation or collision error
+- **WHEN** creating a folder, creating a note, or renaming a note produces a validation or collision error
 - **THEN** an inline error appears in that dialog without stacking another dialog, the dialog stays open, and no file is overwritten
 
 #### Scenario: Move folder selection

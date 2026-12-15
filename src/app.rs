@@ -13,7 +13,7 @@ use libadwaita as adw;
 use cartapacio::links::{LinkError, LinkTarget, NavigationHistory, resolve_link};
 use cartapacio::markdown::parse_markdown;
 use cartapacio::note::{Note, load_note, save_note};
-use cartapacio::notebook::{Notebook, scan_notebook};
+use cartapacio::notebook::{Notebook, Section, scan_notebook};
 use cartapacio::preview::render_document;
 use cartapacio::state::AppState;
 use cartapacio::tasks::PendingTask;
@@ -25,7 +25,7 @@ mod sidebar;
 mod tasks_ui;
 
 use preview_view::{apply_preview, link_destination_at_iter, link_destination_at_position};
-use sidebar::{SidebarEntry, rebuild_sidebar};
+use sidebar::{SidebarEntry, note_target_at, rebuild_sidebar, section_target_at};
 use tasks_ui::{build_tasks_page, connect_tasks_ui};
 
 const APP_ID: &str = "io.github.cartapacio.Cartapacio";
@@ -34,6 +34,44 @@ const COMPACT_BREAKPOINT: &str = "max-width: 720sp";
 const MIN_SIDEBAR_WIDTH: f64 = 200.0;
 const MAX_SIDEBAR_WIDTH: f64 = 300.0;
 const ILLUSTRATION_BYTES: &[u8] = include_bytes!("../assets/notebook-illustration.svg");
+const NOTE_MENU_ITEMS: [(&str, &str); 3] = [
+    ("_Rename…", "rename-note"),
+    ("_Move…", "move-note"),
+    ("_Delete", "delete-note"),
+];
+const REQUIRED_ICONS: &[&str] = &[
+    "open-menu-symbolic",
+    "document-save-symbolic",
+    "document-print-preview-symbolic",
+    "document-new-symbolic",
+    "document-edit-symbolic",
+    "go-previous-symbolic",
+    "go-next-symbolic",
+    "checkbox-checked-symbolic",
+    "checkbox-symbolic",
+    "dialog-error-symbolic",
+    "dialog-warning-symbolic",
+    "document-open-symbolic",
+    "folder-symbolic",
+    "text-x-generic-symbolic",
+    APP_ID,
+];
+
+fn ensure_icon_theme_fallback() {
+    gio::resources_register_include!("cartapacio.gresource")
+        .expect("bundled application icon resource is valid");
+    let Some(display) = gtk::gdk::Display::default() else {
+        return;
+    };
+    let theme = gtk::IconTheme::for_display(&display);
+    theme.add_resource_path("/io/github/cartapacio/Cartapacio/icons");
+    if REQUIRED_ICONS.iter().any(|name| !theme.has_icon(name))
+        && let Some(settings) = gtk::Settings::default()
+    {
+        settings.set_gtk_icon_theme_name(Some("Adwaita"));
+    }
+    gtk::Window::set_default_icon_name(APP_ID);
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum FolderPurpose {
@@ -73,7 +111,7 @@ enum HistoryDirection {
 enum PendingAction {
     OpenNote(PathBuf),
     PromptFolder(FolderPurpose),
-    NewNote,
+    NewNote(PathBuf),
     RenameNote(PathBuf),
     MoveNote(PathBuf),
     DeleteNote(PathBuf),
@@ -134,6 +172,7 @@ struct ShellUi {
     save_action: gio::SimpleAction,
     toggle_preview_action: gio::SimpleAction,
     new_note_action: gio::SimpleAction,
+    new_folder_action: gio::SimpleAction,
     back_action: gio::SimpleAction,
     forward_action: gio::SimpleAction,
     state: Rc<RefCell<ShellState>>,
@@ -162,6 +201,7 @@ struct HeaderActions {
 }
 
 pub fn build_ui(app: &adw::Application) {
+    ensure_icon_theme_fallback();
     let state_path = AppState::path();
     let loaded_state = state_path
         .as_deref()
@@ -205,16 +245,12 @@ pub fn build_ui(app: &adw::Application) {
     toast_overlay.set_child(Some(&split_view));
     window.set_content(Some(&toast_overlay));
 
-    let save_action = gio::SimpleAction::new("save-note", None);
-    save_action.set_enabled(false);
-    let toggle_preview_action = gio::SimpleAction::new("toggle-preview", None);
-    toggle_preview_action.set_enabled(false);
-    let new_note_action = gio::SimpleAction::new("new-note", None);
-    new_note_action.set_enabled(false);
-    let back_action = gio::SimpleAction::new("go-back", None);
-    back_action.set_enabled(false);
-    let forward_action = gio::SimpleAction::new("go-forward", None);
-    forward_action.set_enabled(false);
+    let save_action = disabled_action("save-note");
+    let toggle_preview_action = disabled_action("toggle-preview");
+    let new_note_action = disabled_action("new-note");
+    let new_folder_action = disabled_action("new-folder");
+    let back_action = disabled_action("go-back");
+    let forward_action = disabled_action("go-forward");
 
     let ui = Rc::new(ShellUi {
         window: window.clone(),
@@ -239,6 +275,7 @@ pub fn build_ui(app: &adw::Application) {
         save_action,
         toggle_preview_action,
         new_note_action,
+        new_folder_action,
         back_action,
         forward_action,
         state: Rc::new(RefCell::new(ShellState {
@@ -277,6 +314,20 @@ pub fn build_ui(app: &adw::Application) {
     }
 }
 
+fn disabled_action(name: &str) -> gio::SimpleAction {
+    let action = gio::SimpleAction::new(name, None);
+    action.set_enabled(false);
+    action
+}
+
+fn build_note_menu(action_prefix: &str) -> gio::Menu {
+    let menu = gio::Menu::new();
+    for (label, action) in NOTE_MENU_ITEMS {
+        menu.append(Some(label), Some(&format!("{action_prefix}{action}")));
+    }
+    menu
+}
+
 fn build_sidebar_list() -> gtk::ListBox {
     let list = gtk::ListBox::new();
     list.set_selection_mode(gtk::SelectionMode::Single);
@@ -289,6 +340,7 @@ fn build_main_menu_button() -> gtk::MenuButton {
     let menu = gio::Menu::new();
     menu.append(Some("_Open Notebook…"), Some("win.open-notebook"));
     menu.append(Some("_New Notebook…"), Some("win.new-notebook"));
+    menu.append(Some("_New Folder…"), Some("win.new-folder"));
     menu.append(Some("_Today's Journal"), Some("win.today-journal"));
     menu.append(Some("_Journal for Date…"), Some("win.journal-date"));
     menu.append(Some("_About Cartapacio"), Some("win.about"));
@@ -337,10 +389,7 @@ fn build_header_actions() -> HeaderActions {
     new_note_button.set_tooltip_text(Some("New Note…"));
     set_accessible_label(&new_note_button, "New Note…");
 
-    let note_menu = gio::Menu::new();
-    note_menu.append(Some("_Rename…"), Some("win.rename-note"));
-    note_menu.append(Some("_Move…"), Some("win.move-note"));
-    note_menu.append(Some("_Delete"), Some("win.delete-note"));
+    let note_menu = build_note_menu("win.");
     let note_menu_button = gtk::MenuButton::builder()
         .icon_name("open-menu-symbolic")
         .menu_model(&note_menu)
@@ -384,6 +433,8 @@ fn build_content_stack() -> ContentWidgets {
     stack.add_named(&build_no_notebook_page(), Some("no-notebook"));
     stack.add_named(&build_empty_notebook_page(), Some("empty-notebook"));
     stack.add_named(&build_selection_page(), Some("selection"));
+    let folder_empty_page = build_empty_folder_page();
+    stack.add_named(&folder_empty_page, Some("folder-empty"));
 
     let note_error_page = build_note_error_page();
     stack.add_named(&note_error_page, Some("note-error"));
@@ -565,6 +616,18 @@ fn build_selection_page() -> adw::StatusPage {
     page
 }
 
+fn build_empty_folder_page() -> adw::StatusPage {
+    let page = adw::StatusPage::new();
+    page.set_icon_name(Some("folder-symbolic"));
+    page.set_title("Empty Folder");
+    page.set_description(Some(
+        "This folder has no notes. Create a note to start writing",
+    ));
+    let button = action_button("New Note…", "win.new-note", true);
+    page.set_child(Some(&button));
+    page
+}
+
 fn load_illustration() -> Option<gtk::gdk::Texture> {
     let bytes = glib::Bytes::from_static(ILLUSTRATION_BYTES);
     gtk::gdk::Texture::from_bytes(&bytes).ok()
@@ -580,6 +643,19 @@ where
     window.add_action(&action);
 }
 
+fn add_open_note_action(
+    window: &adw::ApplicationWindow,
+    ui: &Rc<ShellUi>,
+    name: &str,
+    action: fn(&Rc<ShellUi>, PathBuf),
+) {
+    add_action(window, ui, name, move |ui| {
+        if let Some(path) = ui.state.borrow().selected_note.clone() {
+            action(ui, path);
+        }
+    });
+}
+
 fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
     add_action(window, ui, "open-notebook", |ui| {
         ui.request_prompt_folder(FolderPurpose::Open);
@@ -588,9 +664,9 @@ fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
         ui.request_prompt_folder(FolderPurpose::New);
     });
     add_action(window, ui, "about", |ui| ui.show_about());
-    add_action(window, ui, "rename-note", ShellUi::request_rename_note);
-    add_action(window, ui, "move-note", ShellUi::request_move_note);
-    add_action(window, ui, "delete-note", ShellUi::request_delete_note);
+    add_open_note_action(window, ui, "rename-note", ShellUi::request_rename_note);
+    add_open_note_action(window, ui, "move-note", ShellUi::request_move_note);
+    add_open_note_action(window, ui, "delete-note", ShellUi::request_delete_note);
     add_action(window, ui, "today-journal", |ui| {
         ui.request_today_journal();
     });
@@ -602,6 +678,11 @@ fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
     ui.new_note_action
         .connect_activate(move |_, _| ui_new_note.request_new_note());
     window.add_action(&ui.new_note_action);
+
+    let ui_new_folder = Rc::clone(ui);
+    ui.new_folder_action
+        .connect_activate(move |_, _| ui_new_folder.show_new_folder_dialog());
+    window.add_action(&ui.new_folder_action);
 
     let ui_save = Rc::clone(ui);
     ui.save_action
@@ -646,6 +727,7 @@ fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
         }
     });
 
+    connect_sidebar_context_menu(ui);
     connect_preview_links(ui);
     connect_tasks_ui(ui);
 
@@ -659,7 +741,8 @@ fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
             index.and_then(|index| ui_select.state.borrow().sidebar_entries.get(index).cloned());
         match entry {
             Some(SidebarEntry::Section(path)) => {
-                ui_select.state.borrow_mut().selected_section = Some(path);
+                ui_select.state.borrow_mut().selected_section = Some(path.clone());
+                ui_select.show_folder_content(&path);
             }
             Some(SidebarEntry::Note(_)) => {
                 ui_select.state.borrow_mut().selected_section = None;
@@ -667,6 +750,78 @@ fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
             None => {}
         }
     });
+}
+
+fn connect_sidebar_context_menu(ui: &Rc<ShellUi>) {
+    let click = gtk::GestureClick::new();
+    click.set_button(3);
+    let ui_click = Rc::downgrade(ui);
+    click.connect_pressed(move |_, _, _, y| {
+        let Some(ui) = ui_click.upgrade() else {
+            return;
+        };
+        let Some(y) = coordinate_to_i32(y) else {
+            return;
+        };
+        let Some(row) = ui.sidebar_list.row_at_y(y) else {
+            return;
+        };
+        let _ = open_sidebar_context_menu(&ui, &row);
+    });
+    ui.sidebar_list.add_controller(click);
+
+    let keys = gtk::EventControllerKey::new();
+    let ui_keys = Rc::downgrade(ui);
+    keys.connect_key_pressed(move |_, key, _, state| {
+        if !is_context_menu_key(key, state) {
+            return glib::Propagation::Proceed;
+        }
+        let Some(ui) = ui_keys.upgrade() else {
+            return glib::Propagation::Proceed;
+        };
+        let Some(row) = ui.sidebar_list.selected_row() else {
+            return glib::Propagation::Proceed;
+        };
+        if open_sidebar_context_menu(&ui, &row) {
+            glib::Propagation::Stop
+        } else {
+            glib::Propagation::Proceed
+        }
+    });
+    ui.sidebar_list.add_controller(keys);
+}
+
+fn open_sidebar_context_menu(ui: &Rc<ShellUi>, row: &gtk::ListBoxRow) -> bool {
+    let Some(index) = usize::try_from(row.index()).ok() else {
+        return false;
+    };
+    let (note_path, section_path) = {
+        let state = ui.state.borrow();
+        (
+            note_target_at(&state.sidebar_entries, index),
+            section_target_at(&state.sidebar_entries, index),
+        )
+    };
+    match (note_path, section_path) {
+        (Some(path), _) => {
+            ui.show_note_context_menu(row, &path);
+            true
+        }
+        (None, Some(path)) => {
+            ui.show_folder_context_menu(row, &path);
+            true
+        }
+        (None, None) => false,
+    }
+}
+
+fn coordinate_to_i32(value: f64) -> Option<i32> {
+    value.round().to_string().parse().ok()
+}
+
+fn is_context_menu_key(key: gtk::gdk::Key, state: gtk::gdk::ModifierType) -> bool {
+    matches!(key, gtk::gdk::Key::Menu | gtk::gdk::Key::ContextMenu)
+        || (key == gtk::gdk::Key::F10 && state.contains(gtk::gdk::ModifierType::SHIFT_MASK))
 }
 
 fn connect_close_request(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
@@ -1032,7 +1187,8 @@ impl ShellUi {
     }
 
     fn toggle_preview(&self) {
-        match self.state.borrow().view_mode {
+        let view_mode = self.state.borrow().view_mode;
+        match view_mode {
             ViewMode::Editor => {
                 let buffer = self.editor_view.buffer();
                 let text = buffer
@@ -1144,7 +1300,7 @@ impl ShellUi {
         match pending {
             Some(PendingAction::OpenNote(path)) => self.open_note(&path),
             Some(PendingAction::PromptFolder(purpose)) => self.prompt_folder(purpose),
-            Some(PendingAction::NewNote) => self.show_new_note_dialog(),
+            Some(PendingAction::NewNote(section)) => self.show_new_note_dialog(&section),
             Some(PendingAction::RenameNote(path)) => self.show_rename_note_dialog(&path),
             Some(PendingAction::MoveNote(path)) => self.show_move_note_dialog(&path),
             Some(PendingAction::DeleteNote(path)) => self.perform_delete_note(&path),
@@ -1200,6 +1356,7 @@ impl ShellUi {
         self.back_action.set_enabled(can_back);
         self.forward_action.set_enabled(can_forward);
         self.new_note_action.set_enabled(has_notebook);
+        self.new_folder_action.set_enabled(has_notebook);
         self.note_menu_button
             .set_visible(has_note && !showing_tasks);
         self.save_button.set_visible(has_note && !showing_tasks);
@@ -1271,8 +1428,32 @@ impl ShellUi {
         self.state.borrow_mut().transient.updating_tasks_toggle = false;
     }
 
+    pub(super) fn show_folder_content(&self, section: &Path) {
+        let (has_note_open, showing_tasks, has_notes) = {
+            let state = self.state.borrow();
+            let has_notes = state
+                .notebook
+                .as_ref()
+                .is_some_and(|notebook| section_has_notes(&notebook.sections, section));
+            (
+                state.selected_note.is_some(),
+                state.showing_tasks,
+                has_notes,
+            )
+        };
+        if has_note_open || showing_tasks {
+            return;
+        }
+        let page = if has_notes {
+            "selection"
+        } else {
+            "folder-empty"
+        };
+        self.content_stack.set_visible_child_name(page);
+    }
+
     pub(super) fn refresh_empty_state(&self) {
-        let (no_selection, has_notes, subtitle) = {
+        let (has_selection, has_notes, subtitle) = {
             let state = self.state.borrow();
             let has_notes = state.notebook.as_ref().is_some_and(Notebook::has_notes);
             let subtitle = state
@@ -1280,9 +1461,9 @@ impl ShellUi {
                 .as_ref()
                 .and_then(|notebook| notebook.root.file_name())
                 .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-            (true, has_notes, subtitle)
+            (state.selected_note.is_some(), has_notes, subtitle)
         };
-        if !no_selection {
+        if has_selection {
             return;
         }
         self.window_title.set_subtitle(&subtitle);
@@ -1346,6 +1527,22 @@ impl ShellUi {
     }
 }
 
+fn find_section<'a>(sections: &'a [Section], path: &Path) -> Option<&'a Section> {
+    for section in sections {
+        if section.relative_path == path {
+            return Some(section);
+        }
+        if let Some(found) = find_section(&section.sections, path) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn section_has_notes(sections: &[Section], path: &Path) -> bool {
+    find_section(sections, path).is_some_and(Section::has_notes)
+}
+
 fn set_accessible_label(widget: &impl IsA<gtk::Accessible>, label: &str) {
     widget.update_property(&[gtk::accessible::Property::Label(label)]);
 }
@@ -1358,4 +1555,53 @@ fn action_button(label: &str, action: &str, suggested: bool) -> gtk::Button {
     button.set_action_name(Some(action));
     set_accessible_label(&button, label);
     button
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{NOTE_MENU_ITEMS, coordinate_to_i32, is_context_menu_key};
+    use gtk4 as gtk;
+
+    #[test]
+    fn note_menu_items_keep_labels_order_and_actions() {
+        assert_eq!(
+            NOTE_MENU_ITEMS,
+            [
+                ("_Rename…", "rename-note"),
+                ("_Move…", "move-note"),
+                ("_Delete", "delete-note"),
+            ]
+        );
+    }
+
+    #[test]
+    fn context_menu_keys_match_menu_and_shift_f10() {
+        assert!(is_context_menu_key(
+            gtk::gdk::Key::Menu,
+            gtk::gdk::ModifierType::empty()
+        ));
+        assert!(is_context_menu_key(
+            gtk::gdk::Key::ContextMenu,
+            gtk::gdk::ModifierType::empty()
+        ));
+        assert!(is_context_menu_key(
+            gtk::gdk::Key::F10,
+            gtk::gdk::ModifierType::SHIFT_MASK
+        ));
+        assert!(!is_context_menu_key(
+            gtk::gdk::Key::F10,
+            gtk::gdk::ModifierType::empty()
+        ));
+        assert!(!is_context_menu_key(
+            gtk::gdk::Key::Return,
+            gtk::gdk::ModifierType::SHIFT_MASK
+        ));
+    }
+
+    #[test]
+    fn pointer_coordinate_rounds_to_row_index() {
+        assert_eq!(coordinate_to_i32(12.6), Some(13));
+        assert_eq!(coordinate_to_i32(0.0), Some(0));
+        assert_eq!(coordinate_to_i32(-1.2), Some(-1));
+    }
 }

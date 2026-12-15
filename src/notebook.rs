@@ -72,6 +72,8 @@ pub enum NoteManagementError {
     SectionNotFound { path: PathBuf },
     #[error("title cannot be empty")]
     EmptyTitle,
+    #[error("name cannot be empty")]
+    EmptyName,
     #[error("note is already in that folder")]
     SameLocation,
     #[error("cannot access {path}: {source}")]
@@ -260,7 +262,17 @@ pub fn slugify_title(title: &str) -> String {
     }
 }
 
+fn split_name_segments(name: &str) -> Vec<&str> {
+    name.split(['/', '\\'])
+        .map(str::trim)
+        .filter(|segment| !segment.is_empty())
+        .collect()
+}
+
 /// Creates a new Markdown note in the notebook root or a section folder.
+///
+/// A title may contain `/` or `\` separators to create nested folders; each folder segment and
+/// the final note name are slugified, and the YAML title is the final segment.
 ///
 /// # Errors
 ///
@@ -275,17 +287,79 @@ pub fn create_note(
     if title.trim().is_empty() {
         return Err(NoteManagementError::EmptyTitle);
     }
-    let root = canonical_root(root)?;
-    let section_dir = resolve_section_folder(&root, section)?;
-    let file_name = format!("{}.md", slugify_title(title));
-    let relative = if section.as_os_str().is_empty() {
-        PathBuf::from(&file_name)
-    } else {
-        section.join(&file_name)
+    let segments = split_name_segments(title);
+    let Some((leaf, folders)) = segments.split_last() else {
+        return Err(NoteManagementError::EmptyTitle);
     };
-    let target = section_dir.join(&file_name);
-    ensure_target_free(&target)?;
-    write_new_note(&target, title, now)?;
+    let root = canonical_root(root)?;
+    resolve_section_folder(&root, section)?;
+    let mut relative = section.to_path_buf();
+    for folder in folders {
+        relative.push(slugify_title(folder));
+    }
+    relative.push(format!("{}.md", slugify_title(leaf)));
+    create_note_at_path(&root, &relative, leaf, now)
+}
+
+/// Creates a new folder in the notebook root or inside a section folder.
+///
+/// A name may contain `/` or `\` separators to create nested folders; each segment is slugified.
+///
+/// # Errors
+///
+/// Returns an error when the name is empty, the section is invalid, the target already exists,
+/// or the folder cannot be created.
+pub fn create_folder(
+    root: &Path,
+    section: &Path,
+    name: &str,
+) -> Result<PathBuf, NoteManagementError> {
+    let segments = split_name_segments(name);
+    if segments.is_empty() {
+        return Err(NoteManagementError::EmptyName);
+    }
+    let root = canonical_root(root)?;
+    let base = resolve_section_folder(&root, section)?;
+    let folders: Vec<String> = segments
+        .iter()
+        .map(|segment| slugify_title(segment))
+        .collect();
+    let mut relative = section.to_path_buf();
+    for folder in &folders {
+        relative.push(folder);
+    }
+
+    let mut current = base;
+    let mut created_dirs = Vec::new();
+    for (index, folder) in folders.iter().enumerate() {
+        current.push(folder);
+        let is_last = index + 1 == folders.len();
+        match fs::symlink_metadata(&current) {
+            Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {
+                if is_last {
+                    cleanup_created_dirs(&created_dirs);
+                    return Err(NoteManagementError::AlreadyExists);
+                }
+            }
+            Ok(_) => {
+                cleanup_created_dirs(&created_dirs);
+                return Err(NoteManagementError::InvalidPath {
+                    reason: format!("path is not a real folder: {}", relative.display()),
+                });
+            }
+            Err(source) if source.kind() == io::ErrorKind::NotFound => {
+                if let Err(source) = fs::create_dir(&current) {
+                    cleanup_created_dirs(&created_dirs);
+                    return Err(io_error(&current, source));
+                }
+                created_dirs.push(current.clone());
+            }
+            Err(source) => {
+                cleanup_created_dirs(&created_dirs);
+                return Err(io_error(&current, source));
+            }
+        }
+    }
     Ok(relative)
 }
 
@@ -826,8 +900,8 @@ mod tests {
     }
 
     use super::{
-        DeletedNote, NoteManagementError, create_note, delete_note, move_note, rename_note,
-        restore_deleted_note, slugify_title,
+        DeletedNote, NoteManagementError, create_folder, create_note, delete_note, move_note,
+        rename_note, restore_deleted_note, slugify_title,
     };
     use crate::note::load_note;
     use chrono::{DateTime, FixedOffset};
@@ -880,6 +954,81 @@ mod tests {
             .expect("create succeeds");
         assert_eq!(changed, PathBuf::from("Projects/2026/plan.md"));
         assert!(temp.path().join(&changed).exists());
+    }
+
+    #[test]
+    fn create_note_with_slashes_creates_nested_folders_and_uses_leaf_title() {
+        let temp = TempDir::new("manage-create-nested");
+        temp.mkdir("Projects");
+        let now = timestamp("2026-12-14T10:00:00+00:00");
+        let changed = create_note(
+            temp.path(),
+            Path::new("Projects"),
+            "Areas/Home/My Plan",
+            now,
+        )
+        .expect("create succeeds");
+        assert_eq!(changed, PathBuf::from("Projects/areas/home/my-plan.md"));
+        assert!(temp.path().join(&changed).exists());
+        let loaded = load_note(&temp.path().join(&changed)).expect("load created note");
+        assert_eq!(loaded.title, "My Plan");
+    }
+
+    #[test]
+    fn create_note_with_slashes_rejects_collisions_and_blocked_parents() {
+        let temp = TempDir::new("manage-create-nested-errors");
+        temp.write("blocked", "keep");
+        let now = timestamp("2026-12-14T10:00:00+00:00");
+        assert!(matches!(
+            create_note(temp.path(), Path::new(""), "blocked/Note", now)
+                .expect_err("blocked parent"),
+            NoteManagementError::InvalidPath { .. }
+        ));
+        assert_eq!(
+            fs::read_to_string(temp.path().join("blocked")).unwrap(),
+            "keep"
+        );
+        temp.mkdir("existing");
+        assert_eq!(
+            create_note(temp.path(), Path::new(""), "existing/Note", now).expect("create"),
+            PathBuf::from("existing/note.md")
+        );
+        assert!(matches!(
+            create_note(temp.path(), Path::new(""), "existing/Note", now).expect_err("collision"),
+            NoteManagementError::AlreadyExists
+        ));
+    }
+
+    #[test]
+    fn create_folder_creates_nested_folders_and_rejects_collisions() {
+        let temp = TempDir::new("manage-create-folder");
+        temp.mkdir("Projects");
+        let created = create_folder(temp.path(), Path::new("Projects"), "Areas/Home")
+            .expect("folder created");
+        assert_eq!(created, PathBuf::from("Projects/areas/home"));
+        assert!(temp.path().join(&created).is_dir());
+        assert!(matches!(
+            create_folder(temp.path(), Path::new("Projects"), "Areas/Home").expect_err("collision"),
+            NoteManagementError::AlreadyExists
+        ));
+        assert!(matches!(
+            create_folder(temp.path(), Path::new("Projects"), "  /  ").expect_err("empty name"),
+            NoteManagementError::EmptyName
+        ));
+    }
+
+    #[test]
+    fn create_folder_cleans_up_created_prefix_when_creation_fails() {
+        let temp = TempDir::new("manage-create-folder-cleanup");
+        let long_component = "a".repeat(300);
+        let error = create_folder(
+            temp.path(),
+            Path::new(""),
+            &format!("Parent/{long_component}"),
+        )
+        .expect_err("creation fails");
+        assert!(matches!(error, NoteManagementError::Io { .. }));
+        assert!(!temp.path().join("parent").exists());
     }
 
     #[test]

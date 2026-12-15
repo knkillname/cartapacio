@@ -38,6 +38,6 @@ Automated unit tests live alongside the core library and UI helpers. Visual veri
 
 ## Devcontainer Notes
 
-- `.devcontainer/devcontainer.json` builds `.devcontainer/Dockerfile` and mounts `${localEnv:XDG_RUNTIME_DIR}` at `/run/user/1000` with Wayland, X11, and D-Bus environment variables.
+- `.devcontainer/devcontainer.json` builds `.devcontainer/Dockerfile`, mounts `${localEnv:XDG_RUNTIME_DIR}` at `/run/user/1000` with Wayland, X11, and D-Bus environment variables, and mounts `${localEnv:HOME}` at the same path so host file-chooser portal paths work inside the container.
 - `runArgs` includes `--security-opt apparmor=unconfined` to allow host D-Bus access; this is intentional for trusted local development.
 - The Rust feature in `devcontainer.json` uses the major tag `ghcr.io/devcontainers/features/rust:1`; Dependabot updates the devcontainers ecosystem weekly.

@@ -4,16 +4,19 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use chrono::Local;
+use gtk::gio;
 use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
+use cartapacio::note::load_note;
 use cartapacio::notebook::{
-    DeletedNote, NoteManagementError, Section, create_note, delete_note, move_note, rename_note,
-    restore_deleted_note,
+    DeletedNote, NoteManagementError, Section, create_folder, create_note, delete_note, move_note,
+    rename_note, restore_deleted_note,
 };
 
-use super::{PendingAction, ShellUi, ViewMode, set_accessible_label};
+use super::sidebar::SidebarEntry;
+use super::{PendingAction, ShellUi, ViewMode, build_note_menu, set_accessible_label};
 
 pub(super) struct ActionDialog {
     pub(super) dialog: adw::Dialog,
@@ -109,16 +112,21 @@ impl ActionDialog {
     }
 }
 
-fn add_title_entry(dialog: &ActionDialog, initial: &str) -> gtk::Entry {
-    let label = gtk::Label::builder().label("Title").xalign(0.0).build();
+fn add_name_entry(
+    dialog: &ActionDialog,
+    initial: &str,
+    label_text: &str,
+    placeholder: &str,
+) -> gtk::Entry {
+    let label = gtk::Label::builder().label(label_text).xalign(0.0).build();
     let entry = gtk::Entry::builder()
-        .placeholder_text("Note Title")
+        .placeholder_text(placeholder)
         .hexpand(true)
         .build();
     if !initial.is_empty() {
         entry.set_text(initial);
     }
-    set_accessible_label(&entry, "Title");
+    set_accessible_label(&entry, label_text);
     dialog.add_body(&label);
     dialog.add_body(&entry);
     entry
@@ -151,30 +159,35 @@ impl ShellUi {
     }
 
     pub(super) fn request_new_note(self: &Rc<Self>) {
-        if self.state.borrow().notebook.is_none() {
-            return;
-        }
-        if self.state.borrow().modified {
-            self.state.borrow_mut().pending_action = Some(PendingAction::NewNote);
-            self.show_unsaved_dialog();
-        } else {
-            self.show_new_note_dialog();
-        }
-    }
-
-    pub(super) fn show_new_note_dialog(self: &Rc<Self>) {
-        let Some(root) = self.notebook_root() else {
-            return;
-        };
         let section = self
             .state
             .borrow()
             .selected_section
             .clone()
             .unwrap_or_default();
+        self.request_new_note_in_section(section);
+    }
+
+    pub(super) fn request_new_note_in_section(self: &Rc<Self>, section: PathBuf) {
+        if self.state.borrow().notebook.is_none() {
+            return;
+        }
+        if self.state.borrow().modified {
+            self.state.borrow_mut().pending_action = Some(PendingAction::NewNote(section));
+            self.show_unsaved_dialog();
+        } else {
+            self.show_new_note_dialog(&section);
+        }
+    }
+
+    pub(super) fn show_new_note_dialog(self: &Rc<Self>, section: &Path) {
+        let Some(root) = self.notebook_root() else {
+            return;
+        };
+        let section = section.to_path_buf();
 
         let action = Rc::new(ActionDialog::new("New Note", "Create"));
-        let entry = add_title_entry(&action, "");
+        let entry = add_name_entry(&action, "", "Title", "Title (use / for folders)");
 
         wire_title_entry(&action, &entry);
 
@@ -201,10 +214,96 @@ impl ShellUi {
         present_with_focus(&action, &self.window, entry);
     }
 
-    pub(super) fn request_rename_note(self: &Rc<Self>) {
-        let Some(path) = self.state.borrow().selected_note.clone() else {
+    pub(super) fn show_new_folder_dialog(self: &Rc<Self>) {
+        let Some(root) = self.notebook_root() else {
             return;
         };
+        let section = self
+            .state
+            .borrow()
+            .selected_section
+            .clone()
+            .unwrap_or_default();
+
+        let action = Rc::new(ActionDialog::new("New Folder", "Create"));
+        let entry = add_name_entry(&action, "", "Folder Name", "Folder Name");
+        wire_title_entry(&action, &entry);
+
+        let ui = Rc::clone(self);
+        let action_click = Rc::clone(&action);
+        let entry_click = entry.clone();
+        action.confirm.connect_clicked(move |_| {
+            let name = entry_click.text().to_string();
+            if name.trim().is_empty() {
+                action_click.set_error("Enter a folder name");
+                return;
+            }
+            match create_folder(&root, &section, &name) {
+                Ok(relative) => {
+                    action_click.dialog.close();
+                    ui.after_folder_created(&relative);
+                }
+                Err(error) => action_click.set_error(&folder_inline_message(&error)),
+            }
+        });
+
+        present_with_focus(&action, &self.window, entry);
+    }
+
+    fn after_folder_created(&self, relative: &Path) {
+        if !self.reload_notebook_from_disk() {
+            return;
+        }
+        self.refresh_sidebar();
+        self.state.borrow_mut().selected_section = Some(relative.to_path_buf());
+        let index = self
+            .state
+            .borrow()
+            .sidebar_entries
+            .iter()
+            .position(|entry| matches!(entry, SidebarEntry::Section(path) if path == relative));
+        if let Some(row) = index
+            .and_then(|index| i32::try_from(index).ok())
+            .and_then(|index| self.sidebar_list.row_at_index(index))
+        {
+            self.sidebar_list.select_row(Some(&row));
+        }
+        self.show_folder_content(relative);
+        self.sync_controls();
+    }
+
+    pub(super) fn show_note_context_menu(self: &Rc<Self>, row: &gtk::ListBoxRow, path: &Path) {
+        let menu = build_note_menu("note.");
+        let popover = gtk::PopoverMenu::from_model(Some(&menu));
+        popover.set_has_arrow(false);
+        let group = gio::SimpleActionGroup::new();
+        add_note_context_action(&group, "rename-note", self, path, Self::request_rename_note);
+        add_note_context_action(&group, "move-note", self, path, Self::request_move_note);
+        add_note_context_action(&group, "delete-note", self, path, Self::request_delete_note);
+
+        // GtkPopoverMenu resolves actions from its parent attach widget, not the popover.
+        row.insert_action_group("note", Some(&group));
+        present_row_popover(row, &popover);
+    }
+
+    pub(super) fn show_folder_context_menu(self: &Rc<Self>, row: &gtk::ListBoxRow, section: &Path) {
+        let menu = gio::Menu::new();
+        menu.append(Some("_New Note in Folder…"), Some("folder.new-note"));
+        let popover = gtk::PopoverMenu::from_model(Some(&menu));
+        popover.set_has_arrow(false);
+        let group = gio::SimpleActionGroup::new();
+        add_note_context_action(
+            &group,
+            "new-note",
+            self,
+            section,
+            Self::request_new_note_in_section,
+        );
+        row.insert_action_group("folder", Some(&group));
+        present_row_popover(row, &popover);
+    }
+
+    pub(super) fn request_rename_note(self: &Rc<Self>, path: PathBuf) {
         if self.state.borrow().modified {
             self.state.borrow_mut().pending_action = Some(PendingAction::RenameNote(path));
             self.show_unsaved_dialog();
@@ -221,33 +320,35 @@ impl ShellUi {
             self.show_toast("Couldn't rename note");
             return;
         };
-        let current_title = self
-            .state
-            .borrow()
-            .note
-            .as_ref()
-            .map_or_else(String::new, |note| note.title.clone());
+        let current_title = load_note(path).map_or_else(
+            |_| {
+                path.file_stem()
+                    .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned())
+            },
+            |note| note.title,
+        );
 
         let action = Rc::new(ActionDialog::new("Rename Note", "Rename"));
-        let entry = add_title_entry(&action, &current_title);
+        let entry = add_name_entry(&action, &current_title, "Title", "Note Title");
 
         wire_title_entry(&action, &entry);
 
         let ui = Rc::clone(self);
         let action_click = Rc::clone(&action);
         let entry_click = entry.clone();
+        let target_path = path.to_path_buf();
         action.confirm.connect_clicked(move |_| {
             let new_title = entry_click.text().to_string();
             if new_title.trim().is_empty() {
                 action_click.set_error("Enter a title");
                 return;
             }
+            let was_open =
+                ui.state.borrow().selected_note.as_deref() == Some(target_path.as_path());
             match rename_note(&root, &relative, &new_title, Local::now().fixed_offset()) {
                 Ok(change) => {
                     action_click.dialog.close();
-                    if ui.reload_notebook_from_disk() {
-                        let _ = ui.open_relative_note(&change.new_path);
-                    }
+                    ui.finish_note_change(&change.new_path, was_open);
                     for error in &change.rewrite_errors {
                         ui.show_toast(&format!(
                             "Couldn't update links in {}",
@@ -262,10 +363,19 @@ impl ShellUi {
         present_with_focus(&action, &self.window, entry);
     }
 
-    pub(super) fn request_move_note(self: &Rc<Self>) {
-        let Some(path) = self.state.borrow().selected_note.clone() else {
+    fn finish_note_change(&self, new_relative: &Path, was_open: bool) {
+        if !self.reload_notebook_from_disk() {
             return;
-        };
+        }
+        if was_open {
+            let _ = self.open_relative_note(new_relative);
+        } else {
+            self.refresh_sidebar();
+            self.sync_controls();
+        }
+    }
+
+    pub(super) fn request_move_note(self: &Rc<Self>, path: PathBuf) {
         if self.state.borrow().modified {
             self.state.borrow_mut().pending_action = Some(PendingAction::MoveNote(path));
             self.show_unsaved_dialog();
@@ -324,6 +434,7 @@ impl ShellUi {
         let ui = Rc::clone(self);
         let action_click = Rc::clone(&action);
         let list_click = list.clone();
+        let target_path = path.to_path_buf();
         action.confirm.connect_clicked(move |_| {
             let Some(row) = list_click.selected_row() else {
                 action_click.set_error("Choose a folder");
@@ -334,12 +445,12 @@ impl ShellUi {
                 action_click.set_error("Choose a folder");
                 return;
             };
+            let was_open =
+                ui.state.borrow().selected_note.as_deref() == Some(target_path.as_path());
             match move_note(&root, &relative, &destination, Local::now().fixed_offset()) {
                 Ok(change) => {
                     action_click.dialog.close();
-                    if ui.reload_notebook_from_disk() {
-                        let _ = ui.open_relative_note(&change.new_path);
-                    }
+                    ui.finish_note_change(&change.new_path, was_open);
                     for error in &change.rewrite_errors {
                         ui.show_toast(&format!(
                             "Couldn't update links in {}",
@@ -356,10 +467,7 @@ impl ShellUi {
         present_with_focus(&action, &self.window, focus_target);
     }
 
-    pub(super) fn request_delete_note(self: &Rc<Self>) {
-        let Some(path) = self.state.borrow().selected_note.clone() else {
-            return;
-        };
+    pub(super) fn request_delete_note(self: &Rc<Self>, path: PathBuf) {
         if self.state.borrow().modified {
             self.state.borrow_mut().pending_action = Some(PendingAction::DeleteNote(path));
             self.show_unsaved_dialog();
@@ -438,6 +546,35 @@ impl ShellUi {
     }
 }
 
+fn present_row_popover(row: &gtk::ListBoxRow, popover: &gtk::PopoverMenu) {
+    popover.set_parent(row);
+    // Unparent after the closed signal finishes so menu action activation can complete.
+    let popover_weak = popover.downgrade();
+    popover.connect_closed(move |_| {
+        let popover_weak = popover_weak.clone();
+        glib::idle_add_local_once(move || {
+            if let Some(popover) = popover_weak.upgrade() {
+                popover.unparent();
+            }
+        });
+    });
+    popover.popup();
+}
+
+fn add_note_context_action(
+    group: &gio::SimpleActionGroup,
+    name: &str,
+    ui: &Rc<ShellUi>,
+    path: &Path,
+    action: fn(&Rc<ShellUi>, PathBuf),
+) {
+    let action_item = gio::SimpleAction::new(name, None);
+    let ui = Rc::clone(ui);
+    let path = path.to_path_buf();
+    action_item.connect_activate(move |_, _| action(&ui, path.clone()));
+    group.add_action(&action_item);
+}
+
 fn add_section_rows(
     list: &gtk::ListBox,
     section: &Section,
@@ -474,9 +611,18 @@ fn add_folder_row(list: &gtk::ListBox, label: &str, depth: usize) {
     list.append(&row);
 }
 
+fn folder_inline_message(error: &NoteManagementError) -> String {
+    match error {
+        NoteManagementError::EmptyName => "Enter a folder name".to_owned(),
+        NoteManagementError::AlreadyExists => "A folder with that name already exists".to_owned(),
+        _ => inline_message(error),
+    }
+}
+
 fn inline_message(error: &NoteManagementError) -> String {
     match error {
         NoteManagementError::EmptyTitle => "Enter a title".to_owned(),
+        NoteManagementError::EmptyName => "Enter a name".to_owned(),
         NoteManagementError::AlreadyExists => "A note with that name already exists".to_owned(),
         NoteManagementError::SectionNotFound { .. } => {
             "The selected folder no longer exists".to_owned()
