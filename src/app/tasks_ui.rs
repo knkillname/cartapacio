@@ -20,7 +20,7 @@ use libadwaita as adw;
 use cartapacio::notebook::Notebook;
 use cartapacio::tasks::{PendingTask, collect_pending_tasks, complete_task};
 
-use super::{PendingAction, ShellUi, TaskRowCells};
+use super::{ShellUi, TaskRowCells};
 
 /// Stack and list widgets for the pending-tasks view.
 pub(super) struct TasksWidgets {
@@ -222,19 +222,17 @@ fn bind_task_row(list_item: &gtk::ListItem, cells: &TaskRowCells) {
 }
 
 impl ShellUi {
-    /// Handles user activation of the tasks toggle, guarding unsaved editor changes.
+    /// Handles user activation of the tasks toggle after flushing pending edits.
     fn on_tasks_toggled(self: &Rc<Self>, active: bool) {
         if self.state.borrow().transient.updating_tasks_toggle {
             return;
         }
         if active {
-            if self.state.borrow().modified {
-                self.state.borrow_mut().pending_action = Some(PendingAction::ShowTasks);
+            if !self.flush_pending_changes() {
                 self.set_tasks_toggle_active(false);
-                self.show_unsaved_dialog();
-            } else {
-                self.show_tasks_view();
+                return;
             }
+            self.show_tasks_view();
         } else {
             self.hide_tasks_view();
         }
@@ -334,7 +332,7 @@ impl ShellUi {
         if self.state.borrow().selected_note.as_deref() == Some(path.as_path()) {
             self.hide_tasks_view();
         } else {
-            self.request_open_note(path);
+            self.request_open_note(&path);
         }
     }
 

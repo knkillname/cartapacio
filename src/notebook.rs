@@ -432,6 +432,123 @@ fn compare_entries(
         .then_with(|| left_path.cmp(right_path))
 }
 
+/// Returns the human-readable display title for a page title and base path.
+///
+/// A non-empty title wins. An empty title on an `unnamed-page-N` base displays
+/// `Unnamed Page N`; other empty titles fall back to the page base name.
+///
+/// # Examples
+///
+/// ```
+/// use std::path::Path;
+///
+/// use cartapacio::notebook::page_display_title;
+///
+/// assert_eq!(page_display_title("Welcome", Path::new("welcome")), "Welcome");
+/// assert_eq!(
+///     page_display_title("", Path::new("Unnamed/unnamed-page-2")),
+///     "Unnamed Page 2"
+/// );
+/// assert_eq!(page_display_title("", Path::new("Projects")), "Projects");
+/// ```
+#[must_use]
+pub fn page_display_title(title: &str, base_path: &Path) -> String {
+    if !title.trim().is_empty() {
+        return title.to_owned();
+    }
+    let name = base_path.file_name().map_or_else(
+        || "Untitled".to_owned(),
+        |name| name.to_string_lossy().into_owned(),
+    );
+    unnamed_page_number(&name).map_or(name, |number| format!("Unnamed Page {number}"))
+}
+
+/// Parses a canonical `unnamed-page-N` page base name into its positive number.
+#[must_use]
+pub fn unnamed_page_number(name: &str) -> Option<u64> {
+    name.strip_prefix("unnamed-page-")
+        .and_then(|suffix| suffix.parse::<u64>().ok())
+        .filter(|number| *number > 0 && name == format!("unnamed-page-{number}"))
+}
+
+/// Loads the current display title for a page base from disk, falling back safely.
+///
+/// Malformed or unreadable content falls back to the page base display name.
+#[must_use]
+pub fn current_page_title(root: &Path, base_path: &Path) -> String {
+    let content = root.join(page_content_path(base_path));
+    let title = if content.is_file() {
+        load_note(&content).map_or_else(|_| String::new(), |note| note.title)
+    } else {
+        String::new()
+    };
+    page_display_title(&title, base_path)
+}
+
+/// Returns the lowest free `unnamed-page-N` base path in a parent folder.
+///
+/// Both the `.md` content path and the same-named page folder are checked.
+/// When `current_base` already matches a candidate, that candidate is treated
+/// as free so clearing an already-untitled page's title keeps its base.
+///
+/// # Errors
+///
+/// Returns an error when checking whether a candidate path exists fails.
+///
+/// # Examples
+///
+/// ```
+/// use std::fs;
+/// use std::path::Path;
+/// use std::time::{SystemTime, UNIX_EPOCH};
+///
+/// use cartapacio::notebook::next_unnamed_base;
+///
+/// let unique = SystemTime::now()
+///     .duration_since(UNIX_EPOCH)
+///     .unwrap()
+///     .as_nanos();
+/// let root = std::env::temp_dir().join(format!(
+///     "cartapacio-doctest-{}-{unique}",
+///     std::process::id()
+/// ));
+/// fs::create_dir_all(&root).unwrap();
+/// fs::write(root.join("unnamed-page-1.md"), "").unwrap();
+/// let base = next_unnamed_base(&root, Path::new(""), None).unwrap();
+/// assert_eq!(base, Path::new("unnamed-page-2"));
+/// fs::remove_dir_all(root).unwrap();
+/// ```
+pub fn next_unnamed_base(
+    root: &Path,
+    parent_base: &Path,
+    current_base: Option<&Path>,
+) -> Result<PathBuf, NoteManagementError> {
+    for number in 1_u64.. {
+        let name = format!("unnamed-page-{number}");
+        let base = join_relative(parent_base, OsStr::new(&name));
+        if current_base == Some(base.as_path()) {
+            return Ok(base);
+        }
+        let content_full = root.join(page_content_path(&base));
+        let folder_full = root.join(&base);
+        let content_occupied = path_occupied(&content_full)?;
+        let folder_occupied = path_occupied(&folder_full)?;
+        if !content_occupied && !folder_occupied {
+            return Ok(base);
+        }
+    }
+    unreachable!("u64 range always yields a free candidate eventually");
+}
+
+/// Reports whether any filesystem entry, including a dangling symlink, occupies a path.
+fn path_occupied(path: &Path) -> Result<bool, NoteManagementError> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => Ok(true),
+        Err(source) if source.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(source) => Err(io_error(path, source)),
+    }
+}
+
 /// Converts a title into a lowercase hyphenated filename slug.
 ///
 /// Non-alphanumeric runs become a single separator between remaining
@@ -499,6 +616,27 @@ pub fn create_note(
     base.push(slugify_title(leaf));
     let relative_content = page_content_path(&base);
     create_note_at_path(&root, &relative_content, leaf, now)
+}
+
+/// Creates and returns the content path of the next untitled page in a parent.
+///
+/// The page uses the lowest free `unnamed-page-N` base in `parent_base` and is
+/// written immediately with an empty title and managed timestamps.
+///
+/// # Errors
+///
+/// Returns an error when the parent page is invalid, no free base can be
+/// checked, or the note cannot be written.
+pub fn create_untitled_note(
+    root: &Path,
+    parent_base: &Path,
+    now: DateTime<FixedOffset>,
+) -> Result<PathBuf, NoteManagementError> {
+    let root = canonical_root(root)?;
+    resolve_parent_page_folder(&root, parent_base)?;
+    let base = next_unnamed_base(&root, parent_base, None)?;
+    let relative_content = page_content_path(&base);
+    create_note_at_path(&root, &relative_content, "", now)
 }
 
 /// Creates a new directory-backed implicit page in the root or inside a parent page.
@@ -576,9 +714,12 @@ pub fn create_folder(
 
 /// Renames a page and its subpage folder in place, updating its managed title.
 ///
+/// An empty `new_title` clears the title and renames the page to the lowest
+/// free `unnamed-page-N` base in its current parent.
+///
 /// # Errors
 ///
-/// Returns an error when the title is empty, the page is missing or invalid, the target collides,
+/// Returns an error when the page is missing or invalid, the target collides,
 /// or the files cannot be read, written, or moved safely.
 pub fn rename_page(
     root: &Path,
@@ -586,20 +727,26 @@ pub fn rename_page(
     new_title: &str,
     now: DateTime<FixedOffset>,
 ) -> Result<PageChange, NoteManagementError> {
-    if new_title.trim().is_empty() {
-        return Err(NoteManagementError::EmptyTitle);
-    }
     let root = canonical_root(root)?;
     validate_page_relative(page_base)?;
     validate_existing_components(&root, page_base)?;
     let (content_path, _) = page_items(&root, page_base)?;
     let parent = page_base.parent().unwrap_or_else(|| Path::new(""));
-    let new_base = join_relative(parent, OsStr::new(&slugify_title(new_title)));
+    let new_base = if new_title.trim().is_empty() {
+        next_unnamed_base(&root, parent, Some(page_base))?
+    } else {
+        join_relative(parent, OsStr::new(&slugify_title(new_title)))
+    };
 
     if new_base == page_base {
         if let Some(content) = &content_path {
             let mut note = load_note(content)?;
-            new_title.clone_into(&mut note.title);
+            if new_title.trim().is_empty() {
+                note.title.clear();
+            } else {
+                new_title.clone_into(&mut note.title);
+            }
+            note.updated = now;
             write_note_file(content, &note)?;
         }
         return Ok(PageChange {
@@ -615,7 +762,12 @@ pub fn rename_page(
     let updated_note = match &content_path {
         Some(content) => {
             let mut note = load_note(content)?;
-            new_title.clone_into(&mut note.title);
+            if new_title.trim().is_empty() {
+                note.title.clear();
+            } else {
+                new_title.clone_into(&mut note.title);
+            }
+            note.updated = now;
             Some(note)
         }
         None => None,
@@ -819,9 +971,6 @@ pub fn create_note_at_path(
     title: &str,
     now: DateTime<FixedOffset>,
 ) -> Result<PathBuf, NoteManagementError> {
-    if title.trim().is_empty() {
-        return Err(NoteManagementError::EmptyTitle);
-    }
     validate_note_relative(relative_path)?;
     let root = canonical_root(root)?;
     let components: Vec<OsString> = relative_path
@@ -1340,9 +1489,10 @@ fn ensure_target_free(target: &Path) -> Result<(), NoteManagementError> {
 mod tests {
     use super::{
         DeletedFile, DeletedPage, NoteManagementError, NotebookError, Page, create_folder,
-        create_note, create_note_at_path, delete_page, move_page, page_base_from_content,
-        page_content_path, page_is_within, remap_base_path, remap_content_path, rename_page,
-        restore_deleted_page, scan_notebook, slugify_title,
+        create_note, create_note_at_path, create_untitled_note, delete_page, move_page,
+        next_unnamed_base, page_base_from_content, page_content_path, page_display_title,
+        page_is_within, remap_base_path, remap_content_path, rename_page, restore_deleted_page,
+        scan_notebook, slugify_title,
     };
     use crate::note::load_note;
     use crate::test_support::TempDir;
@@ -1543,6 +1693,123 @@ mod tests {
         assert_eq!(slugify_title("Café / Déjà Vu"), "café-déjà-vu");
         assert_eq!(slugify_title("!!!"), "note");
         assert_eq!(slugify_title("A/B\\C"), "a-b-c");
+    }
+
+    #[test]
+    fn display_title_and_unnamed_allocator_follow_contract() {
+        assert_eq!(
+            page_display_title("My Page", Path::new("my-page")),
+            "My Page"
+        );
+        assert_eq!(
+            page_display_title("", Path::new("Projects/unnamed-page-3")),
+            "Unnamed Page 3"
+        );
+        assert_eq!(page_display_title("", Path::new("Projects")), "Projects");
+        assert_eq!(
+            page_display_title("", Path::new("unnamed-page-0")),
+            "unnamed-page-0"
+        );
+
+        let temp = TempDir::new("pages-unnamed-allocate");
+        let root_base = Path::new("");
+        assert_eq!(
+            next_unnamed_base(temp.path(), root_base, None).unwrap(),
+            PathBuf::from("unnamed-page-1")
+        );
+        temp.write("unnamed-page-1.md", "");
+        temp.mkdir("unnamed-page-2");
+        assert_eq!(
+            next_unnamed_base(temp.path(), root_base, None).unwrap(),
+            PathBuf::from("unnamed-page-3")
+        );
+        fs::remove_file(temp.path().join("unnamed-page-1.md")).unwrap();
+        assert_eq!(
+            next_unnamed_base(temp.path(), root_base, None).unwrap(),
+            PathBuf::from("unnamed-page-1")
+        );
+        temp.write("unnamed-page-1.md", "");
+        assert_eq!(
+            next_unnamed_base(temp.path(), root_base, Some(Path::new("unnamed-page-2"))).unwrap(),
+            PathBuf::from("unnamed-page-2")
+        );
+        temp.mkdir("Parent");
+        assert_eq!(
+            next_unnamed_base(temp.path(), Path::new("Parent"), None).unwrap(),
+            PathBuf::from("Parent/unnamed-page-1")
+        );
+    }
+
+    #[test]
+    fn create_untitled_note_allocates_per_folder_and_omits_title() {
+        let temp = TempDir::new("pages-untitled-create");
+        let now = timestamp("2026-12-14T10:00:00+00:00");
+        let first = create_untitled_note(temp.path(), Path::new(""), now).expect("first untitled");
+        assert_eq!(first, PathBuf::from("unnamed-page-1.md"));
+        let loaded = load_note(&temp.path().join(&first)).unwrap();
+        assert_eq!(loaded.title, "");
+        assert_eq!(loaded.body, "");
+        assert_eq!(loaded.created, now);
+        assert_eq!(loaded.updated, now);
+        assert!(!loaded.metadata.contains_key("title"));
+
+        let second =
+            create_untitled_note(temp.path(), Path::new(""), now).expect("second untitled");
+        assert_eq!(second, PathBuf::from("unnamed-page-2.md"));
+
+        temp.mkdir("Projects");
+        let child =
+            create_untitled_note(temp.path(), Path::new("Projects"), now).expect("child untitled");
+        assert_eq!(child, PathBuf::from("Projects/unnamed-page-1.md"));
+        assert!(matches!(
+            create_untitled_note(temp.path(), Path::new("Missing"), now)
+                .expect_err("missing parent"),
+            NoteManagementError::SectionNotFound { .. }
+        ));
+    }
+
+    #[test]
+    fn rename_to_empty_title_uses_placeholder_and_preserves_metadata() {
+        let temp = TempDir::new("pages-rename-untitled");
+        write_managed_note(&temp, "Projects.md", "Projects", "Root body");
+        write_managed_note(&temp, "Projects/Plan.md", "Plan", "Plan body");
+        temp.write("ref.md", "See [Projects](Projects.md)");
+        let now = timestamp("2026-12-14T12:00:00+00:00");
+        let changed =
+            rename_page(temp.path(), Path::new("Projects"), "", now).expect("clear title");
+        assert_eq!(changed.old_base, PathBuf::from("Projects"));
+        assert_eq!(changed.new_base, PathBuf::from("unnamed-page-1"));
+        assert!(temp.path().join("unnamed-page-1.md").is_file());
+        assert!(temp.path().join("unnamed-page-1/Plan.md").is_file());
+        assert!(!temp.path().join("Projects.md").exists());
+        let root_note = load_note(&temp.path().join("unnamed-page-1.md")).unwrap();
+        assert_eq!(root_note.title, "");
+        assert_eq!(root_note.body, "Root body");
+        assert_eq!(root_note.updated, now);
+        assert!(!root_note.metadata.contains_key("title"));
+        assert_eq!(
+            root_note.metadata.get("tags"),
+            serde_yaml_ng::from_str::<serde_yaml_ng::Value>("tags: [work]\n")
+                .unwrap()
+                .get("tags")
+        );
+        assert_eq!(
+            load_note(&temp.path().join("ref.md")).unwrap().body,
+            "See [Projects](unnamed-page-1.md)"
+        );
+
+        let again = rename_page(temp.path(), Path::new("unnamed-page-1"), "", now)
+            .expect("already untitled");
+        assert_eq!(again.new_base, PathBuf::from("unnamed-page-1"));
+        assert!(temp.path().join("unnamed-page-1.md").is_file());
+
+        temp.write("taken.md", "keep");
+        assert!(matches!(
+            rename_page(temp.path(), Path::new("unnamed-page-1"), "Taken", now)
+                .expect_err("collision"),
+            NoteManagementError::AlreadyExists
+        ));
+        assert!(temp.path().join("unnamed-page-1/Plan.md").is_file());
     }
 
     #[test]

@@ -18,14 +18,13 @@ use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
-use cartapacio::note::load_note;
 use cartapacio::notebook::{
-    DeletedPage, NoteManagementError, Page, PageChange, create_folder, create_note, delete_page,
-    move_page, page_base_from_content, page_content_path, page_is_within, remap_content_path,
-    rename_page, restore_deleted_page,
+    DeletedPage, NoteManagementError, Page, PageChange, create_folder, create_untitled_note,
+    current_page_title, delete_page, move_page, page_base_from_content, page_content_path,
+    page_is_within, remap_content_path, rename_page, restore_deleted_page,
 };
 
-use super::{PendingAction, ShellUi, ViewMode, set_accessible_label};
+use super::{ShellUi, ViewMode, set_accessible_label};
 
 /// Shared modal dialog shell with a body area and inline validation message.
 pub(super) struct ActionDialog {
@@ -190,63 +189,35 @@ impl ShellUi {
 
     pub(super) fn request_new_note(self: &Rc<Self>) {
         let parent = self.new_note_target_base();
-        self.request_new_note_in_parent(parent);
+        self.request_new_note_in_parent(&parent);
     }
 
-    pub(super) fn request_new_note_in_parent(self: &Rc<Self>, parent: PathBuf) {
+    pub(super) fn request_new_note_in_parent(self: &Rc<Self>, parent: &Path) {
         if self.state.borrow().notebook.is_none() {
             return;
         }
-        if self.state.borrow().modified {
-            self.state.borrow_mut().pending_action = Some(PendingAction::NewNote(parent));
-            self.show_unsaved_dialog();
-        } else {
-            self.show_new_note_dialog(&parent);
+        if !self.flush_pending_changes() {
+            return;
         }
-    }
-
-    pub(super) fn show_new_note_dialog(self: &Rc<Self>, parent: &Path) {
         let Some(root) = self.notebook_root() else {
             return;
         };
-        let parent = parent.to_path_buf();
-
-        let action = Rc::new(ActionDialog::new("New Note", "Create"));
-        let entry = add_name_entry(&action, "", "Title", "Title (use / for folders)");
-
-        wire_title_entry(&action, &entry);
-
-        let ui = Rc::clone(self);
-        let action_click = Rc::clone(&action);
-        let entry_click = entry.clone();
-        action.confirm.connect_clicked(move |_| {
-            let title = entry_click.text().to_string();
-            if title.trim().is_empty() {
-                action_click.set_error("Enter a title");
-                return;
-            }
-            match create_note(&root, &parent, &title, Local::now().fixed_offset()) {
-                Ok(relative) => {
-                    action_click.dialog.close();
-                    if ui.reload_notebook_from_disk() {
-                        let _ = ui.open_relative_note(&relative);
-                    }
+        match create_untitled_note(&root, parent, Local::now().fixed_offset()) {
+            Ok(relative) => {
+                if self.reload_notebook_from_disk() {
+                    let _ = self.open_relative_note(&relative);
+                    self.focus_title_entry();
                 }
-                Err(error) => action_click.set_error(&inline_message(&error)),
             }
-        });
-
-        present_with_focus(&action, &self.window, entry);
+            Err(_) => self.show_toast("Couldn't create note"),
+        }
     }
 
     pub(super) fn request_new_folder(self: &Rc<Self>) {
         if self.state.borrow().notebook.is_none() {
             return;
         }
-        if self.state.borrow().modified {
-            self.state.borrow_mut().pending_action = Some(PendingAction::NewFolder);
-            self.show_unsaved_dialog();
-        } else {
+        if self.flush_pending_changes() {
             self.show_new_folder_dialog();
         }
     }
@@ -294,9 +265,10 @@ impl ShellUi {
 
     pub(super) fn show_page_context_menu(self: &Rc<Self>, row: &gtk::ListBoxRow, page_base: &Path) {
         let menu = gio::Menu::new();
-        menu.append(Some("_New Note in Folder…"), Some("page.new-note"));
+        menu.append(Some("_New Note in Folder"), Some("page.new-note"));
         menu.append(Some("_Rename…"), Some("page.rename-note"));
         menu.append(Some("_Move…"), Some("page.move-note"));
+        menu.append(Some("_Properties"), Some("page.properties"));
         menu.append(Some("_Delete"), Some("page.delete-note"));
         let popover = gtk::PopoverMenu::from_model(Some(&menu));
         popover.set_has_arrow(false);
@@ -324,6 +296,13 @@ impl ShellUi {
         );
         add_page_context_action(
             &group,
+            "properties",
+            self,
+            page_base,
+            Self::request_properties_from_context_menu,
+        );
+        add_page_context_action(
+            &group,
             "delete-note",
             self,
             page_base,
@@ -335,12 +314,9 @@ impl ShellUi {
         present_row_popover(row, &popover);
     }
 
-    pub(super) fn request_rename_page(self: &Rc<Self>, page_base: PathBuf) {
-        if self.state.borrow().modified {
-            self.state.borrow_mut().pending_action = Some(PendingAction::RenamePage(page_base));
-            self.show_unsaved_dialog();
-        } else {
-            self.show_rename_page_dialog(&page_base);
+    pub(super) fn request_rename_page(self: &Rc<Self>, page_base: &Path) {
+        if self.flush_pending_changes() {
+            self.show_rename_page_dialog(page_base);
         }
     }
 
@@ -348,15 +324,7 @@ impl ShellUi {
         let Some(root) = self.notebook_root() else {
             return;
         };
-        let current_title = {
-            let content_path = root.join(page_content_path(page_base));
-            if content_path.is_file() {
-                load_note(&content_path)
-                    .map_or_else(|_| page_base_name(page_base), |note| note.title)
-            } else {
-                page_base_name(page_base)
-            }
-        };
+        let current_title = current_page_title(&root, page_base);
 
         let action = Rc::new(ActionDialog::new("Rename Note", "Rename"));
         let entry = add_name_entry(&action, &current_title, "Title", "Note Title");
@@ -369,10 +337,6 @@ impl ShellUi {
         let target_base = page_base.to_path_buf();
         action.confirm.connect_clicked(move |_| {
             let new_title = entry_click.text().to_string();
-            if new_title.trim().is_empty() {
-                action_click.set_error("Enter a title");
-                return;
-            }
             match rename_page(&root, &target_base, &new_title, Local::now().fixed_offset()) {
                 Ok(change) => {
                     action_click.dialog.close();
@@ -428,12 +392,9 @@ impl ShellUi {
         }
     }
 
-    pub(super) fn request_move_page(self: &Rc<Self>, page_base: PathBuf) {
-        if self.state.borrow().modified {
-            self.state.borrow_mut().pending_action = Some(PendingAction::MovePage(page_base));
-            self.show_unsaved_dialog();
-        } else {
-            self.show_move_page_dialog(&page_base);
+    pub(super) fn request_move_page(self: &Rc<Self>, page_base: &Path) {
+        if self.flush_pending_changes() {
+            self.show_move_page_dialog(page_base);
         }
     }
 
@@ -522,12 +483,9 @@ impl ShellUi {
         present_with_focus(&action, &self.window, focus_target);
     }
 
-    pub(super) fn request_delete_page(self: &Rc<Self>, page_base: PathBuf) {
-        if self.state.borrow().modified {
-            self.state.borrow_mut().pending_action = Some(PendingAction::DeletePage(page_base));
-            self.show_unsaved_dialog();
-        } else {
-            self.perform_delete_page(&page_base);
+    pub(super) fn request_delete_page(self: &Rc<Self>, page_base: &Path) {
+        if self.flush_pending_changes() {
+            self.perform_delete_page(page_base);
         }
     }
 
@@ -547,17 +505,18 @@ impl ShellUi {
         match delete_page(&root, page_base) {
             Ok(deleted) => {
                 if selected_in_subtree {
+                    self.cancel_autosave_timer();
                     {
                         let mut state = self.state.borrow_mut();
                         state.selected_note = None;
                         state.note = None;
-                        state.modified = false;
                         state.draft = false;
                         state.view_mode = ViewMode::Editor;
-                        state.pending_action = None;
+                        state.save_error = None;
                     }
                     self.clear_editor();
-                    self.note_title_label.set_label("");
+                    self.clear_title_widgets();
+                    self.hide_save_banner();
                     self.editor_stack.set_visible_child_name("editor");
                 }
                 self.refresh_after_disk_change();
@@ -609,14 +568,6 @@ impl ShellUi {
     }
 }
 
-/// Returns a display name for a page base path from its final component.
-fn page_base_name(page_base: &Path) -> String {
-    page_base.file_name().map_or_else(
-        || page_base.display().to_string(),
-        |name| name.to_string_lossy().into_owned(),
-    )
-}
-
 /// Attaches a popover to a sidebar row, presents it, and unparents it after closing.
 ///
 /// Unparenting is deferred to an idle callback because GTK emits `closed`
@@ -643,12 +594,12 @@ fn add_page_context_action(
     name: &str,
     ui: &Rc<ShellUi>,
     page_base: &Path,
-    action: fn(&Rc<ShellUi>, PathBuf),
+    action: fn(&Rc<ShellUi>, &Path),
 ) {
     let action_item = gio::SimpleAction::new(name, None);
     let ui = Rc::clone(ui);
     let page_base = page_base.to_path_buf();
-    action_item.connect_activate(move |_, _| action(&ui, page_base.clone()));
+    action_item.connect_activate(move |_, _| action(&ui, &page_base));
     group.add_action(&action_item);
 }
 
@@ -660,12 +611,7 @@ fn add_page_rows(
     depth: usize,
     destinations: &mut Vec<PathBuf>,
 ) {
-    let title = if page.has_content_file {
-        let content = root.join(page.content_path());
-        load_note(&content).map_or_else(|_| page.name.clone(), |note| note.title)
-    } else {
-        page.name.clone()
-    };
+    let title = current_page_title(root, &page.base_path);
     add_destination_row(list, &title, depth, false);
     destinations.push(page.base_path.clone());
     for child in &page.subpages {
@@ -714,7 +660,7 @@ fn folder_inline_message(error: &NoteManagementError) -> String {
 }
 
 /// Maps page management errors to inline dialog validation messages.
-fn inline_message(error: &NoteManagementError) -> String {
+pub(super) fn inline_message(error: &NoteManagementError) -> String {
     match error {
         NoteManagementError::EmptyTitle => "Enter a title".to_owned(),
         NoteManagementError::EmptyName => "Enter a name".to_owned(),

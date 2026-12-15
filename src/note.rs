@@ -2,7 +2,8 @@
 //!
 //! A note is a UTF-8 Markdown file with optional YAML front matter delimited
 //! by `---` lines. The managed fields `title`, `created`, and `updated` are
-//! interpreted while unknown YAML keys are preserved. Plain Markdown files
+//! interpreted while unknown YAML keys are preserved. An empty title is
+//! omitted from serialized front matter. Plain Markdown files
 //! without front matter receive fallback metadata rather than being rejected.
 
 use std::fs;
@@ -16,7 +17,7 @@ use serde_yaml_ng::{Mapping, Value};
 /// A parsed Markdown note and its YAML metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Note {
-    /// Managed note title stored in YAML front matter.
+    /// Managed note title stored in YAML front matter; empty means untitled.
     pub title: String,
     /// Managed creation timestamp stored in RFC 3339 format.
     pub created: DateTime<FixedOffset>,
@@ -106,12 +107,79 @@ impl Note {
     pub fn draft(title: &str, body: &str, now: DateTime<FixedOffset>) -> Self {
         Self::new(title, body, now)
     }
+
+    /// Returns editable tags when `tags` is absent or a YAML string sequence.
+    ///
+    /// An absent key or an empty sequence yields an empty list. Any scalar,
+    /// mapping, or sequence containing non-string values yields `None` so
+    /// callers preserve the original metadata instead of overwriting it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use cartapacio::note::Note;
+    /// use chrono::DateTime;
+    ///
+    /// let now = DateTime::parse_from_rfc3339("2026-12-14T10:00:00+00:00").unwrap();
+    /// let note = Note::new("Page", "", now);
+    /// assert_eq!(note.tags(), Some(Vec::new()));
+    /// ```
+    #[must_use]
+    pub fn tags(&self) -> Option<Vec<String>> {
+        match self.metadata.get("tags") {
+            None => Some(Vec::new()),
+            Some(Value::Sequence(items)) => items
+                .iter()
+                .map(|item| match item {
+                    Value::String(tag) => Some(tag.clone()),
+                    _ => None,
+                })
+                .collect(),
+            Some(_) => None,
+        }
+    }
+
+    /// Replaces the editable `tags` sequence while preserving unexpected shapes.
+    ///
+    /// An empty list removes the `tags` key. Returns `false` without changing
+    /// metadata when the existing value is not absent or a string sequence.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use cartapacio::note::Note;
+    /// use chrono::DateTime;
+    ///
+    /// let now = DateTime::parse_from_rfc3339("2026-12-14T10:00:00+00:00").unwrap();
+    /// let mut note = Note::new("Page", "", now);
+    /// assert!(note.set_tags(&["ideas".to_owned()]));
+    /// assert_eq!(note.tags(), Some(vec!["ideas".to_owned()]));
+    /// assert!(note.set_tags(&[]));
+    /// assert_eq!(note.tags(), Some(Vec::new()));
+    /// assert!(!note.metadata.contains_key("tags"));
+    /// ```
+    pub fn set_tags(&mut self, tags: &[String]) -> bool {
+        if self.tags().is_none() {
+            return false;
+        }
+        let key = Value::from("tags");
+        if tags.is_empty() {
+            self.metadata.remove(&key);
+        } else {
+            let values = tags
+                .iter()
+                .map(|tag| Value::from(tag.as_str()))
+                .collect::<Vec<_>>();
+            self.metadata.insert(key, Value::Sequence(values));
+        }
+        true
+    }
 }
 
 /// Serializes a note with its managed YAML fields followed by its Markdown body.
 ///
 /// Managed fields override any same-named entries in `note.metadata`, while
-/// unknown fields are preserved.
+/// unknown fields are preserved. An empty `title` is omitted from front matter.
 ///
 /// # Errors
 ///
@@ -201,7 +269,14 @@ pub fn load_note(path: &Path) -> Result<Note, NoteError> {
     let created = metadata.created().unwrap_or(modified);
     let fallback_title = path.file_stem().map_or_else(
         || "Untitled".to_owned(),
-        |stem| stem.to_string_lossy().into_owned(),
+        |stem| {
+            let stem = stem.to_string_lossy();
+            if crate::notebook::unnamed_page_number(&stem).is_some() {
+                String::new()
+            } else {
+                stem.into_owned()
+            }
+        },
     );
     parse_note(
         &contents,
@@ -238,6 +313,21 @@ pub fn save_new_note(
     body: &str,
     now: DateTime<FixedOffset>,
 ) -> Result<Note, NoteError> {
+    let note = Note::new(title, body, now);
+    save_new_note_file(path, &note)?;
+    Ok(note)
+}
+
+/// Atomically creates a brand-new note file from an in-memory note.
+///
+/// The path must not already exist, so a first save never overwrites an
+/// externally created note. All note metadata, including unknown fields and
+/// tags, is serialized while preserving the note's timestamps.
+///
+/// # Errors
+///
+/// Returns an error when the target already exists, cannot be serialized, or cannot be written.
+pub fn save_new_note_file(path: &Path, note: &Note) -> Result<(), NoteError> {
     match fs::symlink_metadata(path) {
         Ok(_) => {
             return Err(NoteError::Write {
@@ -253,16 +343,13 @@ pub fn save_new_note(
             });
         }
     }
-    let note = Note::new(title, body, now);
-    write_note_file(path, &note)?;
-    Ok(note)
+    write_note_file(path, note)
 }
 
 /// Updates the note timestamp and atomically saves it through a temporary file.
 ///
 /// On success `note.updated` and `note.metadata` reflect the saved file. On
-/// failure the in-memory note may have its `updated` timestamp changed, but
-/// the on-disk note is left untouched.
+/// failure the on-disk and in-memory notes remain unchanged.
 ///
 /// # Errors
 ///
@@ -272,12 +359,21 @@ pub fn save_note(
     note: &mut Note,
     now: DateTime<FixedOffset>,
 ) -> Result<(), NoteError> {
+    let previous_updated = note.updated;
     note.updated = now;
     let metadata = managed_metadata(note);
-    let contents = serialize_with_metadata(&metadata, &note.body)?;
-    atomic_write(path, contents.as_bytes())?;
-    note.metadata = metadata;
-    Ok(())
+    let result = serialize_with_metadata(&metadata, &note.body)
+        .and_then(|contents| atomic_write(path, contents.as_bytes()));
+    match result {
+        Ok(()) => {
+            note.metadata = metadata;
+            Ok(())
+        }
+        Err(error) => {
+            note.updated = previous_updated;
+            Err(error)
+        }
+    }
 }
 
 /// Splits a note into optional YAML front matter and body.
@@ -346,7 +442,12 @@ fn parse_timestamp(
 /// Returns a copy of unknown metadata with managed fields overwritten from the note.
 fn managed_metadata(note: &Note) -> Mapping {
     let mut mapping = note.metadata.clone();
-    mapping.insert(Value::from("title"), Value::from(note.title.as_str()));
+    let title_key = Value::from("title");
+    if note.title.is_empty() {
+        mapping.remove(&title_key);
+    } else {
+        mapping.insert(title_key, Value::from(note.title.as_str()));
+    }
     mapping.insert(
         Value::from("created"),
         Value::from(note.created.to_rfc3339()),
@@ -516,6 +617,102 @@ mod tests {
         assert_eq!(reloaded.created, created);
         assert_eq!(reloaded.updated, second_save);
         assert_eq!(reloaded.body, "Changed");
+    }
+
+    #[test]
+    fn empty_title_is_omitted_from_front_matter() {
+        let now = timestamp("2026-12-14T10:00:00+00:00");
+        let note = Note::new("", "Untitled body", now);
+        let serialized = serialize_note(&note).expect("serialize succeeds");
+        assert!(!serialized.contains("title:"));
+        assert!(serialized.contains("created: 2026-12-14T10:00:00+00:00"));
+        assert!(serialized.ends_with("---\nUntitled body"));
+
+        let parsed = parse_note(&serialized, "unnamed-page-1", now, now).expect("parse succeeds");
+        assert_eq!(parsed.title, "unnamed-page-1");
+        assert_eq!(parsed.body, "Untitled body");
+    }
+
+    #[test]
+    fn non_empty_title_is_preserved_in_front_matter() {
+        let now = timestamp("2026-12-14T10:00:00+00:00");
+        let note = Note::new("Unnamed Page 1", "Body", now);
+        let serialized = serialize_note(&note).expect("serialize succeeds");
+        assert!(serialized.contains("title: Unnamed Page 1\n"));
+    }
+
+    #[test]
+    fn new_note_file_save_preserves_tags_and_rejects_existing_target() {
+        let temp = TempDir::new("note-new-file-tags");
+        let path = temp.path().join("tagged.md");
+        let now = timestamp("2026-12-14T10:00:00+00:00");
+        let mut note = Note::new("Tagged", "Body", now);
+        assert!(note.set_tags(&["ideas".to_owned(), "work".to_owned()]));
+        super::save_new_note_file(&path, &note).expect("new file saves");
+        let loaded = load_note(&path).expect("loads");
+        assert_eq!(
+            loaded.tags(),
+            Some(vec!["ideas".to_owned(), "work".to_owned()])
+        );
+        assert_eq!(loaded.created, now);
+        assert_eq!(loaded.updated, now);
+        assert!(matches!(
+            super::save_new_note_file(&path, &note).expect_err("existing rejected"),
+            NoteError::Write { .. }
+        ));
+    }
+
+    #[test]
+    fn failed_save_does_not_mutate_in_memory_note() {
+        let temp = TempDir::new("note-save-fail-state");
+        let target = temp.path().join("target");
+        fs::create_dir(&target).unwrap();
+        let initial = timestamp("2026-01-01T00:00:00+00:00");
+        let attempted = timestamp("2026-12-14T12:00:00+00:00");
+        let mut note = Note::new("Title", "body", initial);
+        let original_metadata = note.metadata.clone();
+        let error = save_note(&target, &mut note, attempted).expect_err("save fails");
+        assert!(matches!(error, NoteError::Write { .. }));
+        assert_eq!(note.updated, initial);
+        assert_eq!(note.metadata, original_metadata);
+    }
+
+    #[test]
+    fn tags_helpers_handle_string_lists_and_empty_removal() {
+        let now = timestamp("2026-12-14T10:00:00+00:00");
+        let mut note = Note::new("Page", "", now);
+        assert_eq!(note.tags(), Some(Vec::new()));
+
+        assert!(note.set_tags(&["ideas".to_owned(), "work".to_owned()]));
+        assert_eq!(
+            note.tags(),
+            Some(vec!["ideas".to_owned(), "work".to_owned()])
+        );
+        assert!(note.metadata.contains_key("tags"));
+
+        assert!(note.set_tags(&[]));
+        assert_eq!(note.tags(), Some(Vec::new()));
+        assert!(!note.metadata.contains_key("tags"));
+    }
+
+    #[test]
+    fn tags_helpers_preserve_unexpected_shapes() {
+        let now = timestamp("2026-12-14T10:00:00+00:00");
+        for raw in [
+            "tags: ideas\n",
+            "tags:\n  name: ideas\n",
+            "tags: [1, 2]\n",
+            "tags: ~\n",
+        ] {
+            let contents = format!(
+                "---\ntitle: Page\ncreated: 2026-12-14T10:00:00+00:00\nupdated: 2026-12-14T10:00:00+00:00\n{raw}---\nBody"
+            );
+            let mut note = parse_note(&contents, "Fallback", now, now).expect("parse succeeds");
+            let original = note.metadata.get("tags").cloned();
+            assert_eq!(note.tags(), None);
+            assert!(!note.set_tags(&["new".to_owned()]));
+            assert_eq!(note.metadata.get("tags").cloned(), original);
+        }
     }
 
     #[test]

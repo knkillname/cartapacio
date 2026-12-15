@@ -13,8 +13,7 @@ use libadwaita as adw;
 
 use adw::prelude::*;
 
-use cartapacio::note::load_note;
-use cartapacio::notebook::{Notebook, Page, page_content_path};
+use cartapacio::notebook::{Notebook, Page, current_page_title, page_content_path};
 
 /// Flattened display row before GTK widgets are created.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,11 +63,7 @@ pub(super) fn rebuild_sidebar(
             content_path: content_path.clone(),
         };
         let absolute = notebook.root.join(&content_path);
-        let title = if absolute.is_file() {
-            load_note(&absolute).map_or_else(|_| row.label.clone(), |note| note.title)
-        } else {
-            row.label.clone()
-        };
+        let title = current_page_title(&notebook.root, &row.base_path);
         let is_active =
             active_content.is_some_and(|active| active == absolute || active == content_path);
         let list_row = build_row(&row, &title, is_active);

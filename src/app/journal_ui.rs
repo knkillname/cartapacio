@@ -2,8 +2,8 @@
 //!
 //! Today's journal and a chosen calendar date both open through
 //! `cartapacio::journal`, reload the notebook tree from disk, and open the
-//! resulting note. Requests with unsaved editor changes store a
-//! [`PendingAction`] variant and resume after the unsaved-changes dialog.
+//! resulting note. Requests flush pending autosave edits before opening a
+//! journal entry or date picker.
 
 use std::rc::Rc;
 
@@ -16,7 +16,7 @@ use libadwaita as adw;
 use cartapacio::journal::open_journal_note;
 
 use super::manage::ActionDialog;
-use super::{PendingAction, ShellUi, set_accessible_label};
+use super::{ShellUi, set_accessible_label};
 
 /// Converts the selected GTK calendar date into a valid calendar date.
 fn calendar_date(calendar: &gtk::Calendar) -> Option<NaiveDate> {
@@ -33,15 +33,12 @@ impl ShellUi {
             self.show_toast("Open a notebook first");
             return;
         }
-        if self.state.borrow().modified {
-            self.state.borrow_mut().pending_action = Some(PendingAction::TodayJournal);
-            self.show_unsaved_dialog();
-        } else {
+        if self.flush_pending_changes() {
             self.perform_today_journal();
         }
     }
 
-    /// Opens today's journal entry after any unsaved-changes guard has been resolved.
+    /// Opens today's journal entry after pending edits have been flushed.
     pub(super) fn perform_today_journal(self: &Rc<Self>) {
         self.open_journal_for_date(Local::now().date_naive());
     }
@@ -52,10 +49,7 @@ impl ShellUi {
             self.show_toast("Open a notebook first");
             return;
         }
-        if self.state.borrow().modified {
-            self.state.borrow_mut().pending_action = Some(PendingAction::JournalDate);
-            self.show_unsaved_dialog();
-        } else {
+        if self.flush_pending_changes() {
             self.show_journal_date_dialog();
         }
     }

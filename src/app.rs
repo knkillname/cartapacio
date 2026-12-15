@@ -4,17 +4,18 @@
 //! pages, and task view, then connects window actions and input controllers.
 //! Mutable UI state lives in [`ShellState`] behind `Rc<RefCell<...>>` on
 //! [`ShellUi`]; handlers borrow it briefly, release the borrow before touching
-//! widgets, and use [`PendingAction`] to resume an action after the unsaved
-//! changes dialog. The `transient` flags suppress callbacks triggered while
-//! code is programmatically updating the editor or task toggle. Sidebar rows
-//! are mirrored by index in `sidebar_entries`, which is the single source of
-//! truth for mapping row activation and context menus back to paths.
+//! widgets, and flush pending autosave edits before navigation or mutations.
+//! The `transient` flags suppress callbacks triggered while code is
+//! programmatically updating the editor, title field, or task toggle. Sidebar
+//! rows are mirrored by index in `sidebar_entries`, which is the single source
+//! of truth for mapping row activation and context menus back to paths.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::Duration;
 
 use adw::prelude::*;
 use chrono::Local;
@@ -25,8 +26,11 @@ use libadwaita as adw;
 
 use cartapacio::links::{LinkError, LinkTarget, NavigationHistory, resolve_link};
 use cartapacio::markdown::parse_markdown;
-use cartapacio::note::{Note, load_note, save_new_note, save_note};
-use cartapacio::notebook::{Notebook, page_base_from_content, page_content_path, scan_notebook};
+use cartapacio::note::{Note, NoteError, load_note, save_new_note, save_note};
+use cartapacio::notebook::{
+    Notebook, PageChange, next_unnamed_base, page_base_from_content, page_content_path,
+    page_display_title, remap_content_path, rename_page, scan_notebook, unnamed_page_number,
+};
 use cartapacio::preview::render_document;
 use cartapacio::state::AppState;
 use cartapacio::tasks::PendingTask;
@@ -34,6 +38,7 @@ use cartapacio::tasks::PendingTask;
 mod journal_ui;
 mod manage;
 mod preview_view;
+mod properties;
 mod sidebar;
 mod tasks_ui;
 
@@ -48,13 +53,13 @@ const MIN_SIDEBAR_WIDTH: f64 = 200.0;
 const MAX_SIDEBAR_WIDTH: f64 = 300.0;
 const ILLUSTRATION_BYTES: &[u8] = include_bytes!("../assets/notebook-illustration.svg");
 const NOTE_MENU_ITEMS: [(&str, &str); 3] = [
-    ("_Rename…", "rename-note"),
     ("_Move…", "move-note"),
+    ("_Properties", "properties"),
     ("_Delete", "delete-note"),
 ];
+const AUTOSAVE_DELAY: Duration = Duration::from_millis(500);
 const REQUIRED_ICONS: &[&str] = &[
     "open-menu-symbolic",
-    "document-save-symbolic",
     "document-print-preview-symbolic",
     "document-new-symbolic",
     "document-edit-symbolic",
@@ -65,6 +70,7 @@ const REQUIRED_ICONS: &[&str] = &[
     "dialog-error-symbolic",
     "dialog-warning-symbolic",
     "document-open-symbolic",
+    "window-close-symbolic",
     "folder-symbolic",
     "text-x-generic-symbolic",
     APP_ID,
@@ -134,37 +140,13 @@ enum HistoryDirection {
     Forward,
 }
 
-/// Action deferred while the Save / Discard / Cancel dialog is open.
-///
-/// Each variant captures the target path or choice needed to resume the
-/// original user request after the dialog is answered; the editor save and
-/// buffer state stay untouched until then.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum PendingAction {
-    /// Open a page after resolving unsaved changes.
-    OpenNote(PathBuf),
-    /// Show the folder chooser for opening or creating a notebook.
-    PromptFolder(FolderPurpose),
-    /// Show the new-note dialog targeting a parent page base path.
-    NewNote(PathBuf),
-    /// Show the new-folder dialog targeting the active page or root.
-    NewFolder,
-    /// Show the rename dialog for a page base path.
-    RenamePage(PathBuf),
-    /// Show the move dialog for a page base path.
-    MovePage(PathBuf),
-    /// Delete a page base path subtree.
-    DeletePage(PathBuf),
-    /// Perform a back or forward history navigation.
-    History(HistoryDirection),
-    /// Open today's journal entry.
-    TodayJournal,
-    /// Show the journal date picker.
-    JournalDate,
-    /// Switch the content area to the tasks view.
-    ShowTasks,
-    /// Save state and close the window.
-    CloseWindow,
+/// Re-entrancy guards for inline title callbacks.
+#[derive(Debug, Default)]
+struct TitleTransientState {
+    /// Set while programmatically replacing the inline title field text.
+    updating: bool,
+    /// Set during a title commit so focus transitions do not re-enter rename handling.
+    committing: bool,
 }
 
 /// Re-entrancy guards for callbacks caused by programmatic widget updates.
@@ -172,6 +154,8 @@ enum PendingAction {
 struct TransientState {
     /// Set while loading note text into the editor so `changed` is not treated as an edit.
     loading_note: bool,
+    /// Guards for the inline title field and its commit flow.
+    title: TitleTransientState,
     /// Set while syncing the tasks toggle so its `toggled` handler does not run.
     updating_tasks_toggle: bool,
 }
@@ -201,12 +185,12 @@ struct ShellState {
     note: Option<Note>,
     /// Whether the open page is an implicit directory page without a content file yet.
     draft: bool,
-    /// Whether the editor buffer differs from the loaded saved body.
-    modified: bool,
     /// Active editor or preview mode.
     view_mode: ViewMode,
-    /// Deferred action waiting for unsaved-changes resolution.
-    pending_action: Option<PendingAction>,
+    /// Pending debounce timer for autosaving the editor body.
+    autosave_source: Option<glib::SourceId>,
+    /// Latest save-failure message shown by the page banner.
+    save_error: Option<String>,
     /// Sidebar entries parallel to list row indexes.
     sidebar_entries: Vec<SidebarEntry>,
     /// Back/forward note navigation history.
@@ -230,9 +214,10 @@ struct ShellUi {
     editor_stack: gtk::Stack,
     editor_view: gtk::TextView,
     preview_view: gtk::TextView,
-    note_title_label: gtk::Label,
+    note_title_entry: gtk::Entry,
+    title_error_label: gtk::Label,
+    save_banner: adw::Banner,
     preview_button: gtk::Button,
-    save_button: gtk::Button,
     note_menu_button: gtk::MenuButton,
     back_button: gtk::Button,
     forward_button: gtk::Button,
@@ -240,7 +225,6 @@ struct ShellUi {
     tasks_stack: gtk::Stack,
     tasks_list_view: gtk::ListView,
     task_row_cells: TaskRowCells,
-    save_action: gio::SimpleAction,
     toggle_preview_action: gio::SimpleAction,
     new_note_action: gio::SimpleAction,
     new_folder_action: gio::SimpleAction,
@@ -257,7 +241,9 @@ struct ContentWidgets {
     editor_stack: gtk::Stack,
     editor_view: gtk::TextView,
     preview_view: gtk::TextView,
-    note_title_label: gtk::Label,
+    note_title_entry: gtk::Entry,
+    title_error_label: gtk::Label,
+    save_banner: adw::Banner,
     tasks_stack: gtk::Stack,
     tasks_list_view: gtk::ListView,
 }
@@ -265,7 +251,6 @@ struct ContentWidgets {
 /// Header bar buttons and toggle built once and shared with [`ShellUi`].
 struct HeaderActions {
     preview: gtk::Button,
-    save: gtk::Button,
     new_note: gtk::Button,
     note_menu: gtk::MenuButton,
     back: gtk::Button,
@@ -324,7 +309,6 @@ pub fn build_ui(app: &adw::Application) {
     toast_overlay.set_child(Some(&split_view));
     window.set_content(Some(&toast_overlay));
 
-    let save_action = disabled_action("save-note");
     let toggle_preview_action = disabled_action("toggle-preview");
     let new_note_action = disabled_action("new-note");
     let new_folder_action = disabled_action("new-folder");
@@ -341,9 +325,10 @@ pub fn build_ui(app: &adw::Application) {
         editor_stack: content.editor_stack,
         editor_view: content.editor_view,
         preview_view: content.preview_view,
-        note_title_label: content.note_title_label,
+        note_title_entry: content.note_title_entry,
+        title_error_label: content.title_error_label,
+        save_banner: content.save_banner,
         preview_button: actions.preview,
-        save_button: actions.save,
         note_menu_button: actions.note_menu,
         back_button: actions.back,
         forward_button: actions.forward,
@@ -351,7 +336,6 @@ pub fn build_ui(app: &adw::Application) {
         tasks_stack: content.tasks_stack,
         tasks_list_view: content.tasks_list_view,
         task_row_cells: Rc::new(RefCell::new(HashMap::new())),
-        save_action,
         toggle_preview_action,
         new_note_action,
         new_folder_action,
@@ -365,9 +349,9 @@ pub fn build_ui(app: &adw::Application) {
             selected_note: None,
             note: None,
             draft: false,
-            modified: false,
             view_mode: ViewMode::Editor,
-            pending_action: None,
+            autosave_source: None,
+            save_error: None,
             sidebar_entries: Vec::new(),
             history: NavigationHistory::default(),
             showing_tasks: false,
@@ -453,12 +437,6 @@ fn build_sidebar_page(list: &gtk::ListBox, menu_button: &gtk::MenuButton) -> adw
 }
 
 fn build_header_actions() -> HeaderActions {
-    let save_button = gtk::Button::from_icon_name("document-save-symbolic");
-    save_button.set_action_name(Some("win.save-note"));
-    save_button.set_tooltip_text(Some("Save Note"));
-    set_accessible_label(&save_button, "Save Note");
-    save_button.set_visible(false);
-
     let preview_button = gtk::Button::from_icon_name("document-print-preview-symbolic");
     preview_button.set_action_name(Some("win.toggle-preview"));
     preview_button.set_tooltip_text(Some("Preview Markdown"));
@@ -467,8 +445,8 @@ fn build_header_actions() -> HeaderActions {
 
     let new_note_button = gtk::Button::from_icon_name("document-new-symbolic");
     new_note_button.set_action_name(Some("win.new-note"));
-    new_note_button.set_tooltip_text(Some("New Note…"));
-    set_accessible_label(&new_note_button, "New Note…");
+    new_note_button.set_tooltip_text(Some("New Note"));
+    set_accessible_label(&new_note_button, "New Note");
 
     let note_menu = build_note_menu("win.");
     let note_menu_button = gtk::MenuButton::builder()
@@ -498,7 +476,6 @@ fn build_header_actions() -> HeaderActions {
 
     HeaderActions {
         preview: preview_button,
-        save: save_button,
         new_note: new_note_button,
         note_menu: note_menu_button,
         back: back_button,
@@ -521,8 +498,15 @@ fn build_content_stack() -> ContentWidgets {
     let editor_view = build_editor_view();
     let preview_view = build_preview_view();
     let editor_stack = build_editor_stack(&editor_view, &preview_view);
-    let note_title_label = build_note_title_label();
-    let note_page = build_note_page(&note_title_label, &editor_stack);
+    let note_title_entry = build_note_title_entry();
+    let title_error_label = build_title_error_label();
+    let save_banner = build_save_banner();
+    let note_page = build_note_page(
+        &save_banner,
+        &note_title_entry,
+        &title_error_label,
+        &editor_stack,
+    );
     stack.add_named(&note_page, Some("note"));
     let tasks = build_tasks_page();
     stack.add_named(&tasks.stack, Some("tasks"));
@@ -536,7 +520,9 @@ fn build_content_stack() -> ContentWidgets {
         editor_stack,
         editor_view,
         preview_view,
-        note_title_label,
+        note_title_entry,
+        title_error_label,
+        save_banner,
         tasks_stack: tasks.stack,
         tasks_list_view: tasks.list_view,
     }
@@ -591,25 +577,52 @@ fn build_editor_stack(editor_view: &gtk::TextView, preview_view: &gtk::TextView)
     stack
 }
 
-fn build_note_title_label() -> gtk::Label {
+fn build_note_title_entry() -> gtk::Entry {
+    let entry = gtk::Entry::new();
+    entry.set_hexpand(true);
+    entry.set_placeholder_text(Some("Page Title"));
+    entry.add_css_class("title-2");
+    entry.set_margin_start(12);
+    entry.set_margin_end(12);
+    entry.set_margin_top(18);
+    entry.set_margin_bottom(6);
+    set_accessible_label(&entry, "Page title");
+    entry
+}
+
+fn build_title_error_label() -> gtk::Label {
     let label = gtk::Label::builder()
         .xalign(0.0)
         .wrap(true)
         .hexpand(true)
+        .visible(false)
         .build();
-    label.add_css_class("title-2");
+    label.add_css_class("error");
     label.set_margin_start(12);
     label.set_margin_end(12);
-    label.set_margin_top(18);
     label.set_margin_bottom(6);
     label
 }
 
-fn build_note_page(title_label: &gtk::Label, editor_stack: &gtk::Stack) -> gtk::Box {
+fn build_save_banner() -> adw::Banner {
+    let banner = adw::Banner::new("Changes couldn't be saved");
+    banner.set_button_label(Some("Retry"));
+    banner.set_revealed(false);
+    banner
+}
+
+fn build_note_page(
+    save_banner: &adw::Banner,
+    title_entry: &gtk::Entry,
+    title_error_label: &gtk::Label,
+    editor_stack: &gtk::Stack,
+) -> gtk::Box {
     let container = gtk::Box::new(gtk::Orientation::Vertical, 0);
     container.set_hexpand(true);
     container.set_vexpand(true);
-    container.append(title_label);
+    container.append(save_banner);
+    container.append(title_entry);
+    container.append(title_error_label);
     container.append(editor_stack);
     container
 }
@@ -638,7 +651,6 @@ fn build_content_page(
     header.pack_start(&actions.new_note);
     header.pack_end(&actions.note_menu);
     header.pack_end(&actions.tasks);
-    header.pack_end(&actions.save);
     header.pack_end(&actions.preview);
     header.set_title_widget(Some(window_title));
 
@@ -718,11 +730,11 @@ fn add_open_page_action(
     window: &adw::ApplicationWindow,
     ui: &Rc<ShellUi>,
     name: &str,
-    action: fn(&Rc<ShellUi>, PathBuf),
+    action: fn(&Rc<ShellUi>, &Path),
 ) {
     add_action(window, ui, name, move |ui| {
         if let Some(page_base) = ui.selected_page_base() {
-            action(ui, page_base);
+            action(ui, &page_base);
         }
     });
 }
@@ -736,9 +748,17 @@ fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
         ui.request_prompt_folder(FolderPurpose::New);
     });
     add_action(window, ui, "about", |ui| ui.show_about());
-    add_open_page_action(window, ui, "rename-note", ShellUi::request_rename_page);
     add_open_page_action(window, ui, "move-note", ShellUi::request_move_page);
     add_open_page_action(window, ui, "delete-note", ShellUi::request_delete_page);
+    add_action(window, ui, "properties", ShellUi::request_properties);
+    add_action(window, ui, "save-note", |ui| {
+        let _ = ui.flush_pending_changes();
+    });
+
+    let ui_retry = Rc::clone(ui);
+    ui.save_banner.connect_button_clicked(move |_| {
+        let _ = ui_retry.flush_pending_changes();
+    });
     add_action(window, ui, "today-journal", |ui| {
         ui.request_today_journal();
     });
@@ -755,11 +775,6 @@ fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
     ui.new_folder_action
         .connect_activate(move |_, _| ui_new_folder.request_new_folder());
     window.add_action(&ui.new_folder_action);
-
-    let ui_save = Rc::clone(ui);
-    ui.save_action
-        .connect_activate(move |_, _| ui_save.save_current_note());
-    window.add_action(&ui.save_action);
 
     let ui_toggle = Rc::clone(ui);
     ui.toggle_preview_action
@@ -787,6 +802,7 @@ fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
     ui.editor_view
         .buffer()
         .connect_changed(move |_| ui_changed.on_editor_changed());
+    connect_title_entry(ui);
 
     let ui_activate = Rc::clone(ui);
     ui.sidebar_list.connect_row_activated(move |_, row| {
@@ -802,13 +818,58 @@ fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
         if let Some(page_base) = page_base
             && let Some(root) = ui_activate.notebook_root()
         {
-            ui_activate.request_open_note(root.join(page_content_path(&page_base)));
+            ui_activate.request_open_note(&root.join(page_content_path(&page_base)));
         }
     });
 
     connect_sidebar_context_menu(ui);
     connect_preview_links(ui);
     connect_tasks_ui(ui);
+}
+
+/// Connects inline title commit, focus-loss commit, Escape restore, and error clearing.
+fn connect_title_entry(ui: &Rc<ShellUi>) {
+    let ui_activate = Rc::clone(ui);
+    ui.note_title_entry.connect_activate(move |_| {
+        if ui_activate.state.borrow().transient.title.updating
+            || ui_activate.state.borrow().transient.title.committing
+        {
+            return;
+        }
+        let _ = ui_activate.commit_title();
+    });
+
+    let ui_changed = Rc::clone(ui);
+    ui.note_title_entry.connect_changed(move |_| {
+        if !ui_changed.state.borrow().transient.title.updating {
+            ui_changed.title_error_label.set_visible(false);
+        }
+    });
+
+    let focus = gtk::EventControllerFocus::new();
+    let ui_focus = Rc::clone(ui);
+    focus.connect_leave(move |_| {
+        if ui_focus.state.borrow().transient.title.updating
+            || ui_focus.state.borrow().transient.title.committing
+        {
+            return;
+        }
+        let _ = ui_focus.commit_title();
+    });
+    ui.note_title_entry.add_controller(focus);
+
+    let keys = gtk::EventControllerKey::new();
+    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    let ui_keys = Rc::clone(ui);
+    keys.connect_key_pressed(move |_, key, _, _| {
+        if key == gtk::gdk::Key::Escape {
+            ui_keys.revert_title_entry();
+            glib::Propagation::Stop
+        } else {
+            glib::Propagation::Proceed
+        }
+    });
+    ui.note_title_entry.add_controller(keys);
 }
 
 /// Installs secondary-click and Menu / Shift+F10 keyboard controllers for sidebar context menus.
@@ -882,17 +943,15 @@ fn is_context_menu_key(key: gtk::gdk::Key, state: gtk::gdk::ModifierType) -> boo
         || (key == gtk::gdk::Key::F10 && state.contains(gtk::gdk::ModifierType::SHIFT_MASK))
 }
 
-/// Intercepts window close while edits are unsaved; otherwise saves state and closes normally.
+/// Flushes pending edits on close and keeps the window open if saving fails.
 fn connect_close_request(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>) {
     let ui_close = Rc::clone(ui);
     window.connect_close_request(move |_| {
-        if ui_close.state.borrow().modified {
-            ui_close.state.borrow_mut().pending_action = Some(PendingAction::CloseWindow);
-            ui_close.show_unsaved_dialog();
-            glib::Propagation::Stop
-        } else {
+        if ui_close.flush_pending_changes() {
             ui_close.save_state();
             glib::Propagation::Proceed
+        } else {
+            glib::Propagation::Stop
         }
     });
 }
@@ -957,12 +1016,9 @@ fn connect_preview_links(ui: &Rc<ShellUi>) {
 }
 
 impl ShellUi {
-    /// Requests opening or creating a notebook, guarding unsaved editor changes first.
+    /// Requests opening or creating a notebook after flushing pending edits.
     fn request_prompt_folder(self: &Rc<Self>, purpose: FolderPurpose) {
-        if self.state.borrow().modified {
-            self.state.borrow_mut().pending_action = Some(PendingAction::PromptFolder(purpose));
-            self.show_unsaved_dialog();
-        } else {
+        if self.flush_pending_changes() {
             self.prompt_folder(purpose);
         }
     }
@@ -1030,19 +1086,20 @@ impl ShellUi {
         {
             let mut state = self.state.borrow_mut();
             state.notebook = Some(notebook);
+            cancel_autosave_source(&mut state);
             state.selected_note = None;
             state.note = None;
             state.draft = false;
-            state.modified = false;
             state.view_mode = ViewMode::Editor;
-            state.pending_action = None;
+            state.save_error = None;
             state.history = NavigationHistory::default();
             state.showing_tasks = false;
             state.transient.updating_tasks_toggle = false;
             state.pending_tasks.clear();
         }
         self.clear_editor();
-        self.note_title_label.set_label("");
+        self.clear_title_widgets();
+        self.hide_save_banner();
         self.editor_stack.set_visible_child_name("editor");
         let has_pages = self
             .state
@@ -1066,32 +1123,26 @@ impl ShellUi {
         self.preview_view.buffer().set_text("");
     }
 
-    /// Requests opening a note, deferring through the unsaved-changes dialog when needed.
+    /// Requests opening a note after flushing pending edits.
     ///
-    /// Re-selecting the already open, modified note is a no-op so sidebar
-    /// activation does not prompt unnecessarily.
-    fn request_open_note(self: &Rc<Self>, path: PathBuf) {
+    /// Re-selecting the already open note is a no-op.
+    fn request_open_note(self: &Rc<Self>, path: &Path) {
         {
             let state = self.state.borrow();
-            if state.selected_note.as_ref() == Some(&path)
-                && (state.modified || state.note.is_some())
-            {
+            if state.selected_note.as_deref() == Some(path) && state.note.is_some() {
                 return;
             }
         }
-        if self.state.borrow().modified {
-            self.state.borrow_mut().pending_action = Some(PendingAction::OpenNote(path));
-            self.show_unsaved_dialog();
-        } else {
-            self.open_note(&path);
+        if self.flush_pending_changes() {
+            self.open_note(path);
         }
     }
 
     /// Resolves and opens a preview link from the active note.
     ///
-    /// Internal links navigate through the unsaved-changes guard, external
-    /// URIs launch with the system handler, and unsupported or invalid links
-    /// produce user-facing toast feedback.
+    /// Internal links flush pending edits through normal page navigation,
+    /// external URIs launch with the system handler, and unsupported or
+    /// invalid links produce user-facing toast feedback.
     fn activate_link(self: &Rc<Self>, destination: &str) {
         let Some(root) = self.notebook_root() else {
             return;
@@ -1104,7 +1155,7 @@ impl ShellUi {
         };
         match resolve_link(&root, current_rel, destination) {
             Ok(LinkTarget::Internal { relative_path }) => {
-                self.request_open_note(root.join(relative_path));
+                self.request_open_note(&root.join(relative_path));
             }
             Ok(LinkTarget::External(uri)) => {
                 let launcher = gtk::UriLauncher::new(&uri);
@@ -1141,15 +1192,12 @@ impl ShellUi {
         .map(Path::to_path_buf)
     }
 
-    /// Requests back or forward navigation, guarding unsaved changes first.
+    /// Requests back or forward navigation after flushing pending edits.
     fn request_history(self: &Rc<Self>, direction: HistoryDirection) {
         if !self.history_available(direction) {
             return;
         }
-        if self.state.borrow().modified {
-            self.state.borrow_mut().pending_action = Some(PendingAction::History(direction));
-            self.show_unsaved_dialog();
-        } else {
+        if self.flush_pending_changes() {
             self.perform_history(direction);
         }
     }
@@ -1210,6 +1258,8 @@ impl ShellUi {
     /// `record_history` is false only when traversal itself already moved the
     /// history cursor (back/forward), preventing duplicate entries.
     fn open_note_inner(&self, path: &Path, record_history: bool) {
+        self.cancel_autosave_timer();
+        self.title_error_label.set_visible(false);
         let content_exists = is_regular_file(path);
         let base = page_base_from_content(path);
         let implicit_exists = base.as_deref().is_some_and(is_real_directory);
@@ -1218,10 +1268,12 @@ impl ShellUi {
                 Ok(note) => {
                     self.set_editor_text(&note.body);
                     self.preview_view.buffer().set_text("");
-                    self.set_note_state(path, Some(note.clone()), false);
+                    let display = page_display_title(&note.title, base.as_deref().unwrap_or(path));
+                    self.set_title_widget(&note.title, base.as_deref());
+                    self.window_title.set_subtitle(&display);
+                    self.hide_save_banner();
+                    self.set_note_state(path, Some(note), false);
                     self.editor_stack.set_visible_child_name("editor");
-                    self.note_title_label.set_label(&note.title);
-                    self.window_title.set_subtitle(&note.title);
                     self.content_stack.set_visible_child_name("note");
                     if record_history {
                         self.state.borrow_mut().history.push(path.to_path_buf());
@@ -1232,7 +1284,8 @@ impl ShellUi {
                     self.preview_view.buffer().set_text("");
                     self.set_note_state(path, None, false);
                     self.editor_stack.set_visible_child_name("editor");
-                    self.note_title_label.set_label("");
+                    self.clear_title_widgets();
+                    self.hide_save_banner();
                     let display = self.display_note_path(path);
                     self.note_error_page.set_description(Some(&format!(
                         "{display} could not be opened: {error}. Fix the file and try again"
@@ -1242,17 +1295,18 @@ impl ShellUi {
                 }
             }
         } else if implicit_exists {
-            let title = base.as_deref().and_then(Path::file_name).map_or_else(
+            let title = base.as_deref().map_or_else(
                 || "Untitled".to_owned(),
-                |name| name.to_string_lossy().into_owned(),
+                |base| page_display_title("", base),
             );
             let draft = Note::draft(&title, "", Local::now().fixed_offset());
             self.set_editor_text("");
             self.preview_view.buffer().set_text("");
+            self.set_title_widget(&title, base.as_deref());
+            self.window_title.set_subtitle(&title);
+            self.hide_save_banner();
             self.set_note_state(path, Some(draft), true);
             self.editor_stack.set_visible_child_name("editor");
-            self.note_title_label.set_label(&title);
-            self.window_title.set_subtitle(&title);
             self.content_stack.set_visible_child_name("note");
             if record_history {
                 self.state.borrow_mut().history.push(path.to_path_buf());
@@ -1272,15 +1326,62 @@ impl ShellUi {
         self.state.borrow_mut().transient.loading_note = false;
     }
 
+    /// Replaces the inline title field text without treating it as a user edit.
+    fn set_title_entry_text(&self, text: &str) {
+        self.state.borrow_mut().transient.title.updating = true;
+        self.note_title_entry.set_text(text);
+        self.state.borrow_mut().transient.title.updating = false;
+    }
+
+    /// Sets the inline title text, placeholder, and clears any previous inline error.
+    fn set_title_widget(&self, title: &str, base: Option<&Path>) {
+        let placeholder = self.title_placeholder(base);
+        self.state.borrow_mut().transient.title.updating = true;
+        self.note_title_entry.set_text(title);
+        self.note_title_entry
+            .set_placeholder_text(Some(&placeholder));
+        self.state.borrow_mut().transient.title.updating = false;
+        self.title_error_label.set_visible(false);
+    }
+
+    /// Clears the inline title field and restores its generic placeholder.
+    fn clear_title_widgets(&self) {
+        self.state.borrow_mut().transient.title.updating = true;
+        self.note_title_entry.set_text("");
+        self.note_title_entry
+            .set_placeholder_text(Some("Page Title"));
+        self.state.borrow_mut().transient.title.updating = false;
+        self.title_error_label.set_visible(false);
+    }
+
+    /// Computes the placeholder title for the current or prospective page base.
+    fn title_placeholder(&self, base: Option<&Path>) -> String {
+        let Some(base) = base else {
+            return "Page Title".to_owned();
+        };
+        let is_unnamed_base = base
+            .file_name()
+            .is_some_and(|name| unnamed_page_number(&name.to_string_lossy()).is_some());
+        if is_unnamed_base {
+            return page_display_title("", base);
+        }
+        if let Some(root) = self.notebook_root() {
+            let parent = base.parent().unwrap_or_else(|| Path::new(""));
+            if let Ok(next) = next_unnamed_base(&root, parent, Some(base)) {
+                return page_display_title("", &next);
+            }
+        }
+        page_display_title("", base)
+    }
+
     fn set_note_state(&self, path: &Path, note: Option<Note>, draft: bool) {
         let mut state = self.state.borrow_mut();
+        cancel_autosave_source(&mut state);
         state.transient.loading_note = false;
         state.selected_note = Some(path.to_path_buf());
         state.note = note;
         state.draft = draft;
-        state.modified = false;
         state.view_mode = ViewMode::Editor;
-        state.pending_action = None;
         state.showing_tasks = false;
     }
 
@@ -1297,36 +1398,214 @@ impl ShellUi {
             .to_string()
     }
 
-    /// Updates dirty state from the editor body and syncs controls only on transitions.
+    /// Updates autosave scheduling when the editor body changes.
     ///
-    /// Programmatic loads and error pages do not change modified state; edits
-    /// compare the full buffer against the loaded baseline so reverting all
-    /// changes clears the modified flag.
-    fn on_editor_changed(&self) {
+    /// Programmatic loads and error pages are ignored; reverting the body to
+    /// its saved baseline cancels any pending debounce timer.
+    fn on_editor_changed(self: &Rc<Self>) {
+        if self.state.borrow().transient.loading_note || self.state.borrow().selected_note.is_none()
+        {
+            return;
+        }
+        if self.has_pending_body() {
+            self.schedule_autosave();
+        } else {
+            self.cancel_autosave_timer();
+        }
+    }
+
+    /// Reads the current Markdown editor buffer.
+    fn current_body(&self) -> String {
         let buffer = self.editor_view.buffer();
-        let text = buffer
+        buffer
             .text(&buffer.start_iter(), &buffer.end_iter(), true)
-            .to_string();
-        let should_sync = {
-            let mut state = self.state.borrow_mut();
-            if state.transient.loading_note || state.selected_note.is_none() {
-                false
-            } else {
-                let modified = state
-                    .note
-                    .as_ref()
-                    .is_some_and(|note| buffer_is_modified(&text, &note.body));
-                if state.modified == modified {
-                    false
-                } else {
-                    state.modified = modified;
+            .to_string()
+    }
+
+    /// Reports whether the editor body differs from the saved baseline.
+    fn has_pending_body(&self) -> bool {
+        let body = self.current_body();
+        let state = self.state.borrow();
+        state
+            .note
+            .as_ref()
+            .is_some_and(|note| buffer_is_modified(&body, &note.body))
+    }
+
+    /// Returns the trimmed title text when it differs from the saved title.
+    fn pending_title(&self) -> Option<String> {
+        let trimmed = self.note_title_entry.text().trim().to_string();
+        let state = self.state.borrow();
+        let note = state.note.as_ref()?;
+        (trimmed != note.title).then_some(trimmed)
+    }
+
+    /// Schedules one debounced body autosave, replacing any earlier timer.
+    fn schedule_autosave(self: &Rc<Self>) {
+        self.cancel_autosave_timer();
+        let ui = Rc::downgrade(self);
+        let source = glib::timeout_add_local_once(AUTOSAVE_DELAY, move || {
+            let Some(ui) = ui.upgrade() else {
+                return;
+            };
+            ui.state.borrow_mut().autosave_source = None;
+            if ui.has_pending_body() {
+                let _ = ui.perform_save();
+            }
+        });
+        self.state.borrow_mut().autosave_source = Some(source);
+    }
+
+    /// Cancels and clears any pending body autosave timer.
+    fn cancel_autosave_timer(&self) {
+        let mut state = self.state.borrow_mut();
+        cancel_autosave_source(&mut state);
+    }
+
+    /// Restores the inline title field to the saved page title and clears errors.
+    fn revert_title_entry(&self) {
+        let title = self
+            .state
+            .borrow()
+            .note
+            .as_ref()
+            .map_or_else(String::new, |note| note.title.clone());
+        let base = self.selected_page_base();
+        self.set_title_widget(&title, base.as_deref());
+    }
+
+    /// Commits an inline title edit through rename while flushing pending body edits first.
+    fn commit_title(&self) -> bool {
+        let Some(note) = self.state.borrow().note.clone() else {
+            return true;
+        };
+        if self.state.borrow().transient.title.updating
+            || self.state.borrow().transient.title.committing
+        {
+            return true;
+        }
+        let raw = self.note_title_entry.text().to_string();
+        let trimmed = raw.trim().to_string();
+        if trimmed == note.title {
+            if raw != trimmed {
+                self.set_title_entry_text(&trimmed);
+            }
+            self.title_error_label.set_visible(false);
+            return true;
+        }
+        self.state.borrow_mut().transient.title.committing = true;
+        let result = (|| -> bool {
+            if !self.save_body_if_pending() {
+                return false;
+            }
+            let Some(root) = self.notebook_root() else {
+                return false;
+            };
+            let Some(selected) = self.state.borrow().selected_note.clone() else {
+                return false;
+            };
+            let Ok(relative) = selected.strip_prefix(&root) else {
+                return false;
+            };
+            let Some(base) = page_base_from_content(relative) else {
+                return false;
+            };
+            let now = Local::now().fixed_offset();
+            match rename_page(&root, &base, &trimmed, now) {
+                Ok(change) => {
+                    self.title_error_label.set_visible(false);
+                    self.finish_inline_page_change(&change);
+                    for error in &change.rewrite_errors {
+                        self.show_toast(&format!(
+                            "Couldn't update links in {}",
+                            error.note_path.display()
+                        ));
+                    }
                     true
                 }
+                Err(error) => {
+                    self.title_error_label
+                        .set_label(&manage::inline_message(&error));
+                    self.title_error_label.set_visible(true);
+                    let entry = self.note_title_entry.clone();
+                    let _ = glib::idle_add_local_once(move || {
+                        let _ = entry.grab_focus();
+                    });
+                    false
+                }
             }
+        })();
+        self.state.borrow_mut().transient.title.committing = false;
+        result
+    }
+
+    /// Updates open-page paths, history, sidebar, and title widgets after an inline rename.
+    fn finish_inline_page_change(&self, change: &PageChange) {
+        let Some(root) = self.notebook_root() else {
+            return;
         };
-        if should_sync {
-            self.sync_controls();
+        let selected = self.state.borrow().selected_note.clone();
+        let mapped = selected.as_deref().and_then(|path| {
+            let relative = path.strip_prefix(&root).ok()?;
+            remap_content_path(relative, &change.old_base, &change.new_base)
+        });
+        {
+            let mut state = self.state.borrow_mut();
+            state
+                .history
+                .remap_for_page_move_under_root(&root, &change.old_base, &change.new_base);
         }
+        if !self.reload_notebook_from_disk() {
+            return;
+        }
+        if let Some(mapped) = mapped {
+            let new_path = root.join(&mapped);
+            let base = page_base_from_content(&mapped);
+            let loaded = if is_regular_file(&new_path) {
+                load_note(&new_path).ok().map(|note| (note, false))
+            } else {
+                base.as_deref().map(|base| {
+                    let title = page_display_title("", base);
+                    (Note::draft(&title, "", Local::now().fixed_offset()), true)
+                })
+            };
+            if let Some((note, draft)) = loaded {
+                let display = page_display_title(&note.title, base.as_deref().unwrap_or(&mapped));
+                self.set_title_widget(&note.title, base.as_deref());
+                self.window_title.set_subtitle(&display);
+                let mut state = self.state.borrow_mut();
+                state.selected_note = Some(new_path);
+                state.note = Some(note);
+                state.draft = draft;
+                state.transient.loading_note = false;
+                state.showing_tasks = false;
+            }
+        }
+        self.refresh_sidebar();
+        self.refresh_empty_state();
+        self.sync_controls();
+    }
+
+    /// Saves the body only when it differs from the saved baseline.
+    fn save_body_if_pending(&self) -> bool {
+        if self.has_pending_body() {
+            self.perform_save()
+        } else {
+            true
+        }
+    }
+
+    /// Flushes pending title and body edits, returning false on save failure.
+    fn flush_pending_changes(&self) -> bool {
+        self.cancel_autosave_timer();
+        if self.pending_title().is_some() && !self.commit_title() {
+            return false;
+        }
+        if self.has_pending_body() && !self.perform_save() {
+            return false;
+        }
+        self.hide_save_banner();
+        true
     }
 
     /// Switches between editing Markdown and rendering the current buffer as a preview.
@@ -1351,36 +1630,23 @@ impl ShellUi {
         self.sync_controls();
     }
 
-    fn save_current_note(&self) {
-        let _ = self.perform_save();
-    }
-
-    /// Saves the current buffer through the note module and updates dirty state.
+    /// Saves the current buffer through the note module and updates the saved baseline.
     ///
     /// Implicit page drafts use [`save_new_note`] so their content file is
-    /// created only on first save with managed timestamps. Returns `false`
-    /// without changing state when unmodified or when saving fails, showing an
-    /// error dialog on failure.
+    /// created on the first autosave or flush. Returns false only when writing
+    /// fails, showing the persistent save-failure banner.
     fn perform_save(&self) -> bool {
-        let (path, note, draft, modified) = {
+        let (path, note, draft) = {
             let state = self.state.borrow();
-            (
-                state.selected_note.clone(),
-                state.note.clone(),
-                state.draft,
-                state.modified,
-            )
+            (state.selected_note.clone(), state.note.clone(), state.draft)
         };
-        let (Some(path), Some(mut note)) = (path, note) else {
-            return false;
+        let (Some(path), Some(note)) = (path, note) else {
+            return true;
         };
-        if !modified {
-            return false;
+        let body = self.current_body();
+        if !draft && !buffer_is_modified(&body, &note.body) {
+            return true;
         }
-        let buffer = self.editor_view.buffer();
-        let body = buffer
-            .text(&buffer.start_iter(), &buffer.end_iter(), true)
-            .to_string();
         let now = Local::now().fixed_offset();
         if draft {
             match save_new_note(&path, &note.title, &body, now) {
@@ -1389,124 +1655,54 @@ impl ShellUi {
                         let mut state = self.state.borrow_mut();
                         state.note = Some(saved);
                         state.draft = false;
-                        state.modified = false;
+                        state.save_error = None;
                     }
+                    self.hide_save_banner();
                     let _ = self.reload_notebook_from_disk();
                     self.refresh_sidebar();
                     self.sync_controls();
                     true
                 }
                 Err(error) => {
-                    self.show_save_error(&error);
+                    self.record_save_error(&error);
                     false
                 }
             }
         } else {
-            note.body = body;
-            match save_note(&path, &mut note, now) {
+            let mut updated = note;
+            updated.body = body;
+            match save_note(&path, &mut updated, now) {
                 Ok(()) => {
                     {
                         let mut state = self.state.borrow_mut();
-                        state.note = Some(note);
-                        state.modified = false;
+                        state.note = Some(updated);
+                        state.save_error = None;
                     }
+                    self.hide_save_banner();
                     self.sync_controls();
                     true
                 }
                 Err(error) => {
-                    self.show_save_error(&error);
+                    self.record_save_error(&error);
                     false
                 }
             }
         }
     }
 
-    fn show_save_error(&self, error: &cartapacio::note::NoteError) {
-        let dialog = adw::AlertDialog::new(Some("Couldn't save note"), Some(&error.to_string()));
-        dialog.add_response("close", "Close");
-        dialog.set_default_response(Some("close"));
-        dialog.set_close_response("close");
-        dialog.present(Some(&self.window));
+    /// Shows the persistent save-failure banner with the latest error detail.
+    fn record_save_error(&self, error: &NoteError) {
+        let message = error.to_string();
+        self.state.borrow_mut().save_error = Some(message.clone());
+        self.save_banner.set_tooltip_text(Some(&message));
+        self.save_banner.set_revealed(true);
     }
 
-    /// Presents the HIG Save / Discard / Cancel dialog with Save as default.
-    ///
-    /// The pending action is consumed only when the response is handled, so
-    /// cancelling leaves editor content and pending state unchanged.
-    fn show_unsaved_dialog(self: &Rc<Self>) {
-        let dialog = adw::AlertDialog::new(
-            Some("Save Changes?"),
-            Some("Your changes will be lost if you don't save them"),
-        );
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("discard", "Discard");
-        dialog.add_response("save", "Save");
-        dialog.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
-        dialog.set_response_appearance("save", adw::ResponseAppearance::Suggested);
-        dialog.set_default_response(Some("save"));
-        dialog.set_close_response("cancel");
-
-        let ui = Rc::clone(self);
-        let parent = ui.window.clone();
-        dialog.choose(Some(&parent), None::<&gio::Cancellable>, move |response| {
-            ui.handle_unsaved_response(response.as_str());
-        });
-    }
-
-    /// Resolves the unsaved dialog: saves or discards then continues, or cancels and restores.
-    ///
-    /// If saving fails, the pending action is dropped and the sidebar selection
-    /// is restored so the UI matches the still-open note.
-    fn handle_unsaved_response(self: &Rc<Self>, response: &str) {
-        let pending = self.state.borrow_mut().pending_action.take();
-        match response {
-            "save" => {
-                if self.perform_save() {
-                    self.continue_pending(pending);
-                } else {
-                    self.restore_sidebar_after_cancel(pending.as_ref());
-                    self.sync_controls();
-                }
-            }
-            "discard" => {
-                self.revert_editor_to_loaded_note();
-                self.sync_controls();
-                self.continue_pending(pending);
-            }
-            _ => {
-                self.restore_sidebar_after_cancel(pending.as_ref());
-                self.sync_controls();
-            }
-        }
-    }
-
-    /// Re-selects the active sidebar row after a cancelled page-open request.
-    fn restore_sidebar_after_cancel(&self, pending: Option<&PendingAction>) {
-        if matches!(pending, Some(PendingAction::OpenNote(_))) {
-            self.refresh_sidebar();
-        }
-    }
-
-    /// Resumes the action that was deferred behind the unsaved-changes dialog.
-    fn continue_pending(self: &Rc<Self>, pending: Option<PendingAction>) {
-        match pending {
-            Some(PendingAction::OpenNote(path)) => self.open_note(&path),
-            Some(PendingAction::PromptFolder(purpose)) => self.prompt_folder(purpose),
-            Some(PendingAction::NewNote(parent)) => self.show_new_note_dialog(&parent),
-            Some(PendingAction::NewFolder) => self.show_new_folder_dialog(),
-            Some(PendingAction::RenamePage(path)) => self.show_rename_page_dialog(&path),
-            Some(PendingAction::MovePage(path)) => self.show_move_page_dialog(&path),
-            Some(PendingAction::DeletePage(path)) => self.perform_delete_page(&path),
-            Some(PendingAction::History(direction)) => self.perform_history(direction),
-            Some(PendingAction::TodayJournal) => self.perform_today_journal(),
-            Some(PendingAction::JournalDate) => self.show_journal_date_dialog(),
-            Some(PendingAction::ShowTasks) => self.show_tasks_view(),
-            Some(PendingAction::CloseWindow) => {
-                self.save_state();
-                self.window.close();
-            }
-            None => {}
-        }
+    /// Hides the save-failure banner and clears its error state.
+    fn hide_save_banner(&self) {
+        self.state.borrow_mut().save_error = None;
+        self.save_banner.set_tooltip_text(None);
+        self.save_banner.set_revealed(false);
     }
 
     /// Rebuilds sidebar rows from the current notebook and replaces the row index map.
@@ -1525,23 +1721,13 @@ impl ShellUi {
     /// Updates widget visibility, sensitivity, labels, and accessible names to match shell state.
     ///
     /// Called after any state transition so header controls always reflect
-    /// whether a notebook, note, unsaved changes, history, or tasks view is active.
+    /// whether a notebook, note, history, or tasks view is active.
     fn sync_controls(&self) {
-        let (
-            has_notebook,
-            has_note,
-            modified,
-            mode,
-            show_history,
-            can_back,
-            can_forward,
-            showing_tasks,
-        ) = {
+        let (has_notebook, has_note, mode, show_history, can_back, can_forward, showing_tasks) = {
             let state = self.state.borrow();
             (
                 state.notebook.is_some(),
                 state.note.is_some() && state.selected_note.is_some(),
-                state.modified,
                 state.view_mode,
                 state.history.len() > 1,
                 state.history.can_go_back(),
@@ -1557,10 +1743,7 @@ impl ShellUi {
         self.new_folder_action.set_enabled(has_notebook);
         self.note_menu_button
             .set_visible(has_note && !showing_tasks);
-        self.save_button.set_visible(has_note && !showing_tasks);
         self.preview_button.set_visible(has_note && !showing_tasks);
-        self.save_action
-            .set_enabled(has_note && modified && !showing_tasks);
         self.toggle_preview_action
             .set_enabled(has_note && !showing_tasks);
         self.tasks_toggle.set_sensitive(has_notebook);
@@ -1578,22 +1761,6 @@ impl ShellUi {
                 self.preview_button.set_tooltip_text(Some("Edit Markdown"));
                 set_accessible_label(&self.preview_button, "Edit Markdown");
             }
-        }
-    }
-
-    /// Restores the editor buffer from the loaded note after choosing Discard.
-    fn revert_editor_to_loaded_note(&self) {
-        let note = self.state.borrow().note.clone();
-        let body = note.map_or_else(String::new, |note| note.body);
-        self.set_editor_text(&body);
-        self.state.borrow_mut().modified = false;
-        if self.state.borrow().view_mode == ViewMode::Preview {
-            let buffer = self.editor_view.buffer();
-            let text = buffer
-                .text(&buffer.start_iter(), &buffer.end_iter(), true)
-                .to_string();
-            let document = render_document(&parse_markdown(&text));
-            apply_preview(&self.preview_view.buffer(), &document);
         }
     }
 
@@ -1697,6 +1864,14 @@ impl ShellUi {
         about.present(Some(&self.window));
     }
 
+    /// Focuses the inline page title field on the next idle turn.
+    pub(super) fn focus_title_entry(&self) {
+        let entry = self.note_title_entry.clone();
+        let _ = glib::idle_add_local_once(move || {
+            let _ = entry.grab_focus();
+        });
+    }
+
     fn show_toast(&self, title: &str) {
         self.toast_overlay.add_toast(adw::Toast::new(title));
     }
@@ -1731,6 +1906,13 @@ impl ShellUi {
             maximized,
         };
         let _ = app_state.save(&path);
+    }
+}
+
+/// Cancels and clears a pending autosave timer stored in shell state.
+fn cancel_autosave_source(state: &mut ShellState) {
+    if let Some(source) = state.autosave_source.take() {
+        source.remove();
     }
 }
 
@@ -1786,8 +1968,8 @@ mod tests {
         assert_eq!(
             NOTE_MENU_ITEMS,
             [
-                ("_Rename…", "rename-note"),
                 ("_Move…", "move-note"),
+                ("_Properties", "properties"),
                 ("_Delete", "delete-note"),
             ]
         );

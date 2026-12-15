@@ -8,7 +8,8 @@ Cartapacio treats an ordinary folder on your disk as a notebook. There is no dat
 
 - **Plain-folder notebooks** — open any folder and browse its pages and subpages in a nested sidebar tree.
 - **Markdown editor and preview** — edit raw CommonMark with YAML front matter and toggle a rendered preview at any time.
-- **Page management** — create, rename, move, and delete pages with their subpages, with undo, inline validation, and unsaved-changes protection.
+- **Page management** — create, rename inline, move, and delete pages with their subpages, autosave, undo, and inline validation.
+- **Page metadata** — edit page tags in a Properties dialog while managed timestamps and unknown YAML stay safe.
 - **Pending tasks** — see every open `- [ ]` task across the notebook and mark it done from one place.
 - **Journal** — jump to today's entry or pick a date; entries are stored as normal notes under `Journal/YYYY/MM/`.
 - **Internal links** — follow relative `.md` links in the preview, navigate back and forward, and keep link targets updated when notes are renamed or moved.
@@ -49,20 +50,22 @@ GSK_RENDERER=cairo cargo run
 ### ✏️ Editing Pages
 
 - Select any page, including an implicit directory-backed page, to edit its Markdown source. Use the header bar toggle to preview with strict CommonMark and toggle back to edit.
-- Opening an implicit page shows an empty editable draft titled with the directory name without creating a file. Save with the Save button or `Ctrl+S` only when the draft is modified; leaving an unmodified or discarded draft never writes `Page.md`.
-- Modified state is content-based: reverting every edit back to the loaded body clears the modified state and disables Save.
-- Saving is atomic, refreshes the `updated` timestamp on first save or subsequent saves, and preserves unknown YAML metadata.
-- Switching pages, opening another notebook, or closing with unsaved changes shows a **Save / Discard / Cancel** dialog; Discard is never the default.
+- The page title is an inline text field. Commit a new title with Return or by moving focus away to rename the page's `.md` file and same-named folder, update YAML `title`, and rewrite links; press `Esc` to restore the previous title. Collisions show an inline error and keep the old filename.
+- Untitled pages display placeholders `Unnamed Page 1`, `Unnamed Page 2`, and so on with slug bases such as `unnamed-page-1`; clearing and committing a title renames the page to the next available placeholder. Untitled front matter omits `title`.
+- Body edits autosave after a short pause and flush before switching pages, notebooks, views, history, or closing the window. `Ctrl+S` flushes immediately; there is no Save button or unsaved-changes dialog. A failed save keeps edits in memory and shows a persistent page banner with **Retry**.
+- Opening an implicit page shows an empty editable draft titled with the directory name without creating a file until its body or title is edited.
+- Saving is atomic, refreshes the `updated` timestamp, and preserves unknown YAML metadata.
+- Choose **Properties** from the Note Menu or any sidebar page-row context menu to edit string `tags` tokens and inspect read-only `Created` and `Updated` timestamps; context-menu properties target the clicked page without changing the open editor, and unexpected `tags` shapes stay read-only and unchanged.
 - Malformed front matter opens an error placeholder without modifying the file.
 
 ### 🗂️ Managing Pages
 
-- Create a note with **New Note…** (`Ctrl+N`). The file name is a lowercase hyphenated slug derived from the title. Use `/` in the title (for example `foo/bar`) to create intermediate implicit pages and a `foo/bar.md` page with title `bar`. Creating a note while a page is open targets that page's subpage folder.
+- Create a page with **New Note** (`Ctrl+N`). It immediately creates and opens the next `Unnamed Page N` in the notebook root or inside the current page's subpage folder and focuses the title field. Type a title to rename it to a lowercase hyphenated slug; create nested destinations with **New Folder…** first when needed.
 - Create directory-backed implicit pages directly from the main menu with **New Folder…**; the folder is created in the notebook root or inside the selected page and opens as an unmodified draft without a `.md` file.
-- Use the **Note Menu** in the header bar, or right-click any page row in the sidebar (or press the Menu key / `Shift+F10` on a focused page row), to **New Note in Folder…**, **Rename…**, **Move…**, or **Delete** that page and its subtree.
-- Renaming or moving a page renames or moves its `.md` file and same-named subpage folder together, preserves subpage contents, rejects collisions and moves into itself or its subpages, and updates relative links to the page and all moved descendants.
+- Use the **Note Menu** in the header bar for **Move…**, **Properties**, and **Delete**. Right-click any page row in the sidebar (or press the Menu key / `Shift+F10` on a focused page row) for **New Note in Folder**, **Rename…**, **Move…**, **Properties**, and **Delete**; edit an open page's title inline or use **Rename…** from the sidebar.
+- Moving a page moves its `.md` file and same-named subpage folder together, preserves subpage contents, rejects collisions and moves into itself or its subpages, and updates relative links to the page and all moved descendants.
 - Delete snapshots and removes the page content file and its complete subpage folder, and shows a **Note deleted** toast with **Undo** that restores the entire subtree while the toast is active.
-- Operations never overwrite another page; validation and collision errors appear inline in the open dialog.
+- Operations never overwrite another page; validation and collision errors appear inline in the title field or open dialog.
 
 ### ✅ Tasks
 
@@ -101,7 +104,8 @@ tags:
 Body text.
 ```
 
-- Managed fields are `title`, `created`, and `updated` (RFC 3339). `created` is kept and `updated` is refreshed on save.
+- Managed fields are `title`, `created`, and `updated` (RFC 3339). `title` is written only when a page has a non-empty title; untitled pages omit it. `created` is kept and `updated` is refreshed on save.
+- `tags` is recognized as an editable list of string tags when it is a YAML sequence of strings; other `tags` shapes are preserved untouched.
 - Unknown YAML keys and values are preserved; comments and scalar formatting may be reserialized.
 - A plain `.md` file without front matter loads with its file stem as the title and is rewritten with managed front matter only when saved.
 - Malformed YAML or invalid managed fields produce an error and never overwrite the file.

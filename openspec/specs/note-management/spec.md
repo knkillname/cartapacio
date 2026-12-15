@@ -6,7 +6,7 @@ Creates, renames, moves, and deletes notes inside a notebook while keeping note 
 ## Requirements
 
 ### Requirement: Derive safe note file names
-A page filename MUST be derived from a title segment as a slug using lowercase Unicode alphanumeric characters joined by single hyphens, dropping punctuation and path separators, with `note` as the base name when no usable characters remain. Renaming a page MUST keep its current parent and apply the same slug to its content file stem and same-named page folder.
+A non-empty page title MUST be derived into a filename slug using lowercase Unicode alphanumeric characters joined by single hyphens, dropping punctuation and path separators, with `note` as the base name when no usable characters remain. Renaming a page MUST keep its current parent and apply the same slug to its content file stem and same-named page folder.
 
 #### Scenario: Title becomes slug filename
 - **WHEN** a page titled `My First Note!` is created or renamed
@@ -17,30 +17,8 @@ A page filename MUST be derived from a title segment as a slug using lowercase U
 - **THEN** its same-named subpage folder is also renamed to `my-first-note/`
 
 #### Scenario: Title without usable characters
-- **WHEN** a page title contains only punctuation or path separators
+- **WHEN** a non-empty page title contains only punctuation or path separators
 - **THEN** the slug base falls back to `note` and cannot escape the notebook folder
-
-### Requirement: Create nested folders from note titles
-A new note title MAY contain `/` or `\` separators. Each preceding segment MUST become a slugified nested page folder under the selected page or notebook root, and the final segment MUST become the page content file title. Intermediate folders MUST appear as implicit pages.
-
-#### Scenario: Slash title creates nested folders
-- **WHEN** the user creates a new note titled `foo/bar` in the notebook root or inside a page
-- **THEN** missing folder `foo` is created as an implicit page under the target location, the note file is `foo/bar.md`, and its YAML `title` is `bar`
-
-### Requirement: Create a note
-The user MUST be able to create a new page content file in the notebook root or inside a chosen page's subpage folder with a title, writing its `.md` file with managed YAML front matter and opening it for editing. Creating a note MUST be rejected when either the target `.md` file or same-stem page folder already exists.
-
-#### Scenario: Create note in the root
-- **WHEN** the user creates a note in the notebook root with a title
-- **THEN** a new `.md` file with valid managed front matter is written and opened in the editor
-
-#### Scenario: Create note in a section
-- **WHEN** the user creates a note while a page is selected or open
-- **THEN** the new `.md` file is created inside that page's subpage folder
-
-#### Scenario: Create collision is rejected
-- **WHEN** a page with the resulting slug already exists as a `.md` file or same-stem folder
-- **THEN** no file is overwritten, an inline error is shown in the active dialog, and the existing page stays unchanged
 
 ### Requirement: Create a folder
 The user MUST be able to create a new folder from the main menu with `New Folder…` in the notebook root or inside the selected page's subpage folder, including nested `/` or `\` separated names whose segments are slugified. The new folder MUST appear as an implicit page in the sidebar, become selected, and open as an unmodified draft without creating a `.md` file.
@@ -58,11 +36,11 @@ The user MUST be able to create a new folder from the main menu with `New Folder
 - **THEN** no file or folder is overwritten, an inline error is shown in the dialog, and the dialog stays open
 
 ### Requirement: Sidebar page context menu
-The sidebar MUST open a context menu for every page row from secondary click or the keyboard Menu key / `Shift+F10`, containing `New Note in Folder…`, `Rename…`, `Move…`, and `Delete`. Actions MUST target that page or its subtree and reuse the existing dialogs, validation, unsaved-changes guard, undo toast, feedback, and sidebar refresh.
+The sidebar MUST open a context menu for every page row from secondary click or the keyboard Menu key / `Shift+F10`, containing `New Note in Folder`, `Rename…`, `Move…`, `Properties`, and `Delete`. Actions MUST target that page or its subtree and reuse pending-save flushing, validation, undo toast, feedback, and sidebar refresh.
 
 #### Scenario: Secondary click opens page menu
 - **WHEN** the user secondary-clicks a page row in the sidebar
-- **THEN** a context menu anchored to that row opens with `New Note in Folder…`, `Rename…`, `Move…`, and `Delete` targeting that page
+- **THEN** a context menu anchored to that row opens with `New Note in Folder`, `Rename…`, `Move…`, `Properties`, and `Delete` targeting that page
 
 #### Scenario: Keyboard opens page menu
 - **WHEN** a page row has keyboard focus and the user presses the Menu key or `Shift+F10`
@@ -70,25 +48,25 @@ The sidebar MUST open a context menu for every page row from secondary click or 
 
 #### Scenario: Implicit directory page supports page actions
 - **WHEN** the user opens the context menu on an implicit directory page
-- **THEN** all page actions are available and Rename, Move, and Delete operate on that directory-backed page subtree
+- **THEN** all page actions are available and Rename, Move, Properties, and Delete operate on that directory-backed page subtree
 
 #### Scenario: Create subpage from page context menu
-- **WHEN** the user chooses `New Note in Folder…` on a page and confirms a title
-- **THEN** the note is created inside that page's subpage folder without changing the target to another selected sidebar row
+- **WHEN** the user chooses `New Note in Folder` on a page
+- **THEN** the next unnamed page is created inside that page's subpage folder and opened without changing the target to another selected sidebar row
 
 #### Scenario: Context action targets clicked page
 - **WHEN** the user opens the context menu on a page that is not the currently open page and chooses an action
-- **THEN** the action applies to that page or subtree without changing the open editor content, except when deleting the open page or the unsaved-changes guard applies
+- **THEN** the action applies to that page or subtree without changing the open editor content, except when deleting the open page or a pending save must flush first, and Properties opens for the clicked page without switching pages
 
 #### Scenario: Page context action respects unsaved changes
-- **WHEN** the open page has unsaved changes and the user chooses an action that needs a dialog from a page context menu
-- **THEN** the Save / Discard / Cancel guard runs before the action dialog opens
+- **WHEN** the open page has pending autosave changes and the user chooses an action that needs a dialog from a page context menu, including Properties
+- **THEN** pending changes flush before the action dialog opens and no Save / Discard / Cancel dialog is shown
 
 ### Requirement: Rename a note
-The user MUST be able to rename a page; the application MUST rename its `.md` content file when present and its same-named page folder when present together in the same parent, update YAML `title` without changing body, subpage contents, or other metadata, and reject collisions or partial overwrites.
+The user MUST be able to rename an open page by committing its inline title field or rename another page through the sidebar `Rename…` dialog. Rename MUST rename the `.md` file and same-named page folder when present together in the same parent, update YAML `title`, preserve body, subpages, and other metadata, and reject collisions or partial overwrites.
 
 #### Scenario: Rename succeeds
-- **WHEN** the user confirms a new title for an existing page
+- **WHEN** the user commits a new title for an open page or confirms a new title in the sidebar rename dialog
 - **THEN** the page content file is renamed in place, its sidebar entry shows the new title, and its body and other metadata stay unchanged
 
 #### Scenario: Rename keeps subpages attached
@@ -105,7 +83,7 @@ The user MUST be able to rename a page; the application MUST rename its `.md` co
 
 #### Scenario: Rename collision is rejected
 - **WHEN** a page with the resulting file or folder name already exists in the parent folder
-- **THEN** no file or folder is overwritten, an inline error is shown in the active dialog, and the original page stays unchanged
+- **THEN** no file or folder is overwritten, an inline error appears in the inline title field or active dialog, and the original page stays unchanged
 
 ### Requirement: Move a note
 The user MUST be able to move a page to another page's subpage folder or the notebook root while preserving its content and subpages. The application MUST move the `.md` content file when present and the same-named page folder when present together, reject collisions, same-location moves, and moves into the page's own descendant.
@@ -158,14 +136,14 @@ The user MUST be able to delete a page immediately; the application MUST snapsho
 - **THEN** the page remains deleted
 
 ### Requirement: HIG action dialogs
-New Note, New Folder, Rename, and Move MUST use modal action dialogs with a heading, Cancel before the affirmative button, a specific affirmative label, initial keyboard focus on the first control, Esc cancelling, and Return activating the affirmative action unless it is destructive.
+New Folder, sidebar Rename, and Move MUST use modal action dialogs with a heading, Cancel before the affirmative button, a specific affirmative label, initial keyboard focus on the first control, Esc cancelling, and Return activating the affirmative action unless it is destructive.
 
 #### Scenario: Dialog button order and keyboard behavior
-- **WHEN** a New Note, New Folder, Rename, or Move dialog is open
+- **WHEN** a New Folder, Rename, or Move dialog is open
 - **THEN** Cancel appears before the affirmative button, the first control has focus, Esc cancels without changing files, and Return performs the affirmative action
 
 #### Scenario: Inline validation stays in the dialog
-- **WHEN** creating a folder, creating a note, or renaming a note produces a validation or collision error
+- **WHEN** creating a folder, renaming a note from the sidebar, or moving a note produces a validation or collision error
 - **THEN** an inline error appears in that dialog without stacking another dialog, the dialog stays open, and no file is overwritten
 
 #### Scenario: Move folder selection
@@ -173,15 +151,15 @@ New Note, New Folder, Rename, and Move MUST use modal action dialogs with a head
 - **THEN** notebook folders including the root are listed for selection and keyboard navigation
 
 ### Requirement: Accessible note management actions
-New Note MUST be a leading header bar action with accessible name, header-capitalized tooltip, and `Ctrl+N`; Rename…, Move…, and Delete MUST be available in a secondary page menu in the header bar with accessible names, tooltips, and ellipses where further input is required. The page menu MUST work for open content pages and opened implicit directory pages.
+New Note MUST be a leading header bar action with accessible name, header-capitalized tooltip without an ellipsis, and `Ctrl+N`; `Move…`, `Properties`, and `Delete` MUST be available in a secondary page menu in the header bar with accessible names, tooltips, and ellipses only where further input is required. The page menu MUST work for open content pages and opened implicit directory pages.
 
 #### Scenario: New Note shortcut and control
 - **WHEN** the user presses `Ctrl+N` or inspects the leading header bar controls
-- **THEN** the New Note dialog opens and the control has an accessible name and tooltip
+- **THEN** the next unnamed page is created and opened immediately, and the control has an accessible name and tooltip without an ellipsis
 
 #### Scenario: Secondary note menu
 - **WHEN** a content page or implicit directory page is open
-- **THEN** the header bar shows a Note Menu button with accessible name and tooltip containing `Rename…`, `Move…`, and `Delete`
+- **THEN** the header bar shows a Note Menu button with accessible name and tooltip containing `Move…`, `Properties`, and `Delete`
 
 ### Requirement: Management error feedback
 Validation errors MUST appear inline in the active action dialog and failures outside a dialog MUST appear as a brief toast error, while notebook entries and editor content stay consistent with disk.
@@ -189,3 +167,41 @@ Validation errors MUST appear inline in the active action dialog and failures ou
 #### Scenario: Failed mutation outside a dialog
 - **WHEN** a note restoration or other management operation outside a dialog fails
 - **THEN** a short toast error is shown, the sidebar reflects disk state, and current editor content is not lost
+
+### Requirement: Create an untitled page
+The user MUST be able to create a new page in the notebook root or inside a chosen page's subpage folder. Activation MUST immediately create and open the next available untitled page in that target folder, focus its inline title field, and MUST NOT show a title dialog.
+
+#### Scenario: Create note in the root
+- **WHEN** the user activates `New Note` in the notebook root
+- **THEN** the next unnamed page is created and opened, its title field is focused, and it is ready for body and title editing
+
+#### Scenario: Create note in a section
+- **WHEN** the user activates `New Note` with a page selected or open
+- **THEN** the new unnamed page is created inside that page's subpage folder
+
+#### Scenario: New Note has no ellipsis
+- **WHEN** the user inspects the `New Note` header action or `New Note in Folder` context item
+- **THEN** its label and tooltip do not end with an ellipsis because no further confirmation dialog is shown
+
+### Requirement: Untitled placeholder pages
+The application MUST allocate the next untitled page per parent folder using the lowest positive integer whose slug base `unnamed-page-N` is unused by both content files and page folders, display it as `Unnamed Page N`, and keep the placeholder out of YAML `title` unless the user explicitly types it.
+
+#### Scenario: First untitled page in a folder
+- **WHEN** the user creates an untitled page in an empty folder
+- **THEN** its page base is `unnamed-page-1`, its display title and title placeholder are `Unnamed Page 1`, and its YAML `title` is empty or omitted
+
+#### Scenario: Next untitled page increments
+- **WHEN** the user creates another untitled page in the same folder while `unnamed-page-1` exists
+- **THEN** its page base is `unnamed-page-2` and its display title and placeholder are `Unnamed Page 2`
+
+#### Scenario: Collision with folder or file is avoided
+- **WHEN** a page folder or content file named `unnamed-page-2` already exists
+- **THEN** the next untitled page skips that number and uses the lowest unused integer
+
+#### Scenario: Lowest free number is reused
+- **WHEN** an `unnamed-page-N` page has been removed and a new untitled page is created in that folder
+- **THEN** the lowest free positive integer is allocated without reusing an existing page base
+
+#### Scenario: Clearing a title uses placeholder
+- **WHEN** the user clears an existing page's title and commits the empty title
+- **THEN** the page is renamed to the next available `unnamed-page-N` base and its display title becomes the matching `Unnamed Page N`
