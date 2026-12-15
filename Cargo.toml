@@ -17,6 +17,7 @@ ratex-layout = { version = "0.1", default-features = false }
 ratex-svg = { version = "0.1", default-features = false, features = ["embed-fonts"] }
 ratex-types = "0.1"
 resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts"] }
+mermaid-rs-renderer = { version = "0.3", default-features = false }
 
 [lints.rust]
 unsafe_code = "forbid"
