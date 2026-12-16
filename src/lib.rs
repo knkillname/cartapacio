@@ -34,6 +34,8 @@
 //! - [`state`] loads and saves window and last-notebook state outside the
 //!   notebook folder.
 //! - [`svg`] rasterizes declarative SVG preview elements for the GTK layer.
+//! - [`typography`] defines UI-independent Read-view typography and palette
+//!   tokens shared by the GTK Read view, LaTeX math, and Mermaid diagrams.
 //!
 //! All filesystem paths inside a notebook are validated to stay within the
 //! notebook root and to avoid symlinks and hidden entries.
@@ -55,6 +57,7 @@ pub mod preview;
 pub mod state;
 pub mod svg;
 pub mod tasks;
+pub mod typography;
 
 #[cfg(test)]
 #[allow(missing_docs)]

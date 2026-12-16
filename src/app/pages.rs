@@ -32,9 +32,10 @@ use cartapacio::notebook_config::{
 use cartapacio::preview::render_document_with_context;
 
 use super::preview_view::{apply_preview, heading_offset};
+use super::typography::{ReadViewStyle, install_css};
 use super::{
     AUTOSAVE_DELAY, FolderPurpose, HistoryDirection, ShellUi, ViewMode, buffer_is_modified,
-    cancel_autosave_source, is_real_directory, is_regular_file, manage, read_preview_context,
+    cancel_autosave_source, is_real_directory, is_regular_file, manage,
 };
 
 /// Maps an initial-page notice to its concise user-facing toast message.
@@ -769,10 +770,12 @@ impl ShellUi {
     pub(super) fn render_read_view(&self) {
         let text = self.current_body();
         let features = self.state.borrow().features.clone();
-        let context = read_preview_context(&self.read_view);
+        install_css();
+        let style = ReadViewStyle::resolve(&self.read_view);
+        let context = style.preview_context();
         let document = parse_markdown_with(&text, &features);
         let preview = render_document_with_context(&document, &features, &context);
-        let headings = apply_preview(&self.read_view, &preview);
+        let headings = apply_preview(&self.read_view, &preview, &style, &self.read_layout);
         let side_panel = {
             let state = self.state.borrow();
             let root = state

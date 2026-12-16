@@ -36,7 +36,7 @@ use cartapacio::notebook_config::NotebookConfig;
 use cartapacio::notebook_settings::NotebookSettings;
 use cartapacio::plugins::ShellPluginSet;
 use cartapacio::preferences::PreferencesStore;
-use cartapacio::preview::{PreviewContext, PreviewHeading};
+use cartapacio::preview::PreviewHeading;
 use cartapacio::state::AppState;
 use cartapacio::tasks::PendingTask;
 
@@ -54,6 +54,7 @@ mod tasks_ui;
 #[cfg(test)]
 mod tests;
 mod toc_panel;
+mod typography;
 mod widgets;
 
 use connections::{
@@ -290,6 +291,7 @@ struct ShellUi {
     editor_stack: gtk::Stack,
     editor_view: gtk::TextView,
     read_view: gtk::TextView,
+    read_layout: preview_view::ReadLayout,
     note_title_entry: gtk::Entry,
     title_error_label: gtk::Label,
     save_banner: adw::Banner,
@@ -322,6 +324,7 @@ struct ContentWidgets {
     editor_stack: gtk::Stack,
     editor_view: gtk::TextView,
     read_view: gtk::TextView,
+    read_layout: preview_view::ReadLayout,
     note_title_entry: gtk::Entry,
     title_error_label: gtk::Label,
     save_banner: adw::Banner,
@@ -403,6 +406,7 @@ pub fn build_ui(app: &adw::Application) {
         editor_stack: content.editor_stack,
         editor_view: content.editor_view,
         read_view: content.read_view,
+        read_layout: content.read_layout,
         note_title_entry: content.note_title_entry,
         title_error_label: content.title_error_label,
         save_banner: content.save_banner,
@@ -529,35 +533,6 @@ fn disabled_action(name: &str) -> gio::SimpleAction {
     let action = gio::SimpleAction::new(name, None);
     action.set_enabled(false);
     action
-}
-
-/// Reads the active theme colors, contrast flag, and device scale for Read view.
-fn read_preview_context(view: &gtk::TextView) -> PreviewContext {
-    let foreground = rgba_hex(view.color());
-    let style_manager = adw::StyleManager::default();
-    let background = if style_manager.is_dark() {
-        "#1d1d1d"
-    } else {
-        "#ffffff"
-    };
-    PreviewContext {
-        foreground_color: foreground,
-        background_color: background.to_owned(),
-        high_contrast: style_manager.is_high_contrast(),
-        scale: f64::from(view.scale_factor().max(1)),
-    }
-}
-
-/// Formats an opaque GTK RGBA color as lowercase `#rrggbb`.
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-fn rgba_hex(color: gtk::gdk::RGBA) -> String {
-    let channel = |value: f32| -> u8 { (value.clamp(0.0, 1.0) * 255.0).round() as u8 };
-    format!(
-        "#{:02x}{:02x}{:02x}",
-        channel(color.red()),
-        channel(color.green()),
-        channel(color.blue())
-    )
 }
 
 /// Cancels and clears a pending autosave timer stored in shell state.

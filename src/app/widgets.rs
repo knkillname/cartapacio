@@ -3,6 +3,9 @@
 //! Builds the sidebar, header actions, content stack, status pages, and page
 //! surfaces without connecting callbacks; [`super::build_ui`] owns wiring.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gtk::gio;
 use gtk::glib;
 use gtk4 as gtk;
@@ -10,8 +13,12 @@ use libadwaita as adw;
 
 use adw::prelude::*;
 
+use cartapacio::typography::READ_MEASURE_WIDTH;
+
+use super::preview_view::ReadLayout;
 use super::tasks_ui::build_tasks_page;
 use super::toc_panel::{TocPanel, build_toc_panel};
+use super::typography::apply_read_view_defaults;
 use super::{
     CONTENT_MAX_WIDTH, ContentWidgets, HeaderActions, ILLUSTRATION_BYTES, MAIN_MENU_ABOUT_ITEMS,
     MAIN_MENU_MAIN_ITEMS, MAIN_MENU_PREFERENCES_ITEMS, NOTE_MENU_ITEMS, action_button,
@@ -158,7 +165,8 @@ pub(super) fn build_content_stack() -> ContentWidgets {
 
     let editor_view = build_editor_view();
     let read_view = build_read_view();
-    let editor_stack = build_editor_stack(&editor_view, &read_view);
+    let read_layout = ReadLayout::default();
+    let editor_stack = build_editor_stack(&editor_view, &read_view, &read_layout);
     let note_title_entry = build_note_title_entry();
     let title_error_label = build_title_error_label();
     let save_banner = build_save_banner();
@@ -181,6 +189,7 @@ pub(super) fn build_content_stack() -> ContentWidgets {
         editor_stack,
         editor_view,
         read_view,
+        read_layout,
         note_title_entry,
         title_error_label,
         save_banner,
@@ -207,10 +216,7 @@ fn build_read_view() -> gtk::TextView {
     view.set_wrap_mode(gtk::WrapMode::WordChar);
     view.set_editable(false);
     view.set_cursor_visible(true);
-    view.set_left_margin(12);
-    view.set_right_margin(12);
-    view.set_top_margin(12);
-    view.set_bottom_margin(12);
+    apply_read_view_defaults(&view);
     view.set_hexpand(true);
     view.set_vexpand(true);
     view.set_can_focus(true);
@@ -218,18 +224,51 @@ fn build_read_view() -> gtk::TextView {
     view
 }
 
-fn build_editor_stack(editor_view: &gtk::TextView, read_view: &gtk::TextView) -> gtk::Stack {
+fn build_editor_stack(
+    editor_view: &gtk::TextView,
+    read_view: &gtk::TextView,
+    read_layout: &ReadLayout,
+) -> gtk::Stack {
     let editor_scroll = gtk::ScrolledWindow::new();
     editor_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
     editor_scroll.set_vexpand(true);
     editor_scroll.set_hexpand(true);
     editor_scroll.set_child(Some(editor_view));
 
+    let read_clamp = adw::Clamp::new();
+    read_clamp.set_maximum_size(READ_MEASURE_WIDTH);
+    read_clamp.set_tightening_threshold(480);
+    read_clamp.set_hexpand(true);
+    read_clamp.set_child(Some(read_view));
+
     let read_scroll = gtk::ScrolledWindow::new();
     read_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
     read_scroll.set_vexpand(true);
     read_scroll.set_hexpand(true);
-    read_scroll.set_child(Some(read_view));
+    read_scroll.set_child(Some(&read_clamp));
+    let layout_for_map = read_layout.clone();
+    let surface_connected = Rc::new(Cell::new(false));
+    read_scroll.connect_map(move |scroll| {
+        let layout = layout_for_map.clone();
+        let scroll_width = scroll.clone();
+        glib::idle_add_local_once(move || {
+            layout.update(scroll_width.width());
+        });
+        if surface_connected.replace(true) {
+            return;
+        }
+        if let Some(surface) = scroll.native().and_then(|native| native.surface()) {
+            let layout = layout_for_map.clone();
+            let scroll_width = scroll.clone();
+            surface.connect_layout(move |_, _, _| {
+                let layout = layout.clone();
+                let scroll_width = scroll_width.clone();
+                glib::idle_add_local_once(move || {
+                    layout.update(scroll_width.width());
+                });
+            });
+        }
+    });
 
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);

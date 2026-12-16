@@ -27,14 +27,14 @@ pub const DEFAULT_MERMAID_CACHE_LIMIT: usize = 64;
 pub struct MermaidCacheKey {
     /// Exact Mermaid source text.
     pub source: String,
-    /// Active theme palette.
+    /// Active theme palette and label font family.
     pub palette: MermaidPalette,
     /// Device scale factor stored as raw IEEE-754 bits for hashing.
     scale_bits: u64,
 }
 
 impl MermaidCacheKey {
-    /// Creates a cache key from source, palette, and device scale.
+    /// Creates a cache key from source, palette (including font family), and device scale.
     #[must_use]
     pub fn new(source: impl Into<String>, palette: MermaidPalette, scale: f64) -> Self {
         Self {
@@ -158,6 +158,7 @@ fn mermaid_preview_element(source: &str, context: &PreviewContext) -> PreviewEle
             svg: rendered.svg,
             width: rendered.width,
             height: rendered.height,
+            baseline_offset: 0.0,
         }),
         Err(_) => PreviewElementKind::Unsupported,
     };
@@ -366,10 +367,10 @@ mod tests {
     }
 
     #[test]
-    fn cache_reuses_hits_errors_and_separates_palette_and_scale() {
+    fn cache_reuses_hits_errors_and_separates_palette_font_and_scale() {
         let renderer = CountingMermaidRenderer::new();
         let mut cache = MermaidCache::new(2);
-        let palette = MermaidPalette::new("#000000", "#ffffff", false);
+        let palette = MermaidPalette::new("#000000", "#ffffff", false, "Cantarell");
         let key = MermaidCacheKey::new(FLOWCHART, palette.clone(), 1.0);
         assert!(cache.get_or_render(&renderer, key.clone()).is_ok());
         assert!(cache.get_or_render(&renderer, key).is_ok());
@@ -386,7 +387,7 @@ mod tests {
 
         let dark = MermaidCacheKey::new(
             "flowchart LR\nA-->C",
-            MermaidPalette::new("#ffffff", "#1d1d1d", false),
+            MermaidPalette::new("#ffffff", "#1d1d1d", false, "Cantarell"),
             1.0,
         );
         assert!(cache.get_or_render(&renderer, dark).is_ok());
@@ -394,13 +395,38 @@ mod tests {
 
         let scaled = MermaidCacheKey::new(
             "flowchart LR\nA-->C",
-            MermaidPalette::new("#ffffff", "#1d1d1d", false),
+            MermaidPalette::new("#ffffff", "#1d1d1d", false, "Cantarell"),
             2.0,
         );
         assert_eq!(scaled.scale(), 2.0);
         assert!(cache.get_or_render(&renderer, scaled).is_ok());
         assert_eq!(renderer.calls(), 5);
+
+        let refonted = MermaidCacheKey::new(
+            "flowchart LR\nA-->C",
+            MermaidPalette::new("#ffffff", "#1d1d1d", false, "Fira Sans"),
+            2.0,
+        );
+        assert!(cache.get_or_render(&renderer, refonted).is_ok());
+        assert_eq!(renderer.calls(), 6);
         assert_eq!(cache.len(), 2);
+    }
+
+    #[test]
+    fn context_font_family_and_high_contrast_flow_into_mermaid_palette() {
+        let context = PreviewContext {
+            foreground_color: "#f6f6f6".to_owned(),
+            background_color: "#1d1d1d".to_owned(),
+            high_contrast: true,
+            scale: 2.0,
+            body_font_size: 20.0,
+            font_family: "Fira Sans".to_owned(),
+        };
+        let palette = MermaidPalette::from_context(&context);
+        assert_eq!(palette.font_family, "Fira Sans");
+        assert_eq!(palette.foreground, "#f6f6f6");
+        assert_eq!(palette.background, "#1d1d1d");
+        assert!(palette.high_contrast);
     }
 
     #[test]

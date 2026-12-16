@@ -16,6 +16,7 @@ use crate::markdown::Inline;
 use crate::preview::{
     PreviewContext, PreviewElement, PreviewElementDisplay, PreviewElementKind, SvgElement,
 };
+use crate::typography::ReadTypography;
 
 use super::math_renderer::{MathError, MathRenderer, MathSvg, RatexMathRenderer};
 
@@ -31,23 +32,27 @@ pub struct FormulaCacheKey {
     pub display: bool,
     /// Active theme foreground color.
     pub foreground: String,
+    /// Effective formula font size stored in tenths of a logical pixel.
+    font_size_tenths: i32,
     /// Device scale factor stored as raw IEEE-754 bits for hashing.
     scale_bits: u64,
 }
 
 impl FormulaCacheKey {
-    /// Creates a cache key from TeX source, display mode, foreground, and scale.
+    /// Creates a cache key from TeX source, display mode, foreground, font size, and scale.
     #[must_use]
     pub fn new(
         source: impl Into<String>,
         display: bool,
         foreground: impl Into<String>,
+        font_size: f64,
         scale: f64,
     ) -> Self {
         Self {
             source: source.into(),
             display,
             foreground: foreground.into(),
+            font_size_tenths: quantize_font_size(font_size),
             scale_bits: scale.to_bits(),
         }
     }
@@ -57,6 +62,21 @@ impl FormulaCacheKey {
     pub const fn scale(&self) -> f64 {
         f64::from_bits(self.scale_bits)
     }
+
+    /// Returns the quantized effective formula font size in logical pixels.
+    #[must_use]
+    pub fn font_size(&self) -> f64 {
+        f64::from(self.font_size_tenths) / 10.0
+    }
+}
+
+/// Quantizes a formula font size to stable tenths of a logical pixel.
+#[allow(clippy::cast_possible_truncation)]
+fn quantize_font_size(font_size: f64) -> i32 {
+    if !font_size.is_finite() || font_size <= 0.0 {
+        return 0;
+    }
+    (font_size * 10.0).round().clamp(1.0, f64::from(i32::MAX)) as i32
 }
 
 /// Bounded formula result cache keyed by source, mode, color, and scale.
@@ -103,7 +123,7 @@ impl FormulaCache {
         if let Some(cached) = self.entries.get(&key) {
             return cached.clone();
         }
-        let result = renderer.render(&key.source, key.display, &key.foreground);
+        let result = renderer.render(&key.source, key.display, &key.foreground, key.font_size());
         if self.entries.len() >= self.limit
             && let Some(oldest) = self.order.pop_front()
         {
@@ -147,10 +167,12 @@ impl Capability for MathCapability {
 
 /// Builds a declarative SVG preview element or literal fallback for one formula.
 fn math_preview_element(tex: &str, display: bool, context: &PreviewContext) -> PreviewElement {
+    let font_size = ReadTypography::new(context.body_font_size).math_font_size(display);
     let key = FormulaCacheKey::new(
         tex,
         display,
         context.foreground_color.clone(),
+        font_size,
         context.scale,
     );
     let result = {
@@ -164,6 +186,7 @@ fn math_preview_element(tex: &str, display: bool, context: &PreviewContext) -> P
             svg: rendered.svg,
             width: rendered.width,
             height: rendered.height,
+            baseline_offset: rendered.baseline_offset,
         }),
         Err(_) => PreviewElementKind::Unsupported,
     };
@@ -221,7 +244,13 @@ mod tests {
     }
 
     impl MathRenderer for CountingRenderer {
-        fn render(&self, tex: &str, _display: bool, _color: &str) -> Result<MathSvg, MathError> {
+        fn render(
+            &self,
+            tex: &str,
+            _display: bool,
+            _color: &str,
+            _font_size: f64,
+        ) -> Result<MathSvg, MathError> {
             self.calls.fetch_add(1, Ordering::SeqCst);
             if tex == "bad" {
                 return Err(MathError::Parse("bad".to_owned()));
@@ -230,6 +259,7 @@ mod tests {
                 svg: format!("<svg>{tex}</svg>"),
                 width: 10.0,
                 height: 5.0,
+                baseline_offset: 0.0,
             })
         }
     }
@@ -344,29 +374,39 @@ mod tests {
     fn cache_reuses_hits_caches_errors_and_separates_keys() {
         let renderer = CountingRenderer::new();
         let mut cache = FormulaCache::new(2);
-        let key = FormulaCacheKey::new("x^2", false, "#000000", 1.0);
+        let key = FormulaCacheKey::new("x^2", false, "#000000", 16.0, 1.0);
         assert!(cache.get_or_render(&renderer, key.clone()).is_ok());
         assert!(cache.get_or_render(&renderer, key).is_ok());
         assert_eq!(renderer.calls(), 1);
         assert_eq!(cache.len(), 1);
 
-        let bad = FormulaCacheKey::new("bad", false, "#000000", 1.0);
+        let bad = FormulaCacheKey::new("bad", false, "#000000", 16.0, 1.0);
         assert!(cache.get_or_render(&renderer, bad.clone()).is_err());
         assert!(cache.get_or_render(&renderer, bad).is_err());
         assert_eq!(renderer.calls(), 2);
 
-        let edited = FormulaCacheKey::new("x^3", false, "#000000", 1.0);
+        let edited = FormulaCacheKey::new("x^3", false, "#000000", 16.0, 1.0);
         assert!(cache.get_or_render(&renderer, edited).is_ok());
         assert_eq!(cache.len(), 2);
         assert_eq!(renderer.calls(), 3);
 
-        let theme = FormulaCacheKey::new("x^3", false, "#ffffff", 1.0);
+        let theme = FormulaCacheKey::new("x^3", false, "#ffffff", 16.0, 1.0);
         assert!(cache.get_or_render(&renderer, theme).is_ok());
         assert_eq!(cache.len(), 2);
-        let scale = FormulaCacheKey::new("x^3", false, "#ffffff", 2.0);
+        let scale = FormulaCacheKey::new("x^3", false, "#ffffff", 16.0, 2.0);
         assert_eq!(scale.scale(), 2.0);
         assert!(cache.get_or_render(&renderer, scale).is_ok());
         assert_eq!(renderer.calls(), 5);
+
+        let resized = FormulaCacheKey::new("x^3", false, "#ffffff", 20.0, 2.0);
+        assert_eq!(resized.font_size(), 20.0);
+        assert!(cache.get_or_render(&renderer, resized).is_ok());
+        assert_eq!(renderer.calls(), 6);
+
+        let quantized = FormulaCacheKey::new("x^3", false, "#ffffff", 20.04, 2.0);
+        assert_eq!(quantized.font_size(), 20.0);
+        assert!(cache.get_or_render(&renderer, quantized).is_ok());
+        assert_eq!(renderer.calls(), 6);
     }
 
     #[test]
@@ -403,7 +443,7 @@ mod tests {
     #[test]
     fn rendering_rasterizes_valid_svg_with_shared_helper() {
         let rendered = RatexMathRenderer
-            .render(r"\sqrt{x}", false, "#000000")
+            .render(r"\sqrt{x}", false, "#000000", 16.0)
             .unwrap();
         let raster = crate::svg::rasterize_svg(&rendered.svg, 1.0).unwrap();
         assert!(raster.width > 0);
@@ -450,6 +490,50 @@ mod tests {
     }
 
     #[test]
+    fn math_elements_scale_with_context_body_font_size() {
+        let features = math_features(true);
+        let document = parse_markdown_with("Inline $x^2$ and $$\\sum_i i$$", &features);
+        let small = render_document_with_context(
+            &document,
+            &features,
+            &PreviewContext {
+                body_font_size: 12.0,
+                ..PreviewContext::default()
+            },
+        );
+        let large = render_document_with_context(
+            &document,
+            &features,
+            &PreviewContext {
+                body_font_size: 24.0,
+                ..PreviewContext::default()
+            },
+        );
+        let mut small_elements = small.elements();
+        let mut large_elements = large.elements();
+        let small_inline = match &small_elements.next().expect("inline").kind {
+            PreviewElementKind::Svg(svg) => svg,
+            PreviewElementKind::Unsupported => panic!("expected rendered inline math"),
+        };
+        let large_inline = match &large_elements.next().expect("inline").kind {
+            PreviewElementKind::Svg(svg) => svg,
+            PreviewElementKind::Unsupported => panic!("expected rendered inline math"),
+        };
+        assert!(large_inline.width > small_inline.width);
+        assert!(large_inline.height > small_inline.height);
+        let small_display = match &small_elements.next().expect("display").kind {
+            PreviewElementKind::Svg(svg) => svg,
+            PreviewElementKind::Unsupported => panic!("expected rendered display math"),
+        };
+        let large_display = match &large_elements.next().expect("display").kind {
+            PreviewElementKind::Svg(svg) => svg,
+            PreviewElementKind::Unsupported => panic!("expected rendered display math"),
+        };
+        assert!(large_display.height > small_display.height);
+        assert!(large_display.width > small_display.width);
+    }
+
+    #[test]
     fn context_scale_and_color_do_not_change_disabled_output() {
         let document = parse_markdown_with("$x$", &math_features(false));
         let preview = render_document_with_context(
@@ -460,6 +544,8 @@ mod tests {
                 background_color: "#000000".to_owned(),
                 high_contrast: true,
                 scale: 2.0,
+                body_font_size: 20.0,
+                font_family: "Cantarell".to_owned(),
             },
         );
         assert_eq!(preview.elements().count(), 0);

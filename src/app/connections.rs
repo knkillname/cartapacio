@@ -265,7 +265,7 @@ pub(super) fn connect_close_request(window: &adw::ApplicationWindow, ui: &Rc<She
     });
 }
 
-/// Re-renders an active Read page when system theme, contrast, or scale changes.
+/// Re-renders an active Read page when theme, contrast, fonts, text size, or scale change.
 pub(super) fn connect_presentation_changes(ui: &Rc<ShellUi>) {
     let style_manager = adw::StyleManager::default();
     let ui_dark = Rc::downgrade(ui);
@@ -280,12 +280,44 @@ pub(super) fn connect_presentation_changes(ui: &Rc<ShellUi>) {
             ui.rerender_read_if_active();
         }
     });
+    let ui_accent = Rc::downgrade(ui);
+    style_manager.connect_accent_color_rgba_notify(move |_| {
+        if let Some(ui) = ui_accent.upgrade() {
+            ui.rerender_read_if_active();
+        }
+    });
+    let ui_document_font = Rc::downgrade(ui);
+    style_manager.connect_document_font_name_notify(move |_| {
+        if let Some(ui) = ui_document_font.upgrade() {
+            ui.rerender_read_if_active();
+        }
+    });
+    let ui_monospace_font = Rc::downgrade(ui);
+    style_manager.connect_monospace_font_name_notify(move |_| {
+        if let Some(ui) = ui_monospace_font.upgrade() {
+            ui.rerender_read_if_active();
+        }
+    });
     let ui_scale = Rc::downgrade(ui);
     ui.read_view.connect_scale_factor_notify(move |_| {
         if let Some(ui) = ui_scale.upgrade() {
             ui.rerender_read_if_active();
         }
     });
+    if let Some(settings) = gtk::Settings::default() {
+        let ui_font = Rc::downgrade(ui);
+        settings.connect_gtk_font_name_notify(move |_| {
+            if let Some(ui) = ui_font.upgrade() {
+                ui.rerender_read_if_active();
+            }
+        });
+        let ui_dpi = Rc::downgrade(ui);
+        settings.connect_gtk_xft_dpi_notify(move |_| {
+            if let Some(ui) = ui_dpi.upgrade() {
+                ui.rerender_read_if_active();
+            }
+        });
+    }
 }
 
 /// Connects Read view tooltips, pointer cursor feedback, click activation, and keyboard link opening.

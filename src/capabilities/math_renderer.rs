@@ -11,14 +11,14 @@ use ratex_svg::{SvgColorSyntax, SvgOptions, render_to_svg_with_color_syntax};
 use ratex_types::color::Color;
 use ratex_types::math_style::MathStyle;
 
+use crate::typography::DEFAULT_BODY_FONT_SIZE;
+
 /// Maximum TeX source length accepted for one formula.
 pub const MAX_TEX_LENGTH: usize = 2000;
 
-/// Base font size in SVG logical pixels.
-const BASE_FONT_SIZE: f64 = 24.0;
 /// Padding around the rendered formula in logical pixels.
 const SVG_PADDING: f64 = 4.0;
-/// Stroke width for path-based math symbols in logical pixels.
+/// Stroke width for path-based math symbols at the default body size.
 const STROKE_WIDTH: f64 = 1.0;
 
 /// Successful TeX-to-SVG conversion with intrinsic dimensions.
@@ -30,6 +30,8 @@ pub struct MathSvg {
     pub width: f64,
     /// Intrinsic height in logical pixels.
     pub height: f64,
+    /// Distance in logical pixels from the SVG bottom edge to the text baseline.
+    pub baseline_offset: f64,
 }
 
 /// Typed errors returned by a math renderer adapter.
@@ -57,13 +59,20 @@ pub enum MathError {
 
 /// Adapter contract for converting TeX source into theme-colored SVG.
 pub trait MathRenderer: Send + Sync {
-    /// Typesets `tex` as inline or display math using foreground `color`.
+    /// Typesets `tex` as inline or display math using foreground `color` and
+    /// the effective `font_size` in logical pixels.
     ///
     /// # Errors
     ///
     /// Returns a typed [`MathError`] when input limits, parsing, layout, or
     /// SVG generation fail.
-    fn render(&self, tex: &str, display: bool, color: &str) -> Result<MathSvg, MathError>;
+    fn render(
+        &self,
+        tex: &str,
+        display: bool,
+        color: &str,
+        font_size: f64,
+    ) -> Result<MathSvg, MathError>;
 }
 
 /// RaTeX-backed pure-Rust math renderer.
@@ -71,13 +80,24 @@ pub trait MathRenderer: Send + Sync {
 pub struct RatexMathRenderer;
 
 impl MathRenderer for RatexMathRenderer {
-    fn render(&self, tex: &str, display: bool, color: &str) -> Result<MathSvg, MathError> {
+    fn render(
+        &self,
+        tex: &str,
+        display: bool,
+        color: &str,
+        font_size: f64,
+    ) -> Result<MathSvg, MathError> {
         if tex.trim().is_empty() {
             return Err(MathError::Empty);
         }
         if tex.chars().count() > MAX_TEX_LENGTH {
             return Err(MathError::TooLarge);
         }
+        let font_size = if font_size.is_finite() && font_size > 0.0 {
+            font_size
+        } else {
+            DEFAULT_BODY_FONT_SIZE
+        };
         let color = Color::from_hex(color).ok_or(MathError::Color)?;
         let ast = parse(tex).map_err(|error| MathError::Parse(error.to_string()))?;
         let style = if display {
@@ -89,23 +109,30 @@ impl MathRenderer for RatexMathRenderer {
         let layout_box = layout(&ast, &layout_options);
         validate_layout(&layout_box).map_err(MathError::Layout)?;
         let display_list = to_display_list(&layout_box);
+        let stroke_width = STROKE_WIDTH * font_size / DEFAULT_BODY_FONT_SIZE;
         let svg_options = SvgOptions {
-            font_size: BASE_FONT_SIZE,
+            font_size,
             padding: SVG_PADDING,
-            stroke_width: STROKE_WIDTH,
+            stroke_width,
             embed_glyphs: true,
             font_dir: String::new(),
         };
         let svg = render_to_svg_with_color_syntax(&display_list, &svg_options, SvgColorSyntax::Rgb);
-        let width = 2.0f64.mul_add(SVG_PADDING, display_list.width * BASE_FONT_SIZE);
+        let width = 2.0f64.mul_add(SVG_PADDING, display_list.width * font_size);
         let height = 2.0f64.mul_add(
             SVG_PADDING,
-            (display_list.height + display_list.depth) * BASE_FONT_SIZE,
+            (display_list.height + display_list.depth) * font_size,
         );
+        let baseline_offset = display_list.depth.mul_add(font_size, SVG_PADDING);
         if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
             return Err(MathError::Svg("invalid formula dimensions".to_owned()));
         }
-        Ok(MathSvg { svg, width, height })
+        Ok(MathSvg {
+            svg,
+            width,
+            height,
+            baseline_offset,
+        })
     }
 }
 
@@ -118,7 +145,7 @@ mod tests {
     fn representative_formula_produces_dimensioned_svg() {
         let renderer = RatexMathRenderer;
         let result = renderer
-            .render("x^2 + y^2 = z^2", false, "#112233")
+            .render("x^2 + y^2 = z^2", false, "#112233", 16.0)
             .unwrap();
         assert!(result.svg.starts_with("<svg "));
         assert!(result.svg.contains("</svg>"));
@@ -127,31 +154,52 @@ mod tests {
         assert!(result.height > 0.0);
         assert!(result.width >= 2.0 * SVG_PADDING);
         assert!(result.height >= 2.0 * SVG_PADDING);
+        assert!(result.baseline_offset >= SVG_PADDING);
     }
 
     #[test]
     fn display_mode_and_color_are_reflected() {
         let renderer = RatexMathRenderer;
-        let inline = renderer.render(r"\sum_i i", false, "#000000").unwrap();
-        let display = renderer.render(r"\sum_i i", true, "#ffffff").unwrap();
+        let inline = renderer
+            .render(r"\sum_i i", false, "#000000", 16.0)
+            .unwrap();
+        let display = renderer.render(r"\sum_i i", true, "#ffffff", 16.0).unwrap();
         assert!(display.svg.contains("rgb(255,255,255)"));
         assert!(inline.height <= display.height);
+    }
+
+    #[test]
+    fn font_size_scales_formula_dimensions_without_affecting_source() {
+        let renderer = RatexMathRenderer;
+        let small = renderer
+            .render("x^2 + y^2 = z^2", false, "#000000", 12.0)
+            .unwrap();
+        let large = renderer
+            .render("x^2 + y^2 = z^2", false, "#000000", 24.0)
+            .unwrap();
+        assert!(large.width > small.width);
+        assert!(large.height > small.height);
+        assert!(large.svg.contains("<svg"));
+        assert!(small.svg.contains("<svg"));
     }
 
     #[test]
     fn malformed_unsupported_and_limited_inputs_return_typed_errors() {
         let renderer = RatexMathRenderer;
         assert_eq!(
-            renderer.render("   ", false, "#000000"),
+            renderer.render("   ", false, "#000000", 16.0),
             Err(MathError::Empty)
         );
-        assert_eq!(renderer.render("x", false, "black"), Err(MathError::Color));
         assert_eq!(
-            renderer.render(&"x".repeat(MAX_TEX_LENGTH + 1), false, "#000000"),
+            renderer.render("x", false, "black", 16.0),
+            Err(MathError::Color)
+        );
+        assert_eq!(
+            renderer.render(&"x".repeat(MAX_TEX_LENGTH + 1), false, "#000000", 16.0),
             Err(MathError::TooLarge)
         );
         assert!(matches!(
-            renderer.render(r"\frac{", false, "#000000"),
+            renderer.render(r"\frac{", false, "#000000", 16.0),
             Err(MathError::Parse(_))
         ));
     }

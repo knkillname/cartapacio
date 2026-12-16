@@ -50,7 +50,7 @@ pub struct PreviewRun {
     pub tags: Vec<PreviewTag>,
 }
 
-/// Theme and scale inputs supplied when accepting declarative preview elements.
+/// Theme, typography, and scale inputs supplied when accepting declarative preview elements.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreviewContext {
     /// Active foreground color in `#rrggbb` form.
@@ -61,6 +61,10 @@ pub struct PreviewContext {
     pub high_contrast: bool,
     /// Device scale factor for rasterization-sensitive capabilities.
     pub scale: f64,
+    /// Effective Read-view body font size in logical pixels.
+    pub body_font_size: f64,
+    /// Active system UI font family for diagram labels.
+    pub font_family: String,
 }
 
 impl Default for PreviewContext {
@@ -70,6 +74,8 @@ impl Default for PreviewContext {
             background_color: "#ffffff".to_owned(),
             high_contrast: false,
             scale: 1.0,
+            body_font_size: crate::typography::DEFAULT_BODY_FONT_SIZE,
+            font_family: "Sans".to_owned(),
         }
     }
 }
@@ -94,6 +100,8 @@ pub struct SvgElement {
     pub width: f64,
     /// Intrinsic SVG height in logical pixels.
     pub height: f64,
+    /// Distance in logical pixels from the SVG bottom edge to the text baseline.
+    pub baseline_offset: f64,
 }
 
 /// Supported payload of a declarative preview element.
@@ -457,8 +465,9 @@ fn render_inlines(inlines: &[Inline], tags: &[PreviewTag], renderer: &mut Render
 #[cfg(test)]
 mod tests {
     use super::{
-        PreviewContent, PreviewDocument, PreviewElement, PreviewElementDisplay, PreviewElementKind,
-        PreviewHeading, PreviewRun, PreviewTag, render_document, render_document_with,
+        PreviewContent, PreviewContext, PreviewDocument, PreviewElement, PreviewElementDisplay,
+        PreviewElementKind, PreviewHeading, PreviewRun, PreviewTag, render_document,
+        render_document_with,
     };
     use crate::capabilities::{FeatureSet, RequestedPreferences};
     use crate::markdown::parse_markdown;
@@ -668,6 +677,18 @@ mod tests {
             render_document_with(&document, &features),
             render_document(&document)
         );
+    }
+
+    #[test]
+    fn preview_context_defaults_include_typography_tokens() {
+        let context = PreviewContext::default();
+        assert_eq!(
+            context.body_font_size,
+            crate::typography::DEFAULT_BODY_FONT_SIZE
+        );
+        assert_eq!(context.font_family, "Sans");
+        assert_eq!(context.foreground_color, "#000000");
+        assert_eq!(context.background_color, "#ffffff");
     }
 
     #[test]

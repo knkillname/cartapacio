@@ -1,11 +1,23 @@
 use super::connections::{coordinate_to_i32, is_context_menu_key};
 use super::tasks_ui::{should_hide_tasks_view, tasks_toggle_available};
 use super::{
-    MAIN_MENU_ABOUT_ITEMS, MAIN_MENU_MAIN_ITEMS, MAIN_MENU_PREFERENCES_ITEMS, NOTE_MENU_ITEMS,
-    ViewMode, buffer_is_modified, notebook_settings_action_enabled, page_menu_available,
-    toc_panel_visible, toc_toggle_available,
+    CONTENT_MAX_WIDTH, MAIN_MENU_ABOUT_ITEMS, MAIN_MENU_MAIN_ITEMS, MAIN_MENU_PREFERENCES_ITEMS,
+    NOTE_MENU_ITEMS, ViewMode, buffer_is_modified, notebook_settings_action_enabled,
+    page_menu_available, toc_panel_visible, toc_toggle_available,
+};
+use cartapacio::typography::{
+    READ_HORIZONTAL_MARGIN, READ_MEASURE_WIDTH, READ_VERTICAL_MARGIN, ReadTypography,
 };
 use gtk4 as gtk;
+
+#[test]
+fn read_view_uses_narrower_measure_and_generous_margins_than_edit_content() {
+    const { assert!(READ_MEASURE_WIDTH < CONTENT_MAX_WIDTH) };
+    let tokens = ReadTypography::new(16.0);
+    assert_eq!(tokens.measure(), READ_MEASURE_WIDTH);
+    assert!((24..=32).contains(&READ_HORIZONTAL_MARGIN));
+    assert!((32..=40).contains(&READ_VERTICAL_MARGIN));
+}
 
 #[test]
 fn view_mode_maps_to_page_stack_child() {
