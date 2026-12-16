@@ -254,6 +254,8 @@ BINARY_PATH="${BIN_DIR}/cartapacio"
 DESKTOP_PATH="${APPLICATIONS_DIR}/${DESKTOP_NAME}"
 ICON_PATH="${ICON_DIR}/${ICON_NAME}"
 
+# Always replace existing artifacts, even when the release version is unchanged,
+# so rerunning the installer repairs damaged or partial installations.
 UPDATING=0
 if [ -e "$BINARY_PATH" ] || [ -e "$DESKTOP_PATH" ] || [ -e "$ICON_PATH" ]; then
   UPDATING=1

@@ -34,7 +34,7 @@ curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.
 
 The installer detects `x86_64` or `aarch64`, installs missing GTK 4/libadwaita runtime packages when needed, downloads the matching `cartapacio-linux-<arch>.tar.gz` archive and its SHA-256 checksum from the latest GitHub release, verifies the archive, and installs the binary under `~/.local/bin` plus the desktop launcher and icon in the user's XDG data directories. It adds `~/.local/bin` to your shell configuration when needed.
 
-Running the same install command again updates an existing Cartapacio installation in place. The binary, desktop launcher, and icon are replaced atomically while your notebooks, preferences, saved state, and shell configuration stay untouched; a failed dependency check, download, or checksum verification leaves the existing installation unchanged.
+Running the same install command again updates or reinstalls an existing Cartapacio installation in place, even when the requested version is already installed, so it can repair a damaged or incomplete installation. The binary, desktop launcher, and icon are replaced atomically while your notebooks, preferences, saved state, and shell configuration stay untouched; a failed dependency check, download, or checksum verification leaves the existing installation unchanged.
 
 Pass installer options after `bash -s --`:
 
@@ -62,7 +62,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-The `.github/workflows/release.yml` workflow builds Ubuntu 26.04 release binaries for `x86_64` and `aarch64`, packages them with checksums, and creates the GitHub Release.
+The `.github/workflows/release.yml` workflow builds Ubuntu 26.04 release binaries for `x86_64` and `aarch64`, packages them with checksums, and creates the GitHub Release. See [CHANGELOG.md](CHANGELOG.md) for the release history.
 
 ### 📋 Prerequisites for Running from Source
 
