@@ -1,7 +1,7 @@
 ---
 title: Notebooks
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-16T06:18:51+00:00
+updated: 2026-12-16T19:05:00+00:00
 tags:
   - documentation
   - user-guide
@@ -38,6 +38,7 @@ mermaid = false
 
 [plugins]
 tasks-explorer = false
+journal = false
 ```
 
 - **Initial page:** `initial_page` is a relative `.md` page inside the notebook. If it is missing, unreadable, invalid, or inside an ignored folder, a brief toast appears and the default namesake initial-page behavior is used without changing the configuration file.
@@ -52,7 +53,7 @@ Configuration is validated per key. Malformed TOML or an unreadable file produce
 
 With a notebook open, choose **Notebook Settings…** from the main menu. The modal dialog is keyboard accessible and dismissible with `Esc`. It shows the journal-folder chooser, page-template chooser with **Clear**, the ignored-folder list with **Add…** and **Remove** actions, and generated capability and plugin rows. Folder and page choices stay inside the notebook and filter out escaping or conflicting selections.
 
-Every dialog change saves immediately to `cartapacio.toml` while preserving comments, formatting, unknown keys, and unrelated settings, then applies live to the open notebook: capability and plugin changes refresh the Read view and shell surfaces, disabling **Tasks Explorer** leaves the Tasks view, and ignored-folder changes rescan the sidebar and tasks and close the open page if it becomes ignored. A failed write shows a toast and keeps the previous file and effective settings.
+Every dialog change saves immediately to `cartapacio.toml` while preserving comments, formatting, unknown keys, and unrelated settings, then applies live to the open notebook: capability and plugin changes refresh the Read view and shell surfaces, disabling **Tasks Explorer** leaves the Tasks view, disabling **Journal** hides its menu items, shortcut, and sidebar calendar toggle and restores the page tree if the calendar was displayed, and ignored-folder changes rescan the sidebar and tasks and close the open page if it becomes ignored. Changing the journal folder refreshes calendar marks when visible. A failed write shows a toast and keeps the previous file and effective settings.
 
 Capability and plugin rows show the effective state, `Use Global Preference` appears only for an active notebook override, and activating it removes that override so the row inherits the app-wide preference again. The first change to an existing notebook without `cartapacio.toml` creates the file without overwriting existing manual configuration.
 

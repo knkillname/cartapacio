@@ -21,7 +21,7 @@ use cartapacio::notebook::Notebook;
 use cartapacio::notebook::tasks::{PendingTask, collect_pending_tasks, complete_task};
 use cartapacio::plugins::TASKS_EXPLORER_ID;
 
-use crate::app::{ShellUi, TaskRowCells};
+use crate::app::{ShellUi, SyncingToggle, TaskRowCells};
 
 /// Reports whether the Tasks view should be left after plugin state changes.
 pub(in crate::app) const fn should_hide_tasks_view(
@@ -245,7 +245,7 @@ impl ShellUi {
     }
 
     /// Applies shell plugin preference changes immediately to the tasks UI.
-    pub(in crate::app) fn apply_shell_plugin_state(&self) {
+    pub(in crate::app) fn apply_tasks_plugin_state(&self) {
         let (showing_tasks, tasks_enabled) = {
             let state = self.state.borrow();
             (
@@ -255,14 +255,12 @@ impl ShellUi {
         };
         if should_hide_tasks_view(showing_tasks, tasks_enabled) {
             self.hide_tasks_view();
-        } else {
-            self.sync_controls();
         }
     }
 
     /// Handles user activation of the tasks toggle after flushing pending edits.
     fn on_tasks_toggled(self: &Rc<Self>, active: bool) {
-        if self.state.borrow().transient.updating_tasks_toggle {
+        if self.state.borrow().transient.syncing_toggle == Some(SyncingToggle::Tasks) {
             return;
         }
         if active {

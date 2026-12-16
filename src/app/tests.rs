@@ -1,13 +1,14 @@
 use super::connections::{coordinate_to_i32, is_context_menu_key};
 use super::plugins::tasks_explorer::{should_hide_tasks_view, tasks_toggle_available};
 use super::{
-    CONTENT_MAX_WIDTH, MAIN_MENU_ABOUT_ITEMS, MAIN_MENU_MAIN_ITEMS, MAIN_MENU_PREFERENCES_ITEMS,
-    NOTE_MENU_ITEMS, ViewMode, buffer_is_modified, notebook_settings_action_enabled,
-    page_menu_available, toc_panel_visible, toc_toggle_available,
+    CONTENT_MAX_WIDTH, MAIN_MENU_ABOUT_ITEMS, MAIN_MENU_PREFERENCES_ITEMS, NOTE_MENU_ITEMS,
+    SidebarView, ViewMode, buffer_is_modified, current_local_month, main_menu_items,
+    notebook_settings_action_enabled, page_menu_available, toc_panel_visible, toc_toggle_available,
 };
 use cartapacio::theme::{
     READ_HORIZONTAL_MARGIN, READ_MEASURE_WIDTH, READ_VERTICAL_MARGIN, ReadTypography,
 };
+use chrono::Datelike;
 use gtk4 as gtk;
 
 #[test]
@@ -70,8 +71,8 @@ fn note_menu_items_keep_labels_order_and_actions() {
 #[test]
 fn main_menu_items_keep_required_order_and_actions() {
     assert_eq!(
-        MAIN_MENU_MAIN_ITEMS,
-        [
+        main_menu_items(true),
+        vec![
             ("_Open Notebook…", "win.open-notebook"),
             ("_New Notebook…", "win.new-notebook"),
             ("_Today's Journal", "win.today-journal"),
@@ -80,10 +81,31 @@ fn main_menu_items_keep_required_order_and_actions() {
         ]
     );
     assert_eq!(
+        main_menu_items(false),
+        vec![
+            ("_Open Notebook…", "win.open-notebook"),
+            ("_New Notebook…", "win.new-notebook"),
+            ("_Notebook Settings…", "win.notebook-settings"),
+        ]
+    );
+    assert_eq!(
         MAIN_MENU_PREFERENCES_ITEMS,
         [("_Preferences", "win.preferences")]
     );
     assert_eq!(MAIN_MENU_ABOUT_ITEMS, [("_About Cartapacio", "win.about")]);
+}
+
+#[test]
+fn sidebar_view_maps_to_sidebar_stack_child() {
+    assert_eq!(SidebarView::default(), SidebarView::Tree);
+    assert_eq!(SidebarView::Tree.stack_name(), "tree");
+    assert_eq!(SidebarView::Journal.stack_name(), "journal");
+}
+
+#[test]
+fn current_local_month_starts_on_day_one() {
+    let month = current_local_month();
+    assert_eq!(month.day(), 1);
 }
 
 #[test]

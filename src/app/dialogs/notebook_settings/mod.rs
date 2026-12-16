@@ -117,7 +117,10 @@ impl ShellUi {
                 self.apply_shell_plugin_state();
                 self.rerender_read_if_active();
             }
-            ConfigEditEffect::SettingsOnly => self.sync_controls(),
+            ConfigEditEffect::SettingsOnly => {
+                self.refresh_journal_calendar_if_visible();
+                self.sync_controls();
+            }
         }
     }
 
@@ -134,6 +137,7 @@ impl ShellUi {
         if self.state.borrow().showing_tasks {
             self.refresh_tasks_view();
         }
+        self.refresh_journal_calendar_if_visible();
         self.sync_controls();
         self.rerender_read_if_active();
     }

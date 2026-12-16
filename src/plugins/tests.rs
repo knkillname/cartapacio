@@ -1,8 +1,10 @@
 use super::{
-    ShellPluginDescriptor, ShellPluginSet, TASKS_EXPLORER_ID, descriptor_for, registry_descriptors,
-    validate_descriptors,
+    JOURNAL_ID, ShellPluginDescriptor, ShellPluginSet, TASKS_EXPLORER_ID, descriptor_for,
+    registry_descriptors, validate_descriptors,
 };
 use crate::capabilities::RequestedPreferences;
+use crate::notebook::config::parse_config;
+use crate::notebook::settings::NotebookSettings;
 
 #[test]
 fn compiled_plugin_registry_is_valid_and_contains_tasks_explorer() {
@@ -71,6 +73,47 @@ fn plugin_set_resolves_defaults_disabled_and_unavailable_states() {
     assert!(!unavailable.is_active(TASKS_EXPLORER_ID));
     assert!(requested.is_requested(TASKS_EXPLORER_ID));
     assert!(!requested.set_requested("unknown", true));
+}
+
+#[test]
+fn journal_plugin_is_registered_default_enabled_and_can_be_disabled() {
+    let descriptor = descriptor_for(JOURNAL_ID).expect("journal descriptor");
+    assert_eq!(descriptor.id, "journal");
+    assert_eq!(descriptor.label, "Journal");
+    assert_ne!(descriptor.description.trim(), "");
+    assert!(descriptor.default_enabled);
+    assert!(descriptor.availability.is_available());
+
+    let mut requested = RequestedPreferences::default();
+    assert!(ShellPluginSet::from_requested(&requested).is_active(JOURNAL_ID));
+    assert!(requested.set_requested(JOURNAL_ID, false));
+    assert!(!ShellPluginSet::from_requested(&requested).is_active(JOURNAL_ID));
+}
+
+#[test]
+fn unavailable_journal_plugin_keeps_preference_without_activating() {
+    let requested = RequestedPreferences::default();
+    let descriptors = vec![
+        ShellPluginDescriptor::new(JOURNAL_ID, "Journal", "Desc", true).unavailable("Not built"),
+    ];
+    assert!(!ShellPluginSet::resolve(&descriptors, &requested).is_active(JOURNAL_ID));
+    assert!(requested.is_requested(JOURNAL_ID));
+}
+
+#[test]
+fn notebook_override_disables_journal_plugin_without_changing_app_preference() {
+    let app_preferences = RequestedPreferences::default();
+    assert!(app_preferences.is_requested(JOURNAL_ID));
+    let config = parse_config("[plugins]\njournal = false\n").unwrap().config;
+    let settings = NotebookSettings::resolve(&app_preferences, &config);
+    assert!(settings.is_plugin_overridden(JOURNAL_ID));
+    assert!(!settings.is_enabled(JOURNAL_ID));
+    assert!(!settings.plugins().is_active(JOURNAL_ID));
+    assert!(app_preferences.is_requested(JOURNAL_ID));
+
+    let inherited = NotebookSettings::resolve(&app_preferences, &parse_config("").unwrap().config);
+    assert!(inherited.plugins().is_active(JOURNAL_ID));
+    assert!(!inherited.is_plugin_overridden(JOURNAL_ID));
 }
 
 #[test]

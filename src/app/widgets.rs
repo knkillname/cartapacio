@@ -15,13 +15,14 @@ use adw::prelude::*;
 
 use cartapacio::theme::READ_MEASURE_WIDTH;
 
+use super::plugins::journal::calendar::{JournalCalendarWidgets, build_journal_calendar};
 use super::plugins::tasks_explorer::build_tasks_page;
 use super::read_view::ReadLayout;
 use super::style::apply_read_view_defaults;
 use super::toc_panel::{TocPanel, build_toc_panel};
 use super::{
     CONTENT_MAX_WIDTH, ContentWidgets, HeaderActions, ILLUSTRATION_BYTES, MAIN_MENU_ABOUT_ITEMS,
-    MAIN_MENU_MAIN_ITEMS, MAIN_MENU_PREFERENCES_ITEMS, NOTE_MENU_ITEMS, action_button,
+    MAIN_MENU_PREFERENCES_ITEMS, NOTE_MENU_ITEMS, action_button, main_menu_items,
     set_accessible_label,
 };
 
@@ -49,10 +50,11 @@ fn append_menu_items(menu: &gio::Menu, items: &[(&str, &str)]) {
     }
 }
 
-pub(super) fn build_main_menu_button() -> gtk::MenuButton {
+/// Builds the primary menu model with journal items gated by plugin state.
+pub(super) fn build_main_menu_model(journal_enabled: bool) -> gio::Menu {
     let menu = gio::Menu::new();
     let main_section = gio::Menu::new();
-    append_menu_items(&main_section, &MAIN_MENU_MAIN_ITEMS);
+    append_menu_items(&main_section, &main_menu_items(journal_enabled));
     let preferences_section = gio::Menu::new();
     append_menu_items(&preferences_section, &MAIN_MENU_PREFERENCES_ITEMS);
     let about_section = gio::Menu::new();
@@ -60,7 +62,11 @@ pub(super) fn build_main_menu_button() -> gtk::MenuButton {
     menu.append_section(None, &main_section);
     menu.append_section(None, &preferences_section);
     menu.append_section(None, &about_section);
+    menu
+}
 
+pub(super) fn build_main_menu_button(journal_enabled: bool) -> gtk::MenuButton {
+    let menu = build_main_menu_model(journal_enabled);
     let button = gtk::MenuButton::builder()
         .icon_name("open-menu-symbolic")
         .menu_model(&menu)
@@ -71,23 +77,62 @@ pub(super) fn build_main_menu_button() -> gtk::MenuButton {
     button
 }
 
+/// Sidebar navigation page plus the page-tree/journal calendar stack and toggle.
+pub(super) struct SidebarWidgets {
+    /// Navigation page inserted into the main split view.
+    pub(super) page: adw::NavigationPage,
+    /// Stack switching between the page tree and journal calendar.
+    pub(super) stack: gtk::Stack,
+    /// Header toggle exposing the journal calendar view.
+    pub(super) journal_toggle: gtk::ToggleButton,
+    /// Calendar widgets displayed in the journal stack page.
+    pub(super) calendar: JournalCalendarWidgets,
+}
+
 pub(super) fn build_sidebar_page(
     list: &gtk::ListBox,
     menu_button: &gtk::MenuButton,
-) -> adw::NavigationPage {
-    let scrolled = gtk::ScrolledWindow::new();
-    scrolled.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
-    scrolled.set_vexpand(true);
-    scrolled.set_child(Some(list));
+) -> SidebarWidgets {
+    let tree_scrolled = gtk::ScrolledWindow::new();
+    tree_scrolled.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    tree_scrolled.set_vexpand(true);
+    tree_scrolled.set_hexpand(true);
+    tree_scrolled.set_child(Some(list));
+
+    let calendar = build_journal_calendar();
+    let journal_scrolled = gtk::ScrolledWindow::new();
+    journal_scrolled.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    journal_scrolled.set_vexpand(true);
+    journal_scrolled.set_hexpand(true);
+    journal_scrolled.set_child(Some(&calendar.root));
+
+    let stack = gtk::Stack::new();
+    stack.set_vexpand(true);
+    stack.set_hexpand(true);
+    stack.add_named(&tree_scrolled, Some("tree"));
+    stack.add_named(&journal_scrolled, Some("journal"));
+    stack.set_visible_child_name("tree");
+
+    let journal_toggle = gtk::ToggleButton::new();
+    journal_toggle.set_icon_name("x-office-calendar-symbolic");
+    journal_toggle.set_tooltip_text(Some("Journal Calendar"));
+    set_accessible_label(&journal_toggle, "Journal Calendar");
+    journal_toggle.set_visible(false);
 
     let header = adw::HeaderBar::new();
+    header.pack_start(&journal_toggle);
     header.pack_end(menu_button);
 
     let toolbar = adw::ToolbarView::new();
     toolbar.add_top_bar(&header);
-    toolbar.set_content(Some(&scrolled));
+    toolbar.set_content(Some(&stack));
 
-    adw::NavigationPage::new(&toolbar, "Notebooks")
+    SidebarWidgets {
+        page: adw::NavigationPage::new(&toolbar, "Notebooks"),
+        stack,
+        journal_toggle,
+        calendar,
+    }
 }
 
 pub(super) fn build_header_actions() -> HeaderActions {

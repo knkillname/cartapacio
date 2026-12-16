@@ -20,8 +20,8 @@ use cartapacio::storage::state::AppState;
 use super::plugins::tasks_explorer::tasks_toggle_available;
 use super::sidebar::rebuild_sidebar;
 use super::{
-    APP_ID, ShellUi, ViewMode, buffer_is_modified, page_menu_available, set_accessible_label,
-    toc_panel_visible, toc_toggle_available,
+    APP_ID, ShellUi, SyncingToggle, ViewMode, buffer_is_modified, page_menu_available,
+    set_accessible_label, toc_panel_visible, toc_toggle_available,
 };
 
 impl ShellUi {
@@ -181,6 +181,14 @@ impl ShellUi {
                 set_accessible_label(&self.edit_button, "Done Editing");
             }
         }
+        self.sync_sidebar_view();
+    }
+
+    /// Applies resolved shell plugin changes immediately across plugin surfaces.
+    pub(super) fn apply_shell_plugin_state(&self) {
+        self.apply_tasks_plugin_state();
+        self.apply_journal_plugin_state();
+        self.sync_controls();
     }
 
     /// Returns the canonical root of the active notebook, if any.
@@ -235,6 +243,7 @@ impl ShellUi {
             },
             |notebook| {
                 self.state.borrow_mut().notebook = Some(notebook);
+                self.refresh_journal_calendar_if_visible();
                 true
             },
         )
@@ -242,21 +251,28 @@ impl ShellUi {
 
     /// Updates the tasks toggle without triggering its user-facing `toggled` handler.
     pub(super) fn set_tasks_toggle_active(&self, active: bool) {
-        self.state.borrow_mut().transient.updating_tasks_toggle = true;
+        self.state.borrow_mut().transient.syncing_toggle = Some(SyncingToggle::Tasks);
         self.tasks_toggle.set_active(active);
-        self.state.borrow_mut().transient.updating_tasks_toggle = false;
+        self.state.borrow_mut().transient.syncing_toggle = None;
+    }
+
+    /// Updates the sidebar journal toggle without triggering its user-facing handler.
+    pub(super) fn set_journal_toggle_active(&self, active: bool) {
+        self.state.borrow_mut().transient.syncing_toggle = Some(SyncingToggle::Journal);
+        self.journal_toggle.set_active(active);
+        self.state.borrow_mut().transient.syncing_toggle = None;
     }
 
     /// Updates the contents toggle without triggering its user-facing `toggled` handler.
     pub(super) fn set_toc_toggle_active(&self, active: bool) {
-        self.state.borrow_mut().transient.updating_toc_toggle = true;
+        self.state.borrow_mut().transient.syncing_toggle = Some(SyncingToggle::Toc);
         self.toc_toggle.set_active(active);
-        self.state.borrow_mut().transient.updating_toc_toggle = false;
+        self.state.borrow_mut().transient.syncing_toggle = None;
     }
 
     /// Handles user toggles of the right-hand contents side panel.
     pub(super) fn on_toc_toggled(&self, active: bool) {
-        if self.state.borrow().transient.updating_toc_toggle {
+        if self.state.borrow().transient.syncing_toggle == Some(SyncingToggle::Toc) {
             return;
         }
         self.state.borrow_mut().toc_state.open = active;

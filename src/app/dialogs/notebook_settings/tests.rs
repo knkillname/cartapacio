@@ -14,7 +14,7 @@ use cartapacio::capabilities::RequestedPreferences;
 use cartapacio::notebook::config::{ConfigEdit, parse_config, update_config};
 use cartapacio::notebook::settings::NotebookSettings;
 use cartapacio::notebook::{scan_notebook, scan_notebook_with_ignored};
-use cartapacio::plugins::TASKS_EXPLORER_ID;
+use cartapacio::plugins::{JOURNAL_ID, TASKS_EXPLORER_ID};
 
 struct TempDir {
     path: PathBuf,
@@ -113,6 +113,50 @@ fn feature_override_edit_updates_effective_state_and_requests_live_refresh() {
     let settings = NotebookSettings::resolve(&RequestedPreferences::default(), &loaded.config);
     assert!(settings.features().is_active("mermaid"));
     assert!(!settings.is_capability_overridden("mermaid"));
+}
+
+#[test]
+fn journal_plugin_override_updates_live_and_preserves_journal_notes() {
+    let temp = TempDir::new("notebook-settings-journal-override");
+    let journal_contents = "---\ntitle: 2026-12-14\n---\n# 2026-12-14\nBody\n";
+    temp.write("Journal/2026/12/2026-12-14.md", journal_contents);
+
+    let edit = ConfigEdit::SetPluginOverride {
+        id: JOURNAL_ID.to_owned(),
+        enabled: false,
+    };
+    assert_eq!(
+        config_edit_effect(&edit),
+        ConfigEditEffect::FeatureOverrides
+    );
+    let loaded = update_config(temp.path(), &edit).unwrap();
+    let settings = NotebookSettings::resolve(&RequestedPreferences::default(), &loaded.config);
+    assert!(settings.is_plugin_overridden(JOURNAL_ID));
+    assert!(!settings.plugins().is_active(JOURNAL_ID));
+    assert!(settings.features().is_active("toc"));
+    let rows = plugin_row_states(&settings);
+    let journal = rows
+        .iter()
+        .find(|row| row.id == JOURNAL_ID)
+        .expect("journal plugin row");
+    assert!(!journal.effective);
+    assert!(journal.overridden);
+    assert_eq!(
+        fs::read_to_string(temp.path().join("Journal/2026/12/2026-12-14.md")).unwrap(),
+        journal_contents
+    );
+
+    let reset = ConfigEdit::RemovePluginOverride {
+        id: JOURNAL_ID.to_owned(),
+    };
+    assert_eq!(
+        config_edit_effect(&reset),
+        ConfigEditEffect::FeatureOverrides
+    );
+    let loaded = update_config(temp.path(), &reset).unwrap();
+    let settings = NotebookSettings::resolve(&RequestedPreferences::default(), &loaded.config);
+    assert!(!settings.is_plugin_overridden(JOURNAL_ID));
+    assert!(settings.plugins().is_active(JOURNAL_ID));
 }
 
 #[test]

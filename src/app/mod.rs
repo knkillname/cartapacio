@@ -1,7 +1,8 @@
 //! GTK4 and libadwaita shell for Cartapacio.
 //!
 //! Builds the split-view window, header actions, Read/Edit page stack, status
-//! pages, and task view, then connects window actions and input controllers.
+//! pages, sidebar page and journal calendar views, and task view, then connects
+//! window actions and input controllers.
 //! Existing pages open in the rendered Read view by default; Edit is a
 //! temporary secondary mode entered through the labelled Edit button or
 //! `Ctrl+E`, exposing the inline title field and Markdown source editor.
@@ -23,6 +24,7 @@ use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use adw::prelude::*;
+use chrono::{Datelike, NaiveDate};
 use gtk::gio;
 use gtk::glib;
 use gtk4 as gtk;
@@ -36,13 +38,12 @@ use cartapacio::notebook::config::NotebookConfig;
 use cartapacio::notebook::links::NavigationHistory;
 use cartapacio::notebook::settings::NotebookSettings;
 use cartapacio::notebook::tasks::PendingTask;
-use cartapacio::plugins::ShellPluginSet;
+use cartapacio::plugins::{JOURNAL_ID, ShellPluginSet};
 use cartapacio::storage::preferences::PreferencesStore;
 use cartapacio::storage::state::AppState;
 
 mod connections;
 mod dialogs;
-mod journal;
 mod manage;
 mod pages;
 mod plugins;
@@ -59,9 +60,10 @@ use connections::{
     connect_actions, connect_close_request, connect_editor_and_sidebar,
     connect_presentation_changes,
 };
+use plugins::journal::calendar::JournalCalendarWidgets;
 use sidebar::SidebarEntry;
 use widgets::{
-    ContentPage, build_content_page, build_content_stack, build_header_actions,
+    ContentPage, SidebarWidgets, build_content_page, build_content_stack, build_header_actions,
     build_main_menu_button, build_sidebar_list, build_sidebar_page,
 };
 
@@ -76,13 +78,16 @@ const NOTE_MENU_ITEMS: [(&str, &str); 3] = [
     ("_Properties", "properties"),
     ("_Delete", "delete-note"),
 ];
-const MAIN_MENU_MAIN_ITEMS: [(&str, &str); 5] = [
+const MAIN_MENU_NOTEBOOK_ITEMS: [(&str, &str); 2] = [
     ("_Open Notebook…", "win.open-notebook"),
     ("_New Notebook…", "win.new-notebook"),
+];
+const MAIN_MENU_JOURNAL_ITEMS: [(&str, &str); 2] = [
     ("_Today's Journal", "win.today-journal"),
     ("_Journal for Date…", "win.journal-date"),
-    ("_Notebook Settings…", "win.notebook-settings"),
 ];
+const MAIN_MENU_SETTINGS_ITEMS: [(&str, &str); 1] =
+    [("_Notebook Settings…", "win.notebook-settings")];
 const MAIN_MENU_PREFERENCES_ITEMS: [(&str, &str); 1] = [("_Preferences", "win.preferences")];
 const MAIN_MENU_ABOUT_ITEMS: [(&str, &str); 1] = [("_About Cartapacio", "win.about")];
 const AUTOSAVE_DELAY: Duration = Duration::from_millis(500);
@@ -94,6 +99,7 @@ const REQUIRED_ICONS: &[&str] = &[
     "go-previous-symbolic",
     "go-next-symbolic",
     "view-list-symbolic",
+    "x-office-calendar-symbolic",
     "checkbox-checked-symbolic",
     "checkbox-symbolic",
     "dialog-error-symbolic",
@@ -170,6 +176,26 @@ impl ViewMode {
     }
 }
 
+/// Which navigation view the sidebar currently shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum SidebarView {
+    /// Flattened notebook page tree.
+    #[default]
+    Tree,
+    /// Month calendar of journal entry days.
+    Journal,
+}
+
+impl SidebarView {
+    /// Returns the sidebar stack child name for this view.
+    const fn stack_name(self) -> &'static str {
+        match self {
+            Self::Tree => "tree",
+            Self::Journal => "journal",
+        }
+    }
+}
+
 /// Navigation direction for history actions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum HistoryDirection {
@@ -188,6 +214,17 @@ struct TitleTransientState {
     committing: bool,
 }
 
+/// Toggle currently being synchronized programmatically.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SyncingToggle {
+    /// Header bar Tasks toggle.
+    Tasks,
+    /// Sidebar journal calendar toggle.
+    Journal,
+    /// Header bar table-of-contents toggle.
+    Toc,
+}
+
 /// Re-entrancy guards for callbacks caused by programmatic widget updates.
 #[derive(Debug, Default)]
 struct TransientState {
@@ -195,10 +232,8 @@ struct TransientState {
     loading_note: bool,
     /// Guards for the inline title field and its commit flow.
     title: TitleTransientState,
-    /// Set while syncing the tasks toggle so its `toggled` handler does not run.
-    updating_tasks_toggle: bool,
-    /// Set while syncing the table-of-contents toggle so its handler does not run.
-    updating_toc_toggle: bool,
+    /// Toggle whose programmatic update must not trigger its user handler.
+    syncing_toggle: Option<SyncingToggle>,
 }
 
 /// Shared slot holding the currently bound task for one recycled list-row checkbox.
@@ -258,6 +293,10 @@ struct ShellState {
     showing_tasks: bool,
     /// Snapshot of pending tasks currently displayed in the tasks view.
     pending_tasks: Vec<PendingTask>,
+    /// Sidebar navigation view requested by the user.
+    sidebar_view: SidebarView,
+    /// First day of the month displayed by the sidebar journal calendar.
+    journal_month: NaiveDate,
     /// App-wide capability preferences and their persistence location.
     preferences_store: PreferencesStore,
     /// Requested capability states persisted outside notebooks.
@@ -283,6 +322,10 @@ struct ShellUi {
     window: adw::ApplicationWindow,
     toast_overlay: adw::ToastOverlay,
     sidebar_list: gtk::ListBox,
+    sidebar_stack: gtk::Stack,
+    journal_toggle: gtk::ToggleButton,
+    journal_calendar: JournalCalendarWidgets,
+    main_menu_button: gtk::MenuButton,
     content_stack: gtk::Stack,
     window_title: adw::WindowTitle,
     note_error_page: adw::StatusPage,
@@ -368,8 +411,14 @@ pub fn build_ui(app: &adw::Application) {
         .build();
 
     let sidebar_list = build_sidebar_list();
-    let menu_button = build_main_menu_button();
-    let sidebar_page = build_sidebar_page(&sidebar_list, &menu_button);
+    let initial_journal_enabled = preliminary_settings.plugins().is_active(JOURNAL_ID);
+    let menu_button = build_main_menu_button(initial_journal_enabled);
+    let SidebarWidgets {
+        page: sidebar_page,
+        stack: sidebar_stack,
+        journal_toggle,
+        calendar: journal_calendar,
+    } = build_sidebar_page(&sidebar_list, &menu_button);
 
     let content = build_content_stack();
     let actions = build_header_actions();
@@ -398,6 +447,10 @@ pub fn build_ui(app: &adw::Application) {
         window: window.clone(),
         toast_overlay,
         sidebar_list,
+        sidebar_stack,
+        journal_toggle,
+        journal_calendar,
+        main_menu_button: menu_button,
         content_stack: content.stack,
         window_title: content.window_title,
         note_error_page: content.note_error_page,
@@ -441,7 +494,7 @@ pub fn build_ui(app: &adw::Application) {
 
     connect_close_request(&window, &ui);
 
-    ui.sync_controls();
+    ui.apply_shell_plugin_state();
 
     if loaded_state.maximized {
         window.set_maximized(true);
@@ -478,6 +531,8 @@ fn build_shell_state(
         history: NavigationHistory::default(),
         showing_tasks: false,
         pending_tasks: Vec::new(),
+        sidebar_view: SidebarView::Tree,
+        journal_month: current_local_month(),
         preferences_store,
         preferences: requested_preferences,
         notebook_config: NotebookConfig::default(),
@@ -497,7 +552,6 @@ fn register_accels(app: &adw::Application) {
     app.set_accels_for_action("win.save-note", &["<Control>s"]);
     app.set_accels_for_action("win.go-back", &["<Alt>Left"]);
     app.set_accels_for_action("win.go-forward", &["<Alt>Right"]);
-    app.set_accels_for_action("win.today-journal", &["<Control>j"]);
     app.set_accels_for_action("win.edit-page", &["<Control>e"]);
     app.set_accels_for_action("win.preferences", &["<Control>comma"]);
 }
@@ -543,6 +597,23 @@ fn cancel_autosave_source(state: &mut ShellState) {
 /// Returns whether an editor buffer differs from its loaded saved baseline.
 fn buffer_is_modified(buffer: &str, baseline: &str) -> bool {
     buffer != baseline
+}
+
+/// Returns the primary menu's main-section label/action items for plugin state.
+fn main_menu_items(journal_enabled: bool) -> Vec<(&'static str, &'static str)> {
+    let mut items = Vec::with_capacity(5);
+    items.extend(MAIN_MENU_NOTEBOOK_ITEMS);
+    if journal_enabled {
+        items.extend(MAIN_MENU_JOURNAL_ITEMS);
+    }
+    items.extend(MAIN_MENU_SETTINGS_ITEMS);
+    items
+}
+
+/// Returns the first day of the current local month.
+fn current_local_month() -> NaiveDate {
+    let today = chrono::Local::now().date_naive();
+    NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap_or(today)
 }
 
 /// Returns whether the header page menu, including Properties, is available.

@@ -183,10 +183,13 @@ impl ShellUi {
             state.save_error = None;
             state.history = NavigationHistory::default();
             state.showing_tasks = false;
-            state.transient.updating_tasks_toggle = false;
+            state.transient.syncing_toggle = None;
             state.pending_tasks.clear();
+            state.sidebar_view = super::SidebarView::Tree;
+            state.journal_month = super::current_local_month();
         }
         self.recompute_effective_settings();
+        self.apply_journal_plugin_state();
         self.clear_editor();
         self.clear_title_widgets();
         self.hide_save_banner();

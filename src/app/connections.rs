@@ -15,6 +15,7 @@ use libadwaita as adw;
 
 use cartapacio::notebook::page_content_path;
 
+use super::plugins::journal::connect_journal_ui;
 use super::plugins::tasks_explorer::connect_tasks_ui;
 use super::read_view::{link_destination_at_iter, link_destination_at_position};
 use super::sidebar::page_base_at;
@@ -133,6 +134,7 @@ pub(super) fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
 
     connect_sidebar_context_menu(ui);
     connect_read_view_links(ui);
+    connect_journal_ui(ui);
     connect_tasks_ui(ui);
 }
 

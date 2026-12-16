@@ -10,6 +10,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-dev \
     adwaita-icon-theme \
     fonts-cantarell \
+    fonts-ubuntu \
+    fonts-noto-core \
+    gsettings-desktop-schemas \
     libegl1 \
     libgl1-mesa-dri \
     ca-certificates \

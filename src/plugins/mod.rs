@@ -21,12 +21,14 @@ use std::collections::BTreeSet;
 
 use crate::capabilities::{Availability, RequestedPreferences, is_kebab_case};
 
+pub mod journal;
 pub mod tasks_explorer;
 
+pub use journal::{JOURNAL_ID, JournalPlugin};
 pub use tasks_explorer::{TASKS_EXPLORER_ID, TasksExplorerPlugin};
 
 /// Compile-time ordered list of all shell plugins compiled into the app.
-pub static SHELL_PLUGINS: &[&dyn ShellPlugin] = &[&TasksExplorerPlugin];
+pub static SHELL_PLUGINS: &[&dyn ShellPlugin] = &[&TasksExplorerPlugin, &JournalPlugin];
 
 /// Metadata describing one registered shell plugin.
 #[derive(Debug, Clone, PartialEq, Eq)]
