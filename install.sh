@@ -123,8 +123,11 @@ missing_runtime_libraries() {
   local libraries
   libraries=$(ldconfig -p 2>/dev/null || true)
   local library
+  # Use a here-string instead of a pipeline: under pipefail, grep -q exiting
+  # early can make printf fail with SIGPIPE and falsely report a missing
+  # library when ldconfig output is large.
   for library in "${RUNTIME_LIBRARIES[@]}"; do
-    if ! printf '%s\n' "$libraries" | grep -Fq "$library"; then
+    if ! grep -Fq -- "$library" <<<"$libraries"; then
       printf '%s\n' "$library"
     fi
   done
