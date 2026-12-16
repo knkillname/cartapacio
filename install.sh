@@ -3,8 +3,8 @@
 #
 # Installs missing GTK 4/libadwaita runtime packages when needed, downloads a
 # prebuilt Cartapacio release from GitHub, verifies its SHA-256 checksum, and
-# installs the binary, desktop entry, and icon under the user's XDG data
-# directories.
+# installs or updates the binary, desktop entry, and icon under the user's XDG
+# data directories.
 #
 # Usage:
 #   wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
@@ -204,8 +204,14 @@ fi
 
 ARCHIVE_NAME="cartapacio-linux-${ARCH}.tar.gz"
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/cartapacio-install.XXXXXX")
+TEMP_BINARY=""
+TEMP_DESKTOP=""
+TEMP_ICON=""
 cleanup() {
   rm -rf "$TMP_DIR"
+  [ -z "$TEMP_BINARY" ] || rm -f "$TEMP_BINARY"
+  [ -z "$TEMP_DESKTOP" ] || rm -f "$TEMP_DESKTOP"
+  [ -z "$TEMP_ICON" ] || rm -f "$TEMP_ICON"
 }
 trap cleanup EXIT
 
@@ -244,32 +250,46 @@ PREFIX=$(cd "$PREFIX" && pwd -P)
 BIN_DIR="${PREFIX}/bin"
 APPLICATIONS_DIR="${PREFIX}/share/applications"
 ICON_DIR="${PREFIX}/share/icons/hicolor/scalable/apps"
+BINARY_PATH="${BIN_DIR}/cartapacio"
+DESKTOP_PATH="${APPLICATIONS_DIR}/${DESKTOP_NAME}"
+ICON_PATH="${ICON_DIR}/${ICON_NAME}"
+
+UPDATING=0
+if [ -e "$BINARY_PATH" ] || [ -e "$DESKTOP_PATH" ] || [ -e "$ICON_PATH" ]; then
+  UPDATING=1
+  printf 'Updating Cartapacio in %s...\n' "$PREFIX"
+else
+  printf 'Installing Cartapacio in %s...\n' "$PREFIX"
+fi
+
 mkdir -p "$BIN_DIR" "$APPLICATIONS_DIR" "$ICON_DIR"
 
-temporary_binary="${BIN_DIR}/.cartapacio.$$"
-install -m 0755 "${SOURCE_DIR}/cartapacio" "$temporary_binary"
-mv -f "$temporary_binary" "${BIN_DIR}/cartapacio"
+TEMP_BINARY="${BIN_DIR}/.cartapacio.$$"
+install -m 0755 "${SOURCE_DIR}/cartapacio" "$TEMP_BINARY"
+mv -f "$TEMP_BINARY" "$BINARY_PATH"
+TEMP_BINARY=""
 
-BINARY_PATH="${BIN_DIR}/cartapacio"
 desktop_exec=$BINARY_PATH
 desktop_exec=${desktop_exec//\\/\\\\}
 desktop_exec=${desktop_exec//\"/\\\"}
 desktop_exec=${desktop_exec//\$/\\\$}
 desktop_exec=${desktop_exec//\`/\\\`}
 
-temporary_desktop="${APPLICATIONS_DIR}/.${DESKTOP_NAME}.$$"
+TEMP_DESKTOP="${APPLICATIONS_DIR}/.${DESKTOP_NAME}.$$"
 while IFS= read -r line || [ -n "$line" ]; do
   case "$line" in
     Exec=*) printf 'Exec="%s"\n' "$desktop_exec" ;;
     *) printf '%s\n' "$line" ;;
   esac
-done < "${SOURCE_DIR}/${DESKTOP_NAME}" >"$temporary_desktop"
-chmod 0644 "$temporary_desktop"
-mv -f "$temporary_desktop" "${APPLICATIONS_DIR}/${DESKTOP_NAME}"
+done < "${SOURCE_DIR}/${DESKTOP_NAME}" >"$TEMP_DESKTOP"
+chmod 0644 "$TEMP_DESKTOP"
+mv -f "$TEMP_DESKTOP" "$DESKTOP_PATH"
+TEMP_DESKTOP=""
 
-temporary_icon="${ICON_DIR}/.${ICON_NAME}.$$"
-install -m 0644 "${SOURCE_DIR}/${ICON_NAME}" "$temporary_icon"
-mv -f "$temporary_icon" "${ICON_DIR}/${ICON_NAME}"
+TEMP_ICON="${ICON_DIR}/.${ICON_NAME}.$$"
+install -m 0644 "${SOURCE_DIR}/${ICON_NAME}" "$TEMP_ICON"
+mv -f "$TEMP_ICON" "$ICON_PATH"
+TEMP_ICON=""
 
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "$APPLICATIONS_DIR" >/dev/null 2>&1 || true
@@ -320,7 +340,11 @@ else
   fi
 fi
 
-printf 'Cartapacio installed successfully.\n'
+if [ "$UPDATING" -eq 1 ]; then
+  printf 'Cartapacio updated successfully.\n'
+else
+  printf 'Cartapacio installed successfully.\n'
+fi
 printf '  Binary:   %s\n' "$BINARY_PATH"
-printf '  Launcher: %s\n' "${APPLICATIONS_DIR}/${DESKTOP_NAME}"
+printf '  Launcher: %s\n' "$DESKTOP_PATH"
 printf 'Open Cartapacio from the application grid or run: %s\n' "$BINARY_PATH"

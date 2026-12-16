@@ -34,6 +34,8 @@ curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.
 
 The installer detects `x86_64` or `aarch64`, installs missing GTK 4/libadwaita runtime packages when needed, downloads the matching `cartapacio-linux-<arch>.tar.gz` archive and its SHA-256 checksum from the latest GitHub release, verifies the archive, and installs the binary under `~/.local/bin` plus the desktop launcher and icon in the user's XDG data directories. It adds `~/.local/bin` to your shell configuration when needed.
 
+Running the same install command again updates an existing Cartapacio installation in place. The binary, desktop launcher, and icon are replaced atomically while your notebooks, preferences, saved state, and shell configuration stay untouched; a failed dependency check, download, or checksum verification leaves the existing installation unchanged.
+
 Pass installer options after `bash -s --`:
 
 ```bash
