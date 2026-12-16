@@ -9,7 +9,8 @@
 //! - [`notebook`] scans unified page trees and creates, renames, moves,
 //!   deletes, and restores pages, folders, and notes as subtrees.
 //! - [`capabilities`] registers compile-time opt-in Markdown capabilities and
-//!   resolves active preferences into feature sets and declarative extras.
+//!   resolves active preferences into feature sets, preview contributions,
+//!   side-panel content, and Properties page-detail sections.
 //! - [`plugins`] registers compile-time optional shell plugins and resolves
 //!   active plugin state separately from Markdown capabilities.
 //! - [`preferences`] persists app-wide capability and plugin toggles outside notebooks.

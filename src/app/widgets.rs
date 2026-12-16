@@ -11,6 +11,7 @@ use libadwaita as adw;
 use adw::prelude::*;
 
 use super::tasks_ui::build_tasks_page;
+use super::toc_panel::{TocPanel, build_toc_panel};
 use super::{
     CONTENT_MAX_WIDTH, ContentWidgets, HeaderActions, ILLUSTRATION_BYTES, NOTE_MENU_ITEMS,
     action_button, set_accessible_label,
@@ -121,6 +122,12 @@ pub(super) fn build_header_actions() -> HeaderActions {
     set_accessible_label(&tasks_toggle, "Tasks");
     tasks_toggle.set_visible(false);
 
+    let toc_toggle = gtk::ToggleButton::new();
+    toc_toggle.set_icon_name("view-list-symbolic");
+    toc_toggle.set_tooltip_text(Some("Table of Contents"));
+    set_accessible_label(&toc_toggle, "Table of Contents");
+    toc_toggle.set_visible(false);
+
     HeaderActions {
         edit: edit_button,
         edit_content,
@@ -129,6 +136,7 @@ pub(super) fn build_header_actions() -> HeaderActions {
         back: back_button,
         forward: forward_button,
         tasks: tasks_toggle,
+        toc: toc_toggle,
     }
 }
 
@@ -145,22 +153,13 @@ pub(super) fn build_content_stack() -> ContentWidgets {
 
     let editor_view = build_editor_view();
     let read_view = build_read_view();
-    let page_extras_before = build_page_extras_box();
-    let page_extras_after = build_page_extras_box();
-    let editor_stack = build_editor_stack(
-        &editor_view,
-        &read_view,
-        &page_extras_before,
-        &page_extras_after,
-    );
+    let editor_stack = build_editor_stack(&editor_view, &read_view);
     let note_title_entry = build_note_title_entry();
-    let read_title_label = build_read_title_label();
     let title_error_label = build_title_error_label();
     let save_banner = build_save_banner();
     let note_page = build_note_page(
         &save_banner,
         &note_title_entry,
-        &read_title_label,
         &title_error_label,
         &editor_stack,
     );
@@ -177,9 +176,6 @@ pub(super) fn build_content_stack() -> ContentWidgets {
         editor_stack,
         editor_view,
         read_view,
-        page_extras_before,
-        page_extras_after,
-        read_title_label,
         note_title_entry,
         title_error_label,
         save_banner,
@@ -217,39 +213,18 @@ fn build_read_view() -> gtk::TextView {
     view
 }
 
-fn build_page_extras_box() -> gtk::Box {
-    let container = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    container.set_margin_start(12);
-    container.set_margin_end(12);
-    container.set_margin_top(6);
-    container.set_margin_bottom(6);
-    container.set_visible(false);
-    container
-}
-
-fn build_editor_stack(
-    editor_view: &gtk::TextView,
-    read_view: &gtk::TextView,
-    page_extras_before: &gtk::Box,
-    page_extras_after: &gtk::Box,
-) -> gtk::Stack {
+fn build_editor_stack(editor_view: &gtk::TextView, read_view: &gtk::TextView) -> gtk::Stack {
     let editor_scroll = gtk::ScrolledWindow::new();
     editor_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
     editor_scroll.set_vexpand(true);
     editor_scroll.set_hexpand(true);
     editor_scroll.set_child(Some(editor_view));
 
-    let read_page = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    read_page.set_hexpand(true);
-    read_page.append(page_extras_before);
-    read_page.append(read_view);
-    read_page.append(page_extras_after);
-
     let read_scroll = gtk::ScrolledWindow::new();
     read_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
     read_scroll.set_vexpand(true);
     read_scroll.set_hexpand(true);
-    read_scroll.set_child(Some(&read_page));
+    read_scroll.set_child(Some(read_view));
 
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
@@ -271,20 +246,6 @@ fn build_note_title_entry() -> gtk::Entry {
     entry.set_margin_bottom(6);
     set_accessible_label(&entry, "Page title");
     entry
-}
-
-fn build_read_title_label() -> gtk::Label {
-    let label = gtk::Label::builder()
-        .xalign(0.0)
-        .wrap(true)
-        .hexpand(true)
-        .build();
-    label.add_css_class("title-2");
-    label.set_margin_start(12);
-    label.set_margin_end(12);
-    label.set_margin_top(18);
-    label.set_margin_bottom(6);
-    label
 }
 
 fn build_title_error_label() -> gtk::Label {
@@ -311,7 +272,6 @@ fn build_save_banner() -> adw::Banner {
 fn build_note_page(
     save_banner: &adw::Banner,
     title_entry: &gtk::Entry,
-    read_title_label: &gtk::Label,
     title_error_label: &gtk::Label,
     editor_stack: &gtk::Stack,
 ) -> gtk::Box {
@@ -319,7 +279,6 @@ fn build_note_page(
     container.set_hexpand(true);
     container.set_vexpand(true);
     container.append(save_banner);
-    container.append(read_title_label);
     container.append(title_entry);
     container.append(title_error_label);
     container.append(editor_stack);
@@ -333,11 +292,21 @@ fn build_note_error_page() -> adw::StatusPage {
     page
 }
 
+/// Page navigation shell plus its right-hand table-of-contents split view.
+pub(super) struct ContentPage {
+    /// Navigation page inserted into the main split view.
+    pub(super) page: adw::NavigationPage,
+    /// Split view exposing the right-hand contents side panel.
+    pub(super) toc_split: adw::OverlaySplitView,
+    /// Contents panel widgets updated from capability side-panel contributions.
+    pub(super) toc_panel: TocPanel,
+}
+
 pub(super) fn build_content_page(
     stack: &gtk::Stack,
     window_title: &adw::WindowTitle,
     actions: &HeaderActions,
-) -> adw::NavigationPage {
+) -> ContentPage {
     let open_button = gtk::Button::from_icon_name("document-open-symbolic");
     open_button.set_tooltip_text(Some("Open Notebook…"));
     open_button.set_action_name(Some("win.open-notebook"));
@@ -350,6 +319,7 @@ pub(super) fn build_content_page(
     header.pack_start(&actions.new_note);
     header.pack_end(&actions.note_menu);
     header.pack_end(&actions.tasks);
+    header.pack_end(&actions.toc);
     header.pack_end(&actions.edit);
     header.set_title_widget(Some(window_title));
 
@@ -358,11 +328,25 @@ pub(super) fn build_content_page(
     clamp.set_tightening_threshold(480);
     clamp.set_child(Some(stack));
 
+    let toc_panel = build_toc_panel();
+    let toc_split = adw::OverlaySplitView::new();
+    toc_split.set_sidebar_position(gtk::PackType::End);
+    toc_split.set_pin_sidebar(true);
+    toc_split.set_show_sidebar(false);
+    toc_split.set_min_sidebar_width(220.0);
+    toc_split.set_max_sidebar_width(300.0);
+    toc_split.set_content(Some(&clamp));
+    toc_split.set_sidebar(Some(&toc_panel.root));
+
     let toolbar = adw::ToolbarView::new();
     toolbar.add_top_bar(&header);
-    toolbar.set_content(Some(&clamp));
+    toolbar.set_content(Some(&toc_split));
 
-    adw::NavigationPage::new(&toolbar, "Cartapacio")
+    ContentPage {
+        page: adw::NavigationPage::new(&toolbar, "Cartapacio"),
+        toc_split,
+        toc_panel,
+    }
 }
 
 fn build_no_notebook_page() -> adw::StatusPage {

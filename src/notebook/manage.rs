@@ -21,14 +21,16 @@ use super::paths::{
 };
 use super::{
     DeletedFile, DeletedPage, NoteManagementError, PageChange, join_relative, next_unnamed_base,
-    page_base_from_content, page_content_path, page_is_within, slugify_title, split_name_segments,
+    page_base_from_content, page_content_path, page_display_title, page_is_within, slugify_title,
+    split_name_segments,
 };
 
 /// Creates a new page content file in the notebook root or inside a parent page.
 ///
 /// A title may contain `/` or `\` separators to create nested page folders;
 /// each folder segment and the final note name are slugified, and the YAML
-/// title is the final segment.
+/// title is the final segment. The new note body starts with a level-one
+/// heading containing the visible page title.
 ///
 /// # Errors
 ///
@@ -61,7 +63,8 @@ pub fn create_note(
 /// Creates and returns the content path of the next untitled page in a parent.
 ///
 /// The page uses the lowest free `unnamed-page-N` base in `parent_base` and is
-/// written immediately with an empty title and managed timestamps.
+/// written immediately with an empty title, managed timestamps, and a leading
+/// body heading using the visible placeholder title.
 ///
 /// # Errors
 ///
@@ -401,6 +404,10 @@ pub fn restore_deleted_page(
 
 /// Creates a new Markdown note at a validated relative path, creating missing parent folders.
 ///
+/// The created body starts with a level-one heading derived from the supplied
+/// title or, when the title is empty, the visible placeholder title of the
+/// target page base.
+///
 /// # Errors
 ///
 /// Returns an error when the title or path is invalid, a page already exists at the target,
@@ -456,13 +463,15 @@ pub fn create_note_at_path(
     }
 
     let target = current.join(file_name);
+    let page_base = page_base_from_content(relative_path);
+    let base_for_title = page_base.as_deref().unwrap_or(relative_path);
     let result = (|| {
         ensure_target_free(&target)?;
-        if let Some(base) = page_base_from_content(relative_path) {
+        if let Some(base) = &page_base {
             let folder_target = root.join(base);
             ensure_target_free(&folder_target)?;
         }
-        write_new_note(&target, title, now)?;
+        write_new_note(&target, title, base_for_title, now)?;
         Ok(())
     })();
     if let Err(error) = result {
@@ -472,15 +481,24 @@ pub fn create_note_at_path(
     Ok(relative_path.to_path_buf())
 }
 
-/// Writes a new empty note with managed metadata at an already validated target path.
+/// Writes a new note with managed metadata and an initial title heading.
 fn write_new_note(
     target: &Path,
     title: &str,
+    base: &Path,
     now: DateTime<FixedOffset>,
 ) -> Result<(), NoteManagementError> {
-    let note = Note::new(title, "", now);
+    let display_title = page_display_title(title, base);
+    let heading = normalize_heading_title(&display_title);
+    let body = format!("# {heading}\n");
+    let note = Note::new(title, &body, now);
     write_note_file(target, &note)?;
     Ok(())
+}
+
+/// Normalizes line breaks so a display title remains one ATX heading line.
+fn normalize_heading_title(title: &str) -> String {
+    title.replace("\r\n", " ").replace(['\r', '\n'], " ")
 }
 
 /// Removes newly created empty parent directories in reverse creation order after a failure.

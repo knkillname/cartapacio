@@ -58,6 +58,9 @@ pub(super) fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>)
     add_open_page_action(window, ui, "move-note", ShellUi::request_move_page);
     add_open_page_action(window, ui, "delete-note", ShellUi::request_delete_page);
     add_action(window, ui, "properties", ShellUi::request_properties);
+    let ui_toc = Rc::clone(ui);
+    ui.toc_toggle
+        .connect_toggled(move |toggle| ui_toc.on_toc_toggled(toggle.is_active()));
     add_action(window, ui, "save-note", |ui| {
         let _ = ui.flush_pending_changes();
     });

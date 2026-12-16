@@ -10,7 +10,7 @@ Selecting a page in the sidebar MUST open it in the content area: existing Markd
 
 #### Scenario: Selecting a valid note
 - **WHEN** the user selects a readable `.md` page in the sidebar
-- **THEN** its rendered page opens in Read view with a static title heading and its sidebar row shows both selected and non-color active cues
+- **THEN** its rendered page opens in Read view showing only the rendered Markdown body without a separate static title heading, and its sidebar row shows both selected and non-color active cues
 
 #### Scenario: Selecting an implicit directory page
 - **WHEN** the user selects a sidebar page backed by a folder with no sibling `.md` file
@@ -21,11 +21,11 @@ Selecting a page in the sidebar MUST open it in the content area: existing Markd
 - **THEN** pending saves for the current page flush and the newly selected page opens in Read view and becomes the active sidebar row
 
 ### Requirement: Display note title from metadata
-The application MUST display a page's YAML `title` in the sidebar and page area when its content file has front matter, falling back to the file stem for plain Markdown pages, the directory name for implicit directory pages, and `Unnamed Page N` for pages with an empty title. Read view shows the title as a static heading; Edit view shows it in the inline title field.
+The application MUST display a page's YAML `title` in the sidebar and window title when its content file has front matter, falling back to the file stem for plain Markdown pages, the directory name for implicit directory pages, and `Unnamed Page N` for pages with an empty title. Read view MUST NOT render a separate title heading or title field from this metadata; any visible title in Read view comes from the Markdown body. Edit view shows the resolved title in the inline title field.
 
 #### Scenario: YAML title is displayed
 - **WHEN** a page's content file has front matter with a non-empty `title`
-- **THEN** the sidebar and page title show that title instead of the raw file name
+- **THEN** the sidebar and window title show that title instead of the raw file name, and Read view adds no separate title heading above the body
 
 #### Scenario: Plain note uses file stem
 - **WHEN** a Markdown page has no front matter
@@ -33,11 +33,15 @@ The application MUST display a page's YAML `title` in the sidebar and page area 
 
 #### Scenario: Implicit directory page uses directory name
 - **WHEN** a page is backed only by a directory without a sibling `.md` file
-- **THEN** its display title is the directory name in the sidebar and page area
+- **THEN** its display title is the directory name in the sidebar and Edit view title field
 
 #### Scenario: Untitled page uses placeholder
 - **WHEN** a page has an empty title and its base path uses an `unnamed-page-N` placeholder
-- **THEN** the sidebar and Read title heading show `Unnamed Page N`, and the Edit title field uses it as placeholder
+- **THEN** the sidebar shows `Unnamed Page N`, the Edit title field uses it as placeholder, and Read view adds no separate static title heading
+
+#### Scenario: Read view omits static title heading
+- **WHEN** a page with a YAML `title` and a body without headings is shown in Read view
+- **THEN** the content area shows only the rendered Markdown body with no heading above it
 
 ### Requirement: Malformed note error state
 When a selected note has malformed YAML front matter, the content area MUST show a placeholder page with an error heading and guidance for that note and MUST NOT modify or discard its file.
@@ -47,11 +51,11 @@ When a selected note has malformed YAML front matter, the content area MUST show
 - **THEN** the content area shows an error placeholder identifying the note and the note file remains unchanged
 
 ### Requirement: Read-first page view
-Opening an existing page MUST show the rendered Read view by default instead of the Markdown editor. Read view MUST render the page body using strict Markdown rules with enabled capability contributions and the page title shown as a static heading above it.
+Opening an existing page MUST show the rendered Read view by default instead of the Markdown editor. Read view MUST render the page body using strict Markdown rules with enabled capability contributions, without adding a separate static title heading above the body.
 
 #### Scenario: Existing page opens rendered
 - **WHEN** the user opens a readable `.md` page from the sidebar, history, or a link
-- **THEN** the content area shows the Read view with the static title heading and rendered Markdown body instead of the source editor
+- **THEN** the content area shows the Read view with the rendered Markdown body and no separate static title heading instead of the source editor
 
 #### Scenario: Navigation resets to Read
 - **WHEN** the user is in Edit view and opens a different existing page after pending changes flush
@@ -62,7 +66,7 @@ Opening an existing page MUST show the rendered Read view by default instead of 
 - **THEN** the same page remains open in the same view mode
 
 ### Requirement: Read view Markdown rendering
-Read view MUST render the note body using strict CommonMark rules, excluding YAML front matter from display and leaving CamelCase or bare-URL text as plain text; explicitly enabled capabilities MAY add declared Read-view elements, page extras, or syntax extensions without changing the note file.
+Read view MUST render the note body using strict CommonMark rules, excluding YAML front matter from display and leaving CamelCase or bare-URL text as plain text; explicitly enabled capabilities MAY add declared embedded Markdown elements or syntax extensions inside the rendered body without changing the note file.
 
 #### Scenario: Standard Markdown renders in Read view
 - **WHEN** the page body contains headings, lists, emphasis, code blocks, blockquotes, and standard Markdown links
@@ -73,8 +77,8 @@ Read view MUST render the note body using strict CommonMark rules, excluding YAM
 - **THEN** Read view omits the front matter metadata and displays those words as plain text rather than links
 
 #### Scenario: Enabled capability extends Read view
-- **WHEN** an optional Read-view capability is enabled in Preferences and the page uses its supported syntax
-- **THEN** Read view includes that capability's declared page extras or preview elements alongside the strict Markdown baseline
+- **WHEN** an optional Read-view capability is enabled in Preferences and the page uses its supported syntax or triggers its embedded document contribution
+- **THEN** Read view includes that capability's declared embedded element inside the rendered Markdown document alongside the strict Markdown baseline
 
 #### Scenario: Edit view remains raw Markdown
 - **WHEN** the user switches to Edit view with optional capabilities enabled
@@ -170,7 +174,7 @@ The `.md` content file for an implicit directory page MUST be created only when 
 - **THEN** no partial `.md` file remains and the draft content and error banner stay visible
 
 ### Requirement: Edit page title inline
-In Edit view, the page area MUST present the title as an editable single-line text field. Submitting a changed non-colliding title on Return or focus loss MUST rename the page and update its YAML `title`; `Esc` MUST restore the previous title, and an empty field MUST show `Unnamed Page N`. Read view MUST NOT show an editable title field.
+In Edit view, the page area MUST present the title as an editable single-line text field. Submitting a changed non-colliding title on Return or focus loss MUST rename the page and update its YAML `title`; `Esc` MUST restore the previous title, and an empty field MUST show `Unnamed Page N`. Read view MUST NOT show an editable title field or a separate static title heading.
 
 #### Scenario: Commit title on Return
 - **WHEN** the user edits the title field in Edit view and presses Return
@@ -194,7 +198,7 @@ In Edit view, the page area MUST present the title as an editable single-line te
 
 #### Scenario: Read view has no title field
 - **WHEN** a page is shown in Read view
-- **THEN** the page title is a static heading and no editable title field is present
+- **THEN** no editable title field and no separate static title heading are present, and Read displays only the rendered Markdown body
 
 ### Requirement: Autosave page changes
 The application MUST automatically save body changes after a short debounce without an explicit Save button, refreshing `updated` and preserving unknown metadata, and MUST keep `Ctrl+S` as an explicit shortcut to flush pending changes immediately.

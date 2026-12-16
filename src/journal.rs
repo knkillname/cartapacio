@@ -149,7 +149,7 @@ mod tests {
         assert_eq!(loaded.title, "2026-12-14");
         assert_eq!(loaded.created, now);
         assert_eq!(loaded.updated, now);
-        assert_eq!(loaded.body, "");
+        assert_eq!(loaded.body, "# 2026-12-14\n");
         assert!(temp.path().join("Journal/2026/12").is_dir());
     }
 

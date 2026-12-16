@@ -1,8 +1,9 @@
 //! Page properties dialog and tag editing flow.
 //!
-//! The dialog shows a tagged `Tags` field and read-only managed timestamps.
-//! Tag changes persist through the shared save path while preserving unknown
-//! metadata and refusing to overwrite unexpected `tags` shapes.
+//! The dialog shows a tagged `Tags` field, read-only managed timestamps, and
+//! generic capability page-detail sections computed from the current notebook
+//! snapshot. Tag changes persist through the shared save path while preserving
+//! unknown metadata and refusing to overwrite unexpected `tags` shapes.
 
 use std::cell::RefCell;
 use std::io;
@@ -15,16 +16,25 @@ use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
+use cartapacio::capabilities::{
+    PageContext, PageDetail, PageDetailAction, PageDetailEntry, PageDetailSection,
+};
+use cartapacio::markdown::parse_markdown;
 use cartapacio::note::{Note, NoteError, load_note, save_new_note_file, save_note};
 use cartapacio::notebook::{page_content_path, page_display_title};
 
 use super::{ShellUi, ViewMode, is_real_directory, is_regular_file, set_accessible_label};
+
+/// Callback invoked when an actionable page-detail entry is activated.
+type ActionCallback = Rc<dyn Fn(PageDetailAction)>;
 
 /// A page targeted by the properties dialog, whether or not it is open in the editor.
 #[derive(Clone)]
 struct PropertiesTarget {
     /// Absolute path of the target page's `.md` content file.
     content_path: PathBuf,
+    /// Notebook-relative base path of the target page.
+    base_path: PathBuf,
     /// Loaded or in-memory note for the target page.
     note: Note,
     /// Whether the target is an implicit directory page without a content file.
@@ -34,7 +44,7 @@ struct PropertiesTarget {
 }
 
 /// Control that should regain focus after the properties dialog closes.
-#[derive(Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum PropertiesFocus {
     /// Return to the open page's title field in Edit or its Read view in Read.
     OpenPage,
@@ -42,10 +52,36 @@ enum PropertiesFocus {
     Sidebar(PathBuf),
 }
 
+/// Action taken after the properties dialog closes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum PropertiesDismissal {
+    /// Navigate to the pending page entry target instead of restoring focus.
+    Navigate(PathBuf),
+    /// Restore focus to the control that opened the dialog.
+    RestoreFocus(PropertiesFocus),
+}
+
+/// Consumes a pending navigation target or falls back to normal focus restoration.
+fn properties_dismissal(
+    pending: &mut Option<PathBuf>,
+    focus: PropertiesFocus,
+) -> PropertiesDismissal {
+    pending.take().map_or(
+        PropertiesDismissal::RestoreFocus(focus),
+        PropertiesDismissal::Navigate,
+    )
+}
+
 /// Widgets and mutable tag state for one open properties dialog.
 struct PropertiesUi {
     /// Shell used to persist tag changes through the page save path.
     shell: Rc<ShellUi>,
+    /// Dialog being presented, used to close before navigating to a page entry.
+    dialog: adw::Dialog,
+    /// Pending absolute page path opened after the dialog closes.
+    pending_navigation: Rc<RefCell<Option<PathBuf>>>,
+    /// Container receiving generic page-detail sections.
+    details_container: gtk::Box,
     /// Flow box holding tag token chips.
     tags_flow: gtk::FlowBox,
     /// Entry used to add a new tag.
@@ -140,11 +176,50 @@ impl PropertiesUi {
                 self.created_row.set_subtitle(&saved.created.to_rfc3339());
                 self.updated_row.set_subtitle(&saved.updated.to_rfc3339());
                 self.rebuild();
+                self.refresh_details();
             }
             Err(error) => {
                 self.error_label.set_label(&error.to_string());
                 self.error_label.set_visible(true);
             }
+        }
+    }
+
+    /// Recomputes and renders capability page-detail sections for the current target.
+    fn refresh_details(self: &Rc<Self>) {
+        let (note, base_path) = {
+            let target = self.target.borrow();
+            (target.note.clone(), target.base_path.clone())
+        };
+        let (features, notebook) = {
+            let state = self.shell.state.borrow();
+            (state.features.clone(), state.notebook.clone())
+        };
+        let root = self.shell.notebook_root();
+        let document = parse_markdown(&note.body);
+        let relative_path = page_content_path(&base_path);
+        let context = PageContext {
+            document: &document,
+            relative_path: Some(&relative_path),
+            note: Some(&note),
+            notebook_root: root.as_deref(),
+            notebook: notebook.as_ref(),
+        };
+        let details = features.page_details(&context);
+        let context_details = Rc::clone(self);
+        let on_action: ActionCallback = Rc::new(move |action| {
+            context_details.activate_detail(&action);
+        });
+        render_page_details(&self.details_container, &details, &on_action);
+    }
+
+    /// Closes the dialog with a pending page navigation target when an entry is activated.
+    fn activate_detail(self: &Rc<Self>, action: &PageDetailAction) {
+        if let PageDetailAction::OpenPage { relative_path } = action
+            && let Some(root) = self.shell.notebook_root()
+        {
+            *self.pending_navigation.borrow_mut() = Some(root.join(relative_path));
+            self.dialog.close();
         }
     }
 }
@@ -212,6 +287,113 @@ fn build_timestamp_row(title: &str, timestamp: &str) -> adw::ActionRow {
         .build()
 }
 
+/// Base dialog widgets installed before tag and detail state is wired.
+struct PropertiesChrome {
+    /// Header close button.
+    close: gtk::Button,
+    /// Flow box holding tag token chips.
+    tags_flow: gtk::FlowBox,
+    /// Entry used to add a new tag.
+    tag_entry: gtk::Entry,
+    /// Whether the target's existing tags shape is editable.
+    editable_tags: bool,
+    /// Read-only created timestamp row.
+    created_row: adw::ActionRow,
+    /// Read-only updated timestamp row.
+    updated_row: adw::ActionRow,
+    /// Container receiving generic page-detail sections.
+    details_container: gtk::Box,
+    /// Inline error message shown when saving fails.
+    error_label: gtk::Label,
+}
+
+/// Builds and installs the scrolled dialog chrome, base rows, and details container.
+fn build_properties_chrome(dialog: &adw::Dialog, target: &PropertiesTarget) -> PropertiesChrome {
+    let header = adw::HeaderBar::new();
+    header.set_show_start_title_buttons(false);
+    header.set_show_end_title_buttons(false);
+    let close = gtk::Button::with_label("Close");
+    header.pack_end(&close);
+
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    content.set_margin_start(18);
+    content.set_margin_end(18);
+    content.set_margin_top(12);
+    content.set_margin_bottom(18);
+    let heading = gtk::Label::builder()
+        .label("Properties")
+        .xalign(0.0)
+        .wrap(true)
+        .build();
+    heading.add_css_class("title-3");
+    content.append(&heading);
+
+    let list = gtk::ListBox::new();
+    list.add_css_class("boxed-list");
+    list.set_selection_mode(gtk::SelectionMode::None);
+    let (tags_row, editable_tags) = build_tags_row(&target.note);
+    let created_row = build_timestamp_row("Created", &target.note.created.to_rfc3339());
+    let updated_row = build_timestamp_row("Updated", &target.note.updated.to_rfc3339());
+    list.append(&tags_row.row);
+    list.append(&created_row);
+    list.append(&updated_row);
+
+    let details_container = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    details_container.set_visible(false);
+
+    let error_label = gtk::Label::builder()
+        .xalign(0.0)
+        .wrap(true)
+        .hexpand(true)
+        .visible(false)
+        .build();
+    error_label.add_css_class("error");
+    content.append(&list);
+    content.append(&details_container);
+    content.append(&error_label);
+
+    let scrolled = gtk::ScrolledWindow::new();
+    scrolled.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    scrolled.set_propagate_natural_height(true);
+    scrolled.set_max_content_height(560);
+    scrolled.set_hexpand(true);
+    scrolled.set_child(Some(&content));
+
+    let toolbar = adw::ToolbarView::new();
+    toolbar.add_top_bar(&header);
+    toolbar.set_content(Some(&scrolled));
+    dialog.set_child(Some(&toolbar));
+
+    PropertiesChrome {
+        close,
+        tags_flow: tags_row.flow,
+        tag_entry: tags_row.entry,
+        editable_tags,
+        created_row,
+        updated_row,
+        details_container,
+        error_label,
+    }
+}
+
+/// Connects tag-entry Return, comma, and key-controller behavior.
+fn connect_tag_entry(properties: &Rc<PropertiesUi>, tag_entry: &gtk::Entry) {
+    let tag_context = Rc::clone(properties);
+    tag_entry.connect_activate(move |_| tag_context.add_tags());
+    let context_keys = Rc::clone(properties);
+    let keys = gtk::EventControllerKey::new();
+    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    keys.connect_key_pressed(move |_, key, _, _| {
+        if key == gtk::gdk::Key::comma {
+            context_keys.add_tags();
+            glib::Propagation::Stop
+        } else {
+            glib::Propagation::Proceed
+        }
+    });
+    tag_entry.add_controller(keys);
+}
+
 impl ShellUi {
     /// Opens the properties dialog for the open page after flushing pending edits.
     pub(super) fn request_properties(self: &Rc<Self>) {
@@ -250,6 +432,7 @@ impl ShellUi {
     fn properties_target(&self, page_base: &Path) -> Option<PropertiesTarget> {
         let root = self.notebook_root()?;
         let content_path = root.join(page_content_path(page_base));
+        let base_path = page_base.to_path_buf();
         let selected = self.state.borrow().selected_note.clone();
         let is_open = selected.as_deref() == Some(content_path.as_path());
         if is_open {
@@ -257,6 +440,7 @@ impl ShellUi {
             let note = state.note.clone()?;
             return Some(PropertiesTarget {
                 content_path,
+                base_path,
                 note,
                 draft: state.draft,
                 is_open: true,
@@ -266,6 +450,7 @@ impl ShellUi {
             let note = load_note(&content_path).ok()?;
             return Some(PropertiesTarget {
                 content_path,
+                base_path,
                 note,
                 draft: false,
                 is_open: false,
@@ -276,6 +461,7 @@ impl ShellUi {
             let note = Note::draft(&title, "", Local::now().fixed_offset());
             return Some(PropertiesTarget {
                 content_path,
+                base_path,
                 note,
                 draft: true,
                 is_open: false,
@@ -290,55 +476,27 @@ impl ShellUi {
             .title("Properties")
             .content_width(420)
             .build();
-        let header = adw::HeaderBar::new();
-        header.set_show_start_title_buttons(false);
-        header.set_show_end_title_buttons(false);
-        let close = gtk::Button::with_label("Close");
-        header.pack_end(&close);
-
-        let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
-        content.set_margin_start(18);
-        content.set_margin_end(18);
-        content.set_margin_top(12);
-        content.set_margin_bottom(18);
-        let heading = gtk::Label::builder()
-            .label("Properties")
-            .xalign(0.0)
-            .wrap(true)
-            .build();
-        heading.add_css_class("title-3");
-        content.append(&heading);
-
-        let list = gtk::ListBox::new();
-        list.add_css_class("boxed-list");
-        list.set_selection_mode(gtk::SelectionMode::None);
-        let (tags_row, editable_tags) = build_tags_row(&target.note);
-        let created_row = build_timestamp_row("Created", &target.note.created.to_rfc3339());
-        let updated_row = build_timestamp_row("Updated", &target.note.updated.to_rfc3339());
-        list.append(&tags_row.row);
-        list.append(&created_row);
-        list.append(&updated_row);
-
-        let error_label = gtk::Label::builder()
-            .xalign(0.0)
-            .wrap(true)
-            .hexpand(true)
-            .visible(false)
-            .build();
-        error_label.add_css_class("error");
-        content.append(&list);
-        content.append(&error_label);
-
-        let toolbar = adw::ToolbarView::new();
-        toolbar.add_top_bar(&header);
-        toolbar.set_content(Some(&content));
-        dialog.set_child(Some(&toolbar));
-
+        let chrome = build_properties_chrome(&dialog, &target);
+        let PropertiesChrome {
+            close,
+            tags_flow,
+            tag_entry,
+            editable_tags,
+            created_row,
+            updated_row,
+            details_container,
+            error_label,
+        } = chrome;
+        let entry_focus = tag_entry.clone();
+        let pending_navigation = Rc::new(RefCell::new(None::<PathBuf>));
         let initial_tags = target.note.tags().unwrap_or_default();
         let properties = Rc::new(PropertiesUi {
             shell: Rc::clone(self),
-            tags_flow: tags_row.flow,
-            tag_entry: tags_row.entry.clone(),
+            dialog: dialog.clone(),
+            pending_navigation: Rc::clone(&pending_navigation),
+            details_container,
+            tags_flow,
+            tag_entry: tag_entry.clone(),
             error_label,
             created_row,
             updated_row,
@@ -346,24 +504,9 @@ impl ShellUi {
             target: RefCell::new(target),
         });
         properties.rebuild();
-        let entry_focus = tags_row.entry.clone();
-
+        properties.refresh_details();
         if editable_tags {
-            let tag_entry = tags_row.entry;
-            let tag_context = Rc::clone(&properties);
-            tag_entry.connect_activate(move |_| tag_context.add_tags());
-            let context_keys = Rc::clone(&properties);
-            let keys = gtk::EventControllerKey::new();
-            keys.set_propagation_phase(gtk::PropagationPhase::Capture);
-            keys.connect_key_pressed(move |_, key, _, _| {
-                if key == gtk::gdk::Key::comma {
-                    context_keys.add_tags();
-                    glib::Propagation::Stop
-                } else {
-                    glib::Propagation::Proceed
-                }
-            });
-            tag_entry.add_controller(keys);
+            connect_tag_entry(&properties, &tag_entry);
         }
 
         let dialog_close = dialog.clone();
@@ -371,7 +514,15 @@ impl ShellUi {
             dialog_close.close();
         });
         let shell_closed = Rc::clone(self);
-        dialog.connect_closed(move |_| shell_closed.focus_after_properties(focus.clone()));
+        let pending_closed = Rc::clone(&pending_navigation);
+        dialog.connect_closed(move |_| {
+            match properties_dismissal(&mut pending_closed.borrow_mut(), focus.clone()) {
+                PropertiesDismissal::Navigate(target) => shell_closed.request_open_note(&target),
+                PropertiesDismissal::RestoreFocus(focus) => {
+                    shell_closed.focus_after_properties(focus);
+                }
+            }
+        });
 
         dialog.present(Some(&self.window));
         let close_focus = close;
@@ -474,5 +625,246 @@ impl ShellUi {
                 Err(error)
             }
         }
+    }
+}
+
+/// Replaces a details container with generic capability page-detail sections.
+fn render_page_details(container: &gtk::Box, details: &[PageDetail], on_action: &ActionCallback) {
+    while let Some(child) = container.first_child() {
+        container.remove(&child);
+    }
+    for detail in details {
+        container.append(&build_detail(detail, on_action));
+    }
+    container.set_visible(!details.is_empty());
+}
+
+/// Builds one collapsible page-detail panel using a boxed list and expander row.
+fn build_detail(detail: &PageDetail, on_action: &ActionCallback) -> gtk::Widget {
+    let list = gtk::ListBox::new();
+    list.add_css_class("boxed-list");
+    list.set_selection_mode(gtk::SelectionMode::None);
+
+    let expander = adw::ExpanderRow::builder()
+        .title(detail.title.clone())
+        .enable_expansion(detail.collapsible)
+        .expanded(detail.expanded || !detail.collapsible)
+        .build();
+    set_accessible_label(&expander, &detail.title);
+
+    for section in &detail.sections {
+        append_section(&expander, section, on_action);
+    }
+    list.append(&expander);
+    list.upcast()
+}
+
+/// Appends one page-detail section and its entries to an expander row.
+fn append_section(
+    expander: &adw::ExpanderRow,
+    section: &PageDetailSection,
+    on_action: &ActionCallback,
+) {
+    if let Some(title) = &section.title {
+        expander.add_row(&section_heading_row(title));
+    }
+    if section.entries.is_empty() {
+        if let Some(empty_text) = &section.empty_text {
+            expander.add_row(&empty_state_row(empty_text));
+        }
+        return;
+    }
+    for entry in &section.entries {
+        match &entry.action {
+            PageDetailAction::None => {
+                expander.add_row(&fact_row(entry));
+            }
+            action @ PageDetailAction::OpenPage { .. } => {
+                expander.add_row(&action_row(
+                    entry,
+                    section.title.as_deref(),
+                    action.clone(),
+                    on_action,
+                ));
+            }
+        }
+    }
+}
+
+/// Builds a non-activatable row wrapping a section heading label.
+fn section_heading_row(title: &str) -> gtk::ListBoxRow {
+    let label = gtk::Label::builder()
+        .label(title)
+        .xalign(0.0)
+        .wrap(true)
+        .hexpand(true)
+        .build();
+    label.add_css_class("heading");
+    label.set_margin_start(12);
+    label.set_margin_end(12);
+    label.set_margin_top(6);
+    label.set_margin_bottom(3);
+    let row = gtk::ListBoxRow::new();
+    row.set_activatable(false);
+    row.set_selectable(false);
+    row.set_child(Some(&label));
+    row
+}
+
+/// Builds a non-activatable row wrapping a dim empty-state message.
+fn empty_state_row(message: &str) -> gtk::ListBoxRow {
+    let label = gtk::Label::builder()
+        .label(message)
+        .xalign(0.0)
+        .wrap(true)
+        .hexpand(true)
+        .build();
+    label.add_css_class("dim-label");
+    label.set_margin_start(12);
+    label.set_margin_end(12);
+    label.set_margin_top(6);
+    label.set_margin_bottom(6);
+    let row = gtk::ListBoxRow::new();
+    row.set_activatable(false);
+    row.set_selectable(false);
+    row.set_child(Some(&label));
+    row
+}
+
+/// Builds a read-only fact row with label and value columns.
+fn fact_row(entry: &PageDetailEntry) -> adw::ActionRow {
+    let row = adw::ActionRow::builder()
+        .title(entry.label.clone())
+        .subtitle(entry.detail.clone().unwrap_or_default())
+        .build();
+    row.set_activatable(false);
+    row
+}
+
+/// Builds an activatable entry row with a full-width flat button label.
+fn action_row(
+    entry: &PageDetailEntry,
+    section_title: Option<&str>,
+    action: PageDetailAction,
+    on_action: &ActionCallback,
+) -> gtk::ListBoxRow {
+    let button = gtk::Button::new();
+    button.add_css_class("flat");
+    button.set_halign(gtk::Align::Fill);
+    button.set_hexpand(true);
+
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    content.set_margin_start(entry_indent(entry.level));
+    content.set_margin_top(3);
+    content.set_margin_bottom(3);
+
+    let label = gtk::Label::builder()
+        .label(&entry.label)
+        .xalign(0.0)
+        .wrap(true)
+        .hexpand(true)
+        .build();
+    content.append(&label);
+    if let Some(detail) = &entry.detail {
+        let detail_label = gtk::Label::new(Some(detail));
+        detail_label.add_css_class("dim-label");
+        detail_label.set_valign(gtk::Align::Center);
+        content.append(&detail_label);
+    }
+    button.set_child(Some(&content));
+
+    let accessible_name = entry_accessible_name(entry, section_title);
+    set_accessible_label(&button, &accessible_name);
+
+    let callback = Rc::clone(on_action);
+    button.connect_clicked(move |_| callback(action.clone()));
+
+    let row = gtk::ListBoxRow::new();
+    row.set_activatable(false);
+    row.set_selectable(false);
+    row.set_child(Some(&button));
+    row
+}
+
+/// Returns the horizontal indentation in pixels for an entry nesting level.
+const fn entry_indent(level: u8) -> i32 {
+    if level <= 1 {
+        0
+    } else {
+        (level as i32 - 1) * 16
+    }
+}
+
+/// Builds a descriptive accessible name for an actionable page-detail entry.
+fn entry_accessible_name(entry: &PageDetailEntry, section_title: Option<&str>) -> String {
+    match &entry.action {
+        PageDetailAction::OpenPage { .. } => section_title.map_or_else(
+            || format!("Open {}", entry.label),
+            |section| format!("Open {} from {section}", entry.label),
+        ),
+        PageDetailAction::None => entry.label.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        PropertiesDismissal, PropertiesFocus, entry_accessible_name, entry_indent,
+        properties_dismissal,
+    };
+    use cartapacio::capabilities::{PageDetailAction, PageDetailEntry};
+    use std::path::PathBuf;
+
+    #[test]
+    fn pending_navigation_skips_focus_restore_and_clears_target() {
+        let mut pending = Some(PathBuf::from("/notebook/Notes.md"));
+        assert_eq!(
+            properties_dismissal(&mut pending, PropertiesFocus::OpenPage),
+            PropertiesDismissal::Navigate(PathBuf::from("/notebook/Notes.md"))
+        );
+        assert_eq!(pending, None);
+    }
+
+    #[test]
+    fn closing_without_navigation_restores_original_focus() {
+        let mut pending = None;
+        let focus = PropertiesFocus::Sidebar(PathBuf::from("Notes"));
+        assert_eq!(
+            properties_dismissal(&mut pending, focus.clone()),
+            PropertiesDismissal::RestoreFocus(focus)
+        );
+        assert_eq!(pending, None);
+    }
+
+    #[test]
+    fn level_indentation_is_distinct_and_compact() {
+        assert_eq!(entry_indent(0), 0);
+        assert_eq!(entry_indent(1), 0);
+        assert_eq!(entry_indent(2), 16);
+        assert_eq!(entry_indent(6), 80);
+    }
+
+    #[test]
+    fn accessible_names_include_sections_for_navigation_entries() {
+        let page = PageDetailEntry {
+            label: "Notes".to_owned(),
+            detail: None,
+            level: 0,
+            action: PageDetailAction::OpenPage {
+                relative_path: PathBuf::from("Notes.md"),
+            },
+        };
+        assert_eq!(
+            entry_accessible_name(&page, Some("See Also")),
+            "Open Notes from See Also"
+        );
+        assert_eq!(entry_accessible_name(&page, None), "Open Notes");
+        let fact = PageDetailEntry {
+            label: "Words".to_owned(),
+            detail: Some("42".to_owned()),
+            level: 0,
+            action: PageDetailAction::None,
+        };
+        assert_eq!(entry_accessible_name(&fact, Some("Page Facts")), "Words");
     }
 }

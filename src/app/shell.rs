@@ -18,7 +18,10 @@ use cartapacio::state::AppState;
 
 use super::sidebar::rebuild_sidebar;
 use super::tasks_ui::tasks_toggle_available;
-use super::{APP_ID, ShellUi, ViewMode, buffer_is_modified, set_accessible_label};
+use super::{
+    APP_ID, ShellUi, ViewMode, buffer_is_modified, page_menu_available, set_accessible_label,
+    toc_panel_visible, toc_toggle_available,
+};
 
 impl ShellUi {
     /// Saves the current buffer through the note module and updates the saved baseline.
@@ -123,6 +126,8 @@ impl ShellUi {
             can_forward,
             showing_tasks,
             tasks_enabled,
+            toc_available,
+            toc_open,
         ) = {
             let state = self.state.borrow();
             (
@@ -134,21 +139,29 @@ impl ShellUi {
                 state.history.can_go_forward(),
                 state.showing_tasks,
                 state.plugins.is_active(TASKS_EXPLORER_ID),
+                state.toc_state.available,
+                state.toc_state.open,
             )
         };
         let tasks_available = tasks_toggle_available(has_notebook, tasks_enabled);
+        let toc_toggle_visible = toc_toggle_available(has_note, showing_tasks, mode, toc_available);
+        let show_toc_panel = toc_panel_visible(toc_toggle_visible, toc_open);
         self.back_button.set_visible(show_history);
         self.forward_button.set_visible(show_history);
         self.back_action.set_enabled(can_back);
         self.forward_action.set_enabled(can_forward);
         self.new_note_action.set_enabled(has_notebook);
         self.note_menu_button
-            .set_visible(has_note && !showing_tasks);
+            .set_visible(page_menu_available(has_note, showing_tasks));
         self.edit_button.set_visible(has_note && !showing_tasks);
         self.edit_action.set_enabled(has_note && !showing_tasks);
         self.tasks_toggle.set_visible(tasks_available);
         self.tasks_toggle.set_sensitive(tasks_available);
         self.set_tasks_toggle_active(showing_tasks && tasks_enabled);
+        self.toc_toggle.set_visible(toc_toggle_visible);
+        self.toc_toggle.set_sensitive(toc_toggle_visible);
+        self.set_toc_toggle_active(show_toc_panel);
+        self.toc_split.set_show_sidebar(show_toc_panel);
         match mode {
             ViewMode::Read => {
                 self.edit_button_content
@@ -198,6 +211,22 @@ impl ShellUi {
         self.state.borrow_mut().transient.updating_tasks_toggle = true;
         self.tasks_toggle.set_active(active);
         self.state.borrow_mut().transient.updating_tasks_toggle = false;
+    }
+
+    /// Updates the contents toggle without triggering its user-facing `toggled` handler.
+    pub(super) fn set_toc_toggle_active(&self, active: bool) {
+        self.state.borrow_mut().transient.updating_toc_toggle = true;
+        self.toc_toggle.set_active(active);
+        self.state.borrow_mut().transient.updating_toc_toggle = false;
+    }
+
+    /// Handles user toggles of the right-hand contents side panel.
+    pub(super) fn on_toc_toggled(&self, active: bool) {
+        if self.state.borrow().transient.updating_toc_toggle {
+            return;
+        }
+        self.state.borrow_mut().toc_state.open = active;
+        self.sync_controls();
     }
 
     /// Refreshes the no-page placeholder and window subtitle after notebook disk changes.

@@ -1,24 +1,24 @@
-//! Optional Read-view page information capability.
+//! Optional page information capability.
 //!
 //! Computes backlinks, outgoing links, tag-related pages, and read-only page
 //! facts in memory from the current notebook snapshot. The capability never
-//! writes notebook files or metadata and contributes one collapsible page extra
-//! rendered below the Read body by the generic extras panel.
+//! writes notebook files or metadata and contributes one collapsible detail
+//! rendered in the Properties dialog by generic front-end widgets.
 
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use crate::capabilities::{
-    Capability, CapabilityDescriptor, PageContext, PageExtra, PageExtraAction, PageExtraEntry,
-    PageExtraPlacement, PageExtraSection,
+    Capability, CapabilityDescriptor, PageContext, PageDetail, PageDetailAction, PageDetailEntry,
+    PageDetailSection,
 };
 use crate::links::{LinkTarget, resolve_link};
 use crate::markdown::{Block, Document, Inline, collect_headings, parse_markdown};
 use crate::note::{Note, load_note};
 use crate::notebook::{page_base_from_content, page_display_title, scan_notebook};
 
-/// Capability contributing the collapsible Page Information panel.
+/// Capability contributing the collapsible Page Information detail.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PageInformationCapability;
 
@@ -58,16 +58,16 @@ impl Capability for PageInformationCapability {
         CapabilityDescriptor::new(
             "page-information",
             "Page Information",
-            "Show backlinks, related pages, and page facts below the page body",
+            "Show backlinks, related pages, and page facts in page properties",
             true,
         )
     }
 
-    fn page_extras(&self, context: &PageContext<'_>) -> Vec<PageExtra> {
+    fn page_details(&self, context: &PageContext<'_>) -> Vec<PageDetail> {
         if context.note.is_none() {
             return Vec::new();
         }
-        vec![page_extra_from_information(&compute_page_information(
+        vec![page_detail_from_information(&compute_page_information(
             context,
         ))]
     }
@@ -355,27 +355,26 @@ fn compare_links(left: &PageLink, right: &PageLink) -> Ordering {
         .then_with(|| left.relative_path.cmp(&right.relative_path))
 }
 
-/// Converts computed page information into the framework page-extra contract.
-fn page_extra_from_information(info: &PageInformation) -> PageExtra {
-    let link_section = |title: &str, links: &[PageLink], empty: &str| PageExtraSection {
+/// Converts computed page information into the generic page-detail contract.
+fn page_detail_from_information(info: &PageInformation) -> PageDetail {
+    let link_section = |title: &str, links: &[PageLink], empty: &str| PageDetailSection {
         title: Some(title.to_owned()),
         entries: links
             .iter()
-            .map(|link| PageExtraEntry {
+            .map(|link| PageDetailEntry {
                 label: link.title.clone(),
                 detail: None,
                 level: 0,
-                action: PageExtraAction::OpenPage {
+                action: PageDetailAction::OpenPage {
                     relative_path: link.relative_path.clone(),
                 },
             })
             .collect(),
         empty_text: Some(empty.to_owned()),
     };
-    PageExtra {
+    PageDetail {
         id: "page-information".to_owned(),
         title: "Page Information".to_owned(),
-        placement: PageExtraPlacement::AfterBody,
         collapsible: true,
         expanded: true,
         sections: vec![
@@ -386,16 +385,16 @@ fn page_extra_from_information(info: &PageInformation) -> PageExtra {
             ),
             link_section("See Also", &info.see_also, "No outgoing links yet"),
             link_section("Related Pages", &info.related_pages, "No related pages yet"),
-            PageExtraSection {
+            PageDetailSection {
                 title: Some("Page Facts".to_owned()),
                 entries: info
                     .page_facts
                     .iter()
-                    .map(|fact| PageExtraEntry {
+                    .map(|fact| PageDetailEntry {
                         label: fact.label.clone(),
                         detail: Some(fact.value.clone()),
                         level: 0,
-                        action: PageExtraAction::None,
+                        action: PageDetailAction::None,
                     })
                     .collect(),
                 empty_text: None,
@@ -407,18 +406,19 @@ fn page_extra_from_information(info: &PageInformation) -> PageExtra {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
 
     use chrono::DateTime;
 
     use super::{PageInformation, PageInformationCapability, PageLink, compute_page_information};
     use crate::capabilities::{
-        Capability, FeatureSet, PageContext, PageExtraAction, PageExtraPlacement,
-        RequestedPreferences, descriptor_for, registry_descriptors,
+        Capability, FeatureSet, PageContext, PageDetailAction, RequestedPreferences,
+        descriptor_for, registry_descriptors,
     };
     use crate::markdown::parse_markdown;
-    use crate::note::{Note, load_note, save_new_note_file};
-    use crate::notebook::scan_notebook;
+    use crate::note::{Note, load_note, save_new_note_file, save_note};
+    use crate::notebook::{rename_page, scan_notebook};
     use crate::test_support::TempDir;
 
     fn timestamp() -> DateTime<chrono::FixedOffset> {
@@ -454,11 +454,11 @@ mod tests {
         compute_page_information(&context)
     }
 
-    fn extras_for(
+    fn details_for(
         temp: &TempDir,
         relative: &str,
         enabled: bool,
-    ) -> Vec<crate::capabilities::PageExtra> {
+    ) -> Vec<crate::capabilities::PageDetail> {
         let root = temp.path().canonicalize().unwrap();
         let notebook = scan_notebook(&root).unwrap();
         let note = load_note(&root.join(relative)).unwrap();
@@ -475,13 +475,14 @@ mod tests {
         assert!(requested.set_requested("toc", false));
         assert!(requested.set_requested("page-information", enabled));
         let features = FeatureSet::from_requested(&requested);
-        features.page_extras(&context)
+        features.page_details(&context)
     }
 
     #[test]
     fn descriptor_and_capability_are_registered_and_enabled_by_default() {
         let descriptor = descriptor_for("page-information").expect("descriptor");
         assert_eq!(descriptor.label, "Page Information");
+        assert!(descriptor.description.contains("page properties"));
         assert!(descriptor.default_enabled);
         assert!(descriptor.availability.is_available());
         assert!(
@@ -496,17 +497,16 @@ mod tests {
     fn disabled_capability_contributes_nothing_and_enabled_orders_sections() {
         let temp = TempDir::new("page-info-disabled");
         write_note(&temp, "Page.md", "Page", "Body text", None);
-        assert_eq!(extras_for(&temp, "Page.md", false), Vec::new());
+        assert_eq!(details_for(&temp, "Page.md", false), Vec::new());
 
-        let extras = extras_for(&temp, "Page.md", true);
-        assert_eq!(extras.len(), 1);
-        let extra = &extras[0];
-        assert_eq!(extra.id, "page-information");
-        assert_eq!(extra.title, "Page Information");
-        assert_eq!(extra.placement, PageExtraPlacement::AfterBody);
-        assert!(extra.collapsible);
-        assert!(extra.expanded);
-        let titles: Vec<&str> = extra
+        let details = details_for(&temp, "Page.md", true);
+        assert_eq!(details.len(), 1);
+        let detail = &details[0];
+        assert_eq!(detail.id, "page-information");
+        assert_eq!(detail.title, "Page Information");
+        assert!(detail.collapsible);
+        assert!(detail.expanded);
+        let titles: Vec<&str> = detail
             .sections
             .iter()
             .map(|section| section.title.as_deref().unwrap_or(""))
@@ -706,9 +706,9 @@ mod tests {
                 relative_path: PathBuf::from("Open.md"),
             }]
         );
-        let extras = extras_for(&temp, "Plain.md", true);
-        assert_eq!(extras.len(), 1);
-        assert_eq!(extras[0].sections[0].entries.len(), 1);
+        let details = details_for(&temp, "Plain.md", true);
+        assert_eq!(details.len(), 1);
+        assert_eq!(details[0].sections[0].entries.len(), 1);
     }
 
     #[test]
@@ -724,9 +724,9 @@ mod tests {
             notebook_root: Some(&missing_root),
             notebook: None,
         };
-        let extras = PageInformationCapability.page_extras(&context);
-        assert_eq!(extras.len(), 1);
-        let sections = &extras[0].sections;
+        let details = PageInformationCapability.page_details(&context);
+        assert_eq!(details.len(), 1);
+        let sections = &details[0].sections;
         assert_eq!(sections[0].entries, Vec::new());
         assert_eq!(sections[1].entries, Vec::new());
         assert_eq!(sections[2].entries, Vec::new());
@@ -739,7 +739,103 @@ mod tests {
     }
 
     #[test]
-    fn page_extra_entries_carry_navigation_actions_and_no_files_change() {
+    fn recomputing_after_editing_backlink_reflects_current_link() {
+        let temp = TempDir::new("page-info-refresh-backlink");
+        write_note(&temp, "Target.md", "Target", "Target body", None);
+        temp.write("Source.md", "No link yet\n");
+        assert_eq!(info_for(&temp, "Target.md").what_links_here, Vec::new());
+
+        temp.write("Source.md", "See [Target](Target.md)\n");
+        assert_eq!(
+            info_for(&temp, "Target.md").what_links_here,
+            vec![PageLink {
+                title: "Source".to_owned(),
+                relative_path: PathBuf::from("Source.md"),
+            }]
+        );
+
+        temp.write("Source.md", "Link removed\n");
+        assert_eq!(info_for(&temp, "Target.md").what_links_here, Vec::new());
+    }
+
+    #[test]
+    fn recomputing_after_tag_edit_updates_related_pages_and_facts() {
+        let temp = TempDir::new("page-info-refresh-tags");
+        write_note(&temp, "Open.md", "Open", "Body", Some(&["alpha"]));
+        write_note(&temp, "Other.md", "Other", "Body", Some(&["beta"]));
+        let before = info_for(&temp, "Open.md");
+        assert_eq!(before.related_pages, Vec::new());
+        assert_eq!(before.page_facts[2].value, "alpha");
+
+        let path = temp.path().join("Open.md");
+        let mut note = load_note(&path).unwrap();
+        assert!(note.set_tags(&["beta".to_owned()]));
+        save_note(&path, &mut note, timestamp()).unwrap();
+        let after = info_for(&temp, "Open.md");
+        assert_eq!(
+            after.related_pages,
+            vec![PageLink {
+                title: "Other".to_owned(),
+                relative_path: PathBuf::from("Other.md"),
+            }]
+        );
+        assert_eq!(after.page_facts[2].value, "beta");
+    }
+
+    #[test]
+    fn renaming_page_updates_backlinks_see_also_titles_and_facts() {
+        let temp = TempDir::new("page-info-refresh-rename");
+        write_note(&temp, "Target.md", "Target", "Target body", None);
+        write_note(&temp, "Open.md", "Open", "See [Target](Target.md)", None);
+        assert_eq!(info_for(&temp, "Open.md").see_also[0].title, "Target");
+
+        rename_page(
+            temp.path(),
+            Path::new("Target"),
+            "Renamed Page",
+            timestamp(),
+        )
+        .unwrap();
+        assert_eq!(
+            info_for(&temp, "Open.md").see_also,
+            vec![PageLink {
+                title: "Renamed Page".to_owned(),
+                relative_path: PathBuf::from("renamed-page.md"),
+            }]
+        );
+        let renamed = info_for(&temp, "renamed-page.md");
+        assert_eq!(
+            renamed.what_links_here,
+            vec![PageLink {
+                title: "Open".to_owned(),
+                relative_path: PathBuf::from("Open.md"),
+            }]
+        );
+        assert_eq!(renamed.page_facts[0].value, "Renamed Page");
+        assert_eq!(renamed.page_facts[1].value, "renamed-page.md");
+    }
+
+    #[test]
+    fn unreadable_notes_are_skipped_without_breaking_target_details() {
+        let temp = TempDir::new("page-info-unreadable");
+        write_note(&temp, "Target.md", "Target", "Target body", None);
+        temp.write("Unreadable.md", "See [Target](Target.md)\n");
+        let unreadable = temp.path().join("Unreadable.md");
+        fs::set_permissions(&unreadable, fs::Permissions::from_mode(0o000)).unwrap();
+        let details = details_for(&temp, "Target.md", true);
+        fs::set_permissions(&unreadable, fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(details.len(), 1);
+        assert_eq!(details[0].sections.len(), 4);
+        assert_eq!(details[0].sections[0].entries, Vec::new());
+        assert_eq!(
+            details[0].sections[0].empty_text.as_deref(),
+            Some("No pages link here yet")
+        );
+        assert_ne!(details[0].sections[3].entries, Vec::new());
+    }
+
+    #[test]
+    fn page_detail_entries_carry_navigation_actions_and_no_files_change() {
         let temp = TempDir::new("page-info-actions");
         write_note(&temp, "Target.md", "Target", "Target body", None);
         write_note(
@@ -761,22 +857,22 @@ mod tests {
             .into_iter()
             .map(|path| (path.clone(), fs::read(&path).unwrap()))
             .collect();
-        let extras = extras_for(&temp, "Open.md", true);
-        assert_eq!(extras.len(), 1);
-        let sections = &extras[0].sections;
+        let details = details_for(&temp, "Open.md", true);
+        assert_eq!(details.len(), 1);
+        let sections = &details[0].sections;
         assert!(matches!(
             sections[0].entries[0].action,
-            PageExtraAction::OpenPage { .. }
+            PageDetailAction::OpenPage { .. }
         ));
         assert!(matches!(
             sections[1].entries[0].action,
-            PageExtraAction::OpenPage { .. }
+            PageDetailAction::OpenPage { .. }
         ));
         assert!(matches!(
             sections[2].entries[0].action,
-            PageExtraAction::OpenPage { .. }
+            PageDetailAction::OpenPage { .. }
         ));
-        assert_eq!(sections[3].entries[0].action, PageExtraAction::None);
+        assert_eq!(sections[3].entries[0].action, PageDetailAction::None);
         assert_eq!(sections[3].entries[0].detail.as_deref(), Some("Open"));
         let after: Vec<(PathBuf, Vec<u8>)> = walk_files(temp.path())
             .into_iter()

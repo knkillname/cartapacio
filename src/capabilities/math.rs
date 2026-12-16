@@ -236,6 +236,7 @@ mod tests {
 
     fn math_features(enabled: bool) -> FeatureSet {
         let mut requested = RequestedPreferences::default();
+        assert!(requested.set_requested("toc", false));
         assert!(requested.set_requested("math", enabled));
         FeatureSet::from_requested(&requested)
     }

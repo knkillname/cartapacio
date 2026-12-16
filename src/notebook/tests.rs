@@ -4,7 +4,7 @@ use super::{
     page_base_from_content, page_content_path, page_display_title, page_is_within, remap_base_path,
     remap_content_path, rename_page, restore_deleted_page, scan_notebook, slugify_title,
 };
-use crate::note::load_note;
+use crate::note::{load_note, save_new_note, save_note};
 use crate::test_support::TempDir;
 use chrono::{DateTime, FixedOffset};
 use std::fs;
@@ -258,18 +258,26 @@ fn create_untitled_note_allocates_per_folder_and_omits_title() {
     assert_eq!(first, PathBuf::from("unnamed-page-1.md"));
     let loaded = load_note(&temp.path().join(&first)).unwrap();
     assert_eq!(loaded.title, "");
-    assert_eq!(loaded.body, "");
+    assert_eq!(loaded.body, "# Unnamed Page 1\n");
     assert_eq!(loaded.created, now);
     assert_eq!(loaded.updated, now);
     assert!(!loaded.metadata.contains_key("title"));
 
     let second = create_untitled_note(temp.path(), Path::new(""), now).expect("second untitled");
     assert_eq!(second, PathBuf::from("unnamed-page-2.md"));
+    assert_eq!(
+        load_note(&temp.path().join(&second)).unwrap().body,
+        "# Unnamed Page 2\n"
+    );
 
     temp.mkdir("Projects");
     let child =
         create_untitled_note(temp.path(), Path::new("Projects"), now).expect("child untitled");
     assert_eq!(child, PathBuf::from("Projects/unnamed-page-1.md"));
+    assert_eq!(
+        load_note(&temp.path().join(&child)).unwrap().body,
+        "# Unnamed Page 1\n"
+    );
     assert!(matches!(
         create_untitled_note(temp.path(), Path::new("Missing"), now).expect_err("missing parent"),
         NoteManagementError::SectionNotFound { .. }
@@ -330,7 +338,7 @@ fn create_note_and_folder_create_pages_and_reject_collisions() {
     assert_eq!(loaded.title, "My First Note!");
     assert_eq!(loaded.created, now);
     assert_eq!(loaded.updated, now);
-    assert_eq!(loaded.body, "");
+    assert_eq!(loaded.body, "# My First Note!\n");
 
     let nested = create_note(
         temp.path(),
@@ -341,6 +349,10 @@ fn create_note_and_folder_create_pages_and_reject_collisions() {
     .expect("create nested note");
     assert_eq!(nested, PathBuf::from("Projects/areas/home/my-plan.md"));
     assert!(temp.path().join("Projects/areas/home/my-plan.md").is_file());
+    assert_eq!(
+        load_note(&temp.path().join(&nested)).unwrap().body,
+        "# My Plan\n"
+    );
     let notebook = scan_notebook(temp.path()).unwrap();
     assert!(notebook.find_page(Path::new("Projects/areas")).is_some());
     assert!(
@@ -393,6 +405,10 @@ fn create_note_uses_content_only_parent_page_and_creates_its_folder() {
         create_note(temp.path(), Path::new("Projects"), "Plan", now).expect("create subpage");
     assert_eq!(created, PathBuf::from("Projects/plan.md"));
     assert!(temp.path().join("Projects").is_dir());
+    assert_eq!(
+        load_note(&temp.path().join(&created)).unwrap().body,
+        "# Plan\n"
+    );
     assert!(matches!(
         create_note(temp.path(), Path::new("Missing"), "Plan", now).expect_err("missing parent"),
         NoteManagementError::SectionNotFound { .. }
@@ -697,6 +713,10 @@ fn create_note_at_path_creates_folders_and_rejects_collisions() {
     .expect("create");
     assert_eq!(created, PathBuf::from("Journal/2026/12/2026-12-14.md"));
     assert!(temp.path().join("Journal/2026/12/2026-12-14.md").is_file());
+    assert_eq!(
+        load_note(&temp.path().join(&created)).unwrap().body,
+        "# 2026-12-14\n"
+    );
     temp.write("existing.md", "keep");
     temp.mkdir("implicit");
     for path in [
@@ -728,6 +748,80 @@ fn create_note_at_path_creates_folders_and_rejects_collisions() {
         NoteManagementError::Io { .. }
     ));
     assert!(!cleanup_temp.path().join("Journal").exists());
+}
+
+#[test]
+fn new_titles_with_line_breaks_stay_on_one_heading_line() {
+    let temp = TempDir::new("pages-heading-line-breaks");
+    let now = timestamp("2026-12-14T10:00:00+00:00");
+    let created = create_note_at_path(
+        temp.path(),
+        Path::new("multiline.md"),
+        "Line one\r\nLine two\nLine three",
+        now,
+    )
+    .expect("create note");
+    let loaded = load_note(&temp.path().join(&created)).unwrap();
+    assert_eq!(loaded.body, "# Line one Line two Line three\n");
+}
+
+#[test]
+fn rename_preserves_existing_body_heading() {
+    let temp = TempDir::new("pages-rename-heading");
+    write_managed_note(&temp, "Old.md", "Old Title", "# Old Title\n\nBody");
+    let now = timestamp("2026-12-14T12:00:00+00:00");
+    let changed = rename_page(temp.path(), Path::new("Old"), "New Title", now).expect("rename");
+    assert_eq!(changed.new_base, PathBuf::from("new-title"));
+    let renamed = load_note(&temp.path().join("new-title.md")).unwrap();
+    assert_eq!(renamed.title, "New Title");
+    assert_eq!(renamed.body, "# Old Title\n\nBody");
+}
+
+#[test]
+fn opening_and_moving_existing_note_keep_body_without_retrofitting_heading() {
+    let temp = TempDir::new("pages-move-existing-body");
+    temp.write("Existing.md", "Existing body without heading\n");
+    temp.mkdir("Destination");
+    let source = temp.path().join("Existing.md");
+    let before = fs::read(&source).unwrap();
+    let loaded = load_note(&source).unwrap();
+    assert_eq!(loaded.body, "Existing body without heading\n");
+
+    move_page(
+        temp.path(),
+        Path::new("Existing"),
+        Path::new("Destination"),
+        timestamp("2026-12-14T12:00:00+00:00"),
+    )
+    .expect("move succeeds");
+    let moved = temp.path().join("Destination/Existing.md");
+    assert_eq!(
+        load_note(&moved).unwrap().body,
+        "Existing body without heading\n"
+    );
+    assert_eq!(fs::read(&moved).unwrap(), before);
+}
+
+#[test]
+fn existing_note_saves_and_draft_materialization_keep_body_unchanged() {
+    let temp = TempDir::new("pages-existing-body");
+    let now = timestamp("2026-12-14T12:00:00+00:00");
+    temp.write(
+        "Existing.md",
+        "---\ntitle: Existing\ncreated: 2026-01-01T00:00:00+00:00\nupdated: 2026-01-01T00:00:00+00:00\n---\nOriginal body\n",
+    );
+    let existing_path = temp.path().join("Existing.md");
+    let mut note = load_note(&existing_path).unwrap();
+    note.body = "Edited body".to_owned();
+    save_note(&existing_path, &mut note, now).expect("save existing note");
+    let saved = load_note(&existing_path).unwrap();
+    assert_eq!(saved.body, "Edited body");
+
+    let draft_path = temp.path().join("Archive.md");
+    let draft =
+        save_new_note(&draft_path, "Archive", "Draft body", now).expect("materialize draft");
+    assert_eq!(draft.body, "Draft body");
+    assert_eq!(load_note(&draft_path).unwrap().body, "Draft body");
 }
 
 #[test]

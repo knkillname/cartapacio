@@ -31,7 +31,7 @@ use libadwaita as adw;
 use cartapacio::capabilities::{FeatureSet, RequestedPreferences};
 use cartapacio::links::NavigationHistory;
 use cartapacio::note::Note;
-use cartapacio::notebook::{Notebook, page_display_title};
+use cartapacio::notebook::Notebook;
 use cartapacio::plugins::ShellPluginSet;
 use cartapacio::preferences::PreferencesStore;
 use cartapacio::preview::{PreviewContext, PreviewHeading};
@@ -39,7 +39,6 @@ use cartapacio::state::AppState;
 use cartapacio::tasks::PendingTask;
 
 mod connections;
-mod extras;
 mod journal_ui;
 mod manage;
 mod pages;
@@ -51,6 +50,7 @@ mod sidebar;
 mod tasks_ui;
 #[cfg(test)]
 mod tests;
+mod toc_panel;
 mod widgets;
 
 use connections::{
@@ -59,8 +59,8 @@ use connections::{
 };
 use sidebar::SidebarEntry;
 use widgets::{
-    build_content_page, build_content_stack, build_header_actions, build_main_menu_button,
-    build_sidebar_list, build_sidebar_page,
+    ContentPage, build_content_page, build_content_stack, build_header_actions,
+    build_main_menu_button, build_sidebar_list, build_sidebar_page,
 };
 
 const APP_ID: &str = "io.github.cartapacio.Cartapacio";
@@ -82,6 +82,7 @@ const REQUIRED_ICONS: &[&str] = &[
     "object-select-symbolic",
     "go-previous-symbolic",
     "go-next-symbolic",
+    "view-list-symbolic",
     "checkbox-checked-symbolic",
     "checkbox-symbolic",
     "dialog-error-symbolic",
@@ -185,12 +186,32 @@ struct TransientState {
     title: TitleTransientState,
     /// Set while syncing the tasks toggle so its `toggled` handler does not run.
     updating_tasks_toggle: bool,
+    /// Set while syncing the table-of-contents toggle so its handler does not run.
+    updating_toc_toggle: bool,
 }
 
 /// Shared slot holding the currently bound task for one recycled list-row checkbox.
 type TaskCell = Rc<RefCell<Option<PendingTask>>>;
 /// Map from checkbox widget address to its bound task cell.
 type TaskRowCells = Rc<RefCell<HashMap<usize, TaskCell>>>;
+
+/// Availability and user visibility state for the right-hand contents panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct TocPanelState {
+    /// Whether the active Read page has capability-provided contents entries.
+    available: bool,
+    /// Whether the user has left the contents panel expanded.
+    open: bool,
+}
+
+impl Default for TocPanelState {
+    fn default() -> Self {
+        Self {
+            available: false,
+            open: true,
+        }
+    }
+}
 
 /// Mutable shell state independent of GTK widget lifetimes.
 ///
@@ -236,6 +257,8 @@ struct ShellState {
     plugins: ShellPluginSet,
     /// Heading metadata from the latest Read view render.
     preview_headings: Vec<PreviewHeading>,
+    /// Availability and user visibility state for the contents side panel.
+    toc_state: TocPanelState,
     /// Callback re-entrancy guards.
     transient: TransientState,
 }
@@ -251,9 +274,6 @@ struct ShellUi {
     editor_stack: gtk::Stack,
     editor_view: gtk::TextView,
     read_view: gtk::TextView,
-    page_extras_before: gtk::Box,
-    page_extras_after: gtk::Box,
-    read_title_label: gtk::Label,
     note_title_entry: gtk::Entry,
     title_error_label: gtk::Label,
     save_banner: adw::Banner,
@@ -263,6 +283,9 @@ struct ShellUi {
     back_button: gtk::Button,
     forward_button: gtk::Button,
     tasks_toggle: gtk::ToggleButton,
+    toc_split: adw::OverlaySplitView,
+    toc_toggle: gtk::ToggleButton,
+    toc_panel: toc_panel::TocPanel,
     tasks_stack: gtk::Stack,
     tasks_list_view: gtk::ListView,
     task_row_cells: TaskRowCells,
@@ -282,9 +305,6 @@ struct ContentWidgets {
     editor_stack: gtk::Stack,
     editor_view: gtk::TextView,
     read_view: gtk::TextView,
-    page_extras_before: gtk::Box,
-    page_extras_after: gtk::Box,
-    read_title_label: gtk::Label,
     note_title_entry: gtk::Entry,
     title_error_label: gtk::Label,
     save_banner: adw::Banner,
@@ -301,6 +321,7 @@ struct HeaderActions {
     back: gtk::Button,
     forward: gtk::Button,
     tasks: gtk::ToggleButton,
+    toc: gtk::ToggleButton,
 }
 
 /// Builds the Cartapacio window, restores persisted state, and presents the application.
@@ -332,7 +353,11 @@ pub fn build_ui(app: &adw::Application) {
 
     let content = build_content_stack();
     let actions = build_header_actions();
-    let content_page = build_content_page(&content.stack, &content.window_title, &actions);
+    let ContentPage {
+        page: content_page,
+        toc_split,
+        toc_panel,
+    } = build_content_page(&content.stack, &content.window_title, &actions);
 
     let split_view = adw::NavigationSplitView::new();
     split_view.set_sidebar(Some(&sidebar_page));
@@ -340,11 +365,7 @@ pub fn build_ui(app: &adw::Application) {
     split_view.set_min_sidebar_width(MIN_SIDEBAR_WIDTH);
     split_view.set_max_sidebar_width(MAX_SIDEBAR_WIDTH);
 
-    let breakpoint = adw::Breakpoint::new(
-        adw::BreakpointCondition::parse(COMPACT_BREAKPOINT).expect("valid compact breakpoint"),
-    );
-    breakpoint.add_setters(&[(&split_view, "collapsed", true)]);
-    window.add_breakpoint(breakpoint);
+    window.add_breakpoint(compact_breakpoint(&split_view, &toc_split));
 
     let toast_overlay = adw::ToastOverlay::new();
     toast_overlay.set_child(Some(&split_view));
@@ -362,9 +383,6 @@ pub fn build_ui(app: &adw::Application) {
         editor_stack: content.editor_stack,
         editor_view: content.editor_view,
         read_view: content.read_view,
-        page_extras_before: content.page_extras_before,
-        page_extras_after: content.page_extras_after,
-        read_title_label: content.read_title_label,
         note_title_entry: content.note_title_entry,
         title_error_label: content.title_error_label,
         save_banner: content.save_banner,
@@ -374,6 +392,9 @@ pub fn build_ui(app: &adw::Application) {
         back_button: actions.back,
         forward_button: actions.forward,
         tasks_toggle: actions.tasks,
+        toc_split,
+        toc_toggle: actions.toc,
+        toc_panel,
         tasks_stack: content.tasks_stack,
         tasks_list_view: content.tasks_list_view,
         task_row_cells: Rc::new(RefCell::new(HashMap::new())),
@@ -402,6 +423,7 @@ pub fn build_ui(app: &adw::Application) {
             features,
             plugins,
             preview_headings: Vec::new(),
+            toc_state: TocPanelState::default(),
             transient: TransientState::default(),
         })),
     });
@@ -513,13 +535,37 @@ fn buffer_is_modified(buffer: &str, baseline: &str) -> bool {
     buffer != baseline
 }
 
-/// Resolves the display title for a page title, page base, and fallback placeholder.
-fn resolved_display_title(title: &str, base: Option<&Path>, fallback: &str) -> String {
-    match base {
-        Some(base) => page_display_title(title, base),
-        None if title.trim().is_empty() => fallback.to_owned(),
-        None => title.to_owned(),
-    }
+/// Returns whether the header page menu, including Properties, is available.
+const fn page_menu_available(has_note: bool, showing_tasks: bool) -> bool {
+    has_note && !showing_tasks
+}
+
+/// Returns whether the header table-of-contents toggle is available.
+const fn toc_toggle_available(
+    has_note: bool,
+    showing_tasks: bool,
+    mode: ViewMode,
+    toc_available: bool,
+) -> bool {
+    has_note && !showing_tasks && matches!(mode, ViewMode::Read) && toc_available
+}
+
+/// Builds the compact-width breakpoint collapsing both split views.
+fn compact_breakpoint(
+    split_view: &adw::NavigationSplitView,
+    toc_split: &adw::OverlaySplitView,
+) -> adw::Breakpoint {
+    let breakpoint = adw::Breakpoint::new(
+        adw::BreakpointCondition::parse(COMPACT_BREAKPOINT).expect("valid compact breakpoint"),
+    );
+    breakpoint.add_setters(&[(split_view, "collapsed", true)]);
+    breakpoint.add_setters(&[(toc_split, "collapsed", true)]);
+    breakpoint
+}
+
+/// Returns whether the right-hand table-of-contents side panel is shown.
+const fn toc_panel_visible(toggle_available: bool, toc_open: bool) -> bool {
+    toggle_available && toc_open
 }
 
 /// Reports whether a path exists as a regular non-symlink file.

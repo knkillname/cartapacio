@@ -1,8 +1,9 @@
-use std::path::Path;
-
 use super::connections::{coordinate_to_i32, is_context_menu_key};
 use super::tasks_ui::{should_hide_tasks_view, tasks_toggle_available};
-use super::{NOTE_MENU_ITEMS, ViewMode, buffer_is_modified, resolved_display_title};
+use super::{
+    NOTE_MENU_ITEMS, ViewMode, buffer_is_modified, page_menu_available, toc_panel_visible,
+    toc_toggle_available,
+};
 use gtk4 as gtk;
 
 #[test]
@@ -12,20 +13,24 @@ fn view_mode_maps_to_page_stack_child() {
 }
 
 #[test]
-fn resolved_display_title_follows_page_fallbacks() {
-    assert_eq!(
-        resolved_display_title("Welcome", Some(Path::new("welcome")), "Fallback"),
-        "Welcome"
-    );
-    assert_eq!(
-        resolved_display_title("", Some(Path::new("unnamed-page-2")), "Fallback"),
-        "Unnamed Page 2"
-    );
-    assert_eq!(
-        resolved_display_title("", Some(Path::new("Projects")), "Fallback"),
-        "Projects"
-    );
-    assert_eq!(resolved_display_title("", None, "Page Title"), "Page Title");
+fn page_menu_is_available_only_for_open_page_in_note_view() {
+    assert!(page_menu_available(true, false));
+    assert!(!page_menu_available(false, false));
+    assert!(!page_menu_available(true, true));
+    assert!(!page_menu_available(false, true));
+}
+
+#[test]
+fn toc_toggle_and_side_panel_follow_read_mode_entries_and_user_state() {
+    assert!(toc_toggle_available(true, false, ViewMode::Read, true));
+    assert!(!toc_toggle_available(true, false, ViewMode::Edit, true));
+    assert!(!toc_toggle_available(true, false, ViewMode::Read, false));
+    assert!(!toc_toggle_available(true, true, ViewMode::Read, true));
+    assert!(!toc_toggle_available(false, false, ViewMode::Read, true));
+
+    assert!(toc_panel_visible(true, true));
+    assert!(!toc_panel_visible(true, false));
+    assert!(!toc_panel_visible(false, true));
 }
 
 #[test]

@@ -30,19 +30,23 @@ fn build_feature_row(
     available: bool,
     on_toggle: impl Fn(bool) + 'static,
 ) -> adw::SwitchRow {
-    let subtitle = reason.map_or_else(
-        || description.to_owned(),
-        |reason| format!("{description} — {reason}"),
-    );
     let row = adw::SwitchRow::builder()
         .title(label)
-        .subtitle(subtitle)
+        .subtitle(feature_subtitle(description, reason))
         .active(requested)
         .build();
     row.set_sensitive(available);
     set_accessible_label(&row, label);
     row.connect_active_notify(move |row| on_toggle(row.is_active()));
     row
+}
+
+/// Formats a preference row subtitle from its description and optional unavailable reason.
+fn feature_subtitle(description: &str, reason: Option<&str>) -> String {
+    reason.map_or_else(
+        || description.to_owned(),
+        |reason| format!("{description} — {reason}"),
+    )
 }
 
 /// Returns the focusable widget for an available preference row.
@@ -149,5 +153,22 @@ impl ShellUi {
         if self.is_read_page_active() {
             self.render_read_view();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::feature_subtitle;
+
+    #[test]
+    fn feature_row_subtitles_include_descriptions_and_unavailable_reasons() {
+        assert_eq!(
+            feature_subtitle("Show backlinks in page properties", None),
+            "Show backlinks in page properties"
+        );
+        assert_eq!(
+            feature_subtitle("Typeset formulas", Some("Renderer missing")),
+            "Typeset formulas — Renderer missing"
+        );
     }
 }

@@ -9,11 +9,11 @@ Cartapacio treats an ordinary folder on your disk as a notebook. There is no dat
 - **Plain-folder notebooks** — open any folder and browse its pages and subpages in a nested sidebar tree.
 - **Read-first Markdown pages** — open pages as rendered Markdown documents with enabled optional capabilities and switch to Edit mode to edit raw Markdown with YAML front matter.
 - **Page management** — create, rename inline, move, and delete pages with their subpages, autosave, undo, and inline validation.
-- **Page metadata** — edit page tags in a Properties dialog while managed timestamps and unknown YAML stay safe.
+- **Page metadata** — edit page tags and inspect capability-enabled page information in the Properties dialog while managed timestamps and unknown YAML stay safe.
 - **Pending tasks** — see every open `- [ ]` task across the notebook and mark it done from one place through the enabled-by-default Tasks Explorer plugin.
 - **Journal** — jump to today's entry or pick a date; entries are stored as normal pages under `Journal/YYYY/MM/`.
 - **Internal links** — follow relative `.md` links in the Read view, navigate back and forward, and keep link targets updated when pages are renamed or moved.
-- **Optional Markdown capabilities and shell plugins** — table of contents, LaTeX math, Mermaid diagrams, page information, and the Tasks Explorer are enabled by default and can be disabled independently from generated Preferences without changing note files.
+- **Optional Markdown capabilities and shell plugins** — a right-hand table of contents side panel, LaTeX math, Mermaid diagrams, page information in Properties, and the Tasks Explorer are enabled by default and can be disabled independently from generated Preferences without changing note files.
 - **Native GNOME experience** — libadwaita styling, accessible controls, light/dark and high-contrast support, and host file-chooser integration.
 
 ## 🚀 Quick Start
@@ -96,18 +96,18 @@ GSK_RENDERER=cairo cargo run
 
 ### 📖 Reading and Editing Pages
 
-- Existing pages open in the rendered Read view using strict CommonMark, with the page title as a static heading. Use the header bar **Edit** button or `Ctrl+E` to enter Edit view; the button becomes **Done**, and **Done** or `Ctrl+E` flushes pending changes before returning to Read. If flushing fails, Edit stays open with the page banner and **Retry** action.
-- In Edit view the page title is an inline text field; Read view never shows an editable title field. Commit a new title with Return or by moving focus away to rename the page's `.md` file and same-named folder, update YAML `title`, and rewrite links; press `Esc` to restore the previous title. Collisions show an inline error and keep the old filename.
+- Existing pages open in the rendered Read view using strict CommonMark; the content area shows only the rendered Markdown body with no separate static title heading, and any visible page title in Read comes from the Markdown content itself (newly created pages include a leading body H1). Use the header bar **Edit** button or `Ctrl+E` to enter Edit view; the button becomes **Done**, and **Done** or `Ctrl+E` flushes pending changes before returning to Read. If flushing fails, Edit stays open with the page banner and **Retry** action.
+- In Edit view the page title is an inline text field; Read view never shows an editable title field or a separate static title heading. Commit a new title with Return or by moving focus away to rename the page's `.md` file and same-named folder, update YAML `title`, and rewrite links; press `Esc` to restore the previous title. Renaming does not rewrite an existing body heading. Collisions show an inline error and keep the old filename.
 - Untitled pages display placeholders `Unnamed Page 1`, `Unnamed Page 2`, and so on with slug bases such as `unnamed-page-1`; clearing and committing a title renames the page to the next available placeholder. Untitled front matter omits `title`.
 - Body edits autosave after a short pause and flush before leaving Edit, switching pages or notebooks, navigating history, or closing the window. `Ctrl+S` flushes immediately; there is no Save button or unsaved-changes dialog. A failed save keeps edits in memory and shows a persistent page banner with **Retry**.
-- Opening an implicit page shows an empty editable draft in Edit view titled with the directory name without creating a file until its body or title is edited. New pages and newly created journal entries also open in Edit view; existing journal entries open in Read view.
-- Saving is atomic, refreshes the `updated` timestamp, and preserves unknown YAML metadata.
-- Choose **Properties** from the Page Menu or any sidebar page-row context menu to edit string `tags` tokens and inspect read-only `Created` and `Updated` timestamps; context-menu properties target the clicked page without changing the open editor, and unexpected `tags` shapes stay read-only and unchanged.
+- Opening an implicit page shows an empty editable draft in Edit view titled with the directory name without creating a file until its body or title is edited. New pages and newly created journal entries also open in Edit view with a leading body H1 matching their visible title; existing journal entries open in Read view.
+- Saving is atomic, refreshes the `updated` timestamp, and preserves unknown YAML metadata. Existing notes and implicit-draft first saves keep only the user's body content and are not retrofitted with a title heading.
+- Choose **Properties** from the Page Menu or any sidebar page-row context menu to edit string `tags` tokens, inspect read-only `Created` and `Updated` timestamps, and, when the **Page Information** capability is enabled, browse its collapsible sections (`What Links Here`, `See Also`, `Related Pages`, and `Page Facts`) computed from the current notebook snapshot. Disabling the capability leaves only the base tags and timestamp properties. Context-menu properties target the clicked page without changing the open editor, page selection, or navigation history; unexpected `tags` shapes stay read-only and unchanged, and tag edits refresh the capability sections in the open dialog without losing tag focus.
 - Malformed front matter opens an error placeholder without modifying the file.
 
 ### 🗂️ Managing Pages
 
-- Create a page with **New Page** (`Ctrl+N`), either from the header bar or from the empty-notebook placeholder. It immediately creates and opens the next `Unnamed Page N` in Edit view in the notebook root or inside the current page's subpage folder and focuses the title field. Type a title to rename it to a lowercase hyphenated slug; use `/` or `\` separators in the title to create nested pages when needed.
+- Create a page with **New Page** (`Ctrl+N`), either from the header bar or from the empty-notebook placeholder. It immediately creates and opens the next `Unnamed Page N` in Edit view in the notebook root or inside the current page's subpage folder, writes a leading body heading `# Unnamed Page N` while omitting YAML `title`, and focuses the title field. Titled page and journal creation likewise writes `# <visible title>` as the first body line. Type a title to rename the page to a lowercase hyphenated slug; renames update the filename and YAML `title` but do not rewrite the body heading. Use `/` or `\` separators in the title to create nested pages when needed.
 - Use the **Page Menu** in the header bar for **Move…**, **Properties**, and **Delete**. Right-click any page row in the sidebar (or press the Menu key / `Shift+F10` on a focused page row) for **New Subpage**, **Rename…**, **Move…**, **Properties**, and **Delete**; edit an open page's title in Edit view or use **Rename…** from the sidebar.
 - Moving a page moves its `.md` file and same-named subpage folder together, preserves subpage contents, rejects collisions and moves into itself or its subpages, and updates relative links to the page and all moved descendants.
 - Delete snapshots and removes the page content file and its complete subpage folder, and shows a **Page deleted** toast with **Undo** that restores the entire subtree while the toast is active.
@@ -139,7 +139,7 @@ GSK_RENDERER=cairo cargo run
 - Preference state is app-wide and persists atomically under `$XDG_CONFIG_HOME/cartapacio/preferences.conf`, falling back to `$HOME/.config/cartapacio/preferences.conf`. It is never stored inside notebook folders, and toggling a capability or plugin never modifies page files.
 - All existing optional Markdown capabilities and the **Tasks Explorer** shell plugin are enabled by default. Toggling a capability while a page is open in Read view refreshes it immediately, and toggling a shell plugin applies its entry points immediately without restarting; Edit view always shows raw Markdown source. Disabling every feature restores strict CommonMark plus task-list checkboxes.
 - Explicitly saved `false` preferences are preserved across restarts. Unexpected or malformed preferences files fall back to descriptor defaults, unknown capability or plugin identifiers are ignored, and unavailable features keep their requested preference so it applies again once available.
-- **Table of Contents** adds a collapsible **Contents** section above the Read page body when the page has headings. Entries follow document order, indent by heading level, keep duplicate headings distinct, and scroll and focus the matching heading with a pointer or Return/Space. Pages without headings or in Edit view show no Contents section.
+- **Table of Contents** shows a collapsible **Contents** side panel on the right side of the Read view when the page has headings with extractable text and the capability is enabled. Toggle the header **Table of Contents** button to show or hide the panel; at narrow widths it overlays the content. Entries follow document order, include a leading body H1, indent by heading level, keep duplicate headings distinct, and scroll and focus the matching heading with a pointer or Return/Space without changing page selection or history. Pages without headings, the disabled capability, and Edit view hide both the side panel and its toggle.
 
 ### ➗ LaTeX Math
 
@@ -159,18 +159,19 @@ GSK_RENDERER=cairo cargo run
 
 ### 🧾 Page Information
 
-- **Page Information** is enabled by default and adds a collapsible Page Information panel below the Read page body; disable it in **Preferences** to hide the panel. It shows `What Links Here`, `See Also`, `Related Pages`, and `Page Facts` in that order, with concise empty-state messages when a link or related-page section has no entries.
-- `What Links Here` lists distinct other pages with valid internal links resolving to the open page, sorted by display title; self-links, duplicate links, external links, broken links, and escaping links are ignored. `See Also` lists distinct outgoing internal targets in first-appearance order, ignoring external, broken, escaping, code-block, inline-code, and image destinations. Implicit directory pages are matched through their sibling `.md` path using the same link rules as normal navigation.
+- **Page Information** is enabled by default and adds collapsible Page Information sections to the **Properties** dialog; disable it in **Preferences** to leave only the base Tags, Created, and Updated properties. Read view never renders a Page Information panel, toggle, or page-extra box before or after the Markdown body, and Edit view never shows it either.
+- When enabled, Properties shows a collapsible `Page Information` group with `What Links Here`, `See Also`, `Related Pages`, and `Page Facts` in that order, plus concise accessible empty-state messages when a link or related-page section has no entries.
+- `What Links Here` lists distinct other pages with valid internal links resolving to the targeted page, sorted by display title; self-links, duplicate links, external links, broken links, and escaping links are ignored. `See Also` lists distinct outgoing internal targets in first-appearance order, ignoring external, broken, escaping, code-block, inline-code, and image destinations. Implicit directory pages are matched through their sibling `.md` path using the same link rules as normal navigation.
 - `Related Pages` lists distinct other pages sharing at least one string tag, ordered by shared-tag count then display title; pages with unexpected tag shapes are skipped. `Page Facts` shows the display title, notebook-relative path, tags (or a clear missing/unsupported indication), managed or fallback timestamps, heading count, and body word count.
-- All page information is derived in memory from the current notebook snapshot when Read view renders and is refreshed on page changes, content/tag/link edits, notebook create/rename/move/delete/undo operations, theme/scale changes, and capability toggles. It never creates a manifest, index, cache, or new front matter field and never modifies any note; malformed or unreadable notes are skipped without preventing the panel from rendering.
-- Page entries are keyboard- and pointer-activatable and open pages through the normal navigation flow, updating sidebar selection and history. The panel is hidden in Edit view and when the capability is disabled, and uses native expander controls with accessible names and expanded-state exposure.
+- All page information is derived in memory from the current notebook snapshot each time Properties opens and is refreshed after tag changes inside the dialog, so reopening reflects recent note, link, tag, rename, move, delete, and restore changes. It never creates a manifest, index, cache, or new front matter field and never modifies any note; malformed or unreadable notes are skipped without preventing the dialog or its base properties from rendering.
+- Page entries are keyboard- and pointer-activatable: activating one closes Properties and opens that page in Read view through the normal navigation flow, updating sidebar selection and history. The dialog uses native expander controls with accessible names, expanded-state exposure, logical focus order, and a scrolled content area for long pages.
 
 ### 🧩 Adding a Markdown Capability
 
 Capabilities and shell plugins are compile-time, in-repository modules; there is no dynamic loading, external plugin files, or plugin ABI.
 
 1. Create a UI-independent module under `src/capabilities/` implementing the `Capability` trait from `src/capabilities/mod.rs`. Core capability modules must not depend on GTK widgets or app code.
-2. Return a `CapabilityDescriptor` with a stable kebab-case identifier, label, description, default state, and availability. Override only the contribution hooks the capability needs: parser options, declarative preview elements with fallback content, or structured Read-view page extras.
+2. Return a `CapabilityDescriptor` with a stable kebab-case identifier, label, description, default state, and availability. Override only the contribution hooks the capability needs: parser options, declarative preview elements with fallback content, structured side-panel content rendered beside the Read view, or structured page-detail sections rendered generically in the Properties dialog.
 3. Add the module to `src/capabilities/mod.rs` and register exactly one entry in the static `CAPABILITIES` list. The generated Preferences dialog, preference persistence, feature resolution, and validation tests pick it up automatically.
 4. Keep capability behavior declarative and UI-independent, add unit tests for its descriptors and contributions (including disabled behavior), and document user-facing syntax and fallback behavior in this README. Run the full verification suite below before submitting.
 
@@ -200,11 +201,13 @@ Body text.
 ```
 
 - Managed fields are `title`, `created`, and `updated` (RFC 3339). `title` is written only when a page has a non-empty title; untitled pages omit it. `created` is kept and `updated` is refreshed on save.
+- Newly created pages from page or journal creation flows begin their Markdown body with a level-one heading using the visible title or placeholder ID (for example `# Welcome` or `# Unnamed Page 1`), followed by the body. Renaming updates the filename and YAML `title` without rewriting that heading. Existing note files and implicit directory drafts materialized on first save keep their body unchanged and are not retrofitted with an automatic heading.
 - `tags` is recognized as an editable list of string tags when it is a YAML sequence of strings; other `tags` shapes are preserved untouched.
 - Unknown YAML keys and values are preserved; comments and scalar formatting may be reserialized.
 - A plain `.md` file without front matter loads with its file stem as the title and is rewritten with managed front matter only when saved.
 - Malformed YAML or invalid managed fields produce an error and never overwrite the file.
 - Markdown follows strict CommonMark. CamelCase words and bare URLs remain plain text.
+- Read view renders only the Markdown body with no separate static title heading; sidebar labels and the window title still use the resolved display title, and Edit view keeps its inline title field.
 
 ## 🛠️ Development
 
@@ -242,6 +245,15 @@ RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items
 ```
 
 Documentation examples in core modules run as doctests through `cargo test` (or `cargo test --doc` to run only doctests).
+
+### Manual UI Verification
+
+Some GTK interactions depend on the host compositor, theme, and accessibility stack. When changing **Preferences**, **Properties**, or the **Table of Contents** side panel, run `GSK_RENDERER=cairo cargo run` and verify:
+
+- **Preferences:** toggling capabilities updates the open Read view immediately; opening Properties afterwards reflects the new capability state and Page Information sections without restarting or modifying notes.
+- **Properties:** opening from the Page Menu targets the open page, while every sidebar context-menu entry targets the clicked page without changing the open editor, selection, or history. Focus starts on the Tags field, Esc closes the dialog, Return/Space on page entries closes it and opens the target page, and editing tags refreshes related pages and Page Facts without losing tag focus. Implicit directory pages show empty tags and timestamps, and adding a tag creates their content file.
+- **Table of Contents side panel:** with headings and the capability enabled, the right-hand panel and header toggle appear; toggling hides or shows the panel with its pressed state exposed, pointer clicks and Return/Space on entries scroll and focus the matching heading (including duplicate headings), and long lists scroll independently. Pages without headings, the disabled capability, and Edit view hide both the panel and its toggle while Edit remains raw Markdown.
+- **Accessibility:** repeat the checks with high-contrast mode and large text enabled, confirming focus indicators, indentation, labels, and contrast remain readable.
 
 ## 🤝 Collaborating
 

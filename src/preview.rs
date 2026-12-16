@@ -129,7 +129,7 @@ pub enum PreviewContent {
     Element(PreviewElement),
 }
 
-/// Metadata for one rendered heading used by page-extra navigation.
+/// Metadata for one rendered heading used by document navigation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreviewHeading {
     /// Zero-based heading ordinal in document order.
@@ -658,7 +658,7 @@ mod tests {
     }
 
     #[test]
-    fn enabled_toc_capability_keeps_strict_preview_output() {
+    fn toc_capability_keeps_strict_preview_output() {
         let markdown = "# Heading\n\nWith **bold** text";
         let mut requested = RequestedPreferences::default();
         assert!(requested.set_requested("toc", true));

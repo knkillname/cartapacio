@@ -2,9 +2,10 @@
 //!
 //! Capabilities are registered statically in [`CAPABILITIES`]. Each capability
 //! exposes a [`CapabilityDescriptor`] and may contribute parser options,
-//! declarative preview elements, or structured Read-view page extras. Core
-//! capability modules stay independent from GTK so behavior can be tested
-//! headlessly and rendered generically by the front end.
+//! declarative preview elements, structured side-panel content, or structured
+//! page-detail sections rendered in the Properties dialog. Core capability
+//! modules stay independent from GTK so behavior can be tested headlessly and
+//! rendered generically by the front end.
 //!
 //! The registry is intentionally a compile-time list: there is no dynamic
 //! loader, plugin ABI, or runtime code loading.
@@ -141,8 +142,13 @@ pub trait Capability: Sync {
         None
     }
 
-    /// Returns structured Read-view page extras for the current page context.
-    fn page_extras(&self, _context: &PageContext<'_>) -> Vec<PageExtra> {
+    /// Optionally contributes structured side-panel content for the current page.
+    fn side_panel(&self, _context: &PageContext<'_>) -> Option<SidePanel> {
+        None
+    }
+
+    /// Returns structured page-detail sections rendered in the Properties dialog.
+    fn page_details(&self, _context: &PageContext<'_>) -> Vec<PageDetail> {
         Vec::new()
     }
 }
@@ -275,7 +281,7 @@ impl RequestedPreferences {
     }
 }
 
-/// Resolved active capabilities for parsing, preview rendering, and page extras.
+/// Resolved active capabilities for parsing, preview rendering, and page details.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct FeatureSet {
     active: std::collections::BTreeSet<String>,
@@ -356,75 +362,102 @@ impl FeatureSet {
             .find_map(|capability| capability.preview_block(block, context))
     }
 
-    /// Collects page extras from active capabilities in registry order.
+    /// Finds the first active capability contributing side-panel content.
     #[must_use]
-    pub fn page_extras(&self, context: &PageContext<'_>) -> Vec<PageExtra> {
+    pub fn side_panel(&self, context: &PageContext<'_>) -> Option<SidePanel> {
         CAPABILITIES
             .iter()
             .filter(|capability| self.is_active(&capability.descriptor().id))
-            .flat_map(|capability| capability.page_extras(context))
+            .find_map(|capability| capability.side_panel(context))
+    }
+
+    /// Collects page-detail sections from active capabilities in registry order.
+    #[must_use]
+    pub fn page_details(&self, context: &PageContext<'_>) -> Vec<PageDetail> {
+        CAPABILITIES
+            .iter()
+            .filter(|capability| self.is_active(&capability.descriptor().id))
+            .flat_map(|capability| capability.page_details(context))
             .collect()
     }
 }
 
-/// Where a Read-view page extra is placed relative to the page body.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PageExtraPlacement {
-    /// Above the rendered page body.
-    BeforeBody,
-    /// Below the rendered page body.
-    AfterBody,
-}
-
-/// Structured Read-view page extra rendered by the generic extras panel.
+/// Structured side panel rendered beside the Read view for the current page.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PageExtra {
-    /// Stable extra identifier.
+pub struct SidePanel {
+    /// Stable side-panel identifier.
     pub id: String,
-    /// Header-capitalized section title.
+    /// Header-capitalized panel title.
     pub title: String,
-    /// Placement relative to the page body.
-    pub placement: PageExtraPlacement,
-    /// Whether the section starts collapsed or expanded when collapsible.
-    pub collapsible: bool,
-    /// Whether a collapsible section starts expanded.
-    pub expanded: bool,
-    /// Sections rendered inside the extra in display order.
-    pub sections: Vec<PageExtraSection>,
-}
-
-/// One titled or untitled group of page-extra entries.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PageExtraSection {
-    /// Optional group heading.
-    pub title: Option<String>,
     /// Entries in display order.
-    pub entries: Vec<PageExtraEntry>,
-    /// Accessible message shown when the group has no entries.
-    pub empty_text: Option<String>,
+    pub entries: Vec<SidePanelEntry>,
 }
 
-/// One row in a page-extra section.
+/// One navigable or informational entry in a side panel.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PageExtraEntry {
+pub struct SidePanelEntry {
     /// Primary label shown for the entry.
     pub label: String,
-    /// Optional secondary detail or value.
-    pub detail: Option<String>,
     /// Indentation level used for hierarchical entries such as headings.
     pub level: u8,
     /// Action performed when activating the entry.
-    pub action: PageExtraAction,
+    pub action: SidePanelAction,
 }
 
-/// Action triggered by activating a page-extra entry.
+/// Action triggered by activating a side-panel entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PageExtraAction {
+pub enum SidePanelAction {
     /// Scrolls to and focuses the heading with the given rendered ordinal.
     HeadingAnchor {
         /// Zero-based document-order heading ordinal.
         ordinal: usize,
     },
+    /// Read-only data with no activation behavior.
+    None,
+}
+
+/// Structured page detail rendered in the Properties dialog.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageDetail {
+    /// Stable detail identifier.
+    pub id: String,
+    /// Header-capitalized section title.
+    pub title: String,
+    /// Whether the section starts collapsed or expanded when collapsible.
+    pub collapsible: bool,
+    /// Whether a collapsible section starts expanded.
+    pub expanded: bool,
+    /// Sections rendered inside the detail in display order.
+    pub sections: Vec<PageDetailSection>,
+}
+
+/// One titled or untitled group of page-detail entries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageDetailSection {
+    /// Optional group heading.
+    pub title: Option<String>,
+    /// Entries in display order.
+    pub entries: Vec<PageDetailEntry>,
+    /// Accessible message shown when the group has no entries.
+    pub empty_text: Option<String>,
+}
+
+/// One row in a page-detail section.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageDetailEntry {
+    /// Primary label shown for the entry.
+    pub label: String,
+    /// Optional secondary detail or value.
+    pub detail: Option<String>,
+    /// Indentation level used for hierarchical entries.
+    pub level: u8,
+    /// Action performed when activating the entry.
+    pub action: PageDetailAction,
+}
+
+/// Action triggered by activating a page-detail entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PageDetailAction {
     /// Opens a notebook-relative page through the normal navigation flow.
     OpenPage {
         /// Notebook-relative page content path.
@@ -434,7 +467,7 @@ pub enum PageExtraAction {
     None,
 }
 
-/// UI-independent context used to compute Read-view page extras.
+/// UI-independent context used to compute page details and side-panel contributions.
 #[derive(Debug, Clone, Copy)]
 pub struct PageContext<'a> {
     /// Parsed note document.
@@ -572,7 +605,8 @@ mod tests {
             notebook_root: None,
             notebook: None,
         };
-        assert_eq!(features.page_extras(&context), Vec::new());
+        assert_eq!(features.page_details(&context), Vec::new());
+        assert!(features.side_panel(&context).is_none());
         assert!(!features.is_active("toc"));
         assert_eq!(features.active_ids(), Vec::<&str>::new());
     }

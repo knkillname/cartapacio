@@ -219,6 +219,14 @@ fn adjusted_headings(document: &PreviewDocument, actual_lengths: &[i32]) -> Vec<
     headings
 }
 
+/// Finds the rendered character offset for a heading ordinal.
+pub(super) fn heading_offset(headings: &[PreviewHeading], ordinal: usize) -> Option<i32> {
+    headings
+        .iter()
+        .find(|heading| heading.ordinal == ordinal)
+        .and_then(|heading| i32::try_from(heading.char_offset).ok())
+}
+
 /// Returns the text a GTK preview should show for one declarative element.
 pub(super) fn element_fallback_text(element: &PreviewElement) -> &str {
     match &element.kind {
@@ -298,7 +306,7 @@ const fn heading_scale(level: u8) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{adjusted_headings, display_dimensions, element_fallback_text};
+    use super::{adjusted_headings, display_dimensions, element_fallback_text, heading_offset};
     use cartapacio::preview::{
         PreviewContent, PreviewDocument, PreviewElement, PreviewElementDisplay, PreviewElementKind,
         PreviewHeading, PreviewRun, SvgElement,
@@ -397,5 +405,26 @@ mod tests {
             kind: PreviewElementKind::Unsupported,
         };
         assert_eq!(element_fallback_text(&element), "fallback");
+    }
+
+    #[test]
+    fn heading_offsets_select_the_requested_ordinal_for_duplicate_headings() {
+        let headings = vec![
+            PreviewHeading {
+                ordinal: 0,
+                level: 1,
+                text: "Same".to_owned(),
+                char_offset: 2,
+            },
+            PreviewHeading {
+                ordinal: 1,
+                level: 2,
+                text: "Same".to_owned(),
+                char_offset: 24,
+            },
+        ];
+        assert_eq!(heading_offset(&headings, 0), Some(2));
+        assert_eq!(heading_offset(&headings, 1), Some(24));
+        assert_eq!(heading_offset(&headings, 2), None);
     }
 }

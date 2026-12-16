@@ -14,7 +14,7 @@ use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
-use cartapacio::capabilities::{PageContext, PageExtraAction};
+use cartapacio::capabilities::PageContext;
 use cartapacio::links::{LinkError, LinkTarget, NavigationHistory, resolve_link};
 use cartapacio::markdown::parse_markdown_with;
 use cartapacio::note::{Note, load_note};
@@ -24,11 +24,10 @@ use cartapacio::notebook::{
 };
 use cartapacio::preview::render_document_with_context;
 
-use super::preview_view::apply_preview;
+use super::preview_view::{apply_preview, heading_offset};
 use super::{
     AUTOSAVE_DELAY, FolderPurpose, HistoryDirection, ShellUi, ViewMode, buffer_is_modified,
-    cancel_autosave_source, extras, is_real_directory, is_regular_file, manage,
-    read_preview_context, resolved_display_title,
+    cancel_autosave_source, is_real_directory, is_regular_file, manage, read_preview_context,
 };
 
 impl ShellUi {
@@ -137,9 +136,12 @@ impl ShellUi {
     pub(super) fn clear_editor(&self) {
         self.set_editor_text("");
         self.read_view.buffer().set_text("");
-        extras::clear_box(&self.page_extras_before);
-        extras::clear_box(&self.page_extras_after);
-        self.state.borrow_mut().preview_headings.clear();
+        {
+            let mut state = self.state.borrow_mut();
+            state.preview_headings.clear();
+            state.toc_state.available = false;
+        }
+        self.toc_panel.clear();
     }
 
     /// Requests opening a note after flushing pending edits.
@@ -359,7 +361,7 @@ impl ShellUi {
         self.state.borrow_mut().transient.title.updating = false;
     }
 
-    /// Sets the inline title text, placeholder, Read heading, and clears any previous inline error.
+    /// Sets the inline title text, placeholder, and clears any previous inline error.
     pub(super) fn set_title_widget(&self, title: &str, base: Option<&Path>) {
         let placeholder = self.title_placeholder(base);
         self.state.borrow_mut().transient.title.updating = true;
@@ -367,19 +369,16 @@ impl ShellUi {
         self.note_title_entry
             .set_placeholder_text(Some(&placeholder));
         self.state.borrow_mut().transient.title.updating = false;
-        let heading = resolved_display_title(title, base, &placeholder);
-        self.read_title_label.set_label(&heading);
         self.title_error_label.set_visible(false);
     }
 
-    /// Clears the inline title field, Read heading, and restores the generic placeholder.
+    /// Clears the inline title field and restores the generic placeholder.
     pub(super) fn clear_title_widgets(&self) {
         self.state.borrow_mut().transient.title.updating = true;
         self.note_title_entry.set_text("");
         self.note_title_entry
             .set_placeholder_text(Some("Page Title"));
         self.state.borrow_mut().transient.title.updating = false;
-        self.read_title_label.set_label("");
         self.title_error_label.set_visible(false);
     }
 
@@ -404,14 +403,18 @@ impl ShellUi {
     }
 
     pub(super) fn set_note_state(&self, path: &Path, note: Option<Note>, draft: bool) {
-        let mut state = self.state.borrow_mut();
-        cancel_autosave_source(&mut state);
-        state.transient.loading_note = false;
-        state.selected_note = Some(path.to_path_buf());
-        state.note = note;
-        state.draft = draft;
-        state.view_mode = ViewMode::Read;
-        state.showing_tasks = false;
+        {
+            let mut state = self.state.borrow_mut();
+            cancel_autosave_source(&mut state);
+            state.transient.loading_note = false;
+            state.selected_note = Some(path.to_path_buf());
+            state.note = note;
+            state.draft = draft;
+            state.view_mode = ViewMode::Read;
+            state.showing_tasks = false;
+            state.toc_state.available = false;
+        }
+        self.toc_panel.clear();
     }
 
     pub(super) fn display_note_path(&self, path: &Path) -> String {
@@ -642,13 +645,12 @@ impl ShellUi {
         self.editor_stack.set_visible_child_name(mode.stack_child());
         let editing = mode == ViewMode::Edit;
         self.note_title_entry.set_visible(editing);
-        self.read_title_label.set_visible(!editing);
         if !editing {
             self.title_error_label.set_visible(false);
         }
     }
 
-    /// Renders the current editor buffer, capabilities, and page extras into Read view.
+    /// Renders the current editor buffer and active capabilities into Read view.
     pub(super) fn render_read_view(&self) {
         let text = self.current_body();
         let features = self.state.borrow().features.clone();
@@ -656,7 +658,7 @@ impl ShellUi {
         let document = parse_markdown_with(&text, &features);
         let preview = render_document_with_context(&document, &features, &context);
         let headings = apply_preview(&self.read_view, &preview);
-        let page_extras = {
+        let side_panel = {
             let state = self.state.borrow();
             let root = state
                 .notebook
@@ -673,24 +675,27 @@ impl ShellUi {
                 notebook_root: root,
                 notebook: state.notebook.as_ref(),
             };
-            features.page_extras(&page_context)
+            features.side_panel(&page_context)
         };
-        self.state.borrow_mut().preview_headings = headings;
-        let heading = self.read_display_title();
-        self.read_title_label.set_label(&heading);
-
-        let weak = self.self_weak.clone();
-        let on_action: Rc<dyn Fn(PageExtraAction)> = Rc::new(move |action| {
-            if let Some(ui) = weak.upgrade() {
-                ui.activate_page_extra_action(&action);
-            }
-        });
-        extras::render_page_extras(
-            &page_extras,
-            &self.page_extras_before,
-            &self.page_extras_after,
-            &on_action,
-        );
+        let side_panel = side_panel.filter(|panel| !panel.entries.is_empty());
+        let toc_available = side_panel.is_some();
+        if let Some(panel) = &side_panel {
+            let weak = self.self_weak.clone();
+            let on_heading: Rc<dyn Fn(usize)> = Rc::new(move |ordinal| {
+                if let Some(ui) = weak.upgrade() {
+                    ui.scroll_to_heading(ordinal);
+                }
+            });
+            self.toc_panel.render(panel, &on_heading);
+        } else {
+            self.toc_panel.clear();
+        }
+        {
+            let mut state = self.state.borrow_mut();
+            state.preview_headings = headings;
+            state.toc_state.available = toc_available;
+        }
+        self.sync_controls();
     }
 
     /// Reports whether a page is currently displayed in Read mode.
@@ -710,30 +715,9 @@ impl ShellUi {
         }
     }
 
-    /// Activates a page-extra entry action through existing Read/navigation flows.
-    pub(super) fn activate_page_extra_action(&self, action: &PageExtraAction) {
-        match action {
-            PageExtraAction::HeadingAnchor { ordinal } => self.scroll_to_heading(*ordinal),
-            PageExtraAction::OpenPage { relative_path } => {
-                if let Some(root) = self.notebook_root()
-                    && let Some(ui) = self.self_weak.upgrade()
-                {
-                    ui.request_open_note(&root.join(relative_path));
-                }
-            }
-            PageExtraAction::None => {}
-        }
-    }
-
     /// Scrolls the Read view to a heading ordinal, places the cursor, and focuses it.
     pub(super) fn scroll_to_heading(&self, ordinal: usize) {
-        let offset = self
-            .state
-            .borrow()
-            .preview_headings
-            .iter()
-            .find(|heading| heading.ordinal == ordinal)
-            .and_then(|heading| i32::try_from(heading.char_offset).ok());
+        let offset = heading_offset(&self.state.borrow().preview_headings, ordinal);
         let Some(offset) = offset else {
             return;
         };
@@ -743,25 +727,6 @@ impl ShellUi {
         let view = self.read_view.clone();
         view.grab_focus();
         view.scroll_to_iter(&mut iter, 0.1, true, 0.0, 0.0);
-    }
-
-    /// Resolves the display heading for the current page state.
-    pub(super) fn read_display_title(&self) -> String {
-        let (title, base) = {
-            let state = self.state.borrow();
-            let title = state
-                .note
-                .as_ref()
-                .map_or_else(String::new, |note| note.title.clone());
-            let base = state.selected_note.as_deref().and_then(|path| {
-                let root = state.notebook.as_ref()?.root.as_path();
-                let relative = path.strip_prefix(root).ok()?;
-                page_base_from_content(relative)
-            });
-            (title, base)
-        };
-        let base = base.as_deref();
-        resolved_display_title(&title, base, &self.title_placeholder(base))
     }
 
     /// Enters a page mode, rendering the current buffer when entering Read.

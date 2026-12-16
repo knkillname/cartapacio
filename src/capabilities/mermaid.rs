@@ -240,6 +240,7 @@ mod tests {
 
     fn mermaid_features(enabled: bool) -> FeatureSet {
         let mut requested = RequestedPreferences::default();
+        assert!(requested.set_requested("toc", false));
         assert!(requested.set_requested("mermaid", enabled));
         FeatureSet::from_requested(&requested)
     }
