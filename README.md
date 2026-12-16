@@ -18,13 +18,56 @@ Cartapacio treats an ordinary folder on your disk as a notebook. There is no dat
 
 ## 🚀 Quick Start
 
-### 📋 Prerequisites
+### ⬇️ Install a Release
+
+Install the latest Cartapacio release on Ubuntu 26.04 with one command:
+
+```bash
+wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
+```
+
+Or with `curl`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
+```
+
+The installer detects `x86_64` or `aarch64`, downloads the matching `cartapacio-linux-<arch>.tar.gz` archive and its SHA-256 checksum from the latest GitHub release, verifies the archive, and installs the binary under `~/.local/bin` plus the desktop launcher and icon in the user's XDG data directories. It adds `~/.local/bin` to your shell configuration when needed.
+
+Pass installer options after `bash -s --`:
+
+```bash
+# Install a specific release tag
+wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash -s -- --version 0.1.0
+
+# Install under a custom prefix without changing shell configuration
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash -s -- --prefix "$HOME/apps/cartapacio" --no-modify-path
+```
+
+Supported options:
+
+- `--version VERSION` — install a specific release (`0.1.0` or `v0.1.0`) instead of the latest release.
+- `--prefix DIR` — install under `DIR` (default: `$HOME/.local`).
+- `--no-modify-path` — do not update your shell rc file with `DIR/bin`.
+
+Cartapacio needs GTK 4.22 and libadwaita 1.9 runtime libraries, included by default on Ubuntu 26.04; the installer checks that `libgtk-4.so.1` and `libadwaita-1.so.0` are available.
+
+Releases are published by pushing a version tag that matches `Cargo.toml`:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The `.github/workflows/release.yml` workflow builds Ubuntu 26.04 release binaries for `x86_64` and `aarch64`, packages them with checksums, and creates the GitHub Release.
+
+### 📋 Prerequisites for Running from Source
 
 - Ubuntu 26.04 (or a similar GNOME/Linux desktop)
 - Rust toolchain
 - GTK4 and libadwaita development libraries (for example, `sudo apt install libgtk-4-dev libadwaita-1-dev libglib2.0-dev`)
 
-### ▶️ Run Cartapacio
+### ▶️ Run Cartapacio from Source
 
 From the project root:
 

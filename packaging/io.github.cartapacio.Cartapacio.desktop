@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Cartapacio
+Comment=Calm, local-first Markdown notebook
+Exec=cartapacio
+Icon=io.github.cartapacio.Cartapacio
+Terminal=false
+Categories=Office;TextEditor;
+Keywords=notes;markdown;notebook;journal;
+StartupNotify=true
+StartupWMClass=io.github.cartapacio.Cartapacio

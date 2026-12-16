@@ -1,0 +1,269 @@
+#!/usr/bin/env bash
+# Cartapacio one-line installer.
+#
+# Downloads a prebuilt Cartapacio release from GitHub, verifies its SHA-256
+# checksum, and installs the binary, desktop entry, and icon under the user's
+# XDG data directories.
+#
+# Usage:
+#   wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash -s -- --version 0.1.0
+
+set -euo pipefail
+
+REPO="${CARTAPACIO_REPO:-knkillname/cartapacio}"
+APP_ID="io.github.cartapacio.Cartapacio"
+VERSION="${CARTAPACIO_VERSION:-}"
+PREFIX="${HOME}/.local"
+MODIFY_PATH=1
+
+usage() {
+  cat <<'EOF'
+Install Cartapacio from a GitHub release.
+
+Usage:
+  install.sh [OPTIONS]
+
+Options:
+  --version VERSION     Install a specific release (for example 0.1.0 or v0.1.0)
+  --prefix DIR          Install under DIR (default: $HOME/.local)
+  --no-modify-path      Do not add DIR/bin to your shell rc file
+  -h, --help            Show this help
+EOF
+}
+
+die() {
+  printf 'Error: %s\n' "$*" >&2
+  exit 1
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --version)
+      [ "$#" -ge 2 ] || die "--version requires a value"
+      VERSION=$2
+      shift 2
+      ;;
+    --version=*)
+      VERSION=${1#*=}
+      shift
+      ;;
+    --prefix)
+      [ "$#" -ge 2 ] || die "--prefix requires a value"
+      PREFIX=$2
+      shift 2
+      ;;
+    --prefix=*)
+      PREFIX=${1#*=}
+      shift
+      ;;
+    --no-modify-path)
+      MODIFY_PATH=0
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      die "unknown option: $1 (run with --help for usage)"
+      ;;
+  esac
+done
+
+[ -n "$PREFIX" ] || die "--prefix must not be empty"
+if [ -n "$VERSION" ]; then
+  VERSION=${VERSION#v}
+  [ -n "$VERSION" ] || die "--version must not be empty"
+fi
+
+case "$(uname -s)" in
+  Linux) ;;
+  *) die "Cartapacio only supports Linux (detected $(uname -s))." ;;
+esac
+
+case "$(uname -m)" in
+  x86_64 | amd64) ARCH="x86_64" ;;
+  aarch64 | arm64) ARCH="aarch64" ;;
+  *) die "Unsupported CPU architecture: $(uname -m). Supported: x86_64, aarch64." ;;
+esac
+
+DOWNLOAD_TOOL=""
+if command -v curl >/dev/null 2>&1; then
+  DOWNLOAD_TOOL="curl"
+elif command -v wget >/dev/null 2>&1; then
+  DOWNLOAD_TOOL="wget"
+else
+  die "Either curl or wget is required to download Cartapacio."
+fi
+
+command -v tar >/dev/null 2>&1 || die "tar is required to extract Cartapacio."
+
+CHECKSUM_TOOL=""
+if command -v sha256sum >/dev/null 2>&1; then
+  CHECKSUM_TOOL="sha256sum"
+elif command -v shasum >/dev/null 2>&1; then
+  CHECKSUM_TOOL="shasum"
+else
+  die "sha256sum or shasum is required to verify the download."
+fi
+
+check_runtime_libraries() {
+  command -v ldconfig >/dev/null 2>&1 || return 0
+  local libraries
+  libraries=$(ldconfig -p 2>/dev/null || true)
+  local missing=()
+  local library
+  for library in libgtk-4.so.1 libadwaita-1.so.0; do
+    if ! printf '%s\n' "$libraries" | grep -Fq "$library"; then
+      missing+=("$library")
+    fi
+  done
+  if [ "${#missing[@]}" -gt 0 ]; then
+    printf 'Error: missing runtime libraries: %s\n' "${missing[*]}" >&2
+    printf 'Install them on Ubuntu with: sudo apt install libgtk-4-1 libadwaita-1-0\n' >&2
+    exit 1
+  fi
+}
+check_runtime_libraries
+
+fetch() {
+  local url=$1
+  local destination=$2
+  if [ "$DOWNLOAD_TOOL" = "curl" ]; then
+    curl -fsSL --retry 3 -o "$destination" "$url"
+  else
+    wget -q -O "$destination" "$url"
+  fi
+}
+
+if [ -n "${CARTAPACIO_DOWNLOAD_BASE:-}" ]; then
+  BASE_URL=${CARTAPACIO_DOWNLOAD_BASE%/}
+elif [ -n "$VERSION" ]; then
+  BASE_URL="https://github.com/${REPO}/releases/download/v${VERSION}"
+else
+  BASE_URL="https://github.com/${REPO}/releases/latest/download"
+fi
+
+ARCHIVE_NAME="cartapacio-linux-${ARCH}.tar.gz"
+TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/cartapacio-install.XXXXXX")
+cleanup() {
+  rm -rf "$TMP_DIR"
+}
+trap cleanup EXIT
+
+printf 'Downloading Cartapacio (%s)...\n' "${VERSION:-latest}"
+if ! fetch "${BASE_URL}/${ARCHIVE_NAME}" "${TMP_DIR}/${ARCHIVE_NAME}"; then
+  if [ -n "$VERSION" ]; then
+    die "Could not download Cartapacio ${VERSION}. Check that the release exists."
+  else
+    die "Could not download the latest release. Check your connection or publish a release tag first."
+  fi
+fi
+
+if ! fetch "${BASE_URL}/${ARCHIVE_NAME}.sha256" "${TMP_DIR}/${ARCHIVE_NAME}.sha256"; then
+  die "Could not download the checksum for ${ARCHIVE_NAME}."
+fi
+
+printf 'Verifying SHA-256 checksum...\n'
+if [ "$CHECKSUM_TOOL" = "sha256sum" ]; then
+  (cd "$TMP_DIR" && sha256sum -c "${ARCHIVE_NAME}.sha256") >/dev/null || die "Checksum verification failed."
+else
+  (cd "$TMP_DIR" && shasum -a 256 -c "${ARCHIVE_NAME}.sha256") >/dev/null || die "Checksum verification failed."
+fi
+
+SOURCE_DIR="${TMP_DIR}/extracted"
+mkdir -p "$SOURCE_DIR"
+tar --no-same-owner -xzf "${TMP_DIR}/${ARCHIVE_NAME}" -C "$SOURCE_DIR" --strip-components=1
+
+DESKTOP_NAME="${APP_ID}.desktop"
+ICON_NAME="${APP_ID}.svg"
+for required in cartapacio "$DESKTOP_NAME" "$ICON_NAME"; do
+  [ -f "${SOURCE_DIR}/${required}" ] || die "Release archive is missing ${required}."
+done
+
+mkdir -p "$PREFIX"
+PREFIX=$(cd "$PREFIX" && pwd -P)
+BIN_DIR="${PREFIX}/bin"
+APPLICATIONS_DIR="${PREFIX}/share/applications"
+ICON_DIR="${PREFIX}/share/icons/hicolor/scalable/apps"
+mkdir -p "$BIN_DIR" "$APPLICATIONS_DIR" "$ICON_DIR"
+
+temporary_binary="${BIN_DIR}/.cartapacio.$$"
+install -m 0755 "${SOURCE_DIR}/cartapacio" "$temporary_binary"
+mv -f "$temporary_binary" "${BIN_DIR}/cartapacio"
+
+BINARY_PATH="${BIN_DIR}/cartapacio"
+desktop_exec=$BINARY_PATH
+desktop_exec=${desktop_exec//\\/\\\\}
+desktop_exec=${desktop_exec//\"/\\\"}
+desktop_exec=${desktop_exec//\$/\\\$}
+desktop_exec=${desktop_exec//\`/\\\`}
+
+temporary_desktop="${APPLICATIONS_DIR}/.${DESKTOP_NAME}.$$"
+while IFS= read -r line || [ -n "$line" ]; do
+  case "$line" in
+    Exec=*) printf 'Exec="%s"\n' "$desktop_exec" ;;
+    *) printf '%s\n' "$line" ;;
+  esac
+done < "${SOURCE_DIR}/${DESKTOP_NAME}" >"$temporary_desktop"
+chmod 0644 "$temporary_desktop"
+mv -f "$temporary_desktop" "${APPLICATIONS_DIR}/${DESKTOP_NAME}"
+
+temporary_icon="${ICON_DIR}/.${ICON_NAME}.$$"
+install -m 0644 "${SOURCE_DIR}/${ICON_NAME}" "$temporary_icon"
+mv -f "$temporary_icon" "${ICON_DIR}/${ICON_NAME}"
+
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database "$APPLICATIONS_DIR" >/dev/null 2>&1 || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -q -t "${PREFIX}/share/icons/hicolor" >/dev/null 2>&1 || true
+fi
+
+path_has_dir() {
+  case ":${PATH:-}:" in
+    *":$1:"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+path_rc_file() {
+  case "${SHELL:-}" in
+    *zsh) printf '%s\n' "${HOME}/.zshrc" ;;
+    *bash) printf '%s\n' "${HOME}/.bashrc" ;;
+    *)
+      if [ -f "${HOME}/.bashrc" ]; then
+        printf '%s\n' "${HOME}/.bashrc"
+      elif [ -f "${HOME}/.profile" ]; then
+        printf '%s\n' "${HOME}/.profile"
+      fi
+      ;;
+  esac
+}
+
+if path_has_dir "$BIN_DIR"; then
+  :
+elif [ "$MODIFY_PATH" -eq 0 ]; then
+  printf '\nAdd %s to your PATH to run cartapacio from a terminal:\n  export PATH="%s:$PATH"\n' "$BIN_DIR" "$BIN_DIR"
+else
+  rc_file=$(path_rc_file)
+  if [ -n "$rc_file" ]; then
+    marker="# Added by the Cartapacio installer"
+    touch "$rc_file"
+    if ! grep -Fq "$marker" "$rc_file"; then
+      {
+        printf '\n%s\n' "$marker"
+        printf 'case ":$PATH:" in\n  *":%s:"*) ;;\n  *) export PATH="%s:$PATH" ;;\nesac\n' "$BIN_DIR" "$BIN_DIR"
+      } >>"$rc_file"
+    fi
+    printf 'Added %s to PATH in %s (open a new terminal to use it).\n' "$BIN_DIR" "$rc_file"
+  else
+    printf '\nAdd %s to your PATH to run cartapacio from a terminal:\n  export PATH="%s:$PATH"\n' "$BIN_DIR" "$BIN_DIR"
+  fi
+fi
+
+printf 'Cartapacio installed successfully.\n'
+printf '  Binary:   %s\n' "$BINARY_PATH"
+printf '  Launcher: %s\n' "${APPLICATIONS_DIR}/${DESKTOP_NAME}"
+printf 'Open Cartapacio from the application grid or run: %s\n' "$BINARY_PATH"

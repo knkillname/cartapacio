@@ -1,0 +1,92 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-26.04
+            arch: x86_64
+          - runner: ubuntu-26.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate tag version
+        run: |
+          version=$(awk -F '"' '/^version = / { print $2; exit }' Cargo.toml)
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match Cargo.toml version ${version}" >&2
+            exit 1
+          fi
+
+      - name: Install GTK development packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            libgtk-4-dev libadwaita-1-dev libglib2.0-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Package release archive
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          package="cartapacio-${version}-linux-${ARCH}"
+          mkdir -p "dist/${package}"
+          install -m 0755 target/release/cartapacio "dist/${package}/cartapacio"
+          install -m 0644 packaging/io.github.cartapacio.Cartapacio.desktop "dist/${package}/"
+          install -m 0644 assets/app-icon.svg "dist/${package}/io.github.cartapacio.Cartapacio.svg"
+          install -m 0644 LICENSE "dist/${package}/LICENSE"
+          tar -C dist -czf "dist/cartapacio-linux-${ARCH}.tar.gz" "${package}"
+          (cd dist && sha256sum "cartapacio-linux-${ARCH}.tar.gz" > "cartapacio-linux-${ARCH}.tar.gz.sha256")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.arch }}
+          path: |
+            dist/cartapacio-linux-${{ matrix.arch }}.tar.gz
+            dist/cartapacio-linux-${{ matrix.arch }}.tar.gz.sha256
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          assets=(dist/cartapacio-linux-*.tar.gz dist/cartapacio-linux-*.tar.gz.sha256)
+          test "${#assets[@]}" -eq 4
+          if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "${assets[@]}" --clobber --repo "${GITHUB_REPOSITORY}"
+          else
+            gh release create "${GITHUB_REF_NAME}" "${assets[@]}" \
+              --title "Cartapacio ${GITHUB_REF_NAME}" \
+              --generate-notes \
+              --repo "${GITHUB_REPOSITORY}"
+          fi
