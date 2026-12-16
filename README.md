@@ -32,7 +32,7 @@ Or with `curl`:
 curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
 ```
 
-The installer detects `x86_64` or `aarch64`, downloads the matching `cartapacio-linux-<arch>.tar.gz` archive and its SHA-256 checksum from the latest GitHub release, verifies the archive, and installs the binary under `~/.local/bin` plus the desktop launcher and icon in the user's XDG data directories. It adds `~/.local/bin` to your shell configuration when needed.
+The installer detects `x86_64` or `aarch64`, installs missing GTK 4/libadwaita runtime packages when needed, downloads the matching `cartapacio-linux-<arch>.tar.gz` archive and its SHA-256 checksum from the latest GitHub release, verifies the archive, and installs the binary under `~/.local/bin` plus the desktop launcher and icon in the user's XDG data directories. It adds `~/.local/bin` to your shell configuration when needed.
 
 Pass installer options after `bash -s --`:
 
@@ -49,8 +49,9 @@ Supported options:
 - `--version VERSION` — install a specific release (`0.1.0` or `v0.1.0`) instead of the latest release.
 - `--prefix DIR` — install under `DIR` (default: `$HOME/.local`).
 - `--no-modify-path` — do not update your shell rc file with `DIR/bin`.
+- `--no-install-deps` — fail with the manual apt command instead of automatically installing missing runtime packages.
 
-Cartapacio needs GTK 4.22 and libadwaita 1.9 runtime libraries, included by default on Ubuntu 26.04; the installer checks that `libgtk-4.so.1` and `libadwaita-1.so.0` are available.
+Cartapacio needs GTK 4.22 and libadwaita 1.9 runtime libraries, included by default on Ubuntu 26.04. If `libgtk-4.so.1` or `libadwaita-1.so.0` is missing, the installer runs `apt-get` (through `sudo` when needed) to install `libgtk-4-1` and `libadwaita-1-0`, then re-checks the libraries before continuing.
 
 Releases are published by pushing a version tag that matches `Cargo.toml`:
 

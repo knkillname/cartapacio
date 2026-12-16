@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Cartapacio one-line installer.
 #
-# Downloads a prebuilt Cartapacio release from GitHub, verifies its SHA-256
-# checksum, and installs the binary, desktop entry, and icon under the user's
-# XDG data directories.
+# Installs missing GTK 4/libadwaita runtime packages when needed, downloads a
+# prebuilt Cartapacio release from GitHub, verifies its SHA-256 checksum, and
+# installs the binary, desktop entry, and icon under the user's XDG data
+# directories.
 #
 # Usage:
 #   wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
@@ -16,6 +17,10 @@ APP_ID="io.github.cartapacio.Cartapacio"
 VERSION="${CARTAPACIO_VERSION:-}"
 PREFIX="${HOME}/.local"
 MODIFY_PATH=1
+INSTALL_DEPS=1
+RUNTIME_PACKAGES=(libgtk-4-1 libadwaita-1-0)
+RUNTIME_LIBRARIES=(libgtk-4.so.1 libadwaita-1.so.0)
+MANUAL_APT_COMMAND="sudo apt install ${RUNTIME_PACKAGES[*]}"
 
 usage() {
   cat <<'EOF'
@@ -28,6 +33,7 @@ Options:
   --version VERSION     Install a specific release (for example 0.1.0 or v0.1.0)
   --prefix DIR          Install under DIR (default: $HOME/.local)
   --no-modify-path      Do not add DIR/bin to your shell rc file
+  --no-install-deps     Do not install missing GTK/libadwaita packages automatically
   -h, --help            Show this help
 EOF
 }
@@ -59,6 +65,10 @@ while [ "$#" -gt 0 ]; do
       ;;
     --no-modify-path)
       MODIFY_PATH=0
+      shift
+      ;;
+    --no-install-deps)
+      INSTALL_DEPS=0
       shift
       ;;
     -h | --help)
@@ -108,24 +118,68 @@ else
   die "sha256sum or shasum is required to verify the download."
 fi
 
-check_runtime_libraries() {
+missing_runtime_libraries() {
   command -v ldconfig >/dev/null 2>&1 || return 0
   local libraries
   libraries=$(ldconfig -p 2>/dev/null || true)
-  local missing=()
   local library
-  for library in libgtk-4.so.1 libadwaita-1.so.0; do
+  for library in "${RUNTIME_LIBRARIES[@]}"; do
     if ! printf '%s\n' "$libraries" | grep -Fq "$library"; then
-      missing+=("$library")
+      printf '%s\n' "$library"
     fi
   done
+}
+
+collect_missing_runtime_libraries() {
+  local result_name=$1
+  local -n result=$result_name
+  result=()
+  local library
+  while IFS= read -r library; do
+    [ -n "$library" ] && result+=("$library")
+  done < <(missing_runtime_libraries)
+}
+
+fail_missing_dependencies() {
+  printf 'Error: %s\n' "$1" >&2
+  printf 'Install them on Ubuntu with: %s\n' "$MANUAL_APT_COMMAND" >&2
+  exit 1
+}
+
+ensure_runtime_libraries() {
+  local missing=()
+  collect_missing_runtime_libraries missing
+  [ "${#missing[@]}" -eq 0 ] && return 0
+
+  if [ "$INSTALL_DEPS" -eq 0 ]; then
+    fail_missing_dependencies "missing runtime libraries: ${missing[*]}"
+  fi
+  if ! command -v apt-get >/dev/null 2>&1; then
+    fail_missing_dependencies "missing runtime libraries: ${missing[*]} (apt-get is required for automatic installation)"
+  fi
+
+  local apt_command=()
+  if [ "$(id -u)" -eq 0 ]; then
+    apt_command=(env DEBIAN_FRONTEND=noninteractive apt-get)
+  else
+    if ! command -v sudo >/dev/null 2>&1; then
+      fail_missing_dependencies "missing runtime libraries: ${missing[*]} (sudo is required for automatic installation)"
+    fi
+    apt_command=(sudo env DEBIAN_FRONTEND=noninteractive apt-get)
+  fi
+
+  printf 'Installing missing runtime libraries: %s\n' "${missing[*]}"
+  if ! "${apt_command[@]}" update ||
+    ! "${apt_command[@]}" install -y --no-install-recommends "${RUNTIME_PACKAGES[@]}"; then
+    fail_missing_dependencies "could not install runtime libraries: ${missing[*]}"
+  fi
+
+  collect_missing_runtime_libraries missing
   if [ "${#missing[@]}" -gt 0 ]; then
-    printf 'Error: missing runtime libraries: %s\n' "${missing[*]}" >&2
-    printf 'Install them on Ubuntu with: sudo apt install libgtk-4-1 libadwaita-1-0\n' >&2
-    exit 1
+    fail_missing_dependencies "runtime libraries are still missing after installation: ${missing[*]}"
   fi
 }
-check_runtime_libraries
+ensure_runtime_libraries
 
 fetch() {
   local url=$1
