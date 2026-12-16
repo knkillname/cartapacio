@@ -180,6 +180,55 @@ impl Notebook {
         find_page_in(&self.pages, base_path)
     }
 
+    /// Returns the top-level page base that matches the notebook folder name.
+    ///
+    /// The exact folder name is preferred, then the slugified folder name, then
+    /// any top-level page whose own name slugifies to the same value. This
+    /// matches both manually named pages and pages created through the
+    /// application's slugged creation flow, including implicit directory pages.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::path::PathBuf;
+    ///
+    /// use cartapacio::notebook::{Notebook, Page};
+    ///
+    /// let notebook = Notebook {
+    ///     root: PathBuf::from("/tmp/My Notebook"),
+    ///     pages: vec![Page {
+    ///         name: "my-notebook".to_owned(),
+    ///         base_path: PathBuf::from("my-notebook"),
+    ///         has_content_file: true,
+    ///         subpages: Vec::new(),
+    ///     }],
+    /// };
+    /// assert_eq!(
+    ///     notebook.initial_page_base(),
+    ///     Some(PathBuf::from("my-notebook"))
+    /// );
+    /// ```
+    #[must_use]
+    pub fn initial_page_base(&self) -> Option<PathBuf> {
+        let folder_name = self.root.file_name()?.to_string_lossy();
+        let exact = Path::new(folder_name.as_ref());
+        let slug = slugify_title(&folder_name);
+        self.pages
+            .iter()
+            .find(|page| page.base_path.as_path() == exact)
+            .or_else(|| {
+                self.pages
+                    .iter()
+                    .find(|page| page.base_path.as_path() == Path::new(&slug))
+            })
+            .or_else(|| {
+                self.pages
+                    .iter()
+                    .find(|page| slugify_title(&page.name) == slug)
+            })
+            .map(|page| page.base_path.clone())
+    }
+
     /// Returns existing Markdown content paths in sidebar order for task and link scans.
     #[must_use]
     pub fn note_paths(&self) -> Vec<PathBuf> {

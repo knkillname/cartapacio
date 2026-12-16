@@ -8,6 +8,8 @@
 //!   files with YAML front matter.
 //! - [`notebook`] scans unified page trees and creates, renames, moves,
 //!   deletes, and restores pages, folders, and notes as subtrees.
+//! - [`notebook_config`] reads optional `cartapacio.toml` notebook
+//!   configuration and writes the default file for new notebooks.
 //! - [`capabilities`] registers compile-time opt-in Markdown capabilities and
 //!   resolves active preferences into feature sets, preview contributions,
 //!   side-panel content, and Properties page-detail sections.
@@ -23,6 +25,8 @@
 //!   internal links after page subtree moves.
 //! - [`tasks`] extracts Markdown task list items, collects pending tasks, and
 //!   marks them complete.
+//! - [`initial_page`] resolves or prepares the initial page opened with a
+//!   notebook from its configuration, namesake page, or missing-page creation.
 //! - [`journal`] derives dated journal paths and creates journal notes.
 //! - [`state`] loads and saves window and last-notebook state outside the
 //!   notebook folder.
@@ -34,11 +38,13 @@
 #![warn(missing_docs)]
 
 pub mod capabilities;
+pub mod initial_page;
 pub mod journal;
 pub mod links;
 pub mod markdown;
 pub mod note;
 pub mod notebook;
+pub mod notebook_config;
 pub mod plugins;
 pub mod preferences;
 pub mod preview;

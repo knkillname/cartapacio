@@ -79,6 +79,51 @@ fn path_helpers_round_trip_and_remap_subtrees() {
 }
 
 #[test]
+fn initial_page_base_matches_notebook_folder_name_and_slug() {
+    let temp = TempDir::new("pages-initial");
+    let root = temp.path().join("My Notebook");
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("Other.md"), "# Other").unwrap();
+
+    let notebook = scan_notebook(&root).expect("scan succeeds");
+    assert_eq!(notebook.initial_page_base(), None);
+
+    fs::write(root.join("my-notebook.md"), "# Home").unwrap();
+    let notebook = scan_notebook(&root).expect("scan succeeds");
+    assert_eq!(
+        notebook.initial_page_base(),
+        Some(PathBuf::from("my-notebook"))
+    );
+
+    fs::write(root.join("My Notebook.md"), "# Exact").unwrap();
+    let notebook = scan_notebook(&root).expect("scan succeeds");
+    assert_eq!(
+        notebook.initial_page_base(),
+        Some(PathBuf::from("My Notebook"))
+    );
+
+    let case_temp = TempDir::new("pages-initial-case");
+    let case_root = case_temp.path().join("notes");
+    fs::create_dir_all(&case_root).unwrap();
+    fs::write(case_root.join("Notes.md"), "# Notes").unwrap();
+    let case_notebook = scan_notebook(&case_root).expect("scan succeeds");
+    assert_eq!(
+        case_notebook.initial_page_base(),
+        Some(PathBuf::from("Notes"))
+    );
+
+    let implicit_temp = TempDir::new("pages-initial-implicit");
+    let implicit_root = implicit_temp.path().join("Archive");
+    fs::create_dir_all(&implicit_root).unwrap();
+    fs::create_dir_all(implicit_root.join("Archive")).unwrap();
+    let implicit_notebook = scan_notebook(&implicit_root).expect("scan succeeds");
+    assert_eq!(
+        implicit_notebook.initial_page_base(),
+        Some(PathBuf::from("Archive"))
+    );
+}
+
+#[test]
 fn scanner_merges_folder_and_sibling_file_into_one_page() {
     let temp = TempDir::new("pages-merge");
     temp.write("Projects.md", "# Projects");

@@ -15,6 +15,7 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use cartapacio::capabilities::PageContext;
+use cartapacio::initial_page::{InitialPageNotice, InitialPageTarget, prepare_initial_page};
 use cartapacio::links::{LinkError, LinkTarget, NavigationHistory, resolve_link};
 use cartapacio::markdown::parse_markdown_with;
 use cartapacio::note::{Note, load_note};
@@ -22,6 +23,7 @@ use cartapacio::notebook::{
     Notebook, PageChange, next_unnamed_base, page_base_from_content, page_display_title,
     remap_content_path, rename_page, scan_notebook, unnamed_page_number,
 };
+use cartapacio::notebook_config::create_default_config;
 use cartapacio::preview::render_document_with_context;
 
 use super::preview_view::{apply_preview, heading_offset};
@@ -29,6 +31,15 @@ use super::{
     AUTOSAVE_DELAY, FolderPurpose, HistoryDirection, ShellUi, ViewMode, buffer_is_modified,
     cancel_autosave_source, is_real_directory, is_regular_file, manage, read_preview_context,
 };
+
+/// Maps an initial-page notice to its concise user-facing toast message.
+const fn initial_page_notice_message(notice: InitialPageNotice) -> &'static str {
+    match notice {
+        InitialPageNotice::InvalidConfiguration => "Invalid notebook configuration; using defaults",
+        InitialPageNotice::ConfiguredPageUnavailable => "Initial page not found; using defaults",
+        InitialPageNotice::CreateFailed => "Couldn't create page",
+    }
+}
 
 impl ShellUi {
     /// Requests opening or creating a notebook after flushing pending edits.
@@ -74,9 +85,14 @@ impl ShellUi {
     pub(super) fn open_selected_folder(&self, path: &Path, purpose: FolderPurpose) {
         match scan_notebook(path) {
             Ok(notebook) => {
-                if purpose == FolderPurpose::New && notebook.has_pages() {
-                    self.show_toast("Folder already contains pages");
-                    return;
+                if purpose == FolderPurpose::New {
+                    if notebook.has_pages() {
+                        self.show_toast("Folder already contains pages");
+                        return;
+                    }
+                    if create_default_config(&notebook.root).is_err() {
+                        self.show_toast("Couldn't create notebook configuration");
+                    }
                 }
                 self.apply_notebook(notebook);
             }
@@ -116,21 +132,40 @@ impl ShellUi {
         self.clear_title_widgets();
         self.hide_save_banner();
         self.apply_view_mode_widgets(ViewMode::Read);
-        let has_pages = self
-            .state
-            .borrow()
-            .notebook
-            .as_ref()
-            .is_some_and(Notebook::has_pages);
-        let page = if has_pages {
-            "selection"
-        } else {
-            "empty-notebook"
-        };
-        self.content_stack.set_visible_child_name(page);
+        self.refresh_empty_state();
         self.refresh_sidebar();
+        self.open_initial_page(&subtitle);
         self.sync_controls();
         self.save_state();
+    }
+
+    /// Opens the initial page selected by the notebook configuration or namesake flow.
+    fn open_initial_page(&self, notebook_name: &str) {
+        let Some(notebook) = self.state.borrow().notebook.clone() else {
+            return;
+        };
+        let plan = prepare_initial_page(&notebook, notebook_name, Local::now().fixed_offset());
+        for notice in plan.notices {
+            self.show_toast(initial_page_notice_message(notice));
+        }
+        match plan.target {
+            InitialPageTarget::Open {
+                content_path,
+                draft,
+            } => {
+                self.open_note_inner(&content_path, true, None);
+                if draft {
+                    self.focus_title_entry();
+                }
+            }
+            InitialPageTarget::Created { relative_path } => {
+                if self.reload_notebook_from_disk() {
+                    let _ = self.open_relative_note_with_mode(&relative_path, ViewMode::Edit);
+                    self.focus_title_entry();
+                }
+            }
+            InitialPageTarget::None => {}
+        }
     }
 
     pub(super) fn clear_editor(&self) {

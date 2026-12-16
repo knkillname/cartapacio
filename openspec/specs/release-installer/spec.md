@@ -60,10 +60,10 @@ A GitHub Actions workflow MUST run on `v*` tags, validate that the tag matches t
 - **THEN** the workflow fails before publishing a release
 
 ### Requirement: Installer documentation
-`README.md` MUST document the one-line `wget` and `curl` installation commands, the install options, runtime dependency requirement, and how releases are published from tags.
+`docs/installation.md` MUST document the one-line `wget` and `curl` installation commands, the install options, runtime dependency requirement, in-place updates, same-version reinstallation, and how releases are published from tags, and `README.md` MUST link to that installation guide.
 
 #### Scenario: User discovers installation command
-- **WHEN** a user reads the Quick Start section of `README.md`
+- **WHEN** a user reads the Quick Start section of `README.md` or the installation guide
 - **THEN** the one-line install commands and option flags for pinned versions, custom prefix, and skipping PATH modification are shown
 
 ### Requirement: Automatic runtime dependency installation
@@ -82,7 +82,7 @@ The installer MUST install missing GTK 4 and libadwaita runtime packages (`libgt
 - **THEN** the installer exits non-zero without writing Cartapacio files and prints the manual apt command
 
 #### Scenario: Installer documentation covers dependencies
-- **WHEN** a user reads the Quick Start section of `README.md`
+- **WHEN** a user reads the installation guide
 - **THEN** automatic runtime dependency installation and the `--no-install-deps` option are documented
 
 ### Requirement: In-place update of an existing installation
@@ -123,5 +123,5 @@ The repository MUST maintain a `CHANGELOG.md` following the Keep a Changelog for
 - **THEN** it contains the Keep a Changelog introduction, an `Unreleased` section, dated sections for each published release, categorized changes, and comparison links for the repository releases
 
 #### Scenario: Changelog is discoverable
-- **WHEN** a user reads the release publishing instructions in `README.md`
+- **WHEN** a user reads the release publishing instructions in `docs/installation.md`
 - **THEN** the documentation links to `CHANGELOG.md` for the release history

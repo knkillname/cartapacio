@@ -13,10 +13,18 @@ rules:
     - "End every task list with a refactoring task that simplifies the code
       changed by the change without altering specified behavior, verified by the
       strict checks."
+    - "Include a final documentation update task before the refactoring task
+      that updates the relevant pages under `docs/` (refreshing `updated`
+      timestamps and relative links) or explicitly records that no
+      documentation page update is required."
 
 operations:
   apply:
     guidance:
+      - "Update the project documentation cartapacio under `docs/` in the
+        change's final documentation task, or record why no documentation page
+        change is needed, keeping front matter `updated` timestamps and
+        relative links current."
       - "Before finishing a change, refactor the code changed by the change to
         simplify it without altering specified behavior, then re-run the strict
         checks."

@@ -1,0 +1,80 @@
+---
+title: Installation
+created: 2026-12-16T05:11:14+00:00
+updated: 2026-12-16T05:13:09+00:00
+tags:
+  - documentation
+  - installation
+---
+
+# Installation
+
+Cartapacio targets Ubuntu 26.04. You can install a published release with one command or build and run it from source.
+
+## Install a release
+
+Install the latest Cartapacio release on Ubuntu 26.04 with one command:
+
+```bash
+wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
+```
+
+Or with `curl`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
+```
+
+The installer detects `x86_64` or `aarch64`, installs missing GTK 4/libadwaita runtime packages when needed, downloads the matching `cartapacio-linux-<arch>.tar.gz` archive and its SHA-256 checksum from the latest GitHub release, verifies the archive, and installs the binary under `~/.local/bin` plus the desktop launcher and icon in the user's XDG data directories. It adds `~/.local/bin` to your shell configuration when needed.
+
+Running the same install command again updates or reinstalls an existing Cartapacio installation in place, even when the requested version is already installed, so it can repair a damaged or incomplete installation. The binary, desktop launcher, and icon are replaced atomically while your notebooks, preferences, saved state, and shell configuration stay untouched; a failed dependency check, download, or checksum verification leaves the existing installation unchanged.
+
+Pass installer options after `bash -s --`:
+
+```bash
+# Install a specific release tag
+wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash -s -- --version 0.1.0
+
+# Install under a custom prefix without changing shell configuration
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash -s -- --prefix "$HOME/apps/cartapacio" --no-modify-path
+```
+
+Supported options:
+
+- `--version VERSION` — install a specific release (`0.1.0` or `v0.1.0`) instead of the latest release.
+- `--prefix DIR` — install under `DIR` (default: `$HOME/.local`).
+- `--no-modify-path` — do not update your shell rc file with `DIR/bin`.
+- `--no-install-deps` — fail with the manual apt command instead of automatically installing missing runtime packages.
+
+Cartapacio needs GTK 4.22 and libadwaita 1.9 runtime libraries, included by default on Ubuntu 26.04. If `libgtk-4.so.1` or `libadwaita-1.so.0` is missing, the installer runs `apt-get` (through `sudo` when needed) to install `libgtk-4-1` and `libadwaita-1-0`, then re-checks the libraries before continuing.
+
+## Publish releases
+
+Releases are published by pushing a version tag that matches `Cargo.toml`:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The `.github/workflows/release.yml` workflow builds Ubuntu 26.04 release binaries for `x86_64` and `aarch64`, packages them with checksums, and creates the GitHub Release. See [CHANGELOG.md](https://github.com/knkillname/cartapacio/blob/main/CHANGELOG.md) for the release history.
+
+## Prerequisites for running from source
+
+- Ubuntu 26.04 (or a similar GNOME/Linux desktop)
+- Rust toolchain
+- GTK4 and libadwaita development libraries (for example, `sudo apt install libgtk-4-dev libadwaita-1-dev libglib2.0-dev`)
+
+## Run Cartapacio from source
+
+From the project root:
+
+```bash
+cargo run
+```
+
+`cargo run` builds the app and opens Cartapacio on your desktop. If the window does not render (for example, without `/dev/dri`), try:
+
+```bash
+GSK_RENDERER=cairo cargo run
+```

@@ -6,6 +6,7 @@ Cartapacio is a Rust desktop app for Ubuntu 26.04 built with GTK4 and libadwaita
 
 - Entrypoint: `src/main.rs` (binary target `cartapacio` plus `src/lib.rs` core library, edition 2024).
 - Keep UI-independent logic in `src/lib.rs` modules with unit tests; GTK UI code lives in `src/app.rs`.
+- Project documentation lives in `docs/` as a Cartapacio notebook; keep `README.md` as a concise entry point linking to it, and keep documentation pages' front matter, headings, timestamps, and relative links current. `tests/docs_cartapacio.rs` validates the notebook.
 - Optional Markdown capabilities live in `src/capabilities/` behind the compile-time `Capability` registry in `src/capabilities/mod.rs`; core capability modules never depend on GTK. Preferences persist outside notebooks in `src/preferences.rs`.
 - Dependencies are intentionally loose (`gtk4 = "0.11"`, `libadwaita = "0.9"`) and must link dynamically against Ubuntu 26.04 system libraries.
 - Do not version lock files (`Cargo.lock`, `.devcontainer/devcontainer-lock.json`); they are generated during builds and ignored. Keep version requirements loose when adding dependencies.
@@ -38,7 +39,8 @@ To browse API documentation locally, run `cargo doc --no-deps --document-private
 ## OpenSpec
 
 - Active changes live under `openspec/changes/` (see `openspec list`). Keep their artifacts coherent with implementation changes; validate with `openspec validate --all --strict`.
-- Per `openspec/config.yaml`, proposals must include Mermaid diagrams applying SOLID/DRY/KISS, and every task list must end with a refactoring task verified by the strict checks.
+- Per `openspec/config.yaml`, proposals must include Mermaid UML diagrams applying SOLID/DRY/KISS, and every task list must include a final documentation update task before ending with a refactoring task verified by the strict checks.
+- Every change's final documentation task must update the relevant `docs/` cartapacio pages (refreshing `updated` timestamps and relative links) or explicitly record that no documentation page update is required.
 - OpenSpec workflow skills and the `interview` skill are available under `.agents/skills/`.
 
 ## Devcontainer Notes

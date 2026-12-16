@@ -231,7 +231,7 @@ Before opening another page or notebook, switching to the tasks view, navigating
 - **THEN** the current page or window stays open, the editor content remains intact, and the save-failure banner with Retry is shown
 
 ### Requirement: New pages open in Edit mode
-Creating a new page or opening an implicit directory draft MUST open the page in Edit view. `New Page` MUST focus its inline title field.
+Creating a new page or opening an implicit directory draft MUST open the page in Edit view. `New Page` MUST focus its inline title field. When opening a notebook without a matching namesake page, the newly created initial page MUST open in Edit view with its inline title field focused.
 
 #### Scenario: New note opens in Edit
 - **WHEN** the user activates `New Page`
@@ -240,6 +240,10 @@ Creating a new page or opening an implicit directory draft MUST open the page in
 #### Scenario: New folder draft opens in Edit
 - **WHEN** the user opens an implicit directory page
 - **THEN** the page opens in Edit view as an editable draft without creating a `.md` file
+
+#### Scenario: Missing initial notebook page opens in Edit
+- **WHEN** the user opens a notebook with no namesake top-level page
+- **THEN** the newly created initial page opens in Edit view with its title field focused
 
 ### Requirement: Finish editing flushes pending changes
 Activating Done or pressing `Ctrl+E` in Edit view MUST flush pending body and title changes before switching to Read view. A successful flush MUST render the current content in Read view; a failed flush MUST keep Edit view open with the save-failure banner and Retry action.
