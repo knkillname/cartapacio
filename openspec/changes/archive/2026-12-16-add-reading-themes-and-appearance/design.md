@@ -33,11 +33,11 @@ Map `FollowSystem -> ColorScheme::Default`, `Light -> ForceLight`, and `Dark -> 
 
 ### 3. Derive named reading themes through Semantic ReadPalette fields
 
-Add `ReadingTheme` with `ColorblindSafe`, `Monokai`, `Dracula`, `GitHubLight`, and `GitHubDark`. Extend `ReadPalette` with a separate code-block surface/ink and a `derive_with_theme` path. Page background, body ink, rules, links, and inline-code surface remain derived from the active system theme; reading themes override headings, task anchors, code-block surface/ink, and syntax tokens, with every color passed through `ensure_contrast`. High contrast ignores the selected theme entirely and sets every decorative role to system foreground/background.
+Add `ReadingTheme` with `ColorblindSafe`, `Monokai`, `Dracula`, `GitHubLight`, `GitHubDark`, and `IdleClassic`. The IDLE Classic theme uses Python IDLE's classic light anchors—orange keywords, purple built-ins and types, blue definitions and headings, green strings and completed tasks, red comments and pending tasks—on a softened light code-block surface so blocks remain visible against light pages. Extend `ReadPalette` with a separate code-block surface/ink and a `derive_with_theme` path. Page background, body ink, rules, links, and inline-code surface remain derived from the active system theme; reading themes override headings, task anchors, code-block surface/ink, and syntax tokens, with every color passed through `ensure_contrast`. High contrast ignores the selected theme entirely and sets every decorative role to system foreground/background.
 
 ### 4. Reuse existing Preferences dialog controls
 
-Add accessible `AdwComboRow` controls in a General Preferences page: Style (Follow System, Light, Dark) and Color Theme (five built-in themes). Selection callbacks persist through `save_app`, apply live, and rerender the active Read view. Existing generated capability/plugin switch rows stay unchanged.
+Add accessible `AdwComboRow` controls in a General Preferences page: Style (Follow System, Light, Dark) and Color Theme (six built-in themes). Selection callbacks persist through `save_app`, apply live, and rerender the active Read view. Existing generated capability/plugin switch rows stay unchanged.
 
 ### 5. Architecture and SOLID/DRY/KISS view
 

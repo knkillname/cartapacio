@@ -293,6 +293,10 @@ mod tests {
             2_u32
         );
         assert_eq!(
+            selected_index(&READING_THEMES, ReadingTheme::IdleClassic),
+            5_u32
+        );
+        assert_eq!(
             selected_index(&Appearance::ALL, Appearance::FollowSystem),
             0_u32
         );

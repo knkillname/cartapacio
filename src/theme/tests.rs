@@ -316,11 +316,58 @@ fn named_reading_themes_are_distinct_and_high_contrast_flattens_each_theme() {
             .syntax
         );
     }
-    assert_eq!(named_surfaces.len(), 4);
+    assert_eq!(named_surfaces.len(), READING_THEMES.len() - 1);
     let unique_surfaces: std::collections::HashSet<_> = named_surfaces.iter().copied().collect();
     assert_eq!(unique_surfaces.len(), named_surfaces.len());
     let unique_headings: std::collections::HashSet<_> = named_headings.iter().copied().collect();
     assert!(unique_headings.len() >= 2);
+}
+
+#[test]
+fn idle_classic_theme_keeps_idle_classic_anchors_and_distinct_tokens() {
+    let spec = super::themes::named_spec(ReadingTheme::IdleClassic).expect("named IDLE theme");
+    assert_eq!(spec.code_block_surface, Rgb::new(0xf7, 0xf7, 0xf7));
+    assert_eq!(spec.code_block_ink, Rgb::new(0x00, 0x00, 0x00));
+    assert_eq!(spec.heading, Rgb::new(0x00, 0x00, 0xff));
+    assert_eq!(spec.task_checked, Rgb::new(0x00, 0xaa, 0x00));
+    assert_eq!(spec.task_unchecked, Rgb::new(0xdd, 0x00, 0x00));
+    assert_eq!(spec.syntax.keyword, Rgb::new(0xff, 0x77, 0x00));
+    assert_eq!(spec.syntax.type_name, Rgb::new(0x90, 0x00, 0x90));
+    assert_eq!(spec.syntax.function, Rgb::new(0x00, 0x00, 0xff));
+    assert_eq!(spec.syntax.string, Rgb::new(0x00, 0xaa, 0x00));
+    assert_eq!(spec.syntax.number, Rgb::new(0x77, 0x00, 0x00));
+    assert_eq!(spec.syntax.comment, Rgb::new(0xdd, 0x00, 0x00));
+    assert_eq!(ReadingTheme::IdleClassic.id(), "idle-classic");
+    assert_eq!(ReadingTheme::IdleClassic.label(), "IDLE Classic");
+    assert_eq!(
+        ReadingTheme::from_id("idle-classic"),
+        Some(ReadingTheme::IdleClassic)
+    );
+
+    let palette = ReadPalette::derive_with_theme(
+        Rgb::new(0x20, 0x20, 0x20),
+        Rgb::WHITE,
+        Rgb::new(0x1c, 0x71, 0xd8),
+        false,
+        ReadingTheme::IdleClassic,
+    );
+    let roles = [
+        SyntaxRole::Keyword,
+        SyntaxRole::Type,
+        SyntaxRole::Function,
+        SyntaxRole::String,
+        SyntaxRole::Number,
+        SyntaxRole::Comment,
+    ];
+    for (index, first) in roles.iter().enumerate() {
+        for second in &roles[index + 1..] {
+            assert_ne!(
+                palette.syntax.color(*first),
+                palette.syntax.color(*second),
+                "IDLE Classic tokens must remain distinct after contrast enforcement"
+            );
+        }
+    }
 }
 
 #[test]

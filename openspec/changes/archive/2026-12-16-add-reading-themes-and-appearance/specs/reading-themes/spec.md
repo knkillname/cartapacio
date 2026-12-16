@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+Provide app-wide libadwaita appearance choices and Markdown-only reading color themes that remain accessible, contrast-checked, and persisted outside notebooks.
+
 ## ADDED Requirements
 
 ### Requirement: App-wide appearance preference
@@ -15,12 +19,12 @@ The Preferences dialog MUST provide an accessible Appearance preference with `Fo
 - **THEN** no file inside the notebook folder is created or modified and the same appearance applies to every notebook
 
 ### Requirement: Markdown reading color themes
-Preferences MUST provide a Markdown reading color-theme choice with `Colorblind-safe` (default), `Monokai`, `Dracula`, `GitHub Light`, and `GitHub Dark`, and the selected theme MUST affect only rendered Markdown content—headings, task markers, code-block surfaces, and syntax token colors—while application chrome remains standard libadwaita styling.
+Preferences MUST provide a Markdown reading color-theme choice with `Colorblind-safe` (default), `Monokai`, `Dracula`, `GitHub Light`, `GitHub Dark`, and `IDLE Classic`, and the selected theme MUST affect only rendered Markdown content—headings, task markers, code-block surfaces, and syntax token colors—while application chrome remains standard libadwaita styling.
 #### Scenario: Default theme keeps colorblind-safe palette
 - **WHEN** the application starts without a saved reading theme
 - **THEN** Read view uses the built-in colorblind-safe palette derived from the active system theme
 #### Scenario: Named themes recolor Markdown only
-- **WHEN** the user selects Monokai, Dracula, GitHub Light, or GitHub Dark in Preferences while a page is open in Read view
+- **WHEN** the user selects Monokai, Dracula, GitHub Light, GitHub Dark, or IDLE Classic in Preferences while a page is open in Read view
 - **THEN** the open Read view re-renders immediately with the theme's Markdown heading, task, code-block surface, and syntax colors while sidebar, header bar, dialogs, and Edit view remain unchanged, and note files remain byte-for-byte unchanged
 #### Scenario: Named themes meet contrast and high-contrast rules
 - **WHEN** a named reading theme is active in light or dark app appearance

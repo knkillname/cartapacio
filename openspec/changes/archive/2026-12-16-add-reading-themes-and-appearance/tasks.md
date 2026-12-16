@@ -4,6 +4,7 @@
 
 - [x] 1.1 Add `ReadingTheme` with `Colorblind-safe`, `Monokai`, `Dracula`, `GitHub Light`, and `GitHub Dark` theme specs and extend `ReadPalette::derive_with_theme` with separate code-block surface/ink, contrast enforcement, and high-contrast flattening; verify theme tests cover contrast, distinct themes, and high-contrast behavior.
 - [x] 1.2 Add `Appearance`, `ReadingTheme`, and `AppPreferences` persistence in `preferences.conf` while preserving legacy load/save APIs; verify tests cover defaults, round-trip persistence, legacy files, malformed values, and atomic writes.
+- [x] 1.3 Add the IDLE Classic-based light reading theme with its persisted identifier, Preferences label, IDLE palette anchors, contrast and distinct-token tests, and documentation entries without altering existing theme behavior.
 
 ## 2. Preferences UI and Live Application
 

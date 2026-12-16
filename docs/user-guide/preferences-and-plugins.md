@@ -1,7 +1,7 @@
 ---
 title: Preferences, Capabilities, and Plugins
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-16T20:06:04+00:00
+updated: 2026-12-16T20:15:47+00:00
 tags:
   - documentation
   - user-guide
@@ -11,7 +11,7 @@ tags:
 
 - Open **Preferences** from the main menu or press `Ctrl+,` to choose the app appearance, the Markdown reading theme, and optional Read-view Markdown capabilities and shell plugins.
 - **Appearance** offers **Follow System** (default), **Light**, and **Dark**. The choice applies to the whole application through libadwaita and is persisted globally, so it applies to every notebook.
-- **Reading → Color Theme** selects colors used only by rendered Markdown content: **Colorblind-safe** (default), **Monokai**, **Dracula**, **GitHub Light**, and **GitHub Dark**. Named themes recolor Read-view headings, task markers, code-block surfaces, and syntax tokens while sidebar, header bar, dialogs, and Edit view stay standard libadwaita. Every theme keeps contrast against the active page or code surface, preserves non-color cues, and flattens to the system foreground/background in high-contrast mode.
+- **Reading → Color Theme** selects colors used only by rendered Markdown content: **Colorblind-safe** (default), **Monokai**, **Dracula**, **GitHub Light**, **GitHub Dark**, and **IDLE Classic**. Named themes recolor Read-view headings, task markers, code-block surfaces, and syntax tokens while sidebar, header bar, dialogs, and Edit view stay standard libadwaita. **IDLE Classic** follows Python IDLE's light editor palette with orange keywords, purple built-ins and types, blue definitions, green strings, and red comments; every theme keeps contrast against the active page or code surface, preserves non-color cues, and flattens to the system foreground/background in high-contrast mode.
 - The **Markdown** and **Plugins** groups toggle optional Read-view Markdown capabilities and shell plugins. They are generated from the built-in capability and shell plugin registries, with an accessible switch row per feature; unavailable entries appear insensitive with a short reason.
 - Preference state is app-wide and persists atomically under `$XDG_CONFIG_HOME/cartapacio/preferences.conf`, falling back to `$HOME/.config/cartapacio/preferences.conf`. It is never stored inside notebook folders, and changing appearance, reading theme, capability, or plugin preferences never modifies page files.
 - All existing optional Markdown capabilities and the **Tasks Explorer** and **Journal** shell plugins are enabled by default. Toggling a capability while a page is open in Read view refreshes it immediately, and toggling a shell plugin applies its entry points immediately without restarting; Edit view always shows raw Markdown source. Disabling every feature restores strict CommonMark plus task-list checkboxes.

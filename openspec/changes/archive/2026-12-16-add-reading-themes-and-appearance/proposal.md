@@ -7,7 +7,7 @@ Users have asked for familiar developer color themes in the Markdown Read view a
 ## What Changes
 
 - Add an app-wide Adwaita appearance preference (`Follow System`, `Light`, `Dark`) in the Preferences dialog, applied through `AdwStyleManager` and persisted outside notebooks.
-- Add a Markdown reading color-theme preference in Preferences with `Colorblind-safe` (default), `Monokai`, `Dracula`, `GitHub Light`, and `GitHub Dark`.
+- Add a Markdown reading color-theme preference in Preferences with `Colorblind-safe` (default), `Monokai`, `Dracula`, `GitHub Light`, `GitHub Dark`, and `IDLE Classic`.
 - Scope reading themes to rendered Markdown only (headings, task markers, code-block surfaces, and syntax tokens); application chrome remains standard Adwaita.
 - Keep every named theme contrast-checked against the active page or code surface; high-contrast mode ignores reading themes and flattens colors to the system foreground/background.
 - Persist appearance and reading-theme choices in the versioned `preferences.conf` file with safe defaults and fallback for legacy or malformed files.
@@ -47,6 +47,7 @@ classDiagram
         Dracula
         GitHubLight
         GitHubDark
+        IdleClassic
     }
     class ReadPalette {
         +deriveWithTheme(fg, bg, accent, highContrast, theme)

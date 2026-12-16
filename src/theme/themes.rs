@@ -23,15 +23,18 @@ pub enum ReadingTheme {
     GitHubLight,
     /// GitHub-inspired dark syntax palette.
     GitHubDark,
+    /// IDLE Classic-inspired light syntax palette.
+    IdleClassic,
 }
 
 /// All supported reading themes in Preferences display order.
-pub const READING_THEMES: [ReadingTheme; 5] = [
+pub const READING_THEMES: [ReadingTheme; 6] = [
     ReadingTheme::ColorblindSafe,
     ReadingTheme::Monokai,
     ReadingTheme::Dracula,
     ReadingTheme::GitHubLight,
     ReadingTheme::GitHubDark,
+    ReadingTheme::IdleClassic,
 ];
 
 impl ReadingTheme {
@@ -44,6 +47,7 @@ impl ReadingTheme {
             Self::Dracula => "dracula",
             Self::GitHubLight => "github-light",
             Self::GitHubDark => "github-dark",
+            Self::IdleClassic => "idle-classic",
         }
     }
 
@@ -56,6 +60,7 @@ impl ReadingTheme {
             "dracula" => Some(Self::Dracula),
             "github-light" => Some(Self::GitHubLight),
             "github-dark" => Some(Self::GitHubDark),
+            "idle-classic" => Some(Self::IdleClassic),
             _ => None,
         }
     }
@@ -69,6 +74,7 @@ impl ReadingTheme {
             Self::Dracula => "Dracula",
             Self::GitHubLight => "GitHub Light",
             Self::GitHubDark => "GitHub Dark",
+            Self::IdleClassic => "IDLE Classic",
         }
     }
 }
@@ -152,6 +158,23 @@ pub(super) const fn named_spec(theme: ReadingTheme) -> Option<ThemeSpec> {
                 string: Rgb::new(0xa5, 0xd6, 0xff),
                 number: Rgb::new(0x79, 0xc0, 0xff),
                 comment: Rgb::new(0x8b, 0x94, 0x9e),
+            },
+        }),
+        ReadingTheme::IdleClassic => Some(ThemeSpec {
+            // Softened IDLE Classic white editor background keeps a visible block surface.
+            code_block_surface: Rgb::new(0xf7, 0xf7, 0xf7),
+            code_block_ink: Rgb::new(0x00, 0x00, 0x00),
+            heading: Rgb::new(0x00, 0x00, 0xff),
+            task_checked: Rgb::new(0x00, 0xaa, 0x00),
+            task_unchecked: Rgb::new(0xdd, 0x00, 0x00),
+            syntax: SyntaxPalette {
+                keyword: Rgb::new(0xff, 0x77, 0x00),
+                type_name: Rgb::new(0x90, 0x00, 0x90),
+                function: Rgb::new(0x00, 0x00, 0xff),
+                string: Rgb::new(0x00, 0xaa, 0x00),
+                // IDLE Classic leaves numbers in normal ink; its console dark red keeps them distinct.
+                number: Rgb::new(0x77, 0x00, 0x00),
+                comment: Rgb::new(0xdd, 0x00, 0x00),
             },
         }),
     }

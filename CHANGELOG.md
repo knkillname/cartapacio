@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   languages, with plain monospace fallback for untagged or unsupported blocks.
 - Added app-wide Appearance preferences (Follow System, Light, Dark) and
   Markdown reading color themes (Colorblind-safe, Monokai, Dracula, GitHub
-  Light, GitHub Dark) in Preferences, persisted outside notebooks.
+  Light, GitHub Dark, IDLE Classic) in Preferences, persisted outside notebooks.
 
 ### Changed
 
