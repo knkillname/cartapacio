@@ -1,7 +1,7 @@
 ---
 title: Development
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-16T05:13:09+00:00
+updated: 2026-12-16T18:34:17+00:00
 tags:
   - documentation
   - development
@@ -11,7 +11,7 @@ tags:
 
 The repository includes an Ubuntu 26.04 dev container with Rust, the GTK4/libadwaita dependencies, OpenCode, OpenSpec, and access to the host desktop session. Open it with VS Code Dev Containers or the `@devcontainers/cli` CLI.
 
-UI-independent logic lives in `src/lib.rs` modules with unit tests; GTK UI code lives in `src/app.rs` and `src/app/`. Code style is enforced by `rustfmt.toml` and strict Clippy lints in `Cargo.toml`. All repository content—code, docs, configs, and OpenSpec artifacts—is written in English.
+UI-independent logic lives in `src/lib.rs` modules with unit tests; GTK UI code lives in `src/app/mod.rs` and `src/app/`. Modules with child files use a directory with `mod.rs`; document parsing, note codec, preview rendering, and SVG rasterization live under `src/document/`; notebook scanning, page management, `cartapacio.toml` configuration, effective settings, initial-page resolution, journal workflows, links, and tasks live under `src/notebook/` (`config/`, `settings/`, `initial_page.rs`, `journal.rs`, `links/`, and `tasks.rs`); app-wide preferences and persisted state live under `src/storage/`; shared Read-view theme tokens live in `src/theme/` with the GTK adapter in `src/app/style.rs`; modal dialogs live under `src/app/dialogs/` (`notebook_settings/`, `preferences.rs`, and `properties.rs`); and each Markdown capability or shell plugin has its own directory under `src/capabilities/` or `src/plugins/`. Code style is enforced by `rustfmt.toml` and strict Clippy lints in `Cargo.toml`. All repository content—code, docs, configs, and OpenSpec artifacts—is written in English.
 
 ## Contributor guides
 

@@ -15,24 +15,26 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use cartapacio::capabilities::PageContext;
-use cartapacio::initial_page::{
+use cartapacio::document::markdown::parse_markdown_with;
+use cartapacio::document::note::{Note, load_note};
+use cartapacio::document::preview::render_document_with_context;
+use cartapacio::notebook::config::{
+    CONFIG_FILE_NAME, ConfigDiagnostic, NotebookConfig, NotebookConfigLoad, create_default_config,
+    load_config,
+};
+use cartapacio::notebook::initial_page::{
     InitialPageNotice, InitialPageTarget, prepare_initial_page_with_config,
 };
-use cartapacio::links::{LinkError, LinkTarget, NavigationHistory, resolve_link_with_ignored};
-use cartapacio::markdown::parse_markdown_with;
-use cartapacio::note::{Note, load_note};
+use cartapacio::notebook::links::{
+    LinkError, LinkTarget, NavigationHistory, resolve_link_with_ignored,
+};
 use cartapacio::notebook::{
     Notebook, PageChange, next_unnamed_base, page_base_from_content, page_display_title,
     remap_content_path, rename_page, scan_notebook_with_ignored, unnamed_page_number,
 };
-use cartapacio::notebook_config::{
-    CONFIG_FILE_NAME, ConfigDiagnostic, NotebookConfig, NotebookConfigLoad, create_default_config,
-    load_config,
-};
-use cartapacio::preview::render_document_with_context;
 
-use super::preview_view::{apply_preview, heading_offset};
-use super::typography::{ReadViewStyle, install_css};
+use super::read_view::{apply_preview, heading_offset};
+use super::style::{ReadViewStyle, install_css};
 use super::{
     AUTOSAVE_DELAY, FolderPurpose, HistoryDirection, ShellUi, ViewMode, buffer_is_modified,
     cancel_autosave_source, is_real_directory, is_regular_file, manage,

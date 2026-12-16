@@ -7,13 +7,15 @@
 use std::path::Path;
 
 use cartapacio::capabilities::{FeatureSet, RequestedPreferences};
-use cartapacio::links::{LinkTarget, resolve_link};
-use cartapacio::markdown::{
+use cartapacio::document::markdown::{
     Block, Document, Inline, inline_text, parse_markdown, parse_markdown_with,
 };
-use cartapacio::note::load_note;
+use cartapacio::document::note::load_note;
+use cartapacio::document::preview::{
+    PreviewElementDisplay, PreviewElementKind, render_document_with,
+};
+use cartapacio::notebook::links::{LinkTarget, resolve_link};
 use cartapacio::notebook::{Page, scan_notebook};
-use cartapacio::preview::{PreviewElementDisplay, PreviewElementKind, render_document_with};
 
 /// Collects every page in the notebook tree in document order.
 fn collect_pages<'a>(pages: &'a [Page], collected: &mut Vec<&'a Page>) {

@@ -6,7 +6,7 @@ use super::{
     page_is_within, remap_base_path, remap_content_path, rename_page, restore_deleted_page,
     scan_notebook, slugify_title,
 };
-use crate::note::{load_note, save_new_note, save_note};
+use crate::document::note::{load_note, save_new_note, save_note};
 use crate::test_support::TempDir;
 use chrono::{DateTime, FixedOffset};
 use std::fs;

@@ -14,15 +14,13 @@ use std::path::{Path, PathBuf};
 
 use pulldown_cmark::Options;
 
-use crate::markdown::{Block, Document, Inline};
-use crate::note::Note;
+use crate::document::markdown::{Block, Document, Inline};
+use crate::document::note::Note;
+use crate::document::preview::{PreviewContext, PreviewElement};
 use crate::notebook::Notebook;
-use crate::preview::{PreviewContext, PreviewElement};
 
 pub mod math;
-pub mod math_renderer;
 pub mod mermaid;
-pub mod mermaid_renderer;
 pub mod page_information;
 pub mod toc;
 
@@ -500,7 +498,7 @@ mod tests {
         Availability, CAPABILITIES, CapabilityDescriptor, FeatureSet, PageContext,
         RequestedPreferences, descriptor_for, registry_descriptors, validate_descriptors,
     };
-    use crate::markdown::parse_markdown;
+    use crate::document::markdown::parse_markdown;
 
     #[test]
     fn compiled_registry_is_valid_and_contains_toc() {

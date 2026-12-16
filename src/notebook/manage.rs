@@ -11,8 +11,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use chrono::{DateTime, FixedOffset};
 
-use crate::links::rewrite_links;
-use crate::note::{Note, load_note, write_note_file};
+use crate::document::note::{Note, load_note, write_note_file};
+use crate::notebook::links::rewrite_links;
 
 use super::paths::{
     canonical_root, ensure_target_free, io_error, resolve_existing_folder,
@@ -415,12 +415,12 @@ pub fn restore_deleted_page(
         }
         if let Some(bytes) = &deleted.content_bytes {
             // Parent of a root page content file is the notebook root itself.
-            crate::note::atomic_write(&content_full, bytes)?;
+            crate::document::note::atomic_write(&content_full, bytes)?;
             created_files.push(content_full.clone());
         }
         for file in &deleted.files {
             let full = root.join(&file.relative_path);
-            crate::note::atomic_write(&full, &file.bytes)?;
+            crate::document::note::atomic_write(&full, &file.bytes)?;
             created_files.push(full);
         }
         Ok(())

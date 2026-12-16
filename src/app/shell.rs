@@ -11,14 +11,14 @@ use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
-use cartapacio::note::{NoteError, save_new_note, save_note};
+use cartapacio::document::note::{NoteError, save_new_note, save_note};
+use cartapacio::notebook::settings::{NotebookSettings, PageTemplateResolution};
 use cartapacio::notebook::{Notebook, page_base_from_content, scan_notebook_with_ignored};
-use cartapacio::notebook_settings::{NotebookSettings, PageTemplateResolution};
 use cartapacio::plugins::TASKS_EXPLORER_ID;
-use cartapacio::state::AppState;
+use cartapacio::storage::state::AppState;
 
+use super::plugins::tasks_explorer::tasks_toggle_available;
 use super::sidebar::rebuild_sidebar;
-use super::tasks_ui::tasks_toggle_available;
 use super::{
     APP_ID, ShellUi, ViewMode, buffer_is_modified, page_menu_available, set_accessible_label,
     toc_panel_visible, toc_toggle_available,

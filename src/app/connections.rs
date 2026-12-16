@@ -15,9 +15,9 @@ use libadwaita as adw;
 
 use cartapacio::notebook::page_content_path;
 
-use super::preview_view::{link_destination_at_iter, link_destination_at_position};
+use super::plugins::tasks_explorer::connect_tasks_ui;
+use super::read_view::{link_destination_at_iter, link_destination_at_position};
 use super::sidebar::page_base_at;
-use super::tasks_ui::connect_tasks_ui;
 use super::{FolderPurpose, HistoryDirection, ShellUi};
 
 /// Registers a parameterless window action that calls `callback` with shared UI state.

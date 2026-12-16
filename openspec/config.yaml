@@ -5,6 +5,16 @@ context: |
   documentation, specs, OpenSpec artifacts, configuration files, and
   user-facing strings. Only the conversation with the user may be in Spanish.
 
+  Keep source code organized by domain under `src/` according to `AGENTS.md`:
+  only entrypoints and test support at the root; document logic in `document/`;
+  notebook concerns in `notebook/`; external persistence in `storage/`; shared
+  theme tokens in `theme/`; GTK UI in `app/` with dialogs in `app/dialogs/` and
+  plugin UI in `app/plugins/<plugin>/`; and one directory per capability
+  (`capabilities/<capability>/`) or plugin (`plugins/<plugin>/`). Modules with
+  children use a directory with `mod.rs`; keep names short and role-specific,
+  avoid duplicate layer naming, keep UI-independent modules free of GTK, and
+  respect the 1000-line source-file limit.
+
 rules:
   design:
     - "Include Mermaid UML diagrams showcasing a SOLID, DRY, and KISS

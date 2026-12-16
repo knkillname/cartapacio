@@ -13,12 +13,12 @@ use libadwaita as adw;
 
 use adw::prelude::*;
 
-use cartapacio::typography::READ_MEASURE_WIDTH;
+use cartapacio::theme::READ_MEASURE_WIDTH;
 
-use super::preview_view::ReadLayout;
-use super::tasks_ui::build_tasks_page;
+use super::plugins::tasks_explorer::build_tasks_page;
+use super::read_view::ReadLayout;
+use super::style::apply_read_view_defaults;
 use super::toc_panel::{TocPanel, build_toc_panel};
-use super::typography::apply_read_view_defaults;
 use super::{
     CONTENT_MAX_WIDTH, ContentWidgets, HeaderActions, ILLUSTRATION_BYTES, MAIN_MENU_ABOUT_ITEMS,
     MAIN_MENU_MAIN_ITEMS, MAIN_MENU_PREFERENCES_ITEMS, NOTE_MENU_ITEMS, action_button,

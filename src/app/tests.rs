@@ -1,11 +1,11 @@
 use super::connections::{coordinate_to_i32, is_context_menu_key};
-use super::tasks_ui::{should_hide_tasks_view, tasks_toggle_available};
+use super::plugins::tasks_explorer::{should_hide_tasks_view, tasks_toggle_available};
 use super::{
     CONTENT_MAX_WIDTH, MAIN_MENU_ABOUT_ITEMS, MAIN_MENU_MAIN_ITEMS, MAIN_MENU_PREFERENCES_ITEMS,
     NOTE_MENU_ITEMS, ViewMode, buffer_is_modified, notebook_settings_action_enabled,
     page_menu_available, toc_panel_visible, toc_toggle_available,
 };
-use cartapacio::typography::{
+use cartapacio::theme::{
     READ_HORIZONTAL_MARGIN, READ_MEASURE_WIDTH, READ_VERTICAL_MARGIN, ReadTypography,
 };
 use gtk4 as gtk;
