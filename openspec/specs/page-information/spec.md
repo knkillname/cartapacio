@@ -1,4 +1,4 @@
-# wikipedia-page-extras Specification
+# page-information Specification
 
 ## Purpose
 
@@ -7,11 +7,15 @@ Provides an opt-in Read-view page information capability that surfaces backlinks
 ## Requirements
 
 ### Requirement: Toggleable page information capability
-The `wikipedia-page-extras` capability MUST be registered disabled by default, appear in Preferences as `Page Information` with a description of the Read-view information panel, and show the collapsible page information panel in Read view only while enabled.
+The `page-information` capability MUST be registered enabled by default, appear in Preferences as `Page Information` with a description of the Read-view information panel, and show the collapsible page information panel in Read view only while enabled.
 
 #### Scenario: Enabled panel appears in Read view
 - **WHEN** the capability is enabled and a page is open in Read view
 - **THEN** Read view shows a collapsible `Page Information` section with the available page information subsections
+
+#### Scenario: Capability is enabled by default
+- **WHEN** no preferences file exists or preferences fall back to defaults
+- **THEN** the `page-information` capability resolves active and its Preferences switch is on
 
 #### Scenario: Disabled panel is absent
 - **WHEN** the capability is disabled

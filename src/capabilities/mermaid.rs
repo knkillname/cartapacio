@@ -121,7 +121,7 @@ impl Capability for MermaidCapability {
             "mermaid",
             "Mermaid Diagrams",
             "Render fenced mermaid code blocks as diagrams in Read view",
-            false,
+            true,
         )
     }
 
@@ -252,11 +252,11 @@ mod tests {
     }
 
     #[test]
-    fn mermaid_descriptor_is_registered_and_disabled_by_default() {
+    fn mermaid_descriptor_is_registered_and_enabled_by_default() {
         let descriptor = descriptor_for("mermaid").expect("mermaid descriptor");
         assert_eq!(descriptor.id, "mermaid");
         assert_eq!(descriptor.label, "Mermaid Diagrams");
-        assert!(!descriptor.default_enabled);
+        assert!(descriptor.default_enabled);
         assert!(descriptor.availability.is_available());
         assert!(registry_descriptors().iter().any(|d| d.id == "mermaid"));
     }
@@ -356,8 +356,9 @@ mod tests {
                 .preview_block(&code_block(Some("rust"), "fn main() {}"), &context)
                 .is_none()
         );
+        let disabled = mermaid_features(false);
         assert!(
-            FeatureSet::from_requested(&RequestedPreferences::default())
+            disabled
                 .preview_block(&code_block(Some("mermaid"), FLOWCHART), &context)
                 .is_none()
         );

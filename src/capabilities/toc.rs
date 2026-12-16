@@ -20,7 +20,7 @@ impl Capability for TocCapability {
             "toc",
             "Table of Contents",
             "Show a collapsible contents list above the page body",
-            false,
+            true,
         )
     }
 
@@ -77,11 +77,11 @@ mod tests {
     }
 
     #[test]
-    fn toc_descriptor_is_disabled_by_default() {
+    fn toc_descriptor_is_enabled_by_default() {
         let descriptor = TocCapability.descriptor();
         assert_eq!(descriptor.id, "toc");
         assert_eq!(descriptor.label, "Table of Contents");
-        assert!(!descriptor.default_enabled);
+        assert!(descriptor.default_enabled);
         assert!(descriptor.availability.is_available());
     }
 

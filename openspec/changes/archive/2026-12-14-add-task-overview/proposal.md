@@ -25,7 +25,7 @@ None.
 ## Impact
 
 - Adds a UI-independent task module and wires a HIG Tasks list view and header bar toggle into the existing interface, reusing note loading, metadata handling, toasts, and atomic saves.
-- Extends the Markdown preview pipeline with task-list rendering without adding CamelCase or automatic wiki-style link behavior.
+- Extends the Markdown preview pipeline with task-list rendering without adding CamelCase or automatic non-Markdown link behavior.
 - Adds unit tests for task extraction, toggling, and preservation behavior, and updates README notes. No new system library or crate is expected.
 
 ## Design Principles

@@ -2,11 +2,11 @@
 
 ## Why
 
-Cartapacio notes already contain relative links, tags, timestamps, headings, and a folder hierarchy, but the Read view does not surface how a page connects to the rest of the notebook. Wikipedia-style page information — backlinks, related links, shared-tag neighbors, and page facts — helps readers navigate without cluttering Markdown files or adding proprietary metadata. The capability framework's declarative page-extra contract lets this arrive as an opt-in Read-view component.
+Cartapacio notes already contain relative links, tags, timestamps, headings, and a folder hierarchy, but the Read view does not surface how a page connects to the rest of the notebook. Read-view page information — backlinks, related links, shared-tag neighbors, and page facts — helps readers navigate without cluttering Markdown files or adding proprietary metadata. The capability framework's declarative page-extra contract lets this arrive as an opt-in Read-view component.
 
 ## What Changes
 
-- Add the `wikipedia-page-extras` capability, disabled by default, with a generated Preferences row labeled `Page Information` and a description explaining the Read-view information panel.
+- Add the `page-information` capability, disabled by default, with a generated Preferences row labeled `Page Information` and a description explaining the Read-view information panel.
 - When enabled, add a collapsible `Page Information` panel to Read view containing:
   - `What Links Here`: distinct other notebook pages with valid internal Markdown links resolving to the open page, sorted by display title, each opening that page through normal navigation.
   - `See Also`: distinct internal page targets linked from the open page in first-appearance order, each opening that target through normal navigation.
@@ -21,7 +21,7 @@ Cartapacio notes already contain relative links, tags, timestamps, headings, and
 
 ### New Capabilities
 
-- `wikipedia-page-extras`: Toggleable Read-view page information panel covering backlinks, outgoing internal links, tag-related pages, page facts, refresh, resilience, and accessibility.
+- `page-information`: Toggleable Read-view page information panel covering backlinks, outgoing internal links, tag-related pages, page facts, refresh, resilience, and accessibility.
 
 ### Modified Capabilities
 
@@ -29,7 +29,7 @@ None. The capability framework change defines the page-extra contract and Read-v
 
 ## Impact
 
-- Adds UI-independent page-extra computation under `src/capabilities/wikipedia.rs` or an adjacent core module with unit tests for link resolution, backlinks, tag relationships, sorting, malformed-note skipping, and page facts.
+- Adds UI-independent page-extra computation under `src/capabilities/page_information.rs` or an adjacent core module with unit tests for link resolution, backlinks, tag relationships, sorting, malformed-note skipping, and page facts.
 - Adds app-side rendering of the collapsible Read-view page information panel and navigation hooks in `src/app.rs` and a new UI helper module as needed, reusing existing note loading, link classification, page display-title, and navigation flows.
 - Adds no third-party dependencies and no persistent notebook index; relies on existing notebook scanning, `note`, `links`, `markdown`, and `notebook` helpers.
 - Adds no on-disk format changes, front matter changes, or migration; defaults leave existing pages unchanged.
@@ -40,7 +40,7 @@ None. The capability framework change defines the page-extra contract and Read-v
 
 ```mermaid
 flowchart TD
-    Capability[capabilities::wikipedia] --> Backlinks[Compute what links here]
+    Capability[capabilities::page_information] --> Backlinks[Compute what links here]
     Capability --> Links[Compute see also]
     Capability --> Related[Compute related pages]
     Capability --> Facts[Compute page facts]

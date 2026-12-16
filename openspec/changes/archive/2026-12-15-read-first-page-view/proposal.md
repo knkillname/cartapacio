@@ -2,7 +2,7 @@
 
 ## Why
 
-Cartapacio currently opens pages in the raw Markdown editor and treats the rendered page as a temporary preview, even though autosave already removes the need for an explicit editing commit. That makes the app feel like a Markdown source editor first and a notebook second, and leaves the rendered reading experience—the primary way people use pages in a local wiki—behind a toggle. The page's rendered view should be the default surface, with Markdown editing as a deliberate secondary mode.
+Cartapacio currently opens pages in the raw Markdown editor and treats the rendered page as a temporary preview, even though autosave already removes the need for an explicit editing commit. That makes the app feel like a Markdown source editor first and a notebook second, and leaves the rendered reading experience—the primary way people use pages in a local notebook—behind a toggle. The page's rendered view should be the default surface, with Markdown editing as a deliberate secondary mode.
 
 ## What Changes
 

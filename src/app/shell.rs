@@ -13,9 +13,11 @@ use libadwaita as adw;
 
 use cartapacio::note::{NoteError, save_new_note, save_note};
 use cartapacio::notebook::{Notebook, page_base_from_content, scan_notebook};
+use cartapacio::plugins::TASKS_EXPLORER_ID;
 use cartapacio::state::AppState;
 
 use super::sidebar::rebuild_sidebar;
+use super::tasks_ui::tasks_toggle_available;
 use super::{APP_ID, ShellUi, ViewMode, buffer_is_modified, set_accessible_label};
 
 impl ShellUi {
@@ -112,7 +114,16 @@ impl ShellUi {
     /// Called after any state transition so header controls always reflect
     /// whether a notebook, note, history, or tasks view is active.
     pub(super) fn sync_controls(&self) {
-        let (has_notebook, has_note, mode, show_history, can_back, can_forward, showing_tasks) = {
+        let (
+            has_notebook,
+            has_note,
+            mode,
+            show_history,
+            can_back,
+            can_forward,
+            showing_tasks,
+            tasks_enabled,
+        ) = {
             let state = self.state.borrow();
             (
                 state.notebook.is_some(),
@@ -122,8 +133,10 @@ impl ShellUi {
                 state.history.can_go_back(),
                 state.history.can_go_forward(),
                 state.showing_tasks,
+                state.plugins.is_active(TASKS_EXPLORER_ID),
             )
         };
+        let tasks_available = tasks_toggle_available(has_notebook, tasks_enabled);
         self.back_button.set_visible(show_history);
         self.forward_button.set_visible(show_history);
         self.back_action.set_enabled(can_back);
@@ -133,8 +146,9 @@ impl ShellUi {
             .set_visible(has_note && !showing_tasks);
         self.edit_button.set_visible(has_note && !showing_tasks);
         self.edit_action.set_enabled(has_note && !showing_tasks);
-        self.tasks_toggle.set_sensitive(has_notebook);
-        self.set_tasks_toggle_active(showing_tasks);
+        self.tasks_toggle.set_visible(tasks_available);
+        self.tasks_toggle.set_sensitive(tasks_available);
+        self.set_tasks_toggle_active(showing_tasks && tasks_enabled);
         match mode {
             ViewMode::Read => {
                 self.edit_button_content

@@ -334,7 +334,7 @@ impl ShellUi {
         }
         if let Some(mapped) = mapped_selected {
             let _ = self.open_relative_note_with_mode(&mapped, current_mode);
-            if was_showing_tasks {
+            if was_showing_tasks && self.tasks_explorer_enabled() {
                 self.state.borrow_mut().showing_tasks = true;
                 self.content_stack.set_visible_child_name("tasks");
                 self.refresh_tasks_view();

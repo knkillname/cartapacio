@@ -18,9 +18,20 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use cartapacio::notebook::Notebook;
+use cartapacio::plugins::TASKS_EXPLORER_ID;
 use cartapacio::tasks::{PendingTask, collect_pending_tasks, complete_task};
 
 use super::{ShellUi, TaskRowCells};
+
+/// Reports whether the Tasks view should be left after plugin state changes.
+pub(super) const fn should_hide_tasks_view(showing_tasks: bool, tasks_enabled: bool) -> bool {
+    showing_tasks && !tasks_enabled
+}
+
+/// Reports whether the header Tasks toggle should be exposed.
+pub(super) const fn tasks_toggle_available(has_notebook: bool, tasks_enabled: bool) -> bool {
+    has_notebook && tasks_enabled
+}
 
 /// Stack and list widgets for the pending-tasks view.
 pub(super) struct TasksWidgets {
@@ -222,12 +233,37 @@ fn bind_task_row(list_item: &gtk::ListItem, cells: &TaskRowCells) {
 }
 
 impl ShellUi {
+    /// Reports whether the tasks explorer shell plugin is active.
+    pub(super) fn tasks_explorer_enabled(&self) -> bool {
+        self.state.borrow().plugins.is_active(TASKS_EXPLORER_ID)
+    }
+
+    /// Applies shell plugin preference changes immediately to the tasks UI.
+    pub(super) fn apply_shell_plugin_state(&self) {
+        let (showing_tasks, tasks_enabled) = {
+            let state = self.state.borrow();
+            (
+                state.showing_tasks,
+                state.plugins.is_active(TASKS_EXPLORER_ID),
+            )
+        };
+        if should_hide_tasks_view(showing_tasks, tasks_enabled) {
+            self.hide_tasks_view();
+        } else {
+            self.sync_controls();
+        }
+    }
+
     /// Handles user activation of the tasks toggle after flushing pending edits.
     fn on_tasks_toggled(self: &Rc<Self>, active: bool) {
         if self.state.borrow().transient.updating_tasks_toggle {
             return;
         }
         if active {
+            if !self.tasks_explorer_enabled() {
+                self.set_tasks_toggle_active(false);
+                return;
+            }
             if !self.flush_pending_changes() {
                 self.set_tasks_toggle_active(false);
                 return;
@@ -243,6 +279,11 @@ impl ShellUi {
     /// Disk reload ensures external edits are reflected before collection; if
     /// reloading fails the toggle is reset and the previous content remains.
     pub(super) fn show_tasks_view(self: &Rc<Self>) {
+        if !self.tasks_explorer_enabled() {
+            self.set_tasks_toggle_active(false);
+            self.sync_controls();
+            return;
+        }
         if !self.reload_notebook_from_disk() {
             self.set_tasks_toggle_active(false);
             self.sync_controls();
@@ -257,8 +298,12 @@ impl ShellUi {
     }
 
     /// Leaves the tasks view and restores the current note or placeholder page.
-    fn hide_tasks_view(&self) {
-        self.state.borrow_mut().showing_tasks = false;
+    pub(super) fn hide_tasks_view(&self) {
+        {
+            let mut state = self.state.borrow_mut();
+            state.showing_tasks = false;
+            state.pending_tasks.clear();
+        }
         self.set_tasks_toggle_active(false);
         self.show_current_note_page();
         self.sync_controls();
@@ -320,6 +365,9 @@ impl ShellUi {
 
     /// Opens the source note for a task row, or returns to it when it is already open.
     fn activate_task_at(self: &Rc<Self>, position: u32) {
+        if !self.tasks_explorer_enabled() {
+            return;
+        }
         let index = usize::try_from(position).ok();
         let task = index.and_then(|index| self.state.borrow().pending_tasks.get(index).cloned());
         let Some(task) = task else {
@@ -338,6 +386,9 @@ impl ShellUi {
 
     /// Writes the task marker completion to disk, reports failure, and schedules a refresh.
     fn complete_task_from_view(self: &Rc<Self>, task: &PendingTask) -> bool {
+        if !self.tasks_explorer_enabled() {
+            return false;
+        }
         let Some(root) = self.notebook_root() else {
             return false;
         };

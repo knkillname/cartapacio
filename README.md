@@ -7,13 +7,13 @@ Cartapacio treats an ordinary folder on your disk as a notebook. There is no dat
 ## ✨ Highlights
 
 - **Plain-folder notebooks** — open any folder and browse its pages and subpages in a nested sidebar tree.
-- **Read-first Markdown pages** — open pages as rendered strict CommonMark documents and switch to Edit mode to edit raw Markdown with YAML front matter.
+- **Read-first Markdown pages** — open pages as rendered Markdown documents with enabled optional capabilities and switch to Edit mode to edit raw Markdown with YAML front matter.
 - **Page management** — create, rename inline, move, and delete pages with their subpages, autosave, undo, and inline validation.
 - **Page metadata** — edit page tags in a Properties dialog while managed timestamps and unknown YAML stay safe.
-- **Pending tasks** — see every open `- [ ]` task across the notebook and mark it done from one place.
+- **Pending tasks** — see every open `- [ ]` task across the notebook and mark it done from one place through the enabled-by-default Tasks Explorer plugin.
 - **Journal** — jump to today's entry or pick a date; entries are stored as normal pages under `Journal/YYYY/MM/`.
 - **Internal links** — follow relative `.md` links in the Read view, navigate back and forward, and keep link targets updated when pages are renamed or moved.
-- **Optional Markdown capabilities** — enable a collapsible table of contents and future Read-view features from generated Preferences without changing page files.
+- **Optional Markdown capabilities and shell plugins** — table of contents, LaTeX math, Mermaid diagrams, page information, and the Tasks Explorer are enabled by default and can be disabled independently from generated Preferences without changing note files.
 - **Native GNOME experience** — libadwaita styling, accessible controls, light/dark and high-contrast support, and host file-chooser integration.
 
 ## 🚀 Quick Start
@@ -113,8 +113,9 @@ GSK_RENDERER=cairo cargo run
 
 ### ✅ Tasks
 
-- Markdown task items use `- [ ]` for pending and `- [x]` or `- [X]` for done. Task-like lines in code blocks are ignored.
-- The header bar **Tasks** toggle shows pending tasks from every page with their source title.
+- Markdown task items use `- [ ]` for pending and `- [x]` or `- [X]` for done. Task-like lines in code blocks are ignored. Task-list parsing and Read-view checkboxes remain part of the Markdown baseline whether or not the Tasks Explorer plugin is enabled.
+- The **Tasks Explorer** shell plugin is enabled by default; with it enabled, the header bar **Tasks** toggle shows pending tasks from every page with their source title.
+- Disabling **Tasks Explorer** in **Preferences** immediately hides the header toggle and leaves the Tasks view if it is open, restoring the page or placeholder. Markdown task syntax still renders in Read view and remains editable in Edit view.
 - Checking a task updates only the checkbox marker through the normal save path; activating a row opens the source page. Malformed or unreadable pages are skipped and reported with a toast.
 
 ### 📅 Journal
@@ -130,17 +131,17 @@ GSK_RENDERER=cairo cargo run
 - Internal navigation records history with **Back** and **Forward** (`Alt+←` / `Alt+→`), following renamed/moved page paths.
 - Renaming or moving a page rewrites relative `.md` destinations for that page and its subpages while preserving unrelated bytes.
 
-### ⚙️ Preferences and Capabilities
+### ⚙️ Preferences, Capabilities, and Plugins
 
-- Open **Preferences** from the main menu or press `Ctrl+,` to toggle optional Read-view Markdown capabilities. The dialog is generated from the built-in capability registry with one accessible switch row per capability, and unavailable capabilities appear insensitive with a short reason.
-- Capability preferences are app-wide and persist atomically under `$XDG_CONFIG_HOME/cartapacio/preferences.conf`, falling back to `$HOME/.config/cartapacio/preferences.conf`. They are never stored inside notebook folders, and toggling a capability never modifies page files.
-- All optional capabilities are disabled by default, so existing pages render with strict CommonMark plus task lists. Toggling a capability while a page is open in Read view refreshes it immediately; Edit view always shows raw Markdown source, and the next Read render applies the current settings.
+- Open **Preferences** from the main menu or press `Ctrl+,` to toggle optional Read-view Markdown capabilities and shell plugins. The dialog is generated from the built-in capability and shell plugin registries, with an accessible switch row per feature in the **Markdown** and **Plugins** groups; unavailable entries appear insensitive with a short reason.
+- Preference state is app-wide and persists atomically under `$XDG_CONFIG_HOME/cartapacio/preferences.conf`, falling back to `$HOME/.config/cartapacio/preferences.conf`. It is never stored inside notebook folders, and toggling a capability or plugin never modifies page files.
+- All existing optional Markdown capabilities and the **Tasks Explorer** shell plugin are enabled by default. Toggling a capability while a page is open in Read view refreshes it immediately, and toggling a shell plugin applies its entry points immediately without restarting; Edit view always shows raw Markdown source. Disabling every feature restores strict CommonMark plus task-list checkboxes.
+- Explicitly saved `false` preferences are preserved across restarts. Unexpected or malformed preferences files fall back to descriptor defaults, unknown capability or plugin identifiers are ignored, and unavailable features keep their requested preference so it applies again once available.
 - **Table of Contents** adds a collapsible **Contents** section above the Read page body when the page has headings. Entries follow document order, indent by heading level, keep duplicate headings distinct, and scroll and focus the matching heading with a pointer or Return/Space. Pages without headings or in Edit view show no Contents section.
-- Unexpected or malformed preferences files fall back to descriptor defaults, unknown capability identifiers are ignored, and unavailable capabilities keep their requested preference so it applies again once available.
 
 ### ➗ LaTeX Math
 
-- Enable **LaTeX Math** in **Preferences** to typeset inline `$...$` and display `$$...$$` formulas in Read view. Formulas are rendered entirely offline in-process with pure-Rust typesetting and SVG rasterization; no browser, Node.js, or external TeX installation is needed.
+- **LaTeX Math** is enabled by default and typesets inline `$...$` and display `$$...$$` formulas in Read view; disable it in **Preferences** to treat the delimiters as ordinary text. Formulas are rendered entirely offline in-process with pure-Rust typesetting and SVG rasterization; no browser, Node.js, or external TeX installation is needed.
 - Inline formulas flow with surrounding text and display formulas appear centered between blocks without dollar delimiters. Formulas use the active theme foreground and refresh when the theme, contrast setting, display scale, page content, or capability toggle changes.
 - Supported formulas cover common mathematical TeX syntax (fractions, roots, scripts, sums/integrals, Greek symbols, delimiters, matrices, and standard operators). Full LaTeX document compilation, packages, equation numbering, cross-references, and MathML/HTML export are not supported.
 - Math delimiters inside code spans or fenced/indented code blocks stay literal code, and escaped dollars such as `\$5` remain text. With the capability disabled, `$...$` and `$$...$$` remain ordinary Markdown text.
@@ -148,7 +149,7 @@ GSK_RENDERER=cairo cargo run
 
 ### 🧭 Mermaid Diagrams
 
-- Enable **Mermaid Diagrams** in **Preferences** to render fenced `mermaid` code blocks as diagrams in Read view. The info string is trimmed and matched case-insensitively, so ```` ```mermaid ````, ```` ```Mermaid ````, and surrounding whitespace all work; other languages and language-less fences remain ordinary code blocks.
+- **Mermaid Diagrams** is enabled by default and renders fenced `mermaid` code blocks as diagrams in Read view; disable it in **Preferences** to keep them as code blocks. The info string is trimmed and matched case-insensitively, so ```` ```mermaid ````, ```` ```Mermaid ````, and surrounding whitespace all work; other languages and language-less fences remain ordinary code blocks.
 - Diagrams are rendered offline in-process with a pure-Rust Mermaid-to-SVG renderer and the same shared SVG rasterizer used for formulas. No browser, Node.js, or external command is needed, and no image, cache, or derivative files are written inside the notebook.
 - Supported diagram types include flowcharts/graphs, sequence diagrams, class diagrams, state diagrams, ER diagrams, pie charts, journey, Gantt, timeline, mindmap, git graphs, requirement diagrams, C4, Sankey, quadrant charts, and other standard Mermaid headers supported by the bundled renderer. Unsupported or malformed syntax falls back to the original fenced code block plus the concise notice `Diagram could not be rendered` without stopping the rest of the page.
 - Rendered diagrams use active theme foreground, background, and contrast colors, rasterize at the active device scale, fit within the readable content width without horizontal overflow, expose an accessible diagram label/description, remain non-focusable so keyboard scrolling continues past them, and refresh when content, capability, theme, or scale changes.
@@ -156,7 +157,7 @@ GSK_RENDERER=cairo cargo run
 
 ### 🧾 Page Information
 
-- Enable **Page Information** in **Preferences** to add a collapsible Page Information panel below the Read page body. It shows `What Links Here`, `See Also`, `Related Pages`, and `Page Facts` in that order, with concise empty-state messages when a link or related-page section has no entries.
+- **Page Information** is enabled by default and adds a collapsible Page Information panel below the Read page body; disable it in **Preferences** to hide the panel. It shows `What Links Here`, `See Also`, `Related Pages`, and `Page Facts` in that order, with concise empty-state messages when a link or related-page section has no entries.
 - `What Links Here` lists distinct other pages with valid internal links resolving to the open page, sorted by display title; self-links, duplicate links, external links, broken links, and escaping links are ignored. `See Also` lists distinct outgoing internal targets in first-appearance order, ignoring external, broken, escaping, code-block, inline-code, and image destinations. Implicit directory pages are matched through their sibling `.md` path using the same link rules as normal navigation.
 - `Related Pages` lists distinct other pages sharing at least one string tag, ordered by shared-tag count then display title; pages with unexpected tag shapes are skipped. `Page Facts` shows the display title, notebook-relative path, tags (or a clear missing/unsupported indication), managed or fallback timestamps, heading count, and body word count.
 - All page information is derived in memory from the current notebook snapshot when Read view renders and is refreshed on page changes, content/tag/link edits, notebook create/rename/move/delete/undo operations, theme/scale changes, and capability toggles. It never creates a manifest, index, cache, or new front matter field and never modifies any note; malformed or unreadable notes are skipped without preventing the panel from rendering.
@@ -164,12 +165,19 @@ GSK_RENDERER=cairo cargo run
 
 ### 🧩 Adding a Markdown Capability
 
-Capabilities are compile-time, in-repository modules; there is no dynamic loading or plugin ABI.
+Capabilities and shell plugins are compile-time, in-repository modules; there is no dynamic loading, external plugin files, or plugin ABI.
 
 1. Create a UI-independent module under `src/capabilities/` implementing the `Capability` trait from `src/capabilities/mod.rs`. Core capability modules must not depend on GTK widgets or app code.
 2. Return a `CapabilityDescriptor` with a stable kebab-case identifier, label, description, default state, and availability. Override only the contribution hooks the capability needs: parser options, declarative preview elements with fallback content, or structured Read-view page extras.
 3. Add the module to `src/capabilities/mod.rs` and register exactly one entry in the static `CAPABILITIES` list. The generated Preferences dialog, preference persistence, feature resolution, and validation tests pick it up automatically.
 4. Keep capability behavior declarative and UI-independent, add unit tests for its descriptors and contributions (including disabled behavior), and document user-facing syntax and fallback behavior in this README. Run the full verification suite below before submitting.
+
+### 🔌 Adding a Shell Plugin
+
+1. Create a UI-independent module (or descriptor implementation) under `src/plugins.rs` implementing the `ShellPlugin` trait and returning a `ShellPluginDescriptor` with a stable kebab-case identifier, label, description, default enabled state, and availability. Core plugin modules must not depend on GTK.
+2. Register exactly one entry in the static `SHELL_PLUGINS` list. The generated **Plugins** preferences group, preference persistence, validation tests, and `ShellPluginSet` activation queries pick it up automatically.
+3. Keep the plugin's shell integration in `src/app/` gated by the resolved `ShellPluginSet` so disabling it hides entry points and leaves any active view cleanly without modifying notes.
+4. Add unit tests for the descriptor, validation, and activation state, then run the full verification suite below before submitting.
 
 ## 📝 Note Format
 

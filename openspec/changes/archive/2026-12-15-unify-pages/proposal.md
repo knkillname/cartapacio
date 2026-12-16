@@ -2,7 +2,7 @@
 
 ## Why
 
-Cartapacio currently models folders and Markdown files as different things in the scanner, sidebar, and editor. In a personal wiki every item is a page that may have subpages, so selecting a folder should open its page just like selecting a note. Unifying the model removes the dead-end folder placeholder, lets directory-backed pages be written lazily only after an edit, and keeps page hierarchies intact through rename, move, delete, and link rewriting.
+Cartapacio currently models folders and Markdown files as different things in the scanner, sidebar, and editor. In a page-based notebook every item is a page that may have subpages, so selecting a folder should open its page just like selecting a note. Unifying the model removes the dead-end folder placeholder, lets directory-backed pages be written lazily only after an edit, and keeps page hierarchies intact through rename, move, delete, and link rewriting.
 
 ## What Changes
 

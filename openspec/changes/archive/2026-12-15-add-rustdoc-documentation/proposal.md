@@ -67,7 +67,7 @@ flowchart LR
     Commands --> Links
 ```
 
-Documentation, examples, and verification are derived from the same source comments. There is no parallel wiki or generated spec to keep in sync, and the README/AGENTS workflow points to the same rustdoc commands used by CI-style checks.
+Documentation, examples, and verification are derived from the same source comments. There is no parallel manual documentation or generated spec to keep in sync, and the README/AGENTS workflow points to the same rustdoc commands used by CI-style checks.
 
 ### KISS: use the built-in toolchain
 

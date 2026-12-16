@@ -119,6 +119,7 @@ pub(super) fn build_header_actions() -> HeaderActions {
     tasks_toggle.set_icon_name("checkbox-checked-symbolic");
     tasks_toggle.set_tooltip_text(Some("Tasks"));
     set_accessible_label(&tasks_toggle, "Tasks");
+    tasks_toggle.set_visible(false);
 
     HeaderActions {
         edit: edit_button,

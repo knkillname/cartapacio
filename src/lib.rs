@@ -10,7 +10,9 @@
 //!   deletes, and restores pages, folders, and notes as subtrees.
 //! - [`capabilities`] registers compile-time opt-in Markdown capabilities and
 //!   resolves active preferences into feature sets and declarative extras.
-//! - [`preferences`] persists app-wide capability toggles outside notebooks.
+//! - [`plugins`] registers compile-time optional shell plugins and resolves
+//!   active plugin state separately from Markdown capabilities.
+//! - [`preferences`] persists app-wide capability and plugin toggles outside notebooks.
 //! - [`markdown`] parses strict `CommonMark` into a block and inline tree with
 //!   source ranges for links.
 //! - [`preview`] renders that tree into styled preview runs and declarative
@@ -36,6 +38,7 @@ pub mod links;
 pub mod markdown;
 pub mod note;
 pub mod notebook;
+pub mod plugins;
 pub mod preferences;
 pub mod preview;
 pub mod state;

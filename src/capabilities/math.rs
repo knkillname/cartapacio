@@ -129,7 +129,7 @@ impl Capability for MathCapability {
             "math",
             "LaTeX Math",
             "Render inline $...$ and display $$...$$ LaTeX formulas in Read view",
-            false,
+            true,
         )
     }
 
@@ -241,12 +241,12 @@ mod tests {
     }
 
     #[test]
-    fn math_descriptor_is_registered_and_disabled_by_default() {
+    fn math_descriptor_is_registered_and_enabled_by_default() {
         let descriptor = descriptor_for("math").expect("math descriptor");
         assert_eq!(descriptor.label, "LaTeX Math");
         assert!(descriptor.description.contains("$...$"));
         assert!(descriptor.description.contains("$$...$$"));
-        assert!(!descriptor.default_enabled);
+        assert!(descriptor.default_enabled);
         assert!(descriptor.availability.is_available());
         assert!(registry_descriptors().iter().any(|d| d.id == "math"));
         assert_eq!(

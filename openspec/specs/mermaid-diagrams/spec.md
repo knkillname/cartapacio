@@ -7,11 +7,15 @@ Provides an opt-in Markdown capability that renders fenced Mermaid code blocks a
 ## Requirements
 
 ### Requirement: Toggleable Mermaid capability
-The `mermaid` capability MUST be registered disabled by default, appear in Preferences as `Mermaid Diagrams` with a description of fenced diagram rendering, and render fenced Mermaid blocks as diagrams in Read view only while enabled.
+The `mermaid` capability MUST be registered enabled by default, appear in Preferences as `Mermaid Diagrams` with a description of fenced diagram rendering, and render fenced Mermaid blocks as diagrams in Read view only while enabled.
 
 #### Scenario: Enabled Mermaid block renders
 - **WHEN** the `mermaid` capability is enabled and the open page contains a fenced `mermaid` code block
 - **THEN** Read view displays a rendered diagram instead of the code block source
+
+#### Scenario: Capability is enabled by default
+- **WHEN** no preferences file exists or preferences fall back to defaults
+- **THEN** the `mermaid` capability resolves active and its Preferences switch is on
 
 #### Scenario: Disabled Mermaid block remains code
 - **WHEN** the `mermaid` capability is disabled and the open page contains a fenced `mermaid` code block

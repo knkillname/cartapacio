@@ -1,8 +1,8 @@
-//! App-wide capability preference persistence outside notebooks.
+//! App-wide capability and shell plugin preference persistence outside notebooks.
 //!
 //! Preferences live under `$XDG_CONFIG_HOME/cartapacio/preferences.conf`,
 //! falling back to `$HOME/.config/cartapacio/preferences.conf`. The file uses
-//! a small versioned `key=value` format, ignores unknown capability
+//! a small versioned `key=value` format, ignores unknown capability and plugin
 //! identifiers, resolves missing or malformed files to descriptor defaults,
 //! and is written through an atomic temporary file.
 
@@ -13,7 +13,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::capabilities::{RequestedPreferences, registry_descriptors};
+use crate::capabilities::RequestedPreferences;
 
 /// Current preferences file format version.
 pub const PREFERENCES_VERSION: &str = "1";
@@ -111,7 +111,24 @@ impl PreferencesStore {
 /// Loads requested preferences from `path`, falling back to descriptor defaults.
 ///
 /// Missing, unreadable, malformed, or unsupported-version files resolve to
-/// defaults. Unknown capability identifiers are ignored.
+/// defaults. Unknown capability and plugin identifiers are ignored.
+///
+/// # Examples
+///
+/// ```
+/// use cartapacio::capabilities::RequestedPreferences;
+/// use cartapacio::preferences::{load_preferences, save_preferences};
+///
+/// let path = std::env::temp_dir().join(format!(
+///     "cartapacio-preferences-example-{}.conf",
+///     std::process::id()
+/// ));
+/// let mut preferences = RequestedPreferences::default();
+/// assert!(preferences.set_requested("toc", false));
+/// save_preferences(&path, &preferences).unwrap();
+/// assert_eq!(load_preferences(&path), preferences);
+/// let _ = std::fs::remove_file(path);
+/// ```
 #[must_use]
 pub fn load_preferences(path: &Path) -> RequestedPreferences {
     let Ok(contents) = fs::read_to_string(path) else {
@@ -150,16 +167,12 @@ pub fn save_preferences(path: &Path, preferences: &RequestedPreferences) -> io::
     result
 }
 
-/// Serializes known capability preferences in registry order.
+/// Serializes known capability and shell plugin preferences in sorted order.
 fn serialize_preferences(preferences: &RequestedPreferences) -> String {
     let mut output = format!("version={PREFERENCES_VERSION}\n");
-    for descriptor in registry_descriptors() {
-        let enabled = if preferences.is_requested(&descriptor.id) {
-            "true"
-        } else {
-            "false"
-        };
-        let _ = writeln!(output, "{}={enabled}", descriptor.id);
+    for (id, requested) in preferences.iter() {
+        let enabled = if requested { "true" } else { "false" };
+        let _ = writeln!(output, "{id}={enabled}");
     }
     output
 }
@@ -198,7 +211,8 @@ mod tests {
     use std::path::PathBuf;
 
     use super::{PreferencesStore, load_preferences, parse_preferences, save_preferences};
-    use crate::capabilities::RequestedPreferences;
+    use crate::capabilities::{FeatureSet, RequestedPreferences, registry_descriptors};
+    use crate::plugins::{ShellPluginSet, TASKS_EXPLORER_ID};
     use crate::test_support::TempDir;
 
     #[test]
@@ -247,18 +261,47 @@ mod tests {
     }
 
     #[test]
+    fn defaults_and_malformed_fallbacks_enable_every_capability_and_plugin() {
+        let temp = TempDir::new("preferences-defaults");
+        let missing = temp.path().join("missing.conf");
+        let malformed = temp.path().join("malformed.conf");
+        std::fs::write(&malformed, "version=1\ntoc=false\nnot-a-line\n").unwrap();
+        for preferences in [
+            RequestedPreferences::default(),
+            load_preferences(&missing),
+            load_preferences(&malformed),
+        ] {
+            for descriptor in registry_descriptors() {
+                assert!(preferences.is_requested(&descriptor.id));
+            }
+            assert!(preferences.is_requested(TASKS_EXPLORER_ID));
+            let features = FeatureSet::from_requested(&preferences);
+            for descriptor in registry_descriptors() {
+                assert!(features.is_active(&descriptor.id));
+            }
+            assert!(ShellPluginSet::from_requested(&preferences).is_active(TASKS_EXPLORER_ID));
+        }
+    }
+
+    #[test]
     fn round_trip_preserves_known_preferences_and_ignores_unknown_ids() {
         let temp = TempDir::new("preferences-round-trip");
         let path = temp.path().join("nested").join("preferences.conf");
         let mut preferences = RequestedPreferences::default();
-        assert!(preferences.set_requested("toc", true));
+        assert!(preferences.set_requested("toc", false));
+        assert!(preferences.set_requested(TASKS_EXPLORER_ID, false));
         save_preferences(&path, &preferences).unwrap();
         assert_eq!(load_preferences(&path), preferences);
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(saved.contains("toc=false\n"));
+        assert!(saved.contains("tasks-explorer=false\n"));
 
-        let with_unknown = "version=1\ntoc=false\nfuture-capability=true\nunknown=false\n";
+        let with_unknown =
+            "version=1\ntoc=false\ntasks-explorer=false\nfuture-capability=true\nunknown=false\n";
         std::fs::write(&path, with_unknown).unwrap();
         let loaded = load_preferences(&path);
         assert!(!loaded.is_requested("toc"));
+        assert!(!loaded.is_requested(TASKS_EXPLORER_ID));
         assert!(!loaded.is_requested("future-capability"));
         assert!(!loaded.is_requested("unknown"));
     }

@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use super::connections::{coordinate_to_i32, is_context_menu_key};
+use super::tasks_ui::{should_hide_tasks_view, tasks_toggle_available};
 use super::{NOTE_MENU_ITEMS, ViewMode, buffer_is_modified, resolved_display_title};
 use gtk4 as gtk;
 
@@ -77,4 +78,16 @@ fn pointer_coordinate_rounds_to_row_index() {
     assert_eq!(coordinate_to_i32(12.6), Some(13));
     assert_eq!(coordinate_to_i32(0.0), Some(0));
     assert_eq!(coordinate_to_i32(-1.2), Some(-1));
+}
+
+#[test]
+fn tasks_explorer_plugin_gates_toggle_and_active_view() {
+    assert!(tasks_toggle_available(true, true));
+    assert!(!tasks_toggle_available(false, true));
+    assert!(!tasks_toggle_available(true, false));
+
+    assert!(should_hide_tasks_view(true, false));
+    assert!(!should_hide_tasks_view(true, true));
+    assert!(!should_hide_tasks_view(false, false));
+    assert!(!should_hide_tasks_view(false, true));
 }

@@ -1,4 +1,4 @@
-//! Optional Wikipedia-style page information capability.
+//! Optional Read-view page information capability.
 //!
 //! Computes backlinks, outgoing links, tag-related pages, and read-only page
 //! facts in memory from the current notebook snapshot. The capability never
@@ -20,7 +20,7 @@ use crate::notebook::{page_base_from_content, page_display_title, scan_notebook}
 
 /// Capability contributing the collapsible Page Information panel.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct WikipediaPageExtras;
+pub struct PageInformationCapability;
 
 /// One related or navigable page entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,13 +53,13 @@ pub struct PageInformation {
     pub page_facts: Vec<PageFact>,
 }
 
-impl Capability for WikipediaPageExtras {
+impl Capability for PageInformationCapability {
     fn descriptor(&self) -> CapabilityDescriptor {
         CapabilityDescriptor::new(
-            "wikipedia-page-extras",
+            "page-information",
             "Page Information",
             "Show backlinks, related pages, and page facts below the page body",
-            false,
+            true,
         )
     }
 
@@ -373,7 +373,7 @@ fn page_extra_from_information(info: &PageInformation) -> PageExtra {
         empty_text: Some(empty.to_owned()),
     };
     PageExtra {
-        id: "wikipedia-page-extras".to_owned(),
+        id: "page-information".to_owned(),
         title: "Page Information".to_owned(),
         placement: PageExtraPlacement::AfterBody,
         collapsible: true,
@@ -411,7 +411,7 @@ mod tests {
 
     use chrono::DateTime;
 
-    use super::{PageInformation, PageLink, WikipediaPageExtras, compute_page_information};
+    use super::{PageInformation, PageInformationCapability, PageLink, compute_page_information};
     use crate::capabilities::{
         Capability, FeatureSet, PageContext, PageExtraAction, PageExtraPlacement,
         RequestedPreferences, descriptor_for, registry_descriptors,
@@ -472,35 +472,36 @@ mod tests {
             notebook: Some(&notebook),
         };
         let mut requested = RequestedPreferences::default();
-        assert!(requested.set_requested("wikipedia-page-extras", enabled));
+        assert!(requested.set_requested("toc", false));
+        assert!(requested.set_requested("page-information", enabled));
         let features = FeatureSet::from_requested(&requested);
         features.page_extras(&context)
     }
 
     #[test]
-    fn descriptor_and_capability_are_registered_and_disabled_by_default() {
-        let descriptor = descriptor_for("wikipedia-page-extras").expect("descriptor");
+    fn descriptor_and_capability_are_registered_and_enabled_by_default() {
+        let descriptor = descriptor_for("page-information").expect("descriptor");
         assert_eq!(descriptor.label, "Page Information");
-        assert!(!descriptor.default_enabled);
+        assert!(descriptor.default_enabled);
         assert!(descriptor.availability.is_available());
         assert!(
             registry_descriptors()
                 .iter()
-                .any(|descriptor| descriptor.id == "wikipedia-page-extras")
+                .any(|descriptor| descriptor.id == "page-information")
         );
-        assert_eq!(WikipediaPageExtras.descriptor(), descriptor);
+        assert_eq!(PageInformationCapability.descriptor(), descriptor);
     }
 
     #[test]
     fn disabled_capability_contributes_nothing_and_enabled_orders_sections() {
-        let temp = TempDir::new("wiki-disabled");
+        let temp = TempDir::new("page-info-disabled");
         write_note(&temp, "Page.md", "Page", "Body text", None);
         assert_eq!(extras_for(&temp, "Page.md", false), Vec::new());
 
         let extras = extras_for(&temp, "Page.md", true);
         assert_eq!(extras.len(), 1);
         let extra = &extras[0];
-        assert_eq!(extra.id, "wikipedia-page-extras");
+        assert_eq!(extra.id, "page-information");
         assert_eq!(extra.title, "Page Information");
         assert_eq!(extra.placement, PageExtraPlacement::AfterBody);
         assert!(extra.collapsible);
@@ -518,7 +519,7 @@ mod tests {
 
     #[test]
     fn backlinks_are_distinct_sorted_and_ignore_invalid_sources() {
-        let temp = TempDir::new("wiki-backlinks");
+        let temp = TempDir::new("page-info-backlinks");
         write_note(
             &temp,
             "Index.md",
@@ -566,7 +567,7 @@ mod tests {
 
     #[test]
     fn implicit_directory_links_count_as_backlinks() {
-        let temp = TempDir::new("wiki-implicit");
+        let temp = TempDir::new("page-info-implicit");
         temp.mkdir("Projects");
         write_note(&temp, "Projects/Child.md", "Child", "Child body", None);
         write_note(
@@ -600,7 +601,7 @@ mod tests {
 
     #[test]
     fn see_also_preserves_first_appearance_and_filters_targets() {
-        let temp = TempDir::new("wiki-see-also");
+        let temp = TempDir::new("page-info-see-also");
         write_note(&temp, "B.md", "Bee", "B body", None);
         write_note(&temp, "A.md", "Alpha", "A body", None);
         write_note(
@@ -628,7 +629,7 @@ mod tests {
 
     #[test]
     fn related_pages_order_by_shared_count_then_title_and_ignore_bad_tags() {
-        let temp = TempDir::new("wiki-related");
+        let temp = TempDir::new("page-info-related");
         write_note(&temp, "Open.md", "Open", "Body", Some(&["alpha", "beta"]));
         write_note(
             &temp,
@@ -656,7 +657,7 @@ mod tests {
 
     #[test]
     fn page_facts_report_title_path_tags_timestamps_headings_and_words() {
-        let temp = TempDir::new("wiki-facts");
+        let temp = TempDir::new("page-info-facts");
         write_note(
             &temp,
             "Nested/Page.md",
@@ -681,7 +682,7 @@ mod tests {
 
     #[test]
     fn plain_markdown_and_malformed_notes_are_handled_safely() {
-        let temp = TempDir::new("wiki-plain-malformed");
+        let temp = TempDir::new("page-info-plain-malformed");
         temp.write("Plain.md", "# Plain heading\n\nSome words here\n");
         temp.write(
             "Malformed.md",
@@ -723,7 +724,7 @@ mod tests {
             notebook_root: Some(&missing_root),
             notebook: None,
         };
-        let extras = WikipediaPageExtras.page_extras(&context);
+        let extras = PageInformationCapability.page_extras(&context);
         assert_eq!(extras.len(), 1);
         let sections = &extras[0].sections;
         assert_eq!(sections[0].entries, Vec::new());
@@ -739,7 +740,7 @@ mod tests {
 
     #[test]
     fn page_extra_entries_carry_navigation_actions_and_no_files_change() {
-        let temp = TempDir::new("wiki-actions");
+        let temp = TempDir::new("page-info-actions");
         write_note(&temp, "Target.md", "Target", "Target body", None);
         write_note(
             &temp,

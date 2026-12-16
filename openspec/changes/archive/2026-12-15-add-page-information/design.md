@@ -2,7 +2,7 @@
 
 ## Context
 
-See `proposal.md` for motivation and `specs/wikipedia-page-extras/spec.md` for requirements. This change builds on `add-markdown-capability-framework`: capabilities contribute declarative page-extra sections rendered by a generic GTK panel in Read view, with entries carrying anchor or page-navigation actions. Existing core modules already provide the needed rules: `notebook::scan_notebook` discovers pages, `note::load_note` parses front matter and exposes `Note::tags()` while distinguishing malformed YAML and unexpected tag shapes, `page_display_title` resolves fallback titles, `markdown::parse_markdown` yields block/inline structures including `Inline::Link`, and `links::resolve_link` classifies external, unsupported, missing, escaping, existing-note, and implicit-directory targets. The app currently opens pages through a central navigation flow that updates selection and history; Read view re-renders on page changes and capability toggles.
+See `proposal.md` for motivation and `specs/page-information/spec.md` for requirements. This change builds on `add-markdown-capability-framework`: capabilities contribute declarative page-extra sections rendered by a generic GTK panel in Read view, with entries carrying anchor or page-navigation actions. Existing core modules already provide the needed rules: `notebook::scan_notebook` discovers pages, `note::load_note` parses front matter and exposes `Note::tags()` while distinguishing malformed YAML and unexpected tag shapes, `page_display_title` resolves fallback titles, `markdown::parse_markdown` yields block/inline structures including `Inline::Link`, and `links::resolve_link` classifies external, unsupported, missing, escaping, existing-note, and implicit-directory targets. The app currently opens pages through a central navigation flow that updates selection and history; Read view re-renders on page changes and capability toggles.
 
 ## Goals / Non-Goals
 
@@ -15,7 +15,7 @@ See `proposal.md` for motivation and `specs/wikipedia-page-extras/spec.md` for r
 
 **Non-Goals:**
 
-- Adding new front matter fields, wiki-style `[[links]]`, automatic semantic embeddings, tags editing, or changes to note links/tasks.
+- Adding new front matter fields, custom `[[links]]`, automatic semantic embeddings, tags editing, or changes to note links/tasks.
 - Persistent backlink indexes, file watchers, background database, or network search.
 - Showing the panel in Edit view, on the Tasks view, or in the sidebar.
 - Modifying note files or rewriting links when displaying or activating entries.
@@ -25,7 +25,7 @@ See `proposal.md` for motivation and `specs/wikipedia-page-extras/spec.md` for r
 
 ### UI-independent section computation
 
-Add a core `wikipedia-page-extras` computation module (for example `src/capabilities/wikipedia.rs`) that receives a read-only page context: notebook root and current page relative content path, current note data, and notebook page inventory. It returns structured `PageExtra` data compatible with the framework contract, containing sections with entries and actions (`OpenPage { relative_path }` or similar) plus read-only fact rows.
+Add a core `page-information` computation module (for example `src/capabilities/page_information.rs`) that receives a read-only page context: notebook root and current page relative content path, current note data, and notebook page inventory. It returns structured `PageExtra` data compatible with the framework contract, containing sections with entries and actions (`OpenPage { relative_path }` or similar) plus read-only fact rows.
 
 The computation scans the current notebook snapshot on demand when Read view renders with the capability enabled. It uses `scan_notebook`/`load_note` to load pages, skips pages whose `load_note` returns an error (malformed YAML, non-UTF-8, unreadable), and parses each readable body with the strict baseline parser. Existing `resolve_link(root, source_relative, destination)` is called for every inline Markdown link destination with the source page's relative path; `Inline::Image` destinations are not counted as page links, and links inside code blocks are naturally absent because the parser represents code blocks as code. External, unsupported, missing, escaping, or non-`.md` destinations are ignored. Implicit-directory page identity compares the resolved internal relative content path with the open page's relative content path.
 
@@ -55,7 +55,7 @@ classDiagram
         +pageExtras(context) PageExtra
     }
 
-    class WikipediaPageExtras {
+    class PageInformationCapability {
         +descriptor() CapabilityDescriptor
         +pageExtras(context) PageExtra
     }
@@ -87,9 +87,9 @@ classDiagram
         +openPage(relativePath)
     }
 
-    Capability <|.. WikipediaPageExtras
-    WikipediaPageExtras --> PageInformationProvider
-    WikipediaPageExtras ..> PageExtra : contributes
+    Capability <|.. PageInformationCapability
+    PageInformationCapability --> PageInformationProvider
+    PageInformationCapability ..> PageExtra : contributes
     PageExtra --> PageExtraEntry
     GenericPageExtraPanel ..> PageExtra : renders
     GenericPageExtraPanel --> PageNavigator : activates entries
@@ -101,7 +101,7 @@ The capability computes structured, testable sections without GTK dependencies. 
 
 ```mermaid
 classDiagram
-    class WikipediaPageExtras
+    class PageInformationCapability
     class NoteLoader {
         +loadNote(path) Note
     }
@@ -121,12 +121,12 @@ classDiagram
         +tags(note) Option
     }
 
-    WikipediaPageExtras --> NotebookScanner
-    WikipediaPageExtras --> NoteLoader
-    WikipediaPageExtras --> MarkdownParser
-    WikipediaPageExtras --> LinkResolver
-    WikipediaPageExtras --> PageTitleResolver
-    WikipediaPageExtras --> TagReader
+    PageInformationCapability --> NotebookScanner
+    PageInformationCapability --> NoteLoader
+    PageInformationCapability --> MarkdownParser
+    PageInformationCapability --> LinkResolver
+    PageInformationCapability --> PageTitleResolver
+    PageInformationCapability --> TagReader
     NoteLoader ..> TagReader : provides Note metadata
     MarkdownParser ..> LinkResolver : yields link destinations
 ```
@@ -139,17 +139,17 @@ Existing core rules remain the single implementation of link resolution, path co
 sequenceDiagram
     actor User
     participant Read as Read View
-    participant Wiki as WikipediaPageExtras
+    participant PageInfo as PageInformationCapability
     participant Snapshot as Notebook Snapshot
     participant Panel as PageExtraPanel
     participant Nav as Page Navigator
 
     User->>Read: Open page with capability enabled
-    Read->>Wiki: pageExtras(pageContext)
-    Wiki->>Snapshot: scanNotebook and load readable notes
-    Snapshot-->>Wiki: notes and per-note load results
-    Wiki->>Wiki: compute sections and skip malformed notes
-    Wiki-->>Read: PageExtra sections
+    Read->>PageInfo: pageExtras(pageContext)
+    PageInfo->>Snapshot: scanNotebook and load readable notes
+    Snapshot-->>PageInfo: notes and per-note load results
+    PageInfo->>PageInfo: compute sections and skip malformed notes
+    PageInfo-->>Read: PageExtra sections
     Read->>Panel: Render collapsible panel below body
     User->>Panel: Activate page entry
     Panel->>Nav: Open page through normal flow

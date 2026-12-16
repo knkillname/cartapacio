@@ -883,6 +883,7 @@ mod tests {
         );
 
         let mut requested = RequestedPreferences::default();
+        assert!(requested.set_requested("math", false));
         assert!(requested.set_requested("toc", true));
         let with_toc = FeatureSet::from_requested(&requested);
         assert_eq!(

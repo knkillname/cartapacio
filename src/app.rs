@@ -32,6 +32,7 @@ use cartapacio::capabilities::{FeatureSet, RequestedPreferences};
 use cartapacio::links::NavigationHistory;
 use cartapacio::note::Note;
 use cartapacio::notebook::{Notebook, page_display_title};
+use cartapacio::plugins::ShellPluginSet;
 use cartapacio::preferences::PreferencesStore;
 use cartapacio::preview::{PreviewContext, PreviewHeading};
 use cartapacio::state::AppState;
@@ -231,6 +232,8 @@ struct ShellState {
     preferences: RequestedPreferences,
     /// Resolved active capabilities for the current preference state.
     features: FeatureSet,
+    /// Resolved active shell plugins for the current preference state.
+    plugins: ShellPluginSet,
     /// Heading metadata from the latest Read view render.
     preview_headings: Vec<PreviewHeading>,
     /// Callback re-entrancy guards.
@@ -312,7 +315,7 @@ pub fn build_ui(app: &adw::Application) {
     let loaded_state = state_path
         .as_deref()
         .map_or_else(AppState::default, AppState::load);
-    let (preferences_store, requested_preferences, features) = load_capability_state();
+    let (preferences_store, requested_preferences, features, plugins) = load_preference_state();
 
     register_accels(app);
 
@@ -397,6 +400,7 @@ pub fn build_ui(app: &adw::Application) {
             preferences_store,
             preferences: requested_preferences,
             features,
+            plugins,
             preview_headings: Vec::new(),
             transient: TransientState::default(),
         })),
@@ -432,12 +436,18 @@ fn register_accels(app: &adw::Application) {
     app.set_accels_for_action("win.preferences", &["<Control>comma"]);
 }
 
-/// Loads persisted capability preferences and resolves the initial feature set.
-fn load_capability_state() -> (PreferencesStore, RequestedPreferences, FeatureSet) {
+/// Loads persisted preferences and resolves initial capability and plugin state.
+fn load_preference_state() -> (
+    PreferencesStore,
+    RequestedPreferences,
+    FeatureSet,
+    ShellPluginSet,
+) {
     let store = PreferencesStore::from_env();
     let requested = store.load();
     let features = FeatureSet::from_requested(&requested);
-    (store, requested, features)
+    let plugins = ShellPluginSet::from_requested(&requested);
+    (store, requested, features, plugins)
 }
 
 /// Creates the window actions that start disabled until shell state enables them.

@@ -31,5 +31,5 @@ The application MUST show a placeholder page with a heading and short guidance d
 ## REMOVED Requirements
 
 ### Requirement: Empty folder placeholder
-**Reason**: Unified wiki pages remove separate folder rows; every directory-backed page opens an editable page instead of a placeholder.
+**Reason**: Unified page model remove separate folder rows; every directory-backed page opens an editable page instead of a placeholder.
 **Migration**: Selecting a directory-backed page opens its implicit page draft in the editor; creating notes inside a page uses the New Note action or the page context menu.

@@ -22,15 +22,15 @@ pub mod math;
 pub mod math_renderer;
 pub mod mermaid;
 pub mod mermaid_renderer;
+pub mod page_information;
 pub mod toc;
-pub mod wikipedia;
 
 /// Compile-time ordered list of all capabilities compiled into the app.
 pub static CAPABILITIES: &[&dyn Capability] = &[
     &toc::TocCapability,
     &math::MathCapability,
     &mermaid::MermaidCapability,
-    &wikipedia::WikipediaPageExtras,
+    &page_information::PageInformationCapability,
 ];
 
 /// Availability of a capability in the running build.
@@ -194,7 +194,7 @@ pub fn validate_descriptors(descriptors: &[CapabilityDescriptor]) -> Result<(), 
 }
 
 /// Returns whether `value` is a non-empty lowercase kebab-case identifier.
-fn is_kebab_case(value: &str) -> bool {
+pub(crate) fn is_kebab_case(value: &str) -> bool {
     !value.is_empty()
         && !value.starts_with('-')
         && !value.ends_with('-')
@@ -204,11 +204,11 @@ fn is_kebab_case(value: &str) -> bool {
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }
 
-/// Requested enabled/disabled state for every known capability.
+/// Requested enabled/disabled state for every known capability and shell plugin.
 ///
 /// Requested state is persisted independently from availability: an
-/// unavailable capability keeps its user preference and applies it again once
-/// the capability becomes available.
+/// unavailable capability or plugin keeps its user preference and applies it
+/// again once available.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RequestedPreferences {
     requested: std::collections::BTreeMap<String, bool>,
@@ -216,12 +216,30 @@ pub struct RequestedPreferences {
 
 impl Default for RequestedPreferences {
     fn default() -> Self {
-        Self::from_descriptors(&registry_descriptors())
+        let mut requested = Self::from_descriptors(&registry_descriptors());
+        for descriptor in crate::plugins::registry_descriptors() {
+            requested
+                .requested
+                .insert(descriptor.id, descriptor.default_enabled);
+        }
+        requested
     }
 }
 
 impl RequestedPreferences {
-    /// Builds requested defaults from the supplied descriptors.
+    /// Builds requested defaults from the supplied capability descriptors.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use cartapacio::capabilities::RequestedPreferences;
+    /// use cartapacio::plugins::TASKS_EXPLORER_ID;
+    ///
+    /// let mut preferences = RequestedPreferences::default();
+    /// assert!(preferences.is_requested(TASKS_EXPLORER_ID));
+    /// assert!(preferences.set_requested(TASKS_EXPLORER_ID, false));
+    /// assert!(!preferences.is_requested(TASKS_EXPLORER_ID));
+    /// ```
     #[must_use]
     pub fn from_descriptors(descriptors: &[CapabilityDescriptor]) -> Self {
         let requested = descriptors
@@ -231,7 +249,7 @@ impl RequestedPreferences {
         Self { requested }
     }
 
-    /// Returns whether the capability was requested as enabled.
+    /// Returns whether the capability or shell plugin was requested as enabled.
     ///
     /// Unknown identifiers are treated as disabled.
     #[must_use]
@@ -239,7 +257,7 @@ impl RequestedPreferences {
         self.requested.get(id).copied().unwrap_or(false)
     }
 
-    /// Updates a known capability's requested state, ignoring unknown identifiers.
+    /// Updates a known capability or shell plugin requested state, ignoring unknown identifiers.
     ///
     /// Returns whether the identifier exists in the preferences map.
     pub fn set_requested(&mut self, id: &str, enabled: bool) -> bool {
@@ -249,7 +267,7 @@ impl RequestedPreferences {
         })
     }
 
-    /// Iterates known capability identifiers and their requested states in sorted order.
+    /// Iterates known capability and shell plugin identifiers and requested states in sorted order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, bool)> {
         self.requested
             .iter()
@@ -457,20 +475,22 @@ mod tests {
         let toc = descriptor_for("toc").expect("toc descriptor");
         assert_eq!(toc.id, "toc");
         assert_eq!(toc.label, "Table of Contents");
-        assert!(!toc.default_enabled);
+        assert!(toc.default_enabled);
         assert!(toc.availability.is_available());
         assert!(!CAPABILITIES.is_empty());
     }
 
     #[test]
-    fn descriptor_defaults_are_registered_for_every_capability() {
+    fn descriptor_defaults_are_registered_for_every_capability_and_plugin() {
         let preferences = RequestedPreferences::default();
         for descriptor in registry_descriptors() {
             assert_eq!(
                 preferences.is_requested(&descriptor.id),
                 descriptor.default_enabled
             );
+            assert!(preferences.is_requested(&descriptor.id));
         }
+        assert!(preferences.is_requested(crate::plugins::TASKS_EXPLORER_ID));
         assert!(!preferences.is_requested("unknown"));
     }
 

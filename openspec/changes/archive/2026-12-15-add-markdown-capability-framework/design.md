@@ -18,7 +18,7 @@ See `proposal.md` for motivation and the delta specs under `specs/` for observab
 
 - Runtime plugin discovery, dynamic libraries, scripting, or third-party distributed extensions.
 - Per-notebook or per-page capability overrides in this change.
-- Implementing LaTeX, Mermaid, or Wikipedia-style page extras; later changes consume the contract established here.
+- Implementing LaTeX, Mermaid, or page-information extras; later changes consume the contract established here.
 - Adding capability-specific preferences beyond enable/disable or changing Markdown files/front matter.
 - Designing editor toolbars, commands, or sidebar extension hooks.
 
