@@ -7,8 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
+### Added
+
+- Added optional per-notebook configuration through `cartapacio.toml` for the
+  initial page, ignored folders, journal folder, page template, and per-notebook
+  capability and plugin overrides.
+- Added the **Notebook Settings…** dialog with immediate, format-preserving
+  updates that apply live to the open notebook and leave files untouched when
+  writes fail.
+- New notebooks now receive a default `cartapacio.toml` with commented optional
+  settings, while existing notebooks stay unchanged until a setting is edited.
+- Notebooks now open their configured or namesake initial page, creating the
+  initial page when it is missing.
+- Added the project documentation notebook under `docs/`.
+
 ### Changed
 
+- Moved **Page Information** sections into the **Properties** dialog and
+  removed the Read-view page information panel.
+- The **Table of Contents** is now a collapsible right-hand side panel
+  controlled from the header instead of a page extra inside the Read view.
+- Removed the static title heading above the Markdown body in Read view; the
+  page title now comes from the rendered document while the sidebar and window
+  title keep using the display title.
+- Newly created pages and journal entries now start with a leading Markdown H1
+  matching their visible title or identifier; renaming a page does not rewrite
+  its body heading.
 - Rerunning the installer replaces the installed files even when the requested
   version is already installed, repairing damaged or incomplete installations.
 - Documented in-place installation updates and added a link to this changelog
@@ -54,6 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `x86_64` and `aarch64` release archives, and the tag-triggered release
   workflow.
 
-[Unreleased]: https://github.com/knkillname/cartapacio/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/knkillname/cartapacio/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/knkillname/cartapacio/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/knkillname/cartapacio/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/knkillname/cartapacio/releases/tag/v0.1.0
