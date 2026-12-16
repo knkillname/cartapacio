@@ -12,7 +12,7 @@ use cartapacio::document::markdown::{
 };
 use cartapacio::document::note::load_note;
 use cartapacio::document::preview::{
-    PreviewElementDisplay, PreviewElementKind, render_document_with,
+    PreviewElementDisplay, PreviewElementKind, PreviewTag, render_document, render_document_with,
 };
 use cartapacio::notebook::links::{LinkTarget, resolve_link};
 use cartapacio::notebook::{Page, scan_notebook};
@@ -264,4 +264,28 @@ fn feature_pages_include_live_examples() {
         markers.contains(&true) && markers.contains(&false),
         "Tasks page must include both completed and pending task examples"
     );
+
+    let code_page = parse_markdown(&docs_body(&root, "user-guide/reading-and-editing.md"));
+    let code_preview = render_document(&code_page);
+    let syntax_roles: Vec<_> = code_preview
+        .runs()
+        .flat_map(|run| run.tags.iter())
+        .filter_map(|tag| match tag {
+            PreviewTag::Syntax(role) => Some(*role),
+            _ => None,
+        })
+        .collect();
+    for role in [
+        cartapacio::theme::SyntaxRole::Keyword,
+        cartapacio::theme::SyntaxRole::Type,
+        cartapacio::theme::SyntaxRole::Function,
+        cartapacio::theme::SyntaxRole::String,
+        cartapacio::theme::SyntaxRole::Number,
+        cartapacio::theme::SyntaxRole::Comment,
+    ] {
+        assert!(
+            syntax_roles.contains(&role),
+            "Reading and Editing page must include a live syntax-highlighted example covering {role:?}"
+        );
+    }
 }

@@ -30,7 +30,7 @@ use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
-use cartapacio::capabilities::{FeatureSet, RequestedPreferences};
+use cartapacio::capabilities::FeatureSet;
 use cartapacio::document::note::Note;
 use cartapacio::document::preview::PreviewHeading;
 use cartapacio::notebook::Notebook;
@@ -39,7 +39,7 @@ use cartapacio::notebook::links::NavigationHistory;
 use cartapacio::notebook::settings::NotebookSettings;
 use cartapacio::notebook::tasks::PendingTask;
 use cartapacio::plugins::{JOURNAL_ID, ShellPluginSet};
-use cartapacio::storage::preferences::PreferencesStore;
+use cartapacio::storage::preferences::{AppPreferences, PreferencesStore};
 use cartapacio::storage::state::AppState;
 
 mod connections;
@@ -62,6 +62,7 @@ use connections::{
 };
 use plugins::journal::calendar::JournalCalendarWidgets;
 use sidebar::SidebarEntry;
+use style::apply_appearance;
 use widgets::{
     ContentPage, SidebarWidgets, build_content_page, build_content_stack, build_header_actions,
     build_main_menu_button, build_sidebar_list, build_sidebar_page,
@@ -299,8 +300,8 @@ struct ShellState {
     journal_month: NaiveDate,
     /// App-wide capability preferences and their persistence location.
     preferences_store: PreferencesStore,
-    /// Requested capability states persisted outside notebooks.
-    preferences: RequestedPreferences,
+    /// App-wide preferences persisted outside notebooks.
+    preferences: AppPreferences,
     /// Active notebook configuration values, or defaults without a notebook.
     notebook_config: NotebookConfig,
     /// Effective settings after applying the active notebook's overrides.
@@ -397,9 +398,10 @@ pub fn build_ui(app: &adw::Application) {
     let loaded_state = state_path
         .as_deref()
         .map_or_else(AppState::default, AppState::load);
-    let (preferences_store, requested_preferences) = load_preference_state();
+    let (preferences_store, app_preferences) = load_preference_state();
+    apply_appearance(app_preferences.appearance());
     let preliminary_settings =
-        NotebookSettings::resolve(&requested_preferences, &NotebookConfig::default());
+        NotebookSettings::resolve(app_preferences.requested(), &NotebookConfig::default());
 
     register_accels(app);
 
@@ -483,7 +485,7 @@ pub fn build_ui(app: &adw::Application) {
             state_path,
             &loaded_state,
             preferences_store,
-            requested_preferences,
+            app_preferences,
             preliminary_settings,
         ))),
     });
@@ -511,7 +513,7 @@ fn build_shell_state(
     state_path: Option<PathBuf>,
     loaded_state: &AppState,
     preferences_store: PreferencesStore,
-    requested_preferences: RequestedPreferences,
+    app_preferences: AppPreferences,
     settings: NotebookSettings,
 ) -> ShellState {
     let features = settings.features();
@@ -534,7 +536,7 @@ fn build_shell_state(
         sidebar_view: SidebarView::Tree,
         journal_month: current_local_month(),
         preferences_store,
-        preferences: requested_preferences,
+        preferences: app_preferences,
         notebook_config: NotebookConfig::default(),
         notebook_settings: settings,
         features,
@@ -557,10 +559,10 @@ fn register_accels(app: &adw::Application) {
 }
 
 /// Loads persisted app-wide preferences from outside notebooks.
-fn load_preference_state() -> (PreferencesStore, RequestedPreferences) {
+fn load_preference_state() -> (PreferencesStore, AppPreferences) {
     let store = PreferencesStore::from_env();
-    let requested = store.load();
-    (store, requested)
+    let preferences = store.load_app();
+    (store, preferences)
 }
 
 /// Creates the window actions that start disabled until shell state enables them.

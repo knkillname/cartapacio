@@ -10,6 +10,8 @@
 
 use crate::capabilities::FeatureSet;
 use crate::document::markdown::{Block, Document, Inline, ListItem, inline_text};
+use crate::document::syntax::highlight;
+use crate::theme::SyntaxRole;
 
 /// Semantic style attached to a preview text run.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,6 +39,10 @@ pub enum PreviewTag {
         /// Optional link title.
         title: Option<String>,
     },
+    /// Task-list marker with its checked state.
+    TaskMarker(bool),
+    /// Syntax-highlighted code token role.
+    Syntax(SyntaxRole),
     /// Thematic break style.
     ThematicBreak,
 }
@@ -321,10 +327,23 @@ fn render_block(
             quote_depth,
             renderer,
         ),
-        Block::CodeBlock { text, .. } => {
+        Block::CodeBlock { language, text } => {
             let mut code_tags = tags.to_vec();
             code_tags.push(PreviewTag::CodeBlock);
-            renderer.push(text, &code_tags);
+            let spans = highlight(language.as_deref(), text);
+            let mut cursor = 0;
+            for span in spans {
+                if span.start > cursor {
+                    renderer.push(&text[cursor..span.start], &code_tags);
+                }
+                let mut token_tags = code_tags.clone();
+                token_tags.push(PreviewTag::Syntax(span.role));
+                renderer.push(&text[span.start..span.end], &token_tags);
+                cursor = span.end;
+            }
+            if cursor < text.len() {
+                renderer.push(&text[cursor..], &code_tags);
+            }
             if text.is_empty() || !text.ends_with('\n') {
                 renderer.push("\n", &code_tags);
             }
@@ -446,7 +465,9 @@ fn render_inlines(inlines: &[Inline], tags: &[PreviewTag], renderer: &mut Render
                 render_inlines(alt, &link_tags, renderer);
             }
             Inline::TaskMarker(checked) => {
-                renderer.push(if *checked { "☑ " } else { "☐ " }, tags);
+                let mut task_tags = tags.to_vec();
+                task_tags.push(PreviewTag::TaskMarker(*checked));
+                renderer.push(if *checked { "☑ " } else { "☒ " }, &task_tags);
             }
             Inline::Math { tex, display } => {
                 let source = if *display {
@@ -471,6 +492,7 @@ mod tests {
     };
     use crate::capabilities::{FeatureSet, RequestedPreferences};
     use crate::document::markdown::parse_markdown;
+    use crate::theme::SyntaxRole;
 
     fn preview(markdown: &str) -> PreviewDocument {
         render_document(&parse_markdown(markdown))
@@ -539,16 +561,91 @@ mod tests {
                 .tags
                 .contains(&PreviewTag::BlockQuote(1))
         );
-        let code = document
+        let code: String = document
             .runs()
-            .find(|run| run.tags.contains(&PreviewTag::CodeBlock))
-            .expect("code block run");
-        assert_eq!(code.text, "fn main() {}\n");
+            .filter(|run| run.tags.contains(&PreviewTag::CodeBlock))
+            .map(|run| run.text.as_str())
+            .collect();
+        assert_eq!(code, "fn main() {}\n");
+        assert!(
+            document
+                .runs()
+                .any(|run| run.tags.contains(&PreviewTag::Syntax(SyntaxRole::Keyword)))
+        );
+        assert!(
+            document
+                .runs()
+                .any(|run| run.tags.contains(&PreviewTag::Syntax(SyntaxRole::Function)))
+        );
         assert!(document.text().contains("────────"));
         assert!(
             document
                 .runs()
                 .any(|run| run.tags.contains(&PreviewTag::ThematicBreak))
+        );
+    }
+
+    #[test]
+    fn untagged_unknown_and_indented_code_falls_back_to_plain_code_runs() {
+        let document =
+            preview("```\nplain text\n```\n\n```unknown\nmystery\n```\n\n    indented\n");
+        assert_eq!(document.text(), "plain text\n\nmystery\n\nindented\n");
+        let code_runs: Vec<&PreviewRun> = document
+            .runs()
+            .filter(|run| run.tags.contains(&PreviewTag::CodeBlock))
+            .collect();
+        assert_eq!(code_runs.len(), 3);
+        assert!(document.runs().all(|run| {
+            !run.tags
+                .iter()
+                .any(|tag| matches!(tag, PreviewTag::Syntax(_)))
+        }));
+        assert_eq!(
+            code_runs
+                .iter()
+                .map(|run| run.text.as_str())
+                .collect::<String>(),
+            "plain text\nmystery\nindented\n"
+        );
+    }
+
+    #[test]
+    fn highlighted_code_preserves_text_and_neighboring_heading_offsets() {
+        let code = "fn main() {\n    let x = 42; // ok\n}\n";
+        let document = preview(&format!(
+            "# Café\n\nSee [docs](guide.md) and é $x$.\n\n- [ ] Pending\n\n```rust\n{code}```\n\n## After\n"
+        ));
+        let expected = "Café\n\nSee docs and é $x$.\n\n• ☒ Pending\n\nfn main() {\n    let x = 42; // ok\n}\n\nAfter\n";
+        assert_eq!(document.text(), expected);
+        let prefix = "Café\n\nSee docs and é $x$.\n\n• ☒ Pending\n\nfn main() {\n    let x = 42; // ok\n}\n\n";
+        assert_eq!(document.headings.len(), 2);
+        assert_eq!(document.headings[0].text, "Café");
+        assert_eq!(document.headings[0].char_offset, 0);
+        assert_eq!(document.headings[1].text, "After");
+        assert_eq!(document.headings[1].char_offset, prefix.chars().count());
+        let rendered_code: String = document
+            .runs()
+            .filter(|run| run.tags.contains(&PreviewTag::CodeBlock))
+            .map(|run| run.text.as_str())
+            .collect();
+        assert_eq!(rendered_code, code);
+        assert!(
+            document
+                .runs()
+                .any(|run| run.tags.contains(&PreviewTag::Syntax(SyntaxRole::Keyword)))
+        );
+        assert!(
+            document
+                .runs()
+                .any(|run| run.tags.contains(&PreviewTag::TaskMarker(false)))
+        );
+        assert!(
+            document
+                .runs()
+                .any(|run| run.tags.iter().any(|tag| matches!(
+                    tag,
+                    PreviewTag::Link { destination, .. } if destination == "guide.md"
+                )))
         );
     }
 
@@ -592,8 +689,16 @@ mod tests {
     #[test]
     fn task_markers_render_distinct_checkbox_shapes() {
         let document = preview("- [ ] Pending\n- [x] Done\n\n```md\n- [ ] Example\n```");
-        assert!(document.text().contains("☐ Pending\n"));
+        assert!(document.text().contains("☒ Pending\n"));
         assert!(document.text().contains("☑ Done\n"));
+        assert!(document.runs().any(|run| {
+            run.text == "☒ " && run.tags.contains(&PreviewTag::TaskMarker(false))
+        }));
+        assert!(
+            document.runs().any(|run| {
+                run.text == "☑ " && run.tags.contains(&PreviewTag::TaskMarker(true))
+            })
+        );
         let examples = document
             .runs()
             .filter(|run| run.tags.contains(&PreviewTag::CodeBlock))

@@ -203,7 +203,8 @@ impl ShellUi {
     /// Re-resolves effective settings from app preferences and active notebook config.
     pub(super) fn recompute_effective_settings(&self) {
         let mut state = self.state.borrow_mut();
-        let settings = NotebookSettings::resolve(&state.preferences, &state.notebook_config);
+        let settings =
+            NotebookSettings::resolve(state.preferences.requested(), &state.notebook_config);
         state.features = settings.features();
         state.plugins = settings.plugins();
         state.notebook_settings = settings;

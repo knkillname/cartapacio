@@ -211,7 +211,7 @@ fn push_inline_text(inline: &Inline, output: &mut String) {
                 push_inline_text(child, output);
             }
         }
-        Inline::TaskMarker(checked) => output.push_str(if *checked { "☑" } else { "☐" }),
+        Inline::TaskMarker(checked) => output.push_str(if *checked { "☑" } else { "☒" }),
         Inline::Math { tex, .. } => output.push_str(tex),
         Inline::SoftBreak | Inline::HardBreak => output.push(' '),
     }

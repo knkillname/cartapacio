@@ -1,10 +1,12 @@
-//! App-wide capability and shell plugin preference persistence outside notebooks.
+//! App-wide preference persistence outside notebooks.
 //!
-//! Preferences live under `$XDG_CONFIG_HOME/cartapacio/preferences.conf`,
-//! falling back to `$HOME/.config/cartapacio/preferences.conf`. The file uses
-//! a small versioned `key=value` format, ignores unknown capability and plugin
-//! identifiers, resolves missing or malformed files to descriptor defaults,
-//! and is written through an atomic temporary file.
+//! Preferences include capability and shell plugin toggles, app appearance
+//! (follow system, light, or dark), and the Markdown reading theme. They live
+//! under `$XDG_CONFIG_HOME/cartapacio/preferences.conf`, falling back to
+//! `$HOME/.config/cartapacio/preferences.conf`. The file uses a small versioned
+//! `key=value` format, ignores unknown capability and plugin identifiers,
+//! resolves missing or malformed files to defaults, and is written through an
+//! atomic temporary file.
 
 use std::env;
 use std::ffi::OsStr;
@@ -14,9 +16,115 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::capabilities::RequestedPreferences;
+use crate::theme::ReadingTheme;
 
 /// Current preferences file format version.
 pub const PREFERENCES_VERSION: &str = "1";
+
+/// App-wide Adwaita appearance preference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Appearance {
+    /// Follow the system light or dark style preference.
+    #[default]
+    FollowSystem,
+    /// Force the light libadwaita style.
+    Light,
+    /// Force the dark libadwaita style.
+    Dark,
+}
+
+impl Appearance {
+    /// All selectable appearance options in display order.
+    pub const ALL: [Self; 3] = [Self::FollowSystem, Self::Light, Self::Dark];
+
+    /// Returns the stable identifier persisted in `preferences.conf`.
+    #[must_use]
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::FollowSystem => "system",
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+
+    /// Parses a persisted appearance identifier, returning `None` for unknown values.
+    #[must_use]
+    pub fn from_id(value: &str) -> Option<Self> {
+        match value {
+            "system" => Some(Self::FollowSystem),
+            "light" => Some(Self::Light),
+            "dark" => Some(Self::Dark),
+            _ => None,
+        }
+    }
+
+    /// Returns the user-facing label shown in Preferences.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::FollowSystem => "Follow System",
+            Self::Light => "Light",
+            Self::Dark => "Dark",
+        }
+    }
+}
+
+/// App-wide preferences outside notebooks.
+///
+/// This combines feature/plugin requested states with app appearance and the
+/// Markdown reading theme. It is persisted in `preferences.conf` separately
+/// from notebook folders and state files.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct AppPreferences {
+    requested: RequestedPreferences,
+    appearance: Appearance,
+    reading_theme: ReadingTheme,
+}
+
+impl AppPreferences {
+    /// Creates preferences with default appearance/theme and explicit feature states.
+    #[must_use]
+    pub const fn with_requested(requested: RequestedPreferences) -> Self {
+        Self {
+            requested,
+            appearance: Appearance::FollowSystem,
+            reading_theme: ReadingTheme::ColorblindSafe,
+        }
+    }
+
+    /// Returns the app-wide appearance preference.
+    #[must_use]
+    pub const fn appearance(&self) -> Appearance {
+        self.appearance
+    }
+
+    /// Updates the app-wide appearance preference.
+    pub const fn set_appearance(&mut self, appearance: Appearance) {
+        self.appearance = appearance;
+    }
+
+    /// Returns the selected Markdown reading theme.
+    #[must_use]
+    pub const fn reading_theme(&self) -> ReadingTheme {
+        self.reading_theme
+    }
+
+    /// Updates the selected Markdown reading theme.
+    pub const fn set_reading_theme(&mut self, theme: ReadingTheme) {
+        self.reading_theme = theme;
+    }
+
+    /// Returns requested capability and plugin states.
+    #[must_use]
+    pub const fn requested(&self) -> &RequestedPreferences {
+        &self.requested
+    }
+
+    /// Returns mutable requested capability and plugin states.
+    pub const fn requested_mut(&mut self) -> &mut RequestedPreferences {
+        &mut self.requested
+    }
+}
 
 /// Environment-resolved location for persisted capability preferences.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -96,6 +204,14 @@ impl PreferencesStore {
             .map_or_else(RequestedPreferences::default, load_preferences)
     }
 
+    /// Loads all app preferences, or in-memory defaults when absent.
+    #[must_use]
+    pub fn load_app(&self) -> AppPreferences {
+        self.path
+            .as_deref()
+            .map_or_else(AppPreferences::default, load_app_preferences)
+    }
+
     /// Saves requested preferences to the store path, doing nothing without a path.
     ///
     /// # Errors
@@ -106,9 +222,20 @@ impl PreferencesStore {
             .as_deref()
             .map_or(Ok(()), |path| save_preferences(path, preferences))
     }
+
+    /// Saves all app preferences to the store path, doing nothing without a path.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the preferences file cannot be written.
+    pub fn save_app(&self, preferences: &AppPreferences) -> io::Result<()> {
+        self.path
+            .as_deref()
+            .map_or(Ok(()), |path| save_app_preferences(path, preferences))
+    }
 }
 
-/// Loads requested preferences from `path`, falling back to descriptor defaults.
+/// Loads requested capability and plugin preferences from `path`.
 ///
 /// Missing, unreadable, malformed, or unsupported-version files resolve to
 /// defaults. Unknown capability and plugin identifiers are ignored.
@@ -131,13 +258,29 @@ impl PreferencesStore {
 /// ```
 #[must_use]
 pub fn load_preferences(path: &Path) -> RequestedPreferences {
-    let Ok(contents) = fs::read_to_string(path) else {
-        return RequestedPreferences::default();
-    };
-    parse_preferences(&contents).unwrap_or_default()
+    load_app_preferences(path).requested
 }
 
-/// Saves requested preferences to `path`, creating parent directories atomically.
+/// Loads all app preferences from `path`, falling back to defaults when absent or malformed.
+#[must_use]
+pub fn load_app_preferences(path: &Path) -> AppPreferences {
+    let Ok(contents) = fs::read_to_string(path) else {
+        return AppPreferences::default();
+    };
+    parse_app_preferences(&contents).unwrap_or_default()
+}
+
+/// Saves requested capability and plugin preferences to `path`.
+///
+/// # Errors
+///
+/// Returns an error when the preferences file cannot be written.
+pub fn save_preferences(path: &Path, preferences: &RequestedPreferences) -> io::Result<()> {
+    let app = AppPreferences::with_requested(preferences.clone());
+    save_app_preferences(path, &app)
+}
+
+/// Saves all app preferences to `path`, creating parent directories atomically.
 ///
 /// The content is written to a sibling temporary file and renamed into place so
 /// a failed write cannot leave a half-written preferences file.
@@ -145,7 +288,7 @@ pub fn load_preferences(path: &Path) -> RequestedPreferences {
 /// # Errors
 ///
 /// Returns an error when the preferences file cannot be written.
-pub fn save_preferences(path: &Path, preferences: &RequestedPreferences) -> io::Result<()> {
+pub fn save_app_preferences(path: &Path, preferences: &AppPreferences) -> io::Result<()> {
     if let Some(parent) = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
@@ -159,7 +302,7 @@ pub fn save_preferences(path: &Path, preferences: &RequestedPreferences) -> io::
     temporary_name.push(".tmp");
     let temporary = path.with_file_name(temporary_name);
 
-    let result = fs::write(&temporary, serialize_preferences(preferences))
+    let result = fs::write(&temporary, serialize_app_preferences(preferences))
         .and_then(|()| fs::rename(&temporary, path));
     if result.is_err() {
         let _ = fs::remove_file(&temporary);
@@ -167,19 +310,23 @@ pub fn save_preferences(path: &Path, preferences: &RequestedPreferences) -> io::
     result
 }
 
-/// Serializes known capability and shell plugin preferences in sorted order.
-fn serialize_preferences(preferences: &RequestedPreferences) -> String {
-    let mut output = format!("version={PREFERENCES_VERSION}\n");
-    for (id, requested) in preferences.iter() {
+/// Serializes app preferences with known keys and sorted feature states.
+fn serialize_app_preferences(preferences: &AppPreferences) -> String {
+    let mut output = format!(
+        "version={PREFERENCES_VERSION}\nappearance={}\nreading-theme={}\n",
+        preferences.appearance.id(),
+        preferences.reading_theme.id()
+    );
+    for (id, requested) in preferences.requested.iter() {
         let enabled = if requested { "true" } else { "false" };
         let _ = writeln!(output, "{id}={enabled}");
     }
     output
 }
 
-/// Parses versioned preferences, returning `None` for malformed input.
-fn parse_preferences(contents: &str) -> Option<RequestedPreferences> {
-    let mut preferences = RequestedPreferences::default();
+/// Parses versioned app preferences, returning `None` for malformed input.
+fn parse_app_preferences(contents: &str) -> Option<AppPreferences> {
+    let mut preferences = AppPreferences::default();
     let mut version_seen = false;
     for line in contents.lines().filter(|line| !line.trim().is_empty()) {
         let (key, value) = line.split_once('=')?;
@@ -188,21 +335,32 @@ fn parse_preferences(contents: &str) -> Option<RequestedPreferences> {
         if key.is_empty() || key.chars().any(char::is_whitespace) {
             return None;
         }
-        if key == "version" {
-            if value != PREFERENCES_VERSION {
-                return None;
+        match key {
+            "version" => {
+                if value != PREFERENCES_VERSION {
+                    return None;
+                }
+                version_seen = true;
             }
-            version_seen = true;
-        } else {
-            let enabled = match value {
-                "true" => true,
-                "false" => false,
-                _ => return None,
-            };
-            preferences.set_requested(key, enabled);
+            "appearance" => preferences.set_appearance(Appearance::from_id(value)?),
+            "reading-theme" => preferences.set_reading_theme(ReadingTheme::from_id(value)?),
+            _ => {
+                let enabled = match value {
+                    "true" => true,
+                    "false" => false,
+                    _ => return None,
+                };
+                preferences.requested_mut().set_requested(key, enabled);
+            }
         }
     }
     version_seen.then_some(preferences)
+}
+
+/// Parses requested capability and plugin preferences, returning `None` for malformed input.
+#[cfg(test)]
+fn parse_preferences(contents: &str) -> Option<RequestedPreferences> {
+    parse_app_preferences(contents).map(|preferences| preferences.requested)
 }
 
 #[cfg(test)]
@@ -335,5 +493,61 @@ mod tests {
         let memory = PreferencesStore::with_path(None);
         assert_eq!(memory.load(), RequestedPreferences::default());
         assert!(memory.save(&preferences).is_ok());
+    }
+
+    #[test]
+    fn appearance_and_reading_theme_defaults_round_trip_and_validate() {
+        use super::{
+            AppPreferences, Appearance, load_app_preferences, parse_app_preferences,
+            save_app_preferences,
+        };
+        use crate::theme::{READING_THEMES, ReadingTheme};
+
+        let defaults = AppPreferences::default();
+        assert_eq!(defaults.appearance(), Appearance::FollowSystem);
+        assert_eq!(defaults.reading_theme(), ReadingTheme::ColorblindSafe);
+
+        let temp = TempDir::new("preferences-appearance");
+        let path = temp.path().join("preferences.conf");
+        let mut preferences = AppPreferences::default();
+        preferences.set_appearance(Appearance::Dark);
+        preferences.set_reading_theme(ReadingTheme::Dracula);
+        preferences.requested_mut().set_requested("toc", false);
+        save_app_preferences(&path, &preferences).unwrap();
+        assert_eq!(load_app_preferences(&path), preferences);
+        let stored = std::fs::read_to_string(&path).unwrap();
+        assert!(stored.contains("appearance=dark\n"));
+        assert!(stored.contains("reading-theme=dracula\n"));
+
+        for theme in READING_THEMES {
+            assert_eq!(ReadingTheme::from_id(theme.id()), Some(theme));
+            assert_ne!(theme.label(), "");
+        }
+        for appearance in Appearance::ALL {
+            assert_eq!(Appearance::from_id(appearance.id()), Some(appearance));
+            assert_ne!(appearance.label(), "");
+        }
+        for malformed in [
+            "version=1\nappearance=neon\n",
+            "version=1\nreading-theme=unknown\n",
+            "version=1\nappearance=light\nnot-a-line\n",
+        ] {
+            assert!(parse_app_preferences(malformed).is_none());
+            std::fs::write(&path, malformed).unwrap();
+            assert_eq!(load_app_preferences(&path), AppPreferences::default());
+        }
+        let legacy = "version=1\ntoc=false\n";
+        std::fs::write(&path, legacy).unwrap();
+        let loaded = load_app_preferences(&path);
+        assert!(!loaded.requested().is_requested("toc"));
+        assert_eq!(loaded.appearance(), Appearance::FollowSystem);
+        assert_eq!(loaded.reading_theme(), ReadingTheme::ColorblindSafe);
+
+        let mut store_permissions = AppPreferences::default();
+        store_permissions.set_appearance(Appearance::Light);
+        store_permissions.set_reading_theme(ReadingTheme::Monokai);
+        let store = PreferencesStore::with_path(Some(path));
+        store.save_app(&store_permissions).unwrap();
+        assert_eq!(store.load_app(), store_permissions);
     }
 }

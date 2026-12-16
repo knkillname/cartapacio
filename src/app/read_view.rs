@@ -546,6 +546,9 @@ fn tag_name(tag: &PreviewTag) -> String {
         PreviewTag::ListMarker => "list-marker".to_owned(),
         PreviewTag::ListDepth(depth) => format!("list-depth-{depth}"),
         PreviewTag::Link { destination, .. } => format!("link:{destination}"),
+        PreviewTag::TaskMarker(true) => "task-marker-checked".to_owned(),
+        PreviewTag::TaskMarker(false) => "task-marker-unchecked".to_owned(),
+        PreviewTag::Syntax(role) => format!("syntax-{}", role.name()),
         PreviewTag::ThematicBreak => "thematic-break".to_owned(),
     }
 }

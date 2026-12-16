@@ -62,8 +62,44 @@ impl TextWeight {
 pub enum InkRole {
     /// Primary body ink.
     Primary,
-    /// Secondary ink for deep headings, list markers, and fallback emphasis.
+    /// Secondary ink for list markers, quotes, and emphasis.
     Secondary,
+    /// Primary blue-tinted heading ink.
+    Heading,
+    /// Muted blue-tinted heading ink for deep heading levels.
+    HeadingSecondary,
+}
+
+/// Semantic syntax-highlighting role for a code token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SyntaxRole {
+    /// Language keyword or control-flow keyword.
+    Keyword,
+    /// Built-in or declared type name.
+    Type,
+    /// Function or macro name.
+    Function,
+    /// String, character, or template literal.
+    String,
+    /// Numeric literal.
+    Number,
+    /// Line or block comment.
+    Comment,
+}
+
+impl SyntaxRole {
+    /// Returns the stable kebab-case identifier used in GTK tag names.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Keyword => "keyword",
+            Self::Type => "type",
+            Self::Function => "function",
+            Self::String => "string",
+            Self::Number => "number",
+            Self::Comment => "comment",
+        }
+    }
 }
 
 /// Resolved sizing and weight treatment for one heading level.
@@ -77,14 +113,14 @@ pub struct HeadingStyle {
     pub ink: InkRole,
 }
 
-/// Resolved emphasis treatment depending on true italic availability.
+/// Resolved emphasis treatment that avoids italic and oblique faces.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EmphasisStyle {
-    /// Whether the system family provides a true italic face.
+    /// Always `false`: emphasis never uses italic or oblique faces.
     pub italic: bool,
-    /// Weight token used when a true italic face is unavailable.
+    /// Weight token distinguishing emphasis from regular body text.
     pub weight: TextWeight,
-    /// Semantic ink role used when a true italic face is unavailable.
+    /// Semantic ink role distinguishing emphasis from strong text.
     pub ink: InkRole,
 }
 
@@ -111,6 +147,10 @@ pub enum ReadRole {
     ListDepth(usize),
     /// Link text.
     Link,
+    /// Task-list checkbox marker with its checked state.
+    TaskMarker(bool),
+    /// Syntax-highlighted code token.
+    Syntax(SyntaxRole),
     /// Thematic horizontal rule.
     Rule,
 }
@@ -170,10 +210,10 @@ impl ReadTypography {
     pub const fn heading_style(&self, level: u8) -> HeadingStyle {
         let scale = Self::heading_scale(level);
         let (weight, ink) = match level {
-            1..=3 => (TextWeight::Bold, InkRole::Primary),
-            4 => (TextWeight::Semibold, InkRole::Primary),
-            5 => (TextWeight::Semibold, InkRole::Secondary),
-            _ => (TextWeight::Medium, InkRole::Secondary),
+            1..=3 => (TextWeight::Bold, InkRole::Heading),
+            4 => (TextWeight::Semibold, InkRole::Heading),
+            5 => (TextWeight::Semibold, InkRole::HeadingSecondary),
+            _ => (TextWeight::Medium, InkRole::HeadingSecondary),
         };
         HeadingStyle { scale, weight, ink }
     }
@@ -184,25 +224,18 @@ impl ReadTypography {
         self.body_font_size * Self::heading_scale(level)
     }
 
-    /// Returns the emphasis treatment for the active font capabilities.
+    /// Returns the GNOME HIG-aligned emphasis treatment.
     ///
-    /// A true italic face is used when available. Otherwise emphasis falls back
-    /// to medium weight in secondary ink, which remains distinct from bold
-    /// primary-ink strong text and never relies on a synthetic oblique face.
+    /// Italic and oblique faces are avoided even when the system family
+    /// provides one. Emphasis uses medium weight in secondary ink, which
+    /// remains distinct from bold primary-ink strong text without relying on
+    /// a synthetic oblique face.
     #[must_use]
-    pub const fn emphasis_style(italic_available: bool) -> EmphasisStyle {
-        if italic_available {
-            EmphasisStyle {
-                italic: true,
-                weight: TextWeight::Normal,
-                ink: InkRole::Primary,
-            }
-        } else {
-            EmphasisStyle {
-                italic: false,
-                weight: TextWeight::Medium,
-                ink: InkRole::Secondary,
-            }
+    pub const fn emphasis_style(_italic_available: bool) -> EmphasisStyle {
+        EmphasisStyle {
+            italic: false,
+            weight: TextWeight::Medium,
+            ink: InkRole::Secondary,
         }
     }
 

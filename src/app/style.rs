@@ -13,9 +13,10 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use cartapacio::document::preview::{PreviewContext, PreviewTag};
+use cartapacio::storage::preferences::Appearance;
 use cartapacio::theme::{
     CODE_BLOCK_SCALE, CODE_SPAN_SCALE, DEFAULT_BODY_FONT_SIZE, InkRole, ReadPalette, ReadRole,
-    ReadTypography, Rgb, TextWeight,
+    ReadTypography, ReadingTheme, Rgb, SyntaxRole, TextWeight,
 };
 
 /// CSS class added to the Read view and rule widgets.
@@ -70,8 +71,6 @@ pub(super) struct ReadViewStyle {
     pub(super) font_family: String,
     /// Active system monospace family for code.
     pub(super) monospace_family: String,
-    /// Whether the UI family has a true, non-synthesized italic face.
-    pub(super) true_italic: bool,
     /// Whether the UI family exposes a semibold face.
     pub(super) semibold_available: bool,
     /// Device scale factor for rasterization-sensitive capabilities.
@@ -79,9 +78,9 @@ pub(super) struct ReadViewStyle {
 }
 
 impl ReadViewStyle {
-    /// Resolves the active theme, font metrics, and capability snapshot for a
+    /// Resolves the active theme, font metrics, and reading theme for a
     /// Read-view widget.
-    pub(super) fn resolve(view: &gtk::TextView) -> Self {
+    pub(super) fn resolve(view: &gtk::TextView, reading_theme: ReadingTheme) -> Self {
         let style_manager = adw::StyleManager::default();
         let high_contrast = style_manager.is_high_contrast();
         let settings = gtk::Settings::default();
@@ -105,16 +104,21 @@ impl ReadViewStyle {
             body_pixels_from_description(description.size(), description.is_size_absolute(), dpi);
         let monospace_family =
             parse_font_family_or(&style_manager.monospace_font_name(), "Monospace");
-        let (true_italic, semibold_available) = family_capabilities(view, &font_family);
+        let semibold_available = family_has_semibold(view, &font_family);
         let (foreground, background, accent) = resolve_theme_colors(view, &style_manager);
-        let palette = ReadPalette::derive(foreground, background, accent, high_contrast);
+        let palette = ReadPalette::derive_with_theme(
+            foreground,
+            background,
+            accent,
+            high_contrast,
+            reading_theme,
+        );
         let typography = ReadTypography::new(body_font_size);
         Self {
             typography,
             palette,
             font_family,
             monospace_family,
-            true_italic,
             semibold_available,
             scale: f64::from(view.scale_factor().max(1)),
         }
@@ -161,6 +165,22 @@ impl ReadViewStyle {
                 tag.set_weight(self.pango_weight(TextWeight::Bold));
                 tag.set_foreground_rgba(Some(&rgba_of(self.palette.ink)));
             }
+            ReadRole::TaskMarker(checked) => {
+                let color = if checked {
+                    self.palette.task_checked
+                } else {
+                    self.palette.task_unchecked
+                };
+                tag.set_foreground_rgba(Some(&rgba_of(color)));
+                tag.set_style(gtk::pango::Style::Normal);
+            }
+            ReadRole::Syntax(role) => {
+                tag.set_foreground_rgba(Some(&rgba_of(self.palette.syntax.color(role))));
+                tag.set_style(gtk::pango::Style::Normal);
+                if role == SyntaxRole::Keyword {
+                    tag.set_weight(self.pango_weight(TextWeight::Semibold));
+                }
+            }
             ReadRole::CodeSpan => {
                 tag.set_family(Some(&self.monospace_family));
                 tag.set_scale(CODE_SPAN_SCALE);
@@ -173,10 +193,10 @@ impl ReadViewStyle {
             ReadRole::CodeBlock => {
                 tag.set_family(Some(&self.monospace_family));
                 tag.set_scale(CODE_BLOCK_SCALE);
-                tag.set_foreground_rgba(Some(&rgba_of(self.palette.ink)));
+                tag.set_foreground_rgba(Some(&rgba_of(self.palette.code_block_ink)));
                 tag.set_background_rgba(None);
                 tag.set_background_full_height(false);
-                tag.set_paragraph_background_rgba(Some(&rgba_of(self.palette.code_surface)));
+                tag.set_paragraph_background_rgba(Some(&rgba_of(self.palette.code_block_surface)));
                 tag.set_style(gtk::pango::Style::Normal);
                 tag.set_left_margin(self.typography.block_inset());
                 tag.set_right_margin(self.typography.block_inset());
@@ -222,15 +242,10 @@ impl ReadViewStyle {
         self.apply_line_height(tag);
     }
 
-    /// Configures emphasis using true italics or the controlled fallback.
+    /// Configures emphasis without italic or oblique faces, per GNOME HIG.
     fn configure_emphasis(&self, tag: &gtk::TextTag) {
-        let emphasis = ReadTypography::emphasis_style(self.true_italic);
-        let style = if emphasis.italic {
-            gtk::pango::Style::Italic
-        } else {
-            gtk::pango::Style::Normal
-        };
-        tag.set_style(style);
+        let emphasis = ReadTypography::emphasis_style(false);
+        tag.set_style(gtk::pango::Style::Normal);
         tag.set_weight(self.pango_weight(emphasis.weight));
         tag.set_foreground_rgba(Some(&rgba_of(self.ink_color(emphasis.ink))));
     }
@@ -244,10 +259,7 @@ impl ReadViewStyle {
 
     /// Resolves a semantic ink role to its concrete palette color.
     const fn ink_color(&self, role: InkRole) -> Rgb {
-        match role {
-            InkRole::Primary => self.palette.ink,
-            InkRole::Secondary => self.palette.secondary_ink,
-        }
+        self.palette.ink(role)
     }
 
     /// Resolves a weight token using the semibold fallback policy.
@@ -268,8 +280,24 @@ pub(super) const fn read_role(tag: &PreviewTag) -> ReadRole {
         PreviewTag::ListMarker => ReadRole::ListMarker,
         PreviewTag::ListDepth(depth) => ReadRole::ListDepth(*depth),
         PreviewTag::Link { .. } => ReadRole::Link,
+        PreviewTag::TaskMarker(checked) => ReadRole::TaskMarker(*checked),
+        PreviewTag::Syntax(role) => ReadRole::Syntax(*role),
         PreviewTag::ThematicBreak => ReadRole::Rule,
     }
+}
+
+/// Maps the persisted app appearance preference to an Adwaita color scheme.
+pub(super) const fn color_scheme(appearance: Appearance) -> adw::ColorScheme {
+    match appearance {
+        Appearance::FollowSystem => adw::ColorScheme::Default,
+        Appearance::Light => adw::ColorScheme::ForceLight,
+        Appearance::Dark => adw::ColorScheme::ForceDark,
+    }
+}
+
+/// Applies the app-wide Adwaita appearance preference to the style manager.
+pub(super) fn apply_appearance(appearance: Appearance) {
+    adw::StyleManager::default().set_color_scheme(color_scheme(appearance));
 }
 
 /// Adds the Read-view CSS class and installs the shared CSS provider once.
@@ -413,23 +441,18 @@ pub(super) fn select_available_family(preferred: &str, available: &[(String, boo
     preferred.to_owned()
 }
 
-/// Resolves true italic and semibold face availability from the font map.
-fn family_capabilities(view: &gtk::TextView, family: &str) -> (bool, bool) {
+/// Resolves semibold face availability from the active font map.
+fn family_has_semibold(view: &gtk::TextView, family: &str) -> bool {
     let Some(font_family) = view
         .pango_context()
         .font_map()
         .and_then(|map| map.family(family))
     else {
-        return (false, false);
+        return false;
     };
-    let faces = font_family.list_faces();
-    let true_italic = faces
-        .iter()
-        .any(|face| !face.is_synthesized() && face.describe().style() == gtk::pango::Style::Italic);
-    let semibold = faces.iter().any(|face| {
+    font_family.list_faces().iter().any(|face| {
         !face.is_synthesized() && face.describe().weight() == gtk::pango::Weight::Semibold
-    });
-    (true_italic, semibold)
+    })
 }
 
 /// Resolves active theme foreground, background, and accent colors.
@@ -511,11 +534,12 @@ fn rgba_of(color: Rgb) -> gtk::gdk::RGBA {
 #[cfg(test)]
 mod tests {
     use cartapacio::document::preview::PreviewTag;
-    use cartapacio::theme::{DEFAULT_BODY_FONT_SIZE, ReadRole, TextWeight};
+    use cartapacio::storage::preferences::Appearance;
+    use cartapacio::theme::{DEFAULT_BODY_FONT_SIZE, ReadRole, SyntaxRole, TextWeight};
 
     use super::{
-        body_pixels_from_description, parse_font_family, parse_font_family_or, read_role,
-        resolve_weight, select_available_family,
+        body_pixels_from_description, color_scheme, parse_font_family, parse_font_family_or,
+        read_role, resolve_weight, select_available_family,
     };
 
     #[test]
@@ -607,6 +631,34 @@ mod tests {
             }),
             ReadRole::Link
         );
+        assert_eq!(
+            read_role(&PreviewTag::TaskMarker(false)),
+            ReadRole::TaskMarker(false)
+        );
+        assert_eq!(
+            read_role(&PreviewTag::TaskMarker(true)),
+            ReadRole::TaskMarker(true)
+        );
+        assert_eq!(
+            read_role(&PreviewTag::Syntax(SyntaxRole::Keyword)),
+            ReadRole::Syntax(SyntaxRole::Keyword)
+        );
         assert_eq!(read_role(&PreviewTag::ThematicBreak), ReadRole::Rule);
+    }
+
+    #[test]
+    fn appearance_maps_to_adwaita_color_schemes() {
+        assert_eq!(
+            color_scheme(Appearance::FollowSystem),
+            libadwaita::ColorScheme::Default
+        );
+        assert_eq!(
+            color_scheme(Appearance::Light),
+            libadwaita::ColorScheme::ForceLight
+        );
+        assert_eq!(
+            color_scheme(Appearance::Dark),
+            libadwaita::ColorScheme::ForceDark
+        );
     }
 }

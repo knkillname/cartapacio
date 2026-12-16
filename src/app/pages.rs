@@ -776,7 +776,8 @@ impl ShellUi {
         let text = self.current_body();
         let features = self.state.borrow().features.clone();
         install_css();
-        let style = ReadViewStyle::resolve(&self.read_view);
+        let reading_theme = self.state.borrow().preferences.reading_theme();
+        let style = ReadViewStyle::resolve(&self.read_view, reading_theme);
         let context = style.preview_context();
         let document = parse_markdown_with(&text, &features);
         let preview = render_document_with_context(&document, &features, &context);

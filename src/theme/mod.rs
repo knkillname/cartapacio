@@ -26,13 +26,15 @@ mod color;
 mod palette;
 #[cfg(test)]
 mod tests;
+mod themes;
 mod typography;
 
 pub use color::{BODY_TEXT_MIN_CONTRAST, LARGE_TEXT_MIN_CONTRAST, Rgb};
-pub use palette::ReadPalette;
+pub use palette::{ReadPalette, SyntaxPalette};
+pub use themes::{READING_THEMES, ReadingTheme};
 pub use typography::{
     BODY_LINE_HEIGHT, BODY_SCALE, CODE_BLOCK_SCALE, CODE_SPAN_SCALE, DEEP_HEADING_SCALE,
     DEFAULT_BODY_FONT_SIZE, EmphasisStyle, H1_SCALE, H2_SCALE, H3_SCALE, HeadingStyle, InkRole,
     MATH_DISPLAY_SCALE, MATH_INLINE_SCALE, READ_HORIZONTAL_MARGIN, READ_MEASURE_WIDTH,
-    READ_VERTICAL_MARGIN, ReadRole, ReadTypography, TextWeight,
+    READ_VERTICAL_MARGIN, ReadRole, ReadTypography, SyntaxRole, TextWeight,
 };

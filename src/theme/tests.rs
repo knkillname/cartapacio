@@ -1,6 +1,6 @@
 use super::{
-    BODY_TEXT_MIN_CONTRAST, InkRole, LARGE_TEXT_MIN_CONTRAST, ReadPalette, ReadTypography, Rgb,
-    TextWeight,
+    BODY_TEXT_MIN_CONTRAST, InkRole, LARGE_TEXT_MIN_CONTRAST, READING_THEMES, ReadPalette,
+    ReadTypography, ReadingTheme, Rgb, SyntaxRole, TextWeight,
 };
 
 #[test]
@@ -35,25 +35,22 @@ fn deep_headings_are_pairwise_distinguishable_by_weight_or_ink() {
     assert_ne!((h4.weight, h4.ink), (h5.weight, h5.ink));
     assert_ne!((h5.weight, h5.ink), (h6.weight, h6.ink));
     assert_ne!((h4.weight, h4.ink), (h6.weight, h6.ink));
-    assert_eq!(h4.ink, InkRole::Primary);
-    assert_eq!(h5.ink, InkRole::Secondary);
-    assert_eq!(h6.ink, InkRole::Secondary);
+    assert_eq!(h4.ink, InkRole::Heading);
+    assert_eq!(h5.ink, InkRole::HeadingSecondary);
+    assert_eq!(h6.ink, InkRole::HeadingSecondary);
     assert_eq!(h6.weight, TextWeight::Medium);
 }
 
 #[test]
-fn emphasis_uses_true_italic_or_a_non_bold_fallback_distinct_from_strong() {
-    let italic = ReadTypography::emphasis_style(true);
-    assert!(italic.italic);
-    assert_eq!(italic.weight, TextWeight::Normal);
-    assert_eq!(italic.ink, InkRole::Primary);
-
-    let fallback = ReadTypography::emphasis_style(false);
-    assert!(!fallback.italic);
-    assert_eq!(fallback.weight, TextWeight::Medium);
-    assert_eq!(fallback.ink, InkRole::Secondary);
-    assert_ne!(fallback.weight, TextWeight::Bold);
-    assert_ne!(fallback.weight, TextWeight::Normal);
+fn emphasis_avoids_italics_and_uses_a_non_bold_treatment_distinct_from_strong() {
+    for italic_available in [true, false] {
+        let emphasis = ReadTypography::emphasis_style(italic_available);
+        assert!(!emphasis.italic);
+        assert_eq!(emphasis.weight, TextWeight::Medium);
+        assert_eq!(emphasis.ink, InkRole::Secondary);
+        assert_ne!(emphasis.weight, TextWeight::Bold);
+        assert_ne!(emphasis.weight, TextWeight::Normal);
+    }
 }
 
 #[test]
@@ -139,25 +136,70 @@ fn light_and_dark_palette_derivations_meet_contrast_targets() {
         Rgb::new(0x1c, 0x71, 0xd8),
         false,
     );
-    assert!(light.ink.contrast_ratio(light.background) >= BODY_TEXT_MIN_CONTRAST);
-    assert!(light.secondary_ink.contrast_ratio(light.background) >= BODY_TEXT_MIN_CONTRAST);
-    assert!(light.link.contrast_ratio(light.background) >= BODY_TEXT_MIN_CONTRAST);
-    assert!(light.rule.contrast_ratio(light.background) >= LARGE_TEXT_MIN_CONTRAST);
-    assert_ne!(light.secondary_ink, light.ink);
-    assert_ne!(light.code_surface, light.background);
-
     let dark = ReadPalette::derive(
         Rgb::new(0xf6, 0xf6, 0xf6),
         Rgb::new(0x1d, 0x1d, 0x1d),
         Rgb::new(0x78, 0xae, 0xff),
         false,
     );
-    assert!(dark.ink.contrast_ratio(dark.background) >= BODY_TEXT_MIN_CONTRAST);
-    assert!(dark.secondary_ink.contrast_ratio(dark.background) >= BODY_TEXT_MIN_CONTRAST);
-    assert!(dark.link.contrast_ratio(dark.background) >= BODY_TEXT_MIN_CONTRAST);
-    assert!(dark.rule.contrast_ratio(dark.background) >= LARGE_TEXT_MIN_CONTRAST);
-    assert_ne!(dark.secondary_ink, dark.ink);
-    assert_ne!(dark.code_surface, dark.background);
+    for palette in [light, dark] {
+        assert!(palette.ink.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST);
+        assert!(palette.secondary_ink.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST);
+        assert!(palette.heading.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST);
+        assert!(
+            palette.secondary_heading.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST
+        );
+        assert!(palette.link.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST);
+        assert!(palette.rule.contrast_ratio(palette.background) >= LARGE_TEXT_MIN_CONTRAST);
+        assert!(palette.task_checked.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST);
+        assert!(
+            palette.task_unchecked.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST
+        );
+        assert!(palette.task_checked.contrast_ratio(palette.background) > 1.0);
+        assert_ne!(palette.task_checked, palette.task_unchecked);
+        assert_ne!(palette.secondary_ink, palette.ink);
+        assert_ne!(palette.secondary_heading, palette.heading);
+        assert_ne!(palette.code_surface, palette.background);
+        assert_ne!(palette.code_block_surface, palette.background);
+        assert_eq!(palette.code_block_surface, palette.code_surface);
+        assert_eq!(palette.code_block_ink, palette.ink);
+        assert_ne!(palette.heading, palette.ink);
+        let roles = [
+            SyntaxRole::Keyword,
+            SyntaxRole::Type,
+            SyntaxRole::Function,
+            SyntaxRole::String,
+            SyntaxRole::Number,
+            SyntaxRole::Comment,
+        ];
+        for role in roles {
+            let color = palette.syntax.color(role);
+            assert!(
+                color.contrast_ratio(palette.code_surface) >= BODY_TEXT_MIN_CONTRAST,
+                "{role:?} must meet body contrast on the code surface"
+            );
+        }
+        for (index, first) in roles.iter().enumerate() {
+            for second in &roles[index + 1..] {
+                assert_ne!(
+                    palette.syntax.color(*first),
+                    palette.syntax.color(*second),
+                    "{first:?} and {second:?} must remain distinct"
+                );
+            }
+        }
+    }
+    assert!(light.heading.blue > light.heading.red);
+    assert!(dark.heading.blue > dark.heading.red);
+    for palette in [light, dark] {
+        assert!(palette.task_unchecked.red > palette.task_unchecked.green);
+        assert!(palette.task_checked.green > palette.task_checked.red);
+    }
+    assert_eq!(light.ink(InkRole::Heading), light.heading);
+    assert_eq!(
+        light.ink(InkRole::HeadingSecondary),
+        light.secondary_heading
+    );
 }
 
 #[test]
@@ -171,8 +213,114 @@ fn contrast_fallback_fixes_low_contrast_foreground_and_deepens_roles() {
     let palette = ReadPalette::derive(washed_out, background, washed_out, false);
     assert!(palette.ink.contrast_ratio(background) >= BODY_TEXT_MIN_CONTRAST);
     assert!(palette.secondary_ink.contrast_ratio(background) >= BODY_TEXT_MIN_CONTRAST);
+    assert!(palette.heading.contrast_ratio(background) >= BODY_TEXT_MIN_CONTRAST);
     assert!(palette.link.contrast_ratio(background) >= BODY_TEXT_MIN_CONTRAST);
     assert!(palette.rule.contrast_ratio(background) >= LARGE_TEXT_MIN_CONTRAST);
+}
+
+#[test]
+fn named_reading_themes_meet_contrast_targets() {
+    let light_background = Rgb::WHITE;
+    let dark_background = Rgb::new(0x1d, 0x1d, 0x1d);
+    let light_fg = Rgb::new(0x20, 0x20, 0x20);
+    let dark_fg = Rgb::new(0xf6, 0xf6, 0xf6);
+    let accent = Rgb::new(0x1c, 0x71, 0xd8);
+    let default = ReadPalette::derive(light_fg, light_background, accent, false);
+    assert_eq!(
+        ReadPalette::derive_with_theme(
+            light_fg,
+            light_background,
+            accent,
+            false,
+            ReadingTheme::ColorblindSafe
+        ),
+        default
+    );
+    for theme in READING_THEMES {
+        if theme == ReadingTheme::ColorblindSafe {
+            continue;
+        }
+        for (foreground, background) in [(light_fg, light_background), (dark_fg, dark_background)] {
+            let palette =
+                ReadPalette::derive_with_theme(foreground, background, accent, false, theme);
+            assert!(palette.ink.contrast_ratio(background) >= BODY_TEXT_MIN_CONTRAST);
+            assert!(palette.heading.contrast_ratio(background) >= BODY_TEXT_MIN_CONTRAST);
+            assert!(palette.secondary_heading.contrast_ratio(background) >= BODY_TEXT_MIN_CONTRAST);
+            assert!(palette.task_checked.contrast_ratio(background) >= BODY_TEXT_MIN_CONTRAST);
+            assert!(palette.task_unchecked.contrast_ratio(background) >= BODY_TEXT_MIN_CONTRAST);
+            assert!(
+                palette
+                    .code_block_ink
+                    .contrast_ratio(palette.code_block_surface)
+                    >= BODY_TEXT_MIN_CONTRAST
+            );
+            for role in [
+                SyntaxRole::Keyword,
+                SyntaxRole::Type,
+                SyntaxRole::Function,
+                SyntaxRole::String,
+                SyntaxRole::Number,
+                SyntaxRole::Comment,
+            ] {
+                assert!(
+                    palette
+                        .syntax
+                        .color(role)
+                        .contrast_ratio(palette.code_block_surface)
+                        >= BODY_TEXT_MIN_CONTRAST,
+                    "{theme:?} {role:?} needs body contrast on its code surface"
+                );
+            }
+            assert_ne!(
+                palette.code_block_surface, palette.code_surface,
+                "named themes own their code block surface"
+            );
+        }
+    }
+}
+
+#[test]
+fn named_reading_themes_are_distinct_and_high_contrast_flattens_each_theme() {
+    let light_background = Rgb::WHITE;
+    let light_fg = Rgb::new(0x20, 0x20, 0x20);
+    let accent = Rgb::new(0x1c, 0x71, 0xd8);
+    let mut named_surfaces = Vec::new();
+    let mut named_headings = Vec::new();
+    assert_eq!(READING_THEMES[0], ReadingTheme::ColorblindSafe);
+    for theme in READING_THEMES {
+        if theme != ReadingTheme::ColorblindSafe {
+            let light =
+                ReadPalette::derive_with_theme(light_fg, light_background, accent, false, theme);
+            named_surfaces.push(light.code_block_surface);
+            named_headings.push(light.heading);
+            assert_ne!(theme.id(), "");
+            assert!(ReadingTheme::from_id(theme.id()).is_some());
+            assert_ne!(theme.label(), "");
+        }
+        let high_contrast =
+            ReadPalette::derive_with_theme(Rgb::WHITE, Rgb::BLACK, accent, true, theme);
+        assert_eq!(high_contrast.heading, Rgb::WHITE);
+        assert_eq!(high_contrast.code_block_surface, Rgb::BLACK);
+        assert_eq!(high_contrast.code_block_ink, Rgb::WHITE);
+        assert_eq!(high_contrast.task_checked, Rgb::WHITE);
+        assert_eq!(high_contrast.task_unchecked, Rgb::WHITE);
+        assert_eq!(
+            high_contrast.syntax,
+            ReadPalette::derive_with_theme(
+                Rgb::WHITE,
+                Rgb::BLACK,
+                accent,
+                true,
+                ReadingTheme::ColorblindSafe
+            )
+            .syntax
+        );
+    }
+    assert_eq!(named_surfaces.len(), 4);
+    let unique_surfaces: std::collections::HashSet<_> = named_surfaces.iter().copied().collect();
+    assert_eq!(unique_surfaces.len(), named_surfaces.len());
+    let unique_headings: std::collections::HashSet<_> = named_headings.iter().copied().collect();
+    assert!(unique_headings.len() >= 2);
 }
 
 #[test]
@@ -182,9 +330,26 @@ fn high_contrast_flattens_decorative_roles_but_keeps_non_color_cues() {
     let palette = ReadPalette::derive(foreground, background, Rgb::new(0x35, 0x84, 0xe4), true);
     assert_eq!(palette.ink, foreground);
     assert_eq!(palette.secondary_ink, foreground);
+    assert_eq!(palette.heading, foreground);
+    assert_eq!(palette.secondary_heading, foreground);
     assert_eq!(palette.link, foreground);
     assert_eq!(palette.code_surface, background);
+    assert_eq!(palette.code_block_surface, background);
+    assert_eq!(palette.code_block_ink, foreground);
     assert_eq!(palette.rule, foreground);
+    assert_eq!(palette.task_checked, foreground);
+    assert_eq!(palette.task_unchecked, foreground);
+    for role in [
+        SyntaxRole::Keyword,
+        SyntaxRole::Type,
+        SyntaxRole::Function,
+        SyntaxRole::String,
+        SyntaxRole::Number,
+        SyntaxRole::Comment,
+    ] {
+        assert_eq!(palette.syntax.color(role), foreground);
+        assert_eq!(role.name(), format!("{role:?}").to_ascii_lowercase());
+    }
     assert!(palette.decorative_surfaces_flattened());
     assert!(palette.rule_uses_full_foreground());
     assert!(palette.link_uses_underline());

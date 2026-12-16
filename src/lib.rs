@@ -12,6 +12,8 @@
 //!     tree with source ranges for links.
 //!   - [`document::preview`] renders that tree into styled preview runs and
 //!     declarative extension elements for GTK.
+//!   - [`document::syntax`] tokenizes fenced code blocks for semantic syntax
+//!     highlighting.
 //!   - [`document::svg`] rasterizes declarative SVG preview elements for the GTK
 //!     layer.
 //! - [`notebook`] groups notebook management and workflows:

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added read-view syntax highlighting for fenced code blocks in common
+  languages, with plain monospace fallback for untagged or unsupported blocks.
+- Added app-wide Appearance preferences (Follow System, Light, Dark) and
+  Markdown reading color themes (Colorblind-safe, Monokai, Dracula, GitHub
+  Light, GitHub Dark) in Preferences, persisted outside notebooks.
+
+### Changed
+
+- Read view now uses a colorblind-safe semantic palette with blue-tinted
+  headings, colored syntax tokens, red cross and green check task markers, and
+  contrast-checked light/dark roles that flatten in high-contrast mode.
+- Read-view emphasis now avoids italic and oblique faces in line with GNOME
+  HIG guidance, using medium weight and secondary ink instead.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added
