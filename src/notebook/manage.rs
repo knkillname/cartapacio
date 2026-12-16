@@ -42,6 +42,25 @@ pub fn create_note(
     title: &str,
     now: DateTime<FixedOffset>,
 ) -> Result<PathBuf, NoteManagementError> {
+    create_note_with_template(root, parent_base, title, now, None)
+}
+
+/// Creates a new page like [`create_note`] and appends an optional template body.
+///
+/// When `template_body` is present and not blank, it follows the automatic
+/// level-one title heading after one blank line. An absent or blank body keeps
+/// the heading-only default.
+///
+/// # Errors
+///
+/// Returns the same errors as [`create_note`].
+pub fn create_note_with_template(
+    root: &Path,
+    parent_base: &Path,
+    title: &str,
+    now: DateTime<FixedOffset>,
+    template_body: Option<&str>,
+) -> Result<PathBuf, NoteManagementError> {
     if title.trim().is_empty() {
         return Err(NoteManagementError::EmptyTitle);
     }
@@ -57,7 +76,7 @@ pub fn create_note(
     }
     base.push(slugify_title(leaf));
     let relative_content = page_content_path(&base);
-    create_note_at_path(&root, &relative_content, leaf, now)
+    create_note_at_path_with_template(&root, &relative_content, leaf, now, template_body)
 }
 
 /// Creates and returns the content path of the next untitled page in a parent.
@@ -75,11 +94,25 @@ pub fn create_untitled_note(
     parent_base: &Path,
     now: DateTime<FixedOffset>,
 ) -> Result<PathBuf, NoteManagementError> {
+    create_untitled_note_with_template(root, parent_base, now, None)
+}
+
+/// Creates an untitled page like [`create_untitled_note`] with an optional template body.
+///
+/// # Errors
+///
+/// Returns the same errors as [`create_untitled_note`].
+pub fn create_untitled_note_with_template(
+    root: &Path,
+    parent_base: &Path,
+    now: DateTime<FixedOffset>,
+    template_body: Option<&str>,
+) -> Result<PathBuf, NoteManagementError> {
     let root = canonical_root(root)?;
     resolve_parent_page_folder(&root, parent_base)?;
     let base = next_unnamed_base(&root, parent_base, None)?;
     let relative_content = page_content_path(&base);
-    create_note_at_path(&root, &relative_content, "", now)
+    create_note_at_path_with_template(&root, &relative_content, "", now, template_body)
 }
 
 /// Creates a new directory-backed implicit page in the root or inside a parent page.
@@ -418,6 +451,24 @@ pub fn create_note_at_path(
     title: &str,
     now: DateTime<FixedOffset>,
 ) -> Result<PathBuf, NoteManagementError> {
+    create_note_at_path_with_template(root, relative_path, title, now, None)
+}
+
+/// Creates a new Markdown note like [`create_note_at_path`] with an optional template body.
+///
+/// The created body starts with the automatic level-one heading and appends a
+/// non-blank `template_body` after a blank line.
+///
+/// # Errors
+///
+/// Returns the same errors as [`create_note_at_path`].
+pub fn create_note_at_path_with_template(
+    root: &Path,
+    relative_path: &Path,
+    title: &str,
+    now: DateTime<FixedOffset>,
+    template_body: Option<&str>,
+) -> Result<PathBuf, NoteManagementError> {
     validate_note_relative(relative_path)?;
     let root = canonical_root(root)?;
     let components: Vec<OsString> = relative_path
@@ -471,7 +522,7 @@ pub fn create_note_at_path(
             let folder_target = root.join(base);
             ensure_target_free(&folder_target)?;
         }
-        write_new_note(&target, title, base_for_title, now)?;
+        write_new_note(&target, title, base_for_title, now, template_body)?;
         Ok(())
     })();
     if let Err(error) = result {
@@ -487,13 +538,24 @@ fn write_new_note(
     title: &str,
     base: &Path,
     now: DateTime<FixedOffset>,
+    template_body: Option<&str>,
 ) -> Result<(), NoteManagementError> {
-    let display_title = page_display_title(title, base);
-    let heading = normalize_heading_title(&display_title);
-    let body = format!("# {heading}\n");
+    let body = new_note_body(title, base, template_body);
     let note = Note::new(title, &body, now);
     write_note_file(target, &note)?;
     Ok(())
+}
+
+/// Renders a new page body with the automatic title heading and optional template body.
+fn new_note_body(title: &str, base: &Path, template_body: Option<&str>) -> String {
+    let display_title = page_display_title(title, base);
+    let heading = normalize_heading_title(&display_title);
+    template_body
+        .filter(|body| !body.trim().is_empty())
+        .map_or_else(
+            || format!("# {heading}\n"),
+            |body| format!("# {heading}\n\n{body}"),
+        )
 }
 
 /// Normalizes line breaks so a display title remains one ATX heading line.

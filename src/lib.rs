@@ -9,7 +9,10 @@
 //! - [`notebook`] scans unified page trees and creates, renames, moves,
 //!   deletes, and restores pages, folders, and notes as subtrees.
 //! - [`notebook_config`] reads optional `cartapacio.toml` notebook
-//!   configuration and writes the default file for new notebooks.
+//!   configuration, validates settings per key, and updates files without
+//!   losing formatting.
+//! - [`notebook_settings`] resolves effective per-notebook settings by
+//!   overlaying notebook overrides on app-wide preferences.
 //! - [`capabilities`] registers compile-time opt-in Markdown capabilities and
 //!   resolves active preferences into feature sets, preview contributions,
 //!   side-panel content, and Properties page-detail sections.
@@ -45,6 +48,7 @@ pub mod markdown;
 pub mod note;
 pub mod notebook;
 pub mod notebook_config;
+pub mod notebook_settings;
 pub mod plugins;
 pub mod preferences;
 pub mod preview;

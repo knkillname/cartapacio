@@ -1,0 +1,200 @@
+# notebook-configuration Specification
+
+## Purpose
+Defines the optional `cartapacio.toml` notebook configuration file, its per-key validation and fallback behavior, per-notebook settings and overrides, ignored folders, configurable journal folder and page template, format-preserving updates, and the `Notebook Settings…` dialog.
+
+## Requirements
+
+### Requirement: Notebook configuration file
+A notebook MAY contain an optional `cartapacio.toml` file at its root. The file MUST be parsed as TOML without a version field, MUST NOT appear as a notebook page, and MUST support top-level `initial_page` and `ignored_folders`, `[journal] folder`, `[page] template`, `[capabilities]`, and `[plugins]` settings. Unknown keys MUST be ignored. Opening an existing notebook without this file MUST NOT create it.
+
+#### Scenario: Missing configuration uses defaults
+- **WHEN** a notebook root has no `cartapacio.toml`
+- **THEN** loading its configuration succeeds with default values and the notebook opens without creating a configuration file
+
+#### Scenario: Configuration is not a page
+- **WHEN** a notebook contains `cartapacio.toml` in its root
+- **THEN** scanning the notebook does not list the configuration file as a page
+
+#### Scenario: Unknown keys are ignored
+- **WHEN** `cartapacio.toml` contains an unknown key alongside valid TOML
+- **THEN** the file parses successfully without reporting that unknown key as an error
+
+#### Scenario: Supported settings are read
+- **WHEN** `cartapacio.toml` sets `initial_page`, `ignored_folders`, `[journal] folder`, `[page] template`, `[capabilities]`, and `[plugins]` with valid values
+- **THEN** the loaded configuration exposes the normalized values for every supported setting
+
+### Requirement: Per-key configuration validation
+Configuration errors MUST be reported as a brief toast without modifying `cartapacio.toml`. Malformed TOML or an unreadable file MUST use defaults for every setting. In valid TOML, an invalid known value MUST ignore only that setting and apply the remaining valid settings.
+
+#### Scenario: Invalid setting leaves other settings active
+- **WHEN** `cartapacio.toml` has a valid `initial_page` and an `ignored_folders` value that is not an array of strings
+- **THEN** a toast is shown, `initial_page` still applies, ignored folders use defaults, and the file is unchanged
+
+#### Scenario: Malformed TOML uses defaults
+- **WHEN** `cartapacio.toml` contains malformed TOML
+- **THEN** a toast is shown, all settings use defaults, and the file remains unchanged
+
+#### Scenario: Invalid override value is ignored
+- **WHEN** `cartapacio.toml` sets a capability override to a non-boolean value
+- **THEN** a toast is shown, that override is ignored while other valid settings remain active, and the file is unchanged
+
+### Requirement: Configured initial page
+`initial_page` MUST be a relative path inside the notebook to a `.md` page, appending `.md` when omitted. Absolute paths, parent traversal, empty or non-string values, non-Markdown targets, and pages inside ignored folders MUST be rejected. A valid readable configured page MUST open instead of the namesake page; missing, unreadable, or invalid configuration MUST show a toast and use the namesake fallback.
+
+#### Scenario: Configured page with extension opens
+- **WHEN** `cartapacio.toml` contains `initial_page = "home.md"` and that page exists and is readable
+- **THEN** the application opens `home.md` when activating the notebook instead of the namesake page
+
+#### Scenario: Configured nested page without extension opens
+- **WHEN** `cartapacio.toml` contains `initial_page = "Projects/Inicio"` and `Projects/Inicio.md` exists and is readable
+- **THEN** the application opens `Projects/Inicio.md` when activating the notebook
+
+#### Scenario: Missing configured page falls back with warning
+- **WHEN** `cartapacio.toml` names a page that does not exist in the notebook
+- **THEN** the application shows a brief toast and uses the existing namesake initial-page behavior
+
+#### Scenario: Unreadable configured page falls back with warning
+- **WHEN** `cartapacio.toml` names an existing page whose content cannot be loaded
+- **THEN** the application shows a brief toast and uses the existing namesake initial-page behavior without overwriting the file
+
+#### Scenario: Invalid initial page paths are rejected
+- **WHEN** `initial_page` is absolute, contains a parent-directory component, is empty, is not a string, or targets a non-`.md` file
+- **THEN** that initial-page setting is ignored with a toast, other valid settings still apply, and the namesake initial-page behavior is used
+
+#### Scenario: Configured page inside ignored folder falls back
+- **WHEN** `initial_page` names a page inside a folder listed in `ignored_folders`
+- **THEN** the setting is rejected with a brief toast and the namesake initial-page behavior is used
+
+### Requirement: Notebook capability and plugin overrides
+`[capabilities]` and `[plugins]` tables MAY set boolean enabled states keyed by registered identifiers. For each known capability or plugin, an explicit notebook value MUST override the app-wide preference in that notebook; settings not named MUST inherit the app-wide preference. Unknown identifiers MUST be ignored and invalid values MUST be warned about and ignored.
+
+#### Scenario: Notebook override wins over app preference
+- **WHEN** app-wide Mermaid is enabled and the active notebook sets `[capabilities] mermaid = false`
+- **THEN** the notebook treats Mermaid as disabled even though the app preference remains enabled
+
+#### Scenario: Unspecified setting inherits app preference
+- **WHEN** the active notebook has no `mermaid` override and the app-wide preference changes
+- **THEN** the open notebook applies the changed app-wide capability state immediately
+
+#### Scenario: Unknown identifiers are ignored
+- **WHEN** `[capabilities]` or `[plugins]` names an identifier not present in the compiled registries
+- **THEN** the entry is ignored without preventing the notebook from opening
+
+#### Scenario: Overrides apply immediately to the open notebook
+- **WHEN** the user changes a notebook capability or plugin override while the notebook is open
+- **THEN** the Read view and shell surfaces update immediately without restarting or modifying page files
+
+### Requirement: Notebook settings dialog
+A `Notebook Settings…` dialog MUST open from the primary menu while a notebook is active and MUST be keyboard accessible and dismissible with Esc. It MUST present journal folder, page template, ignored folders, and generated capability and plugin controls. Capability and plugin rows MUST show effective state, write an explicit override on change, and offer `Use Global Preference` to remove the override.
+
+#### Scenario: Dialog opens from the primary menu
+- **WHEN** a notebook is open and the user activates `Notebook Settings…`
+- **THEN** an accessible modal dialog opens with notebook settings and capability/plugin groups and can be dismissed with Esc
+
+#### Scenario: Inherited setting can become an override
+- **WHEN** the notebook has no Mermaid override, app-wide Mermaid is enabled, and the user switches Mermaid off in the dialog
+- **THEN** the switch shows off immediately, an explicit `mermaid = false` override is written, and `Use Global Preference` becomes available for that row
+
+#### Scenario: Reset returns to app preference
+- **WHEN** the user activates `Use Global Preference` on an overridden capability or plugin row
+- **THEN** that override is removed from `cartapacio.toml`, the row shows the app-wide state, and changes to the app preference apply again
+
+#### Scenario: Options are chosen inside the notebook
+- **WHEN** the user edits the journal folder, page template, or ignored folders
+- **THEN** the dialog offers existing notebook folders or readable pages appropriate to that setting and does not accept escaping or conflicting selections
+
+#### Scenario: First change creates configuration for an existing notebook
+- **WHEN** an existing notebook has no `cartapacio.toml` and the user changes a setting in the dialog
+- **THEN** the configuration file is created and the change is saved without creating it merely from opening the notebook
+
+#### Scenario: Save failure keeps previous state
+- **WHEN** writing `cartapacio.toml` from the dialog fails
+- **THEN** a brief toast is shown, the file remains unchanged, and the previous effective settings stay active
+
+### Requirement: Format-preserving configuration updates
+Changes made through the `Notebook Settings…` dialog MUST update `cartapacio.toml` without losing comments, formatting, unknown keys, or unrelated settings. Updates MUST be written safely so a failed write leaves the existing file unchanged.
+
+#### Scenario: Manual comments and unknown keys are preserved
+- **WHEN** `cartapacio.toml` contains comments, custom formatting, and an unknown key and the user changes a capability override in the dialog
+- **THEN** the comments, formatting, unknown key, and unrelated settings remain present and only the targeted setting changes
+
+#### Scenario: Existing configuration is never silently replaced
+- **WHEN** the dialog updates a notebook whose configuration already contains manual edits
+- **THEN** those manual edits remain in the file apart from the specific setting changed in the dialog
+
+### Requirement: Ignored folders
+`ignored_folders` MUST list relative folder paths inside the notebook. Each listed folder, its sibling page content file when present, and its entire subtree MUST be excluded from page discovery, the sidebar, searches, task aggregation, destination pickers, and internal links while files on disk remain untouched. Unsafe, non-string, or non-folder entries MUST be ignored with a warning.
+
+#### Scenario: Ignored folder and its content are excluded
+- **WHEN** `cartapacio.toml` lists `Archive` in `ignored_folders` and the notebook contains `Archive.md`, an `Archive/` folder, and nested pages inside it
+- **THEN** none of those pages appear in the sidebar, searches, task aggregation, or destination pickers, links to them report a missing target, and the files remain unchanged on disk
+
+#### Scenario: Nested ignored folder keeps siblings visible
+- **WHEN** `ignored_folders` contains `Projects/Drafts` while `Projects` has other subpages
+- **THEN** `Projects/Drafts` and its descendants are excluded while the other `Projects` content and subpages remain visible
+
+#### Scenario: Ignored folder change applies live
+- **WHEN** the user adds a folder containing the open page to `ignored_folders` from the dialog
+- **THEN** the sidebar and tasks rescan without that folder, the open page closes if it is now ignored, and the files remain unchanged
+
+#### Scenario: Invalid ignored folder entries are skipped
+- **WHEN** `ignored_folders` contains a valid relative folder alongside an absolute path, a parent traversal, or a non-string entry
+- **THEN** the valid folder is ignored, the invalid entries are skipped with a warning, and other notebook settings still apply
+
+#### Scenario: Conflicting configured paths are rejected
+- **WHEN** `initial_page`, `[page] template`, or `[journal] folder` points inside a folder listed in `ignored_folders`
+- **THEN** that affected setting is ignored with a warning and its default behavior is used
+
+### Requirement: Configurable journal folder
+The `[journal] folder` setting MUST choose a relative folder path inside the notebook for new journal notes while preserving the `YYYY/MM/YYYY-MM-DD.md` layout and creating missing folders. When absent or invalid, the default `Journal` folder MUST be used. A folder inside an ignored path MUST be ignored with a warning.
+
+#### Scenario: Configured journal folder stores notes
+- **WHEN** `cartapacio.toml` sets `[journal] folder = "Diario"` and a journal note is created for 2026-12-14
+- **THEN** the note is stored at `Diario/2026/12/2026-12-14.md`
+
+#### Scenario: Default journal folder when absent or invalid
+- **WHEN** `[journal] folder` is absent or invalid
+- **THEN** journal notes are stored under the default `Journal` folder and an invalid value shows a toast
+
+#### Scenario: Configured journal folder integrates with the sidebar
+- **WHEN** the configured journal folder is `Diario` and a journal note exists for 2026-12-14
+- **THEN** the note appears in the sidebar under `Diario`'s year and month sections and opens like any other page
+
+### Requirement: Page template for new pages
+The `[page] template` setting MUST name a relative readable Markdown page in the notebook. When valid, every newly created page—from New Page, New Subpage, missing initial page, or journal creation—MUST keep its automatic level-one title heading and append the template page's Markdown body below it. When missing, unreadable, or inside an ignored folder, the page MUST be created with the heading only and a toast shown.
+
+#### Scenario: Template body follows the title heading
+- **WHEN** `[page] template = "Templates/Page.md"` has body `## Notes` and the user creates a page titled `Project Plan`
+- **THEN** the new page body begins with `# Project Plan`, a blank line, and `## Notes`
+
+#### Scenario: Template applies to every new-page flow
+- **WHEN** a valid template is configured and the user creates a New Page, creates a New Subpage, opens a notebook whose missing initial page is created, or creates a journal note
+- **THEN** each new page keeps its automatic title heading and includes the template Markdown body below it
+
+#### Scenario: Template front matter is not copied
+- **WHEN** the template page contains YAML front matter and a Markdown body
+- **THEN** the new page gets its own managed front matter and copies only the template page's body below the title heading
+
+#### Scenario: Missing template falls back with warning
+- **WHEN** the configured template file no longer exists or cannot be read when creating a page
+- **THEN** the page is created with its automatic title heading only and a brief toast is shown
+
+### Requirement: Default configuration for new notebooks
+When the user creates a new notebook through **New Notebook…**, the application MUST create a default `cartapacio.toml` with explicit `[journal] folder = "Journal"` and empty `ignored_folders`, commented examples for optional settings and inherited capability/plugin overrides, and MUST NOT pin capability or plugin values. Existing configuration MUST NOT be overwritten and no other configuration or manifest file created. Creation failure MUST show a toast and continue opening the notebook.
+
+#### Scenario: New notebook gets default configuration
+- **WHEN** the user creates a new notebook in an empty folder
+- **THEN** `cartapacio.toml` exists in the notebook root with explicit own default settings, commented optional examples, and no pinned capability or plugin values
+
+#### Scenario: Existing configuration is preserved
+- **WHEN** the user creates a new notebook in a folder that already contains `cartapacio.toml`
+- **THEN** the existing file content is left unchanged
+
+#### Scenario: Default configuration failure is non-fatal
+- **WHEN** the application cannot create `cartapacio.toml` for a new notebook
+- **THEN** a brief toast is shown and the notebook still opens
+
+#### Scenario: Existing notebook open does not create config
+- **WHEN** the user opens an existing notebook with **Open Notebook…** and it has no `cartapacio.toml`
+- **THEN** no `cartapacio.toml` is created

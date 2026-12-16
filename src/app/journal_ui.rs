@@ -13,10 +13,10 @@ use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
-use cartapacio::journal::open_journal_note;
+use cartapacio::journal::{journal_relative_path_in, open_journal_note_with};
 
 use super::manage::ActionDialog;
-use super::{ShellUi, ViewMode, set_accessible_label};
+use super::{ShellUi, ViewMode, is_regular_file, set_accessible_label};
 
 /// Converts the selected GTK calendar date into a valid calendar date.
 fn calendar_date(calendar: &gtk::Calendar) -> Option<NaiveDate> {
@@ -100,7 +100,26 @@ impl ShellUi {
             self.show_toast("Couldn't open journal");
             return;
         };
-        match open_journal_note(&root, date, Local::now().fixed_offset()) {
+        let folder = self
+            .state
+            .borrow()
+            .notebook_settings
+            .journal_folder()
+            .to_path_buf();
+        let relative = journal_relative_path_in(&folder, date);
+        let exists = is_regular_file(&root.join(&relative));
+        let template = if exists {
+            None
+        } else {
+            self.template_body_for_new_page(&root)
+        };
+        match open_journal_note_with(
+            &root,
+            &folder,
+            date,
+            Local::now().fixed_offset(),
+            template.as_deref(),
+        ) {
             Ok(journal) => {
                 if !self.reload_notebook_from_disk() {
                     return;

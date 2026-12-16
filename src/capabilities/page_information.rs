@@ -16,7 +16,7 @@ use crate::capabilities::{
 use crate::links::{LinkTarget, resolve_link};
 use crate::markdown::{Block, Document, Inline, collect_headings, parse_markdown};
 use crate::note::{Note, load_note};
-use crate::notebook::{page_base_from_content, page_display_title, scan_notebook};
+use crate::notebook::{Notebook, page_base_from_content, page_display_title, scan_notebook};
 
 /// Capability contributing the collapsible Page Information detail.
 #[derive(Debug, Clone, Copy, Default)]
@@ -81,8 +81,8 @@ pub fn compute_page_information(context: &PageContext<'_>) -> PageInformation {
     let current_rel = context.relative_path;
     let other_pages = load_other_pages(context, root, current_rel);
 
-    let what_links_here = compute_backlinks(root, current_rel, &other_pages);
-    let see_also = compute_see_also(context, root, current_rel, &other_pages);
+    let what_links_here = compute_backlinks(root, current_rel, &other_pages, context.notebook);
+    let see_also = compute_see_also(context, root, current_rel, &other_pages, context.notebook);
     let related_pages = compute_related_pages(note, current_rel, &other_pages);
     let page_facts = note.map_or_else(Vec::new, |note| compute_page_facts(context, note));
     PageInformation {
@@ -129,14 +129,14 @@ fn load_other_pages(
     loaded
 }
 
-/// Returns existing note content paths from a fresh snapshot or fallback inventory.
+/// Returns note content paths from the active notebook snapshot or a fallback scan.
 fn notebook_note_paths(context: &PageContext<'_>, root: Option<&Path>) -> Vec<PathBuf> {
-    if let Some(root) = root {
-        return scan_notebook(root).map_or_else(|_| Vec::new(), |notebook| notebook.note_paths());
+    if let Some(notebook) = context.notebook {
+        return notebook.note_paths();
     }
-    context
-        .notebook
-        .map_or_else(Vec::new, crate::notebook::Notebook::note_paths)
+    root.map_or_else(Vec::new, |root| {
+        scan_notebook(root).map_or_else(|_| Vec::new(), |notebook| notebook.note_paths())
+    })
 }
 
 /// Computes distinct backlink pages sorted by display title.
@@ -144,6 +144,7 @@ fn compute_backlinks(
     root: Option<&Path>,
     current_rel: Option<&Path>,
     other_pages: &[LoadedPage],
+    notebook: Option<&Notebook>,
 ) -> Vec<PageLink> {
     let (Some(root), Some(current_rel)) = (root, current_rel) else {
         return Vec::new();
@@ -151,7 +152,7 @@ fn compute_backlinks(
     let mut links = Vec::new();
     for page in other_pages {
         let document = parse_markdown(&page.note.body);
-        let targets = internal_targets(root, &page.relative_path, &document);
+        let targets = internal_targets(root, &page.relative_path, &document, notebook);
         if targets.iter().any(|target| target == current_rel) {
             links.push(page_link(page));
         }
@@ -166,11 +167,12 @@ fn compute_see_also(
     root: Option<&Path>,
     current_rel: Option<&Path>,
     other_pages: &[LoadedPage],
+    notebook: Option<&Notebook>,
 ) -> Vec<PageLink> {
     let (Some(root), Some(current_rel)) = (root, current_rel) else {
         return Vec::new();
     };
-    let targets = internal_targets(root, current_rel, context.document);
+    let targets = internal_targets(root, current_rel, context.document, notebook);
     let mut seen = BTreeSet::new();
     let mut links = Vec::new();
     for target in targets {
@@ -270,15 +272,29 @@ fn fact(label: &str, value: String) -> PageFact {
     }
 }
 
-/// Resolves inline Markdown link destinations to internal notebook targets.
-fn internal_targets(root: &Path, source_rel: &Path, document: &Document) -> Vec<PathBuf> {
+/// Resolves inline Markdown link destinations to visible internal notebook targets.
+fn internal_targets(
+    root: &Path,
+    source_rel: &Path,
+    document: &Document,
+    notebook: Option<&Notebook>,
+) -> Vec<PathBuf> {
     let mut destinations = Vec::new();
     collect_block_destinations(&document.blocks, &mut destinations);
     destinations
         .into_iter()
         .filter_map(
             |destination| match resolve_link(root, source_rel, &destination) {
-                Ok(LinkTarget::Internal { relative_path }) => Some(relative_path),
+                Ok(LinkTarget::Internal { relative_path }) => {
+                    if notebook.is_some_and(|notebook| {
+                        page_base_from_content(&relative_path)
+                            .is_none_or(|base| notebook.find_page(&base).is_none())
+                    }) {
+                        None
+                    } else {
+                        Some(relative_path)
+                    }
+                }
                 Ok(LinkTarget::External(_) | LinkTarget::Unsupported) | Err(_) => None,
             },
         )

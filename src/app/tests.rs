@@ -1,8 +1,9 @@
 use super::connections::{coordinate_to_i32, is_context_menu_key};
 use super::tasks_ui::{should_hide_tasks_view, tasks_toggle_available};
 use super::{
-    NOTE_MENU_ITEMS, ViewMode, buffer_is_modified, page_menu_available, toc_panel_visible,
-    toc_toggle_available,
+    MAIN_MENU_ABOUT_ITEMS, MAIN_MENU_MAIN_ITEMS, MAIN_MENU_PREFERENCES_ITEMS, NOTE_MENU_ITEMS,
+    ViewMode, buffer_is_modified, notebook_settings_action_enabled, page_menu_available,
+    toc_panel_visible, toc_toggle_available,
 };
 use gtk4 as gtk;
 
@@ -52,6 +53,31 @@ fn note_menu_items_keep_labels_order_and_actions() {
             ("_Delete", "delete-note"),
         ]
     );
+}
+
+#[test]
+fn main_menu_items_keep_required_order_and_actions() {
+    assert_eq!(
+        MAIN_MENU_MAIN_ITEMS,
+        [
+            ("_Open Notebook…", "win.open-notebook"),
+            ("_New Notebook…", "win.new-notebook"),
+            ("_Today's Journal", "win.today-journal"),
+            ("_Journal for Date…", "win.journal-date"),
+            ("_Notebook Settings…", "win.notebook-settings"),
+        ]
+    );
+    assert_eq!(
+        MAIN_MENU_PREFERENCES_ITEMS,
+        [("_Preferences", "win.preferences")]
+    );
+    assert_eq!(MAIN_MENU_ABOUT_ITEMS, [("_About Cartapacio", "win.about")]);
+}
+
+#[test]
+fn notebook_settings_action_is_enabled_only_with_an_active_notebook() {
+    assert!(!notebook_settings_action_enabled(false));
+    assert!(notebook_settings_action_enabled(true));
 }
 
 #[test]

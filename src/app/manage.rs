@@ -19,9 +19,9 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use cartapacio::notebook::{
-    DeletedPage, NoteManagementError, Page, PageChange, create_untitled_note, current_page_title,
-    delete_page, move_page, page_base_from_content, page_is_within, remap_content_path,
-    rename_page, restore_deleted_page,
+    DeletedPage, NoteManagementError, Page, PageChange, create_untitled_note_with_template,
+    current_page_title, delete_page, move_page, page_base_from_content, page_is_within,
+    remap_content_path, rename_page, restore_deleted_page,
 };
 
 use super::{ShellUi, ViewMode, set_accessible_label};
@@ -203,7 +203,13 @@ impl ShellUi {
         let Some(root) = self.notebook_root() else {
             return;
         };
-        match create_untitled_note(&root, parent, Local::now().fixed_offset()) {
+        let template = self.template_body_for_new_page(&root);
+        match create_untitled_note_with_template(
+            &root,
+            parent,
+            Local::now().fixed_offset(),
+            template.as_deref(),
+        ) {
             Ok(relative) => {
                 if self.reload_notebook_from_disk() {
                     let _ = self.open_relative_note_with_mode(&relative, ViewMode::Edit);

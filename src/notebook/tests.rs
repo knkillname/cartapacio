@@ -1,8 +1,10 @@
 use super::{
     DeletedFile, DeletedPage, NoteManagementError, NotebookError, Page, create_folder, create_note,
-    create_note_at_path, create_untitled_note, delete_page, move_page, next_unnamed_base,
-    page_base_from_content, page_content_path, page_display_title, page_is_within, remap_base_path,
-    remap_content_path, rename_page, restore_deleted_page, scan_notebook, slugify_title,
+    create_note_at_path, create_note_at_path_with_template, create_note_with_template,
+    create_untitled_note, create_untitled_note_with_template, delete_page, move_page,
+    next_unnamed_base, page_base_from_content, page_content_path, page_display_title,
+    page_is_within, remap_base_path, remap_content_path, rename_page, restore_deleted_page,
+    scan_notebook, slugify_title,
 };
 use crate::note::{load_note, save_new_note, save_note};
 use crate::test_support::TempDir;
@@ -867,6 +869,47 @@ fn existing_note_saves_and_draft_materialization_keep_body_unchanged() {
         save_new_note(&draft_path, "Archive", "Draft body", now).expect("materialize draft");
     assert_eq!(draft.body, "Draft body");
     assert_eq!(load_note(&draft_path).unwrap().body, "Draft body");
+}
+
+#[test]
+fn page_creation_appends_template_body_after_automatic_title_heading() {
+    let temp = TempDir::new("pages-template-body");
+    let now = timestamp("2026-12-14T12:00:00+00:00");
+    let template = Some("## Notes\n\n- [ ] Review\n");
+
+    let note_path =
+        create_note_with_template(temp.path(), Path::new(""), "Project Plan", now, template)
+            .expect("create note with template");
+    let note = load_note(&temp.path().join(&note_path)).unwrap();
+    assert_eq!(note.title, "Project Plan");
+    assert_eq!(note.body, "# Project Plan\n\n## Notes\n\n- [ ] Review\n");
+
+    let untitled = create_untitled_note_with_template(temp.path(), Path::new(""), now, template)
+        .expect("create untitled with template");
+    let draft = load_note(&temp.path().join(&untitled)).unwrap();
+    assert_eq!(draft.title, "");
+    assert_eq!(draft.body, "# Unnamed Page 1\n\n## Notes\n\n- [ ] Review\n");
+
+    let nested = create_note_at_path_with_template(
+        temp.path(),
+        Path::new("Projects/Subpage.md"),
+        "Subpage",
+        now,
+        template,
+    )
+    .expect("create at path with template");
+    let nested_note = load_note(&temp.path().join(&nested)).unwrap();
+    assert_eq!(nested_note.body, "# Subpage\n\n## Notes\n\n- [ ] Review\n");
+
+    let heading_only =
+        create_note(temp.path(), Path::new(""), "Plain Page", now).expect("heading only");
+    let plain = load_note(&temp.path().join(&heading_only)).unwrap();
+    assert_eq!(plain.body, "# Plain Page\n");
+
+    let blank = create_untitled_note_with_template(temp.path(), Path::new(""), now, Some(" \n\t"))
+        .expect("blank template creates heading only");
+    let blank_note = load_note(&temp.path().join(&blank)).unwrap();
+    assert_eq!(blank_note.body, "# Unnamed Page 2\n");
 }
 
 #[test]

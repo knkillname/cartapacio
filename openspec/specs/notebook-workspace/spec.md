@@ -63,7 +63,7 @@ Whenever a notebook becomes active, the application MUST open its initial page: 
 - **THEN** the initial namesake page opens using the same existing-or-create behavior
 
 ### Requirement: Discover notebook folder hierarchy
-The application MUST model non-hidden folders and non-hidden `.md` files as pages in one tree. A folder `X` and sibling file `X.md` under the same parent MUST merge into one page `X` whose subpages are the folder's contents; a folder without sibling `X.md` MUST still be discovered as an implicit page. Hidden entries, symlinks, and other files MUST be ignored.
+The application MUST model non-hidden folders and non-hidden `.md` files as pages in one tree. A folder `X` and sibling file `X.md` under the same parent MUST merge into one page `X` whose subpages are the folder's contents; a folder without sibling `X.md` MUST still be discovered as an implicit page. Hidden entries, symlinks, other files, and folders listed in the notebook's `ignored_folders` setting with their sibling page/subtree MUST be ignored.
 
 #### Scenario: Folder and sibling file merge into one page
 - **WHEN** the notebook contains `Projects.md` and a `Projects/` folder with `Projects/Plan.md`
@@ -80,6 +80,14 @@ The application MUST model non-hidden folders and non-hidden `.md` files as page
 #### Scenario: Other entries are ignored
 - **WHEN** a notebook folder contains non-Markdown files, hidden files, or hidden folders
 - **THEN** those entries do not appear as notebook pages
+
+#### Scenario: Ignored folder and its content are excluded from discovery
+- **WHEN** `cartapacio.toml` lists `Archive` in `ignored_folders` and the notebook contains `Archive.md`, an `Archive/` folder, and nested pages inside it
+- **THEN** the discovered notebook contains no `Archive` page or descendants while those files remain unchanged on disk
+
+#### Scenario: Nested ignored folder is excluded
+- **WHEN** `cartapacio.toml` lists `Projects/Drafts` in `ignored_folders` and `Projects` has other subpages
+- **THEN** `Projects/Drafts` and its descendants are excluded from the discovered page tree while the other `Projects` content and subpages are discovered
 
 ### Requirement: Deterministic notebook ordering
 Notebook pages MUST be ordered deterministically at every level of the page tree, sorted alphabetically case-insensitively with a stable tiebreak.

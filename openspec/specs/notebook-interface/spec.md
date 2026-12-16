@@ -47,11 +47,19 @@ The application MUST show a placeholder page with a heading and short guidance d
 - **THEN** the content area shows a neutral symbolic placeholder page with a heading, page-creation guidance, and a New Page action that creates a page in the notebook root
 
 ### Requirement: Primary menu
-The application MUST place a primary menu button using the standard menu icon above the sidebar list, with the accessible name and tooltip `Main Menu`, containing `Open Notebook…`, `New Notebook…`, `Today's Journal`, `Journal for Date…`, `Preferences`, and `About Cartapacio`. The main menu MUST NOT contain a separate `New Folder…` item.
+The application MUST place a primary menu button using the standard menu icon above the sidebar list, with the accessible name and tooltip `Main Menu`, containing `Open Notebook…`, `New Notebook…`, `Today's Journal`, `Journal for Date…`, `Notebook Settings…`, `Preferences`, and `About Cartapacio`. The main menu MUST NOT contain a separate `New Folder…` item, and `Notebook Settings…` MUST be insensitive when no notebook is active.
 
 #### Scenario: Main menu placement and items
 - **WHEN** the main window is displayed
-- **THEN** the primary menu button appears above the sidebar list with the accessible name and tooltip `Main Menu`, and its menu contains `Open Notebook…`, `New Notebook…`, `Today's Journal`, `Journal for Date…`, `Preferences`, and `About Cartapacio`
+- **THEN** the primary menu button appears above the sidebar list with the accessible name and tooltip `Main Menu`, and its menu contains `Open Notebook…`, `New Notebook…`, `Today's Journal`, `Journal for Date…`, `Notebook Settings…`, `Preferences`, and `About Cartapacio`
+
+#### Scenario: Notebook settings requires an active notebook
+- **WHEN** no notebook is open
+- **THEN** the `Notebook Settings…` menu item is insensitive and cannot open the dialog
+
+#### Scenario: Notebook settings dialog opens
+- **WHEN** a notebook is open and the user activates `Notebook Settings…`
+- **THEN** a modal notebook settings dialog opens with focus in the dialog and can be dismissed with Esc
 
 #### Scenario: Preferences dialog opens
 - **WHEN** the user activates `Preferences`
@@ -91,7 +99,7 @@ When opening or scanning a notebook fails, the application MUST show a brief toa
 - **THEN** a short toast error message appears and the previous notebook or placeholder page remains unchanged
 
 ### Requirement: Restore last notebook and window size
-The application MUST remember the last opened notebook and restore its window size and maximized state on the next launch using local user state outside the notebook, and MUST NOT attempt to restore window position.
+The application MUST remember the last opened notebook and restore its window size and maximized state on the next launch using local user state outside the notebook, MUST NOT attempt to restore window position, and MUST NOT create or modify notebook configuration files merely by opening a notebook or changing window size.
 
 #### Scenario: Reopen last notebook on startup
 - **WHEN** the application starts after a notebook was previously opened and that folder is readable
@@ -102,8 +110,8 @@ The application MUST remember the last opened notebook and restore its window si
 - **THEN** the application shows the no-notebook placeholder page with a brief toast and does not write to the notebook folder
 
 #### Scenario: State does not modify notebook folder
-- **WHEN** the user opens notebooks and changes window size
-- **THEN** no state or configuration files are created inside the notebook folder
+- **WHEN** the user opens an existing notebook and changes window size
+- **THEN** no state files are created inside the notebook folder and no `cartapacio.toml` is created or modified
 
 ### Requirement: Page-first interface vocabulary
 All user-facing shell labels, tooltips, accessible names, placeholder guidance, dialogs, error messages, and toasts that refer to notebook content MUST use page terminology rather than note or folder terminology. Notebook container selects may still refer to the notebook folder.

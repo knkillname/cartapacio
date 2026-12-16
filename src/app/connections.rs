@@ -55,6 +55,10 @@ pub(super) fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>)
     });
     add_action(window, ui, "about", |ui| ui.show_about());
     add_action(window, ui, "preferences", ShellUi::show_preferences);
+    let ui_notebook_settings = Rc::clone(ui);
+    ui.notebook_settings_action
+        .connect_activate(move |_, _| ui_notebook_settings.request_notebook_settings());
+    window.add_action(&ui.notebook_settings_action);
     add_open_page_action(window, ui, "move-note", ShellUi::request_move_page);
     add_open_page_action(window, ui, "delete-note", ShellUi::request_delete_page);
     add_action(window, ui, "properties", ShellUi::request_properties);

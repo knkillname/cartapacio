@@ -1,7 +1,7 @@
 ---
 title: Notebooks
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-16T05:32:43+00:00
+updated: 2026-12-16T06:18:51+00:00
 tags:
   - documentation
   - user-guide
@@ -9,26 +9,55 @@ tags:
 
 # Notebooks
 
-- Open an existing folder with **Open Notebook…** (`Ctrl+O`) or create a new one with **New Notebook…**. A new notebook must not already contain pages.
+- Open an existing folder with **Open Notebook…** (`Ctrl+O`) or create a new one with **New Notebook…**. A new notebook must not already contain visible pages.
 - When a notebook opens—including a new notebook or the restored last notebook—Cartapacio opens its initial namesake page: the top-level page matching the notebook folder name (or its slugified page name). If that page exists with a `.md` file, it opens in Read view; if it is a directory-backed implicit page, it opens as an Edit draft without creating a file. If no matching page exists, Cartapacio creates a new top-level page titled with the notebook folder name, including its leading level-one heading, and opens it in Edit view with the title field focused. If creation fails, a toast appears and the normal selection or empty-notebook placeholder remains available.
-- Non-hidden folders and `.md` files form one unified page tree. A page `Projects` stores its content in `Projects.md` beside a `Projects/` folder holding its subpages; a folder without a sibling `.md` file is an implicit directory-backed page. Hidden entries, symlinks, and other files are ignored.
+- Non-hidden folders and `.md` files form one unified page tree. A page `Projects` stores its content in `Projects.md` beside a `Projects/` folder holding its subpages; a folder without a sibling `.md` file is an implicit directory-backed page. Hidden entries, symlinks, other files, and configured ignored folders with their sibling page content and subtrees are ignored.
 - Every sidebar row is an activatable page with the same page iconography and indentation for subpages. Existing pages open in the rendered Read view; selecting a directory-backed implicit page opens an empty draft in Edit view.
 - Cartapacio remembers the last notebook and restores window size and maximized state. State lives under `$XDG_STATE_HOME/cartapacio/state.conf` (or `$HOME/.local/state/cartapacio/state.conf`), never inside the notebook.
 - At narrow widths the sidebar collapses and remains reachable from the header bar.
 
 ## Notebook configuration
 
-A notebook root may contain an optional `cartapacio.toml` file. It is plain TOML, never appears as a page, and is ignored by **New Notebook…** page checks. Configure the page opened when the notebook starts with a relative path inside the notebook; the `.md` extension is optional:
+A notebook root may contain an optional `cartapacio.toml` file. It is plain TOML without a version field, never appears as a page, and is ignored by **New Notebook…** page checks. Opening an existing notebook without `cartapacio.toml` does not create one; the file is created or updated only when you explicitly change a setting.
 
 ```toml
-# Open this page first when the notebook starts.
+# Optional initial page; .md is optional and paths stay inside the notebook.
 initial_page = "home.md"
+
+# Relative folders hidden from the notebook without deleting files.
+ignored_folders = ["Archive", "Projects/Drafts"]
+
+[journal]
+folder = "Journal"
+
+[page]
+template = "Templates/Page.md"
+
+[capabilities]
+mermaid = false
+
+[plugins]
+tasks-explorer = false
 ```
 
-Nested page paths such as `"Projects/Inicio"` are supported; the path must stay inside the notebook and resolve to a Markdown page. Unknown keys are ignored. If `initial_page` is missing, or `cartapacio.toml` is absent, Cartapacio keeps the default namesake initial-page behavior. If the configured page does not exist or cannot be read, or the configuration is malformed, a brief toast appears and the default behavior is used without modifying the file.
+- **Initial page:** `initial_page` is a relative `.md` page inside the notebook. If it is missing, unreadable, invalid, or inside an ignored folder, a brief toast appears and the default namesake initial-page behavior is used without changing the configuration file.
+- **Ignored folders:** Each path in `ignored_folders` is a relative folder inside the notebook. The folder, its sibling page content file when present, and its entire subtree are excluded from page discovery, the sidebar, searches, task aggregation, destination pickers, and internal links; links to them report a missing target and the files remain untouched on disk. Unsafe, non-string, or conflicting entries are warned about and skipped.
+- **Journal folder:** `[journal] folder` chooses the relative folder for new journal entries while keeping the `YYYY/MM/YYYY-MM-DD.md` layout and creating missing folders. When absent or invalid it falls back to `Journal` with a warning.
+- **Page template:** `[page] template` names a relative readable Markdown page. Every newly created page—New Page, New Subpage, missing initial page, and journal creation—keeps its automatic level-one title heading and appends the template page's Markdown body after a blank line. Template front matter is not copied. If the template is missing, unreadable, or inside an ignored folder, the page is created with the heading only and a toast appears.
+- **Capability and plugin overrides:** `[capabilities]` and `[plugins]` set boolean overrides keyed by registered identifiers. An explicit notebook value wins for that notebook only; settings not named inherit the app-wide **Preferences** and follow changes to them immediately. Unknown identifiers are ignored, invalid non-boolean values warn and are ignored, and other valid settings still apply.
 
-Creating a new notebook with **New Notebook…** writes a commented `cartapacio.toml` template into its root without overwriting an existing file. Opening an existing notebook without `cartapacio.toml` does not create one.
+Configuration is validated per key. Malformed TOML or an unreadable file produces a toast and uses defaults for every setting; in valid TOML an invalid value ignores only that setting. Errors never block opening the notebook, and Cartapacio never modifies the file merely by reading it.
 
-See also: [Reading and Editing Pages](reading-and-editing.md), [Managing Pages](managing-pages.md), and [Preferences, Capabilities, and Plugins](preferences-and-plugins.md).
+## Notebook Settings dialog
+
+With a notebook open, choose **Notebook Settings…** from the main menu. The modal dialog is keyboard accessible and dismissible with `Esc`. It shows the journal-folder chooser, page-template chooser with **Clear**, the ignored-folder list with **Add…** and **Remove** actions, and generated capability and plugin rows. Folder and page choices stay inside the notebook and filter out escaping or conflicting selections.
+
+Every dialog change saves immediately to `cartapacio.toml` while preserving comments, formatting, unknown keys, and unrelated settings, then applies live to the open notebook: capability and plugin changes refresh the Read view and shell surfaces, disabling **Tasks Explorer** leaves the Tasks view, and ignored-folder changes rescan the sidebar and tasks and close the open page if it becomes ignored. A failed write shows a toast and keeps the previous file and effective settings.
+
+Capability and plugin rows show the effective state, `Use Global Preference` appears only for an active notebook override, and activating it removes that override so the row inherits the app-wide preference again. The first change to an existing notebook without `cartapacio.toml` creates the file without overwriting existing manual configuration.
+
+Creating a new notebook with **New Notebook…** writes a default `cartapacio.toml` with explicit `[journal] folder = "Journal"` and empty `ignored_folders`, plus commented examples for optional paths and inherited capability/plugin overrides; capability and plugin values are not pinned. Existing configuration is preserved, and a creation failure shows a toast without blocking the notebook.
+
+See also: [Reading and Editing Pages](reading-and-editing.md), [Managing Pages](managing-pages.md), [Journal](journal.md), and [Preferences, Capabilities, and Plugins](preferences-and-plugins.md).
 
 Back to the [User Guide](../user-guide.md) or [Cartapacio Documentation](../home.md).

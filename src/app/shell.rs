@@ -12,7 +12,8 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use cartapacio::note::{NoteError, save_new_note, save_note};
-use cartapacio::notebook::{Notebook, page_base_from_content, scan_notebook};
+use cartapacio::notebook::{Notebook, page_base_from_content, scan_notebook_with_ignored};
+use cartapacio::notebook_settings::{NotebookSettings, PageTemplateResolution};
 use cartapacio::plugins::TASKS_EXPLORER_ID;
 use cartapacio::state::AppState;
 
@@ -151,6 +152,8 @@ impl ShellUi {
         self.back_action.set_enabled(can_back);
         self.forward_action.set_enabled(can_forward);
         self.new_note_action.set_enabled(has_notebook);
+        self.notebook_settings_action
+            .set_enabled(super::notebook_settings_action_enabled(has_notebook));
         self.note_menu_button
             .set_visible(page_menu_available(has_note, showing_tasks));
         self.edit_button.set_visible(has_note && !showing_tasks);
@@ -189,12 +192,43 @@ impl ShellUi {
             .map(|notebook| notebook.root.clone())
     }
 
-    /// Re-scans the active notebook and replaces its tree, showing a toast on failure.
+    /// Re-resolves effective settings from app preferences and active notebook config.
+    pub(super) fn recompute_effective_settings(&self) {
+        let mut state = self.state.borrow_mut();
+        let settings = NotebookSettings::resolve(&state.preferences, &state.notebook_config);
+        state.features = settings.features();
+        state.plugins = settings.plugins();
+        state.notebook_settings = settings;
+    }
+
+    /// Loads the configured page template body for new-page creation.
+    ///
+    /// Unavailable configured templates show a concise toast and return `None`
+    /// so callers still create the page with its title heading.
+    pub(super) fn template_body_for_new_page(&self, root: &Path) -> Option<String> {
+        let resolution = self.state.borrow().notebook_settings.load_template(root);
+        match resolution {
+            PageTemplateResolution::NotConfigured => None,
+            PageTemplateResolution::Body(body) => Some(body),
+            PageTemplateResolution::Unavailable { .. } => {
+                self.show_toast("Page template unavailable; created page with heading only");
+                None
+            }
+        }
+    }
+
+    /// Re-scans the active notebook using its ignored folders, showing a toast on failure.
     pub(super) fn reload_notebook_from_disk(&self) -> bool {
         let Some(root) = self.notebook_root() else {
             return false;
         };
-        scan_notebook(&root).map_or_else(
+        let ignored = self
+            .state
+            .borrow()
+            .notebook_settings
+            .ignored_folders()
+            .to_vec();
+        scan_notebook_with_ignored(&root, &ignored).map_or_else(
             |_| {
                 self.show_toast("Couldn't refresh notebook");
                 false

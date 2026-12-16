@@ -11,6 +11,7 @@ pulldown-cmark = "0.13"
 serde = "1"
 serde_yaml_ng = "0.10"
 toml = "1"
+toml_edit = "0.25"
 chrono = "0.4"
 thiserror = "2"
 ratex-parser = { version = "0.1", default-features = false }

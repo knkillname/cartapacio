@@ -13,8 +13,9 @@ use adw::prelude::*;
 use super::tasks_ui::build_tasks_page;
 use super::toc_panel::{TocPanel, build_toc_panel};
 use super::{
-    CONTENT_MAX_WIDTH, ContentWidgets, HeaderActions, ILLUSTRATION_BYTES, NOTE_MENU_ITEMS,
-    action_button, set_accessible_label,
+    CONTENT_MAX_WIDTH, ContentWidgets, HeaderActions, ILLUSTRATION_BYTES, MAIN_MENU_ABOUT_ITEMS,
+    MAIN_MENU_MAIN_ITEMS, MAIN_MENU_PREFERENCES_ITEMS, NOTE_MENU_ITEMS, action_button,
+    set_accessible_label,
 };
 
 /// Builds the shared Rename/Move/Delete menu for the header bar or a context popover.
@@ -34,17 +35,21 @@ pub(super) fn build_sidebar_list() -> gtk::ListBox {
     list
 }
 
+/// Appends label/action pairs to a menu section in defined order.
+fn append_menu_items(menu: &gio::Menu, items: &[(&str, &str)]) {
+    for (label, action) in items {
+        menu.append(Some(label), Some(action));
+    }
+}
+
 pub(super) fn build_main_menu_button() -> gtk::MenuButton {
     let menu = gio::Menu::new();
     let main_section = gio::Menu::new();
-    main_section.append(Some("_Open Notebook…"), Some("win.open-notebook"));
-    main_section.append(Some("_New Notebook…"), Some("win.new-notebook"));
-    main_section.append(Some("_Today's Journal"), Some("win.today-journal"));
-    main_section.append(Some("_Journal for Date…"), Some("win.journal-date"));
+    append_menu_items(&main_section, &MAIN_MENU_MAIN_ITEMS);
     let preferences_section = gio::Menu::new();
-    preferences_section.append(Some("_Preferences"), Some("win.preferences"));
+    append_menu_items(&preferences_section, &MAIN_MENU_PREFERENCES_ITEMS);
     let about_section = gio::Menu::new();
-    about_section.append(Some("_About Cartapacio"), Some("win.about"));
+    append_menu_items(&about_section, &MAIN_MENU_ABOUT_ITEMS);
     menu.append_section(None, &main_section);
     menu.append_section(None, &preferences_section);
     menu.append_section(None, &about_section);

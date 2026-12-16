@@ -1,7 +1,7 @@
 ---
 title: Managing Pages
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-16T05:13:09+00:00
+updated: 2026-12-16T06:18:51+00:00
 tags:
   - documentation
   - user-guide
@@ -14,6 +14,8 @@ tags:
 - Moving a page moves its `.md` file and same-named subpage folder together, preserves subpage contents, rejects collisions and moves into itself or its subpages, and updates relative links to the page and all moved descendants.
 - Delete snapshots and removes the page content file and its complete subpage folder, and shows a **Page deleted** toast with **Undo** that restores the entire subtree while the toast is active.
 - Operations never overwrite another page; validation and collision errors appear inline in the title field or open dialog.
+- A notebook can configure a page template in `[page] template` or **Notebook Settings…**. New Page, New Subpage, automatic initial-page creation, and journal creation keep their automatic level-one title heading and append the template page's Markdown body after a blank line, without copying the template's front matter. If the configured template is missing, unreadable, or ignored, the page is still created with only its heading and a toast explains the fallback.
+- Pages inside configured ignored folders are hidden from the sidebar, destination pickers, task aggregation, searches, and links without deleting their files; manage the list from **Notebook Settings…** or `ignored_folders` in `cartapacio.toml`.
 
 See also: [Notebooks](notebooks.md), [Reading and Editing Pages](reading-and-editing.md), and [Links](links.md).
 

@@ -13,16 +13,16 @@ use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
-use cartapacio::capabilities::{FeatureSet, registry_descriptors, validate_descriptors};
+use cartapacio::capabilities::{registry_descriptors, validate_descriptors};
 use cartapacio::plugins::{
-    ShellPluginSet, registry_descriptors as plugin_registry_descriptors,
+    registry_descriptors as plugin_registry_descriptors,
     validate_descriptors as validate_plugin_descriptors,
 };
 
 use super::{ShellUi, set_accessible_label};
 
 /// Builds one accessible switch row and wires its toggle callback.
-fn build_feature_row(
+pub(super) fn build_feature_row(
     label: &str,
     description: &str,
     reason: Option<&str>,
@@ -42,7 +42,7 @@ fn build_feature_row(
 }
 
 /// Formats a preference row subtitle from its description and optional unavailable reason.
-fn feature_subtitle(description: &str, reason: Option<&str>) -> String {
+pub(super) fn feature_subtitle(description: &str, reason: Option<&str>) -> String {
     reason.map_or_else(
         || description.to_owned(),
         |reason| format!("{description} — {reason}"),
@@ -50,7 +50,7 @@ fn feature_subtitle(description: &str, reason: Option<&str>) -> String {
 }
 
 /// Returns the focusable widget for an available preference row.
-fn row_focus_target(row: &adw::SwitchRow, available: bool) -> Option<gtk::Widget> {
+pub(super) fn row_focus_target(row: &adw::SwitchRow, available: bool) -> Option<gtk::Widget> {
     available.then(|| {
         row.activatable_widget()
             .unwrap_or_else(|| row.clone().upcast::<gtk::Widget>())
@@ -140,12 +140,9 @@ impl ShellUi {
             if !state.preferences.set_requested(id, enabled) {
                 return;
             }
-            let store = state.preferences_store.clone();
-            let preferences = state.preferences.clone();
-            state.features = FeatureSet::from_requested(&state.preferences);
-            state.plugins = ShellPluginSet::from_requested(&state.preferences);
-            (store, preferences)
+            (state.preferences_store.clone(), state.preferences.clone())
         };
+        self.recompute_effective_settings();
         if store.save(&preferences).is_err() {
             self.show_toast("Couldn't save preferences");
         }

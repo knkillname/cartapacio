@@ -32,6 +32,8 @@ use cartapacio::capabilities::{FeatureSet, RequestedPreferences};
 use cartapacio::links::NavigationHistory;
 use cartapacio::note::Note;
 use cartapacio::notebook::Notebook;
+use cartapacio::notebook_config::NotebookConfig;
+use cartapacio::notebook_settings::NotebookSettings;
 use cartapacio::plugins::ShellPluginSet;
 use cartapacio::preferences::PreferencesStore;
 use cartapacio::preview::{PreviewContext, PreviewHeading};
@@ -41,6 +43,7 @@ use cartapacio::tasks::PendingTask;
 mod connections;
 mod journal_ui;
 mod manage;
+mod notebook_settings;
 mod pages;
 mod preferences;
 mod preview_view;
@@ -74,6 +77,15 @@ const NOTE_MENU_ITEMS: [(&str, &str); 3] = [
     ("_Properties", "properties"),
     ("_Delete", "delete-note"),
 ];
+const MAIN_MENU_MAIN_ITEMS: [(&str, &str); 5] = [
+    ("_Open Notebook…", "win.open-notebook"),
+    ("_New Notebook…", "win.new-notebook"),
+    ("_Today's Journal", "win.today-journal"),
+    ("_Journal for Date…", "win.journal-date"),
+    ("_Notebook Settings…", "win.notebook-settings"),
+];
+const MAIN_MENU_PREFERENCES_ITEMS: [(&str, &str); 1] = [("_Preferences", "win.preferences")];
+const MAIN_MENU_ABOUT_ITEMS: [(&str, &str); 1] = [("_About Cartapacio", "win.about")];
 const AUTOSAVE_DELAY: Duration = Duration::from_millis(500);
 const REQUIRED_ICONS: &[&str] = &[
     "open-menu-symbolic",
@@ -251,9 +263,13 @@ struct ShellState {
     preferences_store: PreferencesStore,
     /// Requested capability states persisted outside notebooks.
     preferences: RequestedPreferences,
-    /// Resolved active capabilities for the current preference state.
+    /// Active notebook configuration values, or defaults without a notebook.
+    notebook_config: NotebookConfig,
+    /// Effective settings after applying the active notebook's overrides.
+    notebook_settings: NotebookSettings,
+    /// Resolved active capabilities for the current effective preference state.
     features: FeatureSet,
-    /// Resolved active shell plugins for the current preference state.
+    /// Resolved active shell plugins for the current effective preference state.
     plugins: ShellPluginSet,
     /// Heading metadata from the latest Read view render.
     preview_headings: Vec<PreviewHeading>,
@@ -293,6 +309,7 @@ struct ShellUi {
     new_note_action: gio::SimpleAction,
     back_action: gio::SimpleAction,
     forward_action: gio::SimpleAction,
+    notebook_settings_action: gio::SimpleAction,
     self_weak: Weak<Self>,
     state: Rc<RefCell<ShellState>>,
 }
@@ -336,7 +353,9 @@ pub fn build_ui(app: &adw::Application) {
     let loaded_state = state_path
         .as_deref()
         .map_or_else(AppState::default, AppState::load);
-    let (preferences_store, requested_preferences, features, plugins) = load_preference_state();
+    let (preferences_store, requested_preferences) = load_preference_state();
+    let preliminary_settings =
+        NotebookSettings::resolve(&requested_preferences, &NotebookConfig::default());
 
     register_accels(app);
 
@@ -371,7 +390,8 @@ pub fn build_ui(app: &adw::Application) {
     toast_overlay.set_child(Some(&split_view));
     window.set_content(Some(&toast_overlay));
 
-    let (edit_action, new_note_action, back_action, forward_action) = initial_actions();
+    let (edit_action, new_note_action, back_action, forward_action, notebook_settings_action) =
+        initial_actions();
 
     let ui = Rc::new_cyclic(|weak| ShellUi {
         window: window.clone(),
@@ -402,30 +422,15 @@ pub fn build_ui(app: &adw::Application) {
         new_note_action,
         back_action,
         forward_action,
+        notebook_settings_action,
         self_weak: weak.clone(),
-        state: Rc::new(RefCell::new(ShellState {
-            notebook: None,
+        state: Rc::new(RefCell::new(build_shell_state(
             state_path,
-            normal_width: loaded_state.window_width,
-            normal_height: loaded_state.window_height,
-            selected_note: None,
-            note: None,
-            draft: false,
-            view_mode: ViewMode::Read,
-            autosave_source: None,
-            save_error: None,
-            sidebar_entries: Vec::new(),
-            history: NavigationHistory::default(),
-            showing_tasks: false,
-            pending_tasks: Vec::new(),
+            &loaded_state,
             preferences_store,
-            preferences: requested_preferences,
-            features,
-            plugins,
-            preview_headings: Vec::new(),
-            toc_state: TocPanelState::default(),
-            transient: TransientState::default(),
-        })),
+            requested_preferences,
+            preliminary_settings,
+        ))),
     });
 
     connect_actions(&window, &ui);
@@ -446,6 +451,43 @@ pub fn build_ui(app: &adw::Application) {
     }
 }
 
+/// Builds initial shell state from persisted window geometry and preferences.
+fn build_shell_state(
+    state_path: Option<PathBuf>,
+    loaded_state: &AppState,
+    preferences_store: PreferencesStore,
+    requested_preferences: RequestedPreferences,
+    settings: NotebookSettings,
+) -> ShellState {
+    let features = settings.features();
+    let plugins = settings.plugins();
+    ShellState {
+        notebook: None,
+        state_path,
+        normal_width: loaded_state.window_width,
+        normal_height: loaded_state.window_height,
+        selected_note: None,
+        note: None,
+        draft: false,
+        view_mode: ViewMode::Read,
+        autosave_source: None,
+        save_error: None,
+        sidebar_entries: Vec::new(),
+        history: NavigationHistory::default(),
+        showing_tasks: false,
+        pending_tasks: Vec::new(),
+        preferences_store,
+        preferences: requested_preferences,
+        notebook_config: NotebookConfig::default(),
+        notebook_settings: settings,
+        features,
+        plugins,
+        preview_headings: Vec::new(),
+        toc_state: TocPanelState::default(),
+        transient: TransientState::default(),
+    }
+}
+
 /// Registers standard application keyboard accelerators.
 fn register_accels(app: &adw::Application) {
     app.set_accels_for_action("win.open-notebook", &["<Control>o"]);
@@ -458,22 +500,16 @@ fn register_accels(app: &adw::Application) {
     app.set_accels_for_action("win.preferences", &["<Control>comma"]);
 }
 
-/// Loads persisted preferences and resolves initial capability and plugin state.
-fn load_preference_state() -> (
-    PreferencesStore,
-    RequestedPreferences,
-    FeatureSet,
-    ShellPluginSet,
-) {
+/// Loads persisted app-wide preferences from outside notebooks.
+fn load_preference_state() -> (PreferencesStore, RequestedPreferences) {
     let store = PreferencesStore::from_env();
     let requested = store.load();
-    let features = FeatureSet::from_requested(&requested);
-    let plugins = ShellPluginSet::from_requested(&requested);
-    (store, requested, features, plugins)
+    (store, requested)
 }
 
 /// Creates the window actions that start disabled until shell state enables them.
 fn initial_actions() -> (
+    gio::SimpleAction,
     gio::SimpleAction,
     gio::SimpleAction,
     gio::SimpleAction,
@@ -484,6 +520,7 @@ fn initial_actions() -> (
         disabled_action("new-note"),
         disabled_action("go-back"),
         disabled_action("go-forward"),
+        disabled_action("notebook-settings"),
     )
 }
 
@@ -538,6 +575,11 @@ fn buffer_is_modified(buffer: &str, baseline: &str) -> bool {
 /// Returns whether the header page menu, including Properties, is available.
 const fn page_menu_available(has_note: bool, showing_tasks: bool) -> bool {
     has_note && !showing_tasks
+}
+
+/// Returns whether the Notebook Settings action is enabled for the active notebook.
+const fn notebook_settings_action_enabled(has_notebook: bool) -> bool {
+    has_notebook
 }
 
 /// Returns whether the header table-of-contents toggle is available.

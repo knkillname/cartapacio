@@ -197,7 +197,7 @@ mod tests {
         extract_tasks,
     };
     use crate::note::load_note;
-    use crate::notebook::scan_notebook;
+    use crate::notebook::{scan_notebook, scan_notebook_with_ignored};
     use crate::test_support::TempDir;
     use chrono::{DateTime, FixedOffset};
     use std::fs;
@@ -291,6 +291,38 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn collect_pending_tasks_excludes_ignored_folders_and_refreshes_on_change() {
+        let temp = TempDir::new("tasks-ignored-refresh");
+        temp.write("Home.md", "- [ ] Visible task\n");
+        temp.write("Archive.md", "- [ ] Hidden root task\n");
+        temp.write("Archive/2026/Old.md", "- [ ] Hidden child task\n");
+        let all = scan_notebook(temp.path()).expect("scan all pages");
+        let before = collect_pending_tasks(&all);
+        let before_texts: Vec<&str> = before.tasks.iter().map(|task| task.text.as_str()).collect();
+        assert_eq!(
+            before_texts,
+            vec!["Hidden root task", "Hidden child task", "Visible task"]
+        );
+
+        let ignored = scan_notebook_with_ignored(temp.path(), &[PathBuf::from("Archive")])
+            .expect("scan ignored pages");
+        let after = collect_pending_tasks(&ignored);
+        assert_eq!(
+            after
+                .tasks
+                .iter()
+                .map(|task| (task.text.as_str(), task.note_relative_path.as_path()))
+                .collect::<Vec<_>>(),
+            vec![("Visible task", Path::new("Home.md"))]
+        );
+        assert!(temp.path().join("Archive.md").is_file());
+        assert!(temp.path().join("Archive/2026/Old.md").is_file());
+
+        let refreshed = collect_pending_tasks(&scan_notebook(temp.path()).expect("rescan all"));
+        assert_eq!(refreshed.tasks.len(), 3);
     }
 
     #[test]

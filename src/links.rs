@@ -19,6 +19,7 @@ use crate::note::{load_note, save_note};
 use crate::notebook::{
     page_base_from_content, page_content_path, remap_base_path, remap_content_path, scan_notebook,
 };
+use crate::notebook_config::{content_path_is_ignored, folder_path_is_ignored};
 
 /// Classification of a Markdown link destination.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -116,6 +117,26 @@ pub fn resolve_link(
     current_note_rel: &Path,
     destination: &str,
 ) -> Result<LinkTarget, LinkError> {
+    resolve_link_with_ignored(root, current_note_rel, destination, &[])
+}
+
+/// Resolves a Markdown destination while treating ignored folders as missing.
+///
+/// Behaves like [`resolve_link`] except that internal targets equal to or
+/// inside any notebook-relative path in `ignored_folders` - including sibling
+/// page content files such as `Archive.md` for an ignored `Archive` folder -
+/// report [`LinkError::Missing`].
+///
+/// # Errors
+///
+/// Returns an error when an internal page link is missing, ignored, or escapes
+/// the notebook root.
+pub fn resolve_link_with_ignored(
+    root: &Path,
+    current_note_rel: &Path,
+    destination: &str,
+    ignored_folders: &[PathBuf],
+) -> Result<LinkTarget, LinkError> {
     if let Some(scheme) = scheme_of(destination) {
         return if is_external_scheme(scheme) {
             Ok(LinkTarget::External(destination.to_owned()))
@@ -126,6 +147,11 @@ pub fn resolve_link(
     let Some(relative_path) = resolve_lexical_target(current_note_rel, destination)? else {
         return Ok(LinkTarget::Unsupported);
     };
+    if folder_path_is_ignored(&relative_path, ignored_folders)
+        || content_path_is_ignored(&relative_path, ignored_folders)
+    {
+        return Err(LinkError::Missing);
+    }
     if is_real_file(root, &relative_path) {
         return Ok(LinkTarget::Internal { relative_path });
     }

@@ -1,7 +1,8 @@
 //! Dated journal note conventions and creation.
 //!
 //! Journal entries are ordinary notes stored under
-//! `Journal/YYYY/MM/YYYY-MM-DD.md`. Opening an existing entry leaves its
+//! `<folder>/YYYY/MM/YYYY-MM-DD.md`, where `<folder>` defaults to `Journal`
+//! and can be configured per notebook. Opening an existing entry leaves its
 //! bytes untouched; opening a missing entry creates its parent page folders
 //! and a note with the date as its title, rejecting blocked or non-regular
 //! paths. Intermediate folders are implicit pages in the unified page tree.
@@ -12,7 +13,8 @@ use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Datelike, FixedOffset, NaiveDate};
 
-use crate::notebook::{NoteManagementError, create_note_at_path};
+use crate::notebook::{NoteManagementError, create_note_at_path_with_template};
+use crate::notebook_config::DEFAULT_JOURNAL_FOLDER;
 
 /// Result of opening a dated journal note.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,18 +25,43 @@ pub struct JournalOpen {
     pub created: bool,
 }
 
-/// Returns the notebook-relative path for a date's journal entry.
+/// Returns the notebook-relative path for a date's default journal entry.
 ///
 /// The path mirrors `Journal/YYYY/MM/YYYY-MM-DD.md` with zero-padded month and
 /// day components.
 #[must_use]
 pub fn journal_relative_path(date: NaiveDate) -> PathBuf {
+    journal_relative_path_in(Path::new(DEFAULT_JOURNAL_FOLDER), date)
+}
+
+/// Returns the notebook-relative path for a date under a configured journal folder.
+///
+/// The folder is relative to the notebook root and the `YYYY/MM/YYYY-MM-DD.md`
+/// layout is preserved with zero-padded month and day components.
+///
+/// # Examples
+///
+/// ```
+/// use std::path::{Path, PathBuf};
+///
+/// use cartapacio::journal::journal_relative_path_in;
+/// use chrono::NaiveDate;
+///
+/// let date = NaiveDate::from_ymd_opt(2026, 12, 14).unwrap();
+/// assert_eq!(
+///     journal_relative_path_in(Path::new("Diario"), date),
+///     PathBuf::from("Diario/2026/12/2026-12-14.md")
+/// );
+/// ```
+#[must_use]
+pub fn journal_relative_path_in(folder: &Path, date: NaiveDate) -> PathBuf {
     let year = date.year();
     let month = date.month();
-    PathBuf::from(format!(
-        "Journal/{year:04}/{month:02}/{}.md",
-        journal_title(date)
-    ))
+    let mut path = folder.to_path_buf();
+    path.push(format!("{year:04}"));
+    path.push(format!("{month:02}"));
+    path.push(format!("{}.md", journal_title(date)));
+    path
 }
 
 /// Returns the ISO-style `YYYY-MM-DD` title used for a journal entry.
@@ -61,7 +88,26 @@ pub fn open_journal_note(
     date: NaiveDate,
     now: DateTime<FixedOffset>,
 ) -> Result<JournalOpen, NoteManagementError> {
-    let relative_path = journal_relative_path(date);
+    open_journal_note_with(root, Path::new(DEFAULT_JOURNAL_FOLDER), date, now, None)
+}
+
+/// Opens or creates a journal note under `folder` with optional template body.
+///
+/// Existing regular files are left byte-for-byte unchanged. Missing folders
+/// along `<folder>/YYYY/MM/YYYY-MM-DD.md` are created, and new notes append a
+/// non-blank `template_body` below the automatic date title heading.
+///
+/// # Errors
+///
+/// Returns an error when the journal path is blocked or the note cannot be created.
+pub fn open_journal_note_with(
+    root: &Path,
+    folder: &Path,
+    date: NaiveDate,
+    now: DateTime<FixedOffset>,
+    template_body: Option<&str>,
+) -> Result<JournalOpen, NoteManagementError> {
+    let relative_path = journal_relative_path_in(folder, date);
     let full_path = root.join(&relative_path);
     match fs::symlink_metadata(&full_path) {
         Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
@@ -82,7 +128,13 @@ pub fn open_journal_note(
                 io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
             ) =>
         {
-            create_note_at_path(root, &relative_path, &journal_title(date), now)?;
+            create_note_at_path_with_template(
+                root,
+                &relative_path,
+                &journal_title(date),
+                now,
+                template_body,
+            )?;
             Ok(JournalOpen {
                 relative_path,
                 created: true,
@@ -97,7 +149,10 @@ pub fn open_journal_note(
 
 #[cfg(test)]
 mod tests {
-    use super::{JournalOpen, journal_relative_path, journal_title, open_journal_note};
+    use super::{
+        JournalOpen, journal_relative_path, journal_relative_path_in, journal_title,
+        open_journal_note, open_journal_note_with,
+    };
     use crate::note::load_note;
     use crate::notebook::NoteManagementError;
     use crate::test_support::TempDir;
@@ -129,6 +184,64 @@ mod tests {
         );
         assert_eq!(journal_title(date(2025, 1, 5)), "2025-01-05");
         assert_eq!(journal_title(date(2024, 2, 29)), "2024-02-29");
+    }
+
+    #[test]
+    fn configured_journal_folder_preserves_year_month_layout() {
+        assert_eq!(
+            journal_relative_path_in(Path::new("Diario"), date(2026, 12, 14)),
+            PathBuf::from("Diario/2026/12/2026-12-14.md")
+        );
+        assert_eq!(
+            journal_relative_path_in(Path::new("Notes/Journal"), date(2025, 1, 5)),
+            PathBuf::from("Notes/Journal/2025/01/2025-01-05.md")
+        );
+    }
+
+    #[test]
+    fn opening_missing_configured_journal_applies_template_and_creates_folders() {
+        let temp = TempDir::new("journal-configured-template");
+        let now = timestamp("2026-12-14T10:00:00+00:00");
+        let result = open_journal_note_with(
+            temp.path(),
+            Path::new("Diario"),
+            date(2026, 12, 14),
+            now,
+            Some("## Notes\n\n- [ ] Review\n"),
+        )
+        .expect("open configured journal succeeds");
+        assert_eq!(
+            result,
+            JournalOpen {
+                relative_path: PathBuf::from("Diario/2026/12/2026-12-14.md"),
+                created: true,
+            }
+        );
+        let loaded = load_note(&temp.path().join("Diario/2026/12/2026-12-14.md"))
+            .expect("load created journal");
+        assert_eq!(loaded.title, "2026-12-14");
+        assert_eq!(loaded.body, "# 2026-12-14\n\n## Notes\n\n- [ ] Review\n");
+        assert!(temp.path().join("Diario/2026/12").is_dir());
+    }
+
+    #[test]
+    fn opening_existing_configured_journal_preserves_bytes_without_applying_template() {
+        let temp = TempDir::new("journal-configured-existing");
+        let contents = "---\ntitle: Keep Me\n---\nExisting body\n";
+        temp.write("Diario/2026/12/2026-12-14.md", contents);
+        let result = open_journal_note_with(
+            temp.path(),
+            Path::new("Diario"),
+            date(2026, 12, 14),
+            timestamp("2026-12-14T10:00:00+00:00"),
+            Some("## Template\n"),
+        )
+        .expect("open existing journal succeeds");
+        assert!(!result.created);
+        assert_eq!(
+            fs::read_to_string(temp.path().join("Diario/2026/12/2026-12-14.md")).unwrap(),
+            contents
+        );
     }
 
     #[test]

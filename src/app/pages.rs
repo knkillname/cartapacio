@@ -15,15 +15,20 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use cartapacio::capabilities::PageContext;
-use cartapacio::initial_page::{InitialPageNotice, InitialPageTarget, prepare_initial_page};
-use cartapacio::links::{LinkError, LinkTarget, NavigationHistory, resolve_link};
+use cartapacio::initial_page::{
+    InitialPageNotice, InitialPageTarget, prepare_initial_page_with_config,
+};
+use cartapacio::links::{LinkError, LinkTarget, NavigationHistory, resolve_link_with_ignored};
 use cartapacio::markdown::parse_markdown_with;
 use cartapacio::note::{Note, load_note};
 use cartapacio::notebook::{
     Notebook, PageChange, next_unnamed_base, page_base_from_content, page_display_title,
-    remap_content_path, rename_page, scan_notebook, unnamed_page_number,
+    remap_content_path, rename_page, scan_notebook_with_ignored, unnamed_page_number,
 };
-use cartapacio::notebook_config::create_default_config;
+use cartapacio::notebook_config::{
+    CONFIG_FILE_NAME, ConfigDiagnostic, NotebookConfig, NotebookConfigLoad, create_default_config,
+    load_config,
+};
 use cartapacio::preview::render_document_with_context;
 
 use super::preview_view::{apply_preview, heading_offset};
@@ -33,12 +38,57 @@ use super::{
 };
 
 /// Maps an initial-page notice to its concise user-facing toast message.
-const fn initial_page_notice_message(notice: InitialPageNotice) -> &'static str {
+fn initial_page_notice_message(notice: &InitialPageNotice) -> String {
     match notice {
-        InitialPageNotice::InvalidConfiguration => "Invalid notebook configuration; using defaults",
-        InitialPageNotice::ConfiguredPageUnavailable => "Initial page not found; using defaults",
-        InitialPageNotice::CreateFailed => "Couldn't create page",
+        InitialPageNotice::InvalidConfiguration => {
+            "Invalid notebook configuration; using defaults".to_owned()
+        }
+        InitialPageNotice::ConfigurationWarning(warning) => {
+            format!("Notebook configuration: {warning}")
+        }
+        InitialPageNotice::ConfiguredPageUnavailable => {
+            "Initial page not found; using defaults".to_owned()
+        }
+        InitialPageNotice::TemplateUnavailable => {
+            "Page template unavailable; created page with heading only".to_owned()
+        }
+        InitialPageNotice::CreateFailed => "Couldn't create page".to_owned(),
     }
+}
+
+/// Configuration, notebook snapshot, and diagnostics loaded once per activation.
+struct OpenedNotebook {
+    /// Scanned page tree excluding configured ignored folders.
+    notebook: Notebook,
+    /// Validated configuration values used for the scan and effective settings.
+    config: NotebookConfig,
+    /// Per-key diagnostics plus a fatal read/parse warning converted to one toast.
+    diagnostics: Vec<ConfigDiagnostic>,
+}
+
+/// Loads configuration once, scans with its ignored folders, and collects diagnostics.
+fn load_opened_notebook(path: &Path) -> Result<OpenedNotebook, ()> {
+    let (loaded, fatal_diagnostic) = match load_config(path) {
+        Ok(loaded) => (loaded, None),
+        Err(error) => (
+            NotebookConfigLoad::default(),
+            Some(ConfigDiagnostic {
+                key: CONFIG_FILE_NAME.to_owned(),
+                reason: error.to_string(),
+            }),
+        ),
+    };
+    let notebook =
+        scan_notebook_with_ignored(path, loaded.config.ignored_folders()).map_err(|_| ())?;
+    let mut diagnostics = loaded.diagnostics;
+    if let Some(diagnostic) = fatal_diagnostic {
+        diagnostics.insert(0, diagnostic);
+    }
+    Ok(OpenedNotebook {
+        notebook,
+        config: loaded.config,
+        diagnostics,
+    })
 }
 
 impl ShellUi {
@@ -81,34 +131,38 @@ impl ShellUi {
     /// Validates a chosen folder and applies it as the active notebook.
     ///
     /// A folder chosen for a new notebook is rejected if it already contains
-    /// pages; opening an existing notebook accepts any scanned tree.
+    /// visible pages; opening an existing notebook accepts any scanned tree.
     pub(super) fn open_selected_folder(&self, path: &Path, purpose: FolderPurpose) {
-        match scan_notebook(path) {
-            Ok(notebook) => {
-                if purpose == FolderPurpose::New {
-                    if notebook.has_pages() {
-                        self.show_toast("Folder already contains pages");
-                        return;
-                    }
-                    if create_default_config(&notebook.root).is_err() {
-                        self.show_toast("Couldn't create notebook configuration");
-                    }
-                }
-                self.apply_notebook(notebook);
+        let Ok(opened) = load_opened_notebook(path) else {
+            self.show_toast("Couldn't open notebook");
+            return;
+        };
+        if purpose == FolderPurpose::New {
+            if opened.notebook.has_pages() {
+                self.show_toast("Folder already contains pages");
+                return;
             }
-            Err(_) => self.show_toast("Couldn't open notebook"),
+            if create_default_config(&opened.notebook.root).is_err() {
+                self.show_toast("Couldn't create notebook configuration");
+            }
         }
+        self.apply_notebook(opened);
     }
 
     pub(super) fn restore_last_notebook(&self, path: &Path) {
-        match scan_notebook(path) {
-            Ok(notebook) => self.apply_notebook(notebook),
-            Err(_) => self.show_toast("Couldn't reopen notebook"),
+        match load_opened_notebook(path) {
+            Ok(opened) => self.apply_notebook(opened),
+            Err(()) => self.show_toast("Couldn't reopen notebook"),
         }
     }
 
     /// Installs a scanned notebook, resetting editor, history, task, and page state.
-    pub(super) fn apply_notebook(&self, notebook: Notebook) {
+    fn apply_notebook(&self, opened: OpenedNotebook) {
+        let OpenedNotebook {
+            notebook,
+            config,
+            diagnostics,
+        } = opened;
         let subtitle = notebook
             .root
             .file_name()
@@ -117,6 +171,7 @@ impl ShellUi {
         {
             let mut state = self.state.borrow_mut();
             state.notebook = Some(notebook);
+            state.notebook_config = config;
             cancel_autosave_source(&mut state);
             state.selected_note = None;
             state.note = None;
@@ -128,25 +183,36 @@ impl ShellUi {
             state.transient.updating_tasks_toggle = false;
             state.pending_tasks.clear();
         }
+        self.recompute_effective_settings();
         self.clear_editor();
         self.clear_title_widgets();
         self.hide_save_banner();
         self.apply_view_mode_widgets(ViewMode::Read);
         self.refresh_empty_state();
         self.refresh_sidebar();
-        self.open_initial_page(&subtitle);
+        self.open_initial_page(&subtitle, &diagnostics);
         self.sync_controls();
         self.save_state();
     }
 
     /// Opens the initial page selected by the notebook configuration or namesake flow.
-    fn open_initial_page(&self, notebook_name: &str) {
-        let Some(notebook) = self.state.borrow().notebook.clone() else {
-            return;
+    fn open_initial_page(&self, notebook_name: &str, diagnostics: &[ConfigDiagnostic]) {
+        let (notebook, config) = {
+            let state = self.state.borrow();
+            let Some(notebook) = state.notebook.clone() else {
+                return;
+            };
+            (notebook, state.notebook_config.clone())
         };
-        let plan = prepare_initial_page(&notebook, notebook_name, Local::now().fixed_offset());
-        for notice in plan.notices {
-            self.show_toast(initial_page_notice_message(notice));
+        let plan = prepare_initial_page_with_config(
+            &notebook,
+            notebook_name,
+            Local::now().fixed_offset(),
+            &config,
+            diagnostics,
+        );
+        for notice in &plan.notices {
+            self.show_toast(&initial_page_notice_message(notice));
         }
         match plan.target {
             InitialPageTarget::Open {
@@ -209,7 +275,13 @@ impl ShellUi {
         let Ok(current_rel) = current.strip_prefix(&root) else {
             return;
         };
-        match resolve_link(&root, current_rel, destination) {
+        let ignored = self
+            .state
+            .borrow()
+            .notebook_settings
+            .ignored_folders()
+            .to_vec();
+        match resolve_link_with_ignored(&root, current_rel, destination, &ignored) {
             Ok(LinkTarget::Internal { relative_path }) => {
                 self.request_open_note(&root.join(relative_path));
             }
@@ -269,6 +341,14 @@ impl ShellUi {
         let Ok(relative) = logical_path.strip_prefix(&root) else {
             return false;
         };
+        let hidden = self
+            .state
+            .borrow()
+            .notebook_settings
+            .hides_relative_path(relative);
+        if hidden {
+            return false;
+        }
         let Some(base) = page_base_from_content(relative) else {
             return false;
         };

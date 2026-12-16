@@ -1,7 +1,7 @@
 ---
 title: Tasks
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-16T05:18:40+00:00
+updated: 2026-12-16T06:18:51+00:00
 tags:
   - documentation
   - user-guide
@@ -12,6 +12,7 @@ tags:
 - Markdown task items use `- [ ]` for pending and `- [x]` or `- [X]` for done. Task-like lines in code blocks are ignored. Task-list parsing and Read-view checkboxes remain part of the Markdown baseline whether or not the Tasks Explorer plugin is enabled.
 - The **Tasks Explorer** shell plugin is enabled by default; with it enabled, the header bar **Tasks** toggle shows pending tasks from every page with their source title.
 - Disabling **Tasks Explorer** in **Preferences** immediately hides the header toggle and leaves the Tasks view if it is open, restoring the page or placeholder. Markdown task syntax still renders in Read view and remains editable in Edit view.
+- Tasks in folders listed in `ignored_folders` are excluded from the Tasks view while their files remain on disk. Adding or removing an ignored folder in **Notebook Settings…** refreshes the Tasks view immediately.
 - Checking a task updates only the checkbox marker through the normal save path; activating a row opens the source page. Malformed or unreadable pages are skipped and reported with a toast.
 
 ## Example

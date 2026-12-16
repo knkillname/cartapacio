@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 
 use crate::links::LinkRewriteError;
 use crate::note::{NoteError, load_note};
+use crate::notebook_config::folder_path_is_ignored;
 
 use self::paths::io_error;
 
@@ -352,12 +353,52 @@ pub fn remap_content_path(path: &Path, old_base: &Path, new_base: &Path) -> Opti
 ///
 /// Returns an error when the root, or any nested non-hidden directory, cannot be read.
 pub fn scan_notebook(root: &Path) -> Result<Notebook, NotebookError> {
+    scan_notebook_with_ignored(root, &[])
+}
+
+/// Scans a notebook root while excluding ignored folders and their content.
+///
+/// Each ignored folder path is relative to the notebook root. The folder, its
+/// sibling page content file when present, and its entire subtree are omitted
+/// from the returned page tree without touching files on disk.
+///
+/// # Errors
+///
+/// Returns an error when the root, or any nested non-hidden directory that is
+/// not ignored, cannot be read.
+///
+/// # Examples
+///
+/// ```
+/// use std::fs;
+/// use std::path::{Path, PathBuf};
+///
+/// use cartapacio::notebook::scan_notebook_with_ignored;
+///
+/// let root = std::env::temp_dir().join(format!(
+///     "cartapacio-ignored-scan-example-{}",
+///     std::process::id()
+/// ));
+/// fs::create_dir_all(root.join("Archive")).unwrap();
+/// fs::write(root.join("Archive.md"), "# Archive\n").unwrap();
+/// fs::write(root.join("Archive/Old.md"), "# Old\n").unwrap();
+/// fs::write(root.join("Home.md"), "# Home\n").unwrap();
+/// let notebook = scan_notebook_with_ignored(&root, &[PathBuf::from("Archive")]).unwrap();
+/// assert_eq!(notebook.pages.len(), 1);
+/// assert_eq!(notebook.pages[0].base_path, Path::new("Home"));
+/// assert!(root.join("Archive/Old.md").is_file());
+/// let _ = fs::remove_dir_all(root);
+/// ```
+pub fn scan_notebook_with_ignored(
+    root: &Path,
+    ignored_folders: &[PathBuf],
+) -> Result<Notebook, NotebookError> {
     let canonical_root = fs::canonicalize(root).map_err(|source| NotebookError::Io {
         path: root.to_path_buf(),
         source,
     })?;
     let mut pages = Vec::new();
-    scan_directory(&canonical_root, Path::new(""), &mut pages)?;
+    scan_directory(&canonical_root, Path::new(""), ignored_folders, &mut pages)?;
     sort_pages(&mut pages);
     Ok(Notebook {
         root: canonical_root,
@@ -367,12 +408,14 @@ pub fn scan_notebook(root: &Path) -> Result<Notebook, NotebookError> {
 
 /// Recursively scans one directory, merging same-stem folders and `.md` files into pages.
 ///
-/// Hidden entries and symlinks are skipped so scanning never follows links out
-/// of the notebook root. Entry names are converted lossily only for display;
-/// actual relative paths keep the original OS strings.
+/// Hidden entries, symlinks, and ignored folders or page content files are
+/// skipped so scanning never follows links out of the notebook root or exposes
+/// ignored content. Entry names are converted lossily only for display; actual
+/// relative paths keep the original OS strings.
 fn scan_directory(
     directory: &Path,
     relative: &Path,
+    ignored_folders: &[PathBuf],
     pages: &mut Vec<Page>,
 ) -> Result<(), NotebookError> {
     let entries = fs::read_dir(directory).map_err(|source| NotebookError::Io {
@@ -397,11 +440,21 @@ fn scan_directory(
         }
         let relative_path = join_relative(relative, &name);
         if file_type.is_dir() {
+            if folder_path_is_ignored(&relative_path, ignored_folders) {
+                continue;
+            }
             directories.push((name, relative_path));
         } else if file_type.is_file()
             && entry_path.extension() == Some(OsStr::new("md"))
             && let Some(stem) = entry_path.file_stem()
         {
+            let base_path = page_base_from_content(&relative_path);
+            if base_path
+                .as_deref()
+                .is_some_and(|base| folder_path_is_ignored(base, ignored_folders))
+            {
+                continue;
+            }
             markdown_files.push((stem.to_os_string(), relative_path));
         }
     }
@@ -417,7 +470,12 @@ fn scan_directory(
             }
         }
         let mut subpages = Vec::new();
-        scan_directory(&directory.join(&dir_name), &base_path, &mut subpages)?;
+        scan_directory(
+            &directory.join(&dir_name),
+            &base_path,
+            ignored_folders,
+            &mut subpages,
+        )?;
         sort_pages(&mut subpages);
         pages.push(Page {
             name: dir_name.to_string_lossy().into_owned(),
@@ -638,6 +696,7 @@ mod paths;
 mod tests;
 
 pub use manage::{
-    create_folder, create_note, create_note_at_path, create_untitled_note, delete_page, move_page,
-    rename_page, restore_deleted_page,
+    create_folder, create_note, create_note_at_path, create_note_at_path_with_template,
+    create_note_with_template, create_untitled_note, create_untitled_note_with_template,
+    delete_page, move_page, rename_page, restore_deleted_page,
 };
