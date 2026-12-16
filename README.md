@@ -1,8 +1,8 @@
 # 📓 Cartapacio
 
-Welcome to **Cartapacio** — a calm, local-first notebook for your Markdown notes, built with Rust, GTK4, and libadwaita for Ubuntu 26.04.
+Welcome to **Cartapacio** — a calm, local-first notebook for your Markdown pages, built with Rust, GTK4, and libadwaita for Ubuntu 26.04.
 
-Cartapacio treats an ordinary folder on your disk as a notebook. There is no database, no proprietary format, and no manifest file: your notes are plain UTF-8 `.md` files you can read, sync, version, and edit with any other tool. Cartapacio simply gives them a thoughtful GNOME desktop home.
+Cartapacio treats an ordinary folder on your disk as a notebook. There is no database, no proprietary format, and no manifest file: your pages are plain UTF-8 `.md` files you can read, sync, version, and edit with any other tool. Cartapacio simply gives them a thoughtful GNOME desktop home.
 
 ## ✨ Highlights
 
@@ -11,9 +11,9 @@ Cartapacio treats an ordinary folder on your disk as a notebook. There is no dat
 - **Page management** — create, rename inline, move, and delete pages with their subpages, autosave, undo, and inline validation.
 - **Page metadata** — edit page tags in a Properties dialog while managed timestamps and unknown YAML stay safe.
 - **Pending tasks** — see every open `- [ ]` task across the notebook and mark it done from one place.
-- **Journal** — jump to today's entry or pick a date; entries are stored as normal notes under `Journal/YYYY/MM/`.
-- **Internal links** — follow relative `.md` links in the Read view, navigate back and forward, and keep link targets updated when notes are renamed or moved.
-- **Optional Markdown capabilities** — enable a collapsible table of contents and future Read-view features from generated Preferences without changing note files.
+- **Journal** — jump to today's entry or pick a date; entries are stored as normal pages under `Journal/YYYY/MM/`.
+- **Internal links** — follow relative `.md` links in the Read view, navigate back and forward, and keep link targets updated when pages are renamed or moved.
+- **Optional Markdown capabilities** — enable a collapsible table of contents and future Read-view features from generated Preferences without changing page files.
 - **Native GNOME experience** — libadwaita styling, accessible controls, light/dark and high-contrast support, and host file-chooser integration.
 
 ## 🚀 Quick Start
@@ -54,31 +54,30 @@ GSK_RENDERER=cairo cargo run
 - In Edit view the page title is an inline text field; Read view never shows an editable title field. Commit a new title with Return or by moving focus away to rename the page's `.md` file and same-named folder, update YAML `title`, and rewrite links; press `Esc` to restore the previous title. Collisions show an inline error and keep the old filename.
 - Untitled pages display placeholders `Unnamed Page 1`, `Unnamed Page 2`, and so on with slug bases such as `unnamed-page-1`; clearing and committing a title renames the page to the next available placeholder. Untitled front matter omits `title`.
 - Body edits autosave after a short pause and flush before leaving Edit, switching pages or notebooks, navigating history, or closing the window. `Ctrl+S` flushes immediately; there is no Save button or unsaved-changes dialog. A failed save keeps edits in memory and shows a persistent page banner with **Retry**.
-- Opening an implicit page shows an empty editable draft in Edit view titled with the directory name without creating a file until its body or title is edited. New notes and newly created journal entries also open in Edit view; existing journal entries open in Read view.
+- Opening an implicit page shows an empty editable draft in Edit view titled with the directory name without creating a file until its body or title is edited. New pages and newly created journal entries also open in Edit view; existing journal entries open in Read view.
 - Saving is atomic, refreshes the `updated` timestamp, and preserves unknown YAML metadata.
-- Choose **Properties** from the Note Menu or any sidebar page-row context menu to edit string `tags` tokens and inspect read-only `Created` and `Updated` timestamps; context-menu properties target the clicked page without changing the open editor, and unexpected `tags` shapes stay read-only and unchanged.
+- Choose **Properties** from the Page Menu or any sidebar page-row context menu to edit string `tags` tokens and inspect read-only `Created` and `Updated` timestamps; context-menu properties target the clicked page without changing the open editor, and unexpected `tags` shapes stay read-only and unchanged.
 - Malformed front matter opens an error placeholder without modifying the file.
 
 ### 🗂️ Managing Pages
 
-- Create a page with **New Note** (`Ctrl+N`). It immediately creates and opens the next `Unnamed Page N` in Edit view in the notebook root or inside the current page's subpage folder and focuses the title field. Type a title to rename it to a lowercase hyphenated slug; create nested destinations with **New Folder…** first when needed.
-- Create directory-backed implicit pages directly from the main menu with **New Folder…**; the folder is created in the notebook root or inside the selected page and opens in Edit view as an unmodified draft without a `.md` file.
-- Use the **Note Menu** in the header bar for **Move…**, **Properties**, and **Delete**. Right-click any page row in the sidebar (or press the Menu key / `Shift+F10` on a focused page row) for **New Note in Folder**, **Rename…**, **Move…**, **Properties**, and **Delete**; edit an open page's title in Edit view or use **Rename…** from the sidebar.
+- Create a page with **New Page** (`Ctrl+N`), either from the header bar or from the empty-notebook placeholder. It immediately creates and opens the next `Unnamed Page N` in Edit view in the notebook root or inside the current page's subpage folder and focuses the title field. Type a title to rename it to a lowercase hyphenated slug; use `/` or `\` separators in the title to create nested pages when needed.
+- Use the **Page Menu** in the header bar for **Move…**, **Properties**, and **Delete**. Right-click any page row in the sidebar (or press the Menu key / `Shift+F10` on a focused page row) for **New Subpage**, **Rename…**, **Move…**, **Properties**, and **Delete**; edit an open page's title in Edit view or use **Rename…** from the sidebar.
 - Moving a page moves its `.md` file and same-named subpage folder together, preserves subpage contents, rejects collisions and moves into itself or its subpages, and updates relative links to the page and all moved descendants.
-- Delete snapshots and removes the page content file and its complete subpage folder, and shows a **Note deleted** toast with **Undo** that restores the entire subtree while the toast is active.
+- Delete snapshots and removes the page content file and its complete subpage folder, and shows a **Page deleted** toast with **Undo** that restores the entire subtree while the toast is active.
 - Operations never overwrite another page; validation and collision errors appear inline in the title field or open dialog.
 
 ### ✅ Tasks
 
 - Markdown task items use `- [ ]` for pending and `- [x]` or `- [X]` for done. Task-like lines in code blocks are ignored.
-- The header bar **Tasks** toggle shows pending tasks from every note with their source title.
-- Checking a task updates only the checkbox marker through the normal save path; activating a row opens the source note. Malformed or unreadable notes are skipped and reported with a toast.
+- The header bar **Tasks** toggle shows pending tasks from every page with their source title.
+- Checking a task updates only the checkbox marker through the normal save path; activating a row opens the source page. Malformed or unreadable pages are skipped and reported with a toast.
 
 ### 📅 Journal
 
 - Open **Today's Journal** (`Ctrl+J`) or **Journal for Date…** from the main menu.
-- Entries are ordinary notes at `Journal/YYYY/MM/YYYY-MM-DD.md` with managed timestamps. Missing folders are created as needed.
-- Journal notes behave like any other note for reading, editing, renaming, moving, deleting, and undo.
+- Entries are ordinary pages at `Journal/YYYY/MM/YYYY-MM-DD.md` with managed timestamps. Missing folders are created as needed.
+- Journal entries behave like any other page for reading, editing, renaming, moving, deleting, and undo.
 
 ### 🔗 Links
 
@@ -90,7 +89,7 @@ GSK_RENDERER=cairo cargo run
 ### ⚙️ Preferences and Capabilities
 
 - Open **Preferences** from the main menu or press `Ctrl+,` to toggle optional Read-view Markdown capabilities. The dialog is generated from the built-in capability registry with one accessible switch row per capability, and unavailable capabilities appear insensitive with a short reason.
-- Capability preferences are app-wide and persist atomically under `$XDG_CONFIG_HOME/cartapacio/preferences.conf`, falling back to `$HOME/.config/cartapacio/preferences.conf`. They are never stored inside notebook folders, and toggling a capability never modifies note files.
+- Capability preferences are app-wide and persist atomically under `$XDG_CONFIG_HOME/cartapacio/preferences.conf`, falling back to `$HOME/.config/cartapacio/preferences.conf`. They are never stored inside notebook folders, and toggling a capability never modifies page files.
 - All optional capabilities are disabled by default, so existing pages render with strict CommonMark plus task lists. Toggling a capability while a page is open in Read view refreshes it immediately; Edit view always shows raw Markdown source, and the next Read render applies the current settings.
 - **Table of Contents** adds a collapsible **Contents** section above the Read page body when the page has headings. Entries follow document order, indent by heading level, keep duplicate headings distinct, and scroll and focus the matching heading with a pointer or Return/Space. Pages without headings or in Edit view show no Contents section.
 - Unexpected or malformed preferences files fall back to descriptor defaults, unknown capability identifiers are ignored, and unavailable capabilities keep their requested preference so it applies again once available.
@@ -171,6 +170,8 @@ openspec validate --all --strict
 ```
 
 All commands must exit with status code 0.
+
+`cargo test` includes a repository-wide source-size lint (`tests/source_file_length.rs`) that fails if any Rust source file exceeds 1000 lines, ignoring `.git/`, `target/`, and local `tmp/` scratch directories. Split large modules along cohesive responsibilities before reaching the limit.
 
 ### 📚 API Documentation
 

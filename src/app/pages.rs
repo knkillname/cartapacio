@@ -1,0 +1,793 @@
+//! Notebook, navigation, editor, and Read-view page workflows.
+//!
+//! Owns folder selection, notebook application, page loading, inline title
+//! commits, autosave scheduling and flushing, history traversal, rendering,
+//! and link activation.
+
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use adw::prelude::*;
+use chrono::Local;
+use gtk::gio;
+use gtk::glib;
+use gtk4 as gtk;
+use libadwaita as adw;
+
+use cartapacio::capabilities::{PageContext, PageExtraAction};
+use cartapacio::links::{LinkError, LinkTarget, NavigationHistory, resolve_link};
+use cartapacio::markdown::parse_markdown_with;
+use cartapacio::note::{Note, load_note};
+use cartapacio::notebook::{
+    Notebook, PageChange, next_unnamed_base, page_base_from_content, page_display_title,
+    remap_content_path, rename_page, scan_notebook, unnamed_page_number,
+};
+use cartapacio::preview::render_document_with_context;
+
+use super::preview_view::apply_preview;
+use super::{
+    AUTOSAVE_DELAY, FolderPurpose, HistoryDirection, ShellUi, ViewMode, buffer_is_modified,
+    cancel_autosave_source, extras, is_real_directory, is_regular_file, manage,
+    read_preview_context, resolved_display_title,
+};
+
+impl ShellUi {
+    /// Requests opening or creating a notebook after flushing pending edits.
+    pub(super) fn request_prompt_folder(self: &Rc<Self>, purpose: FolderPurpose) {
+        if self.flush_pending_changes() {
+            self.prompt_folder(purpose);
+        }
+    }
+
+    pub(super) fn prompt_folder(self: &Rc<Self>, purpose: FolderPurpose) {
+        let dialog = gtk::FileDialog::builder()
+            .title(purpose.dialog_title())
+            .accept_label(purpose.accept_label())
+            .modal(true)
+            .build();
+
+        let ui = Rc::clone(self);
+        let parent = ui.window.clone();
+        dialog.select_folder(
+            Some(&parent),
+            None::<&gio::Cancellable>,
+            move |result| match result {
+                Ok(file) => {
+                    if let Some(path) = file.path() {
+                        ui.open_selected_folder(&path, purpose);
+                    } else {
+                        ui.show_toast("Couldn't open notebook");
+                    }
+                }
+                Err(error) => {
+                    if !error.matches(gtk::DialogError::Dismissed) {
+                        ui.show_toast("Couldn't open notebook");
+                    }
+                }
+            },
+        );
+    }
+
+    /// Validates a chosen folder and applies it as the active notebook.
+    ///
+    /// A folder chosen for a new notebook is rejected if it already contains
+    /// pages; opening an existing notebook accepts any scanned tree.
+    pub(super) fn open_selected_folder(&self, path: &Path, purpose: FolderPurpose) {
+        match scan_notebook(path) {
+            Ok(notebook) => {
+                if purpose == FolderPurpose::New && notebook.has_pages() {
+                    self.show_toast("Folder already contains pages");
+                    return;
+                }
+                self.apply_notebook(notebook);
+            }
+            Err(_) => self.show_toast("Couldn't open notebook"),
+        }
+    }
+
+    pub(super) fn restore_last_notebook(&self, path: &Path) {
+        match scan_notebook(path) {
+            Ok(notebook) => self.apply_notebook(notebook),
+            Err(_) => self.show_toast("Couldn't reopen notebook"),
+        }
+    }
+
+    /// Installs a scanned notebook, resetting editor, history, task, and page state.
+    pub(super) fn apply_notebook(&self, notebook: Notebook) {
+        let subtitle = notebook
+            .root
+            .file_name()
+            .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+        self.window_title.set_subtitle(&subtitle);
+        {
+            let mut state = self.state.borrow_mut();
+            state.notebook = Some(notebook);
+            cancel_autosave_source(&mut state);
+            state.selected_note = None;
+            state.note = None;
+            state.draft = false;
+            state.view_mode = ViewMode::Read;
+            state.save_error = None;
+            state.history = NavigationHistory::default();
+            state.showing_tasks = false;
+            state.transient.updating_tasks_toggle = false;
+            state.pending_tasks.clear();
+        }
+        self.clear_editor();
+        self.clear_title_widgets();
+        self.hide_save_banner();
+        self.apply_view_mode_widgets(ViewMode::Read);
+        let has_pages = self
+            .state
+            .borrow()
+            .notebook
+            .as_ref()
+            .is_some_and(Notebook::has_pages);
+        let page = if has_pages {
+            "selection"
+        } else {
+            "empty-notebook"
+        };
+        self.content_stack.set_visible_child_name(page);
+        self.refresh_sidebar();
+        self.sync_controls();
+        self.save_state();
+    }
+
+    pub(super) fn clear_editor(&self) {
+        self.set_editor_text("");
+        self.read_view.buffer().set_text("");
+        extras::clear_box(&self.page_extras_before);
+        extras::clear_box(&self.page_extras_after);
+        self.state.borrow_mut().preview_headings.clear();
+    }
+
+    /// Requests opening a note after flushing pending edits.
+    ///
+    /// Re-selecting the already open note is a no-op.
+    pub(super) fn request_open_note(self: &Rc<Self>, path: &Path) {
+        {
+            let state = self.state.borrow();
+            if state.selected_note.as_deref() == Some(path) && state.note.is_some() {
+                return;
+            }
+        }
+        if self.flush_pending_changes() {
+            self.open_note(path);
+        }
+    }
+
+    /// Resolves and opens a Read view link from the active note.
+    ///
+    /// Internal links flush pending edits through normal page navigation,
+    /// external URIs launch with the system handler, and unsupported or
+    /// invalid links produce user-facing toast feedback.
+    pub(super) fn activate_link(self: &Rc<Self>, destination: &str) {
+        let Some(root) = self.notebook_root() else {
+            return;
+        };
+        let Some(current) = self.state.borrow().selected_note.clone() else {
+            return;
+        };
+        let Ok(current_rel) = current.strip_prefix(&root) else {
+            return;
+        };
+        match resolve_link(&root, current_rel, destination) {
+            Ok(LinkTarget::Internal { relative_path }) => {
+                self.request_open_note(&root.join(relative_path));
+            }
+            Ok(LinkTarget::External(uri)) => {
+                let launcher = gtk::UriLauncher::new(&uri);
+                let ui = Rc::clone(self);
+                let parent = ui.window.clone();
+                launcher.launch(Some(&parent), None::<&gio::Cancellable>, move |result| {
+                    if result.is_err() {
+                        ui.show_toast("Couldn't open link");
+                    }
+                });
+            }
+            Ok(LinkTarget::Unsupported) => self.show_toast("Unsupported link"),
+            Err(LinkError::Missing) => self.show_toast("Link target not found"),
+            Err(LinkError::EscapesNotebook) => {
+                self.show_toast("Link points outside notebook");
+            }
+        }
+    }
+
+    pub(super) fn history_available(&self, direction: HistoryDirection) -> bool {
+        let state = self.state.borrow();
+        match direction {
+            HistoryDirection::Back => state.history.can_go_back(),
+            HistoryDirection::Forward => state.history.can_go_forward(),
+        }
+    }
+
+    pub(super) fn history_target(&self, direction: HistoryDirection) -> Option<PathBuf> {
+        let state = self.state.borrow();
+        match direction {
+            HistoryDirection::Back => state.history.peek_back(),
+            HistoryDirection::Forward => state.history.peek_forward(),
+        }
+        .map(Path::to_path_buf)
+    }
+
+    /// Requests back or forward navigation after flushing pending edits.
+    pub(super) fn request_history(self: &Rc<Self>, direction: HistoryDirection) {
+        if !self.history_available(direction) {
+            return;
+        }
+        if self.flush_pending_changes() {
+            self.perform_history(direction);
+        }
+    }
+
+    /// Checks whether a logical content path names an existing content file or implicit page folder.
+    pub(super) fn page_target_exists(&self, logical_path: &Path) -> bool {
+        if is_regular_file(logical_path) {
+            return true;
+        }
+        let Some(root) = self.notebook_root() else {
+            return false;
+        };
+        let Ok(relative) = logical_path.strip_prefix(&root) else {
+            return false;
+        };
+        let Some(base) = page_base_from_content(relative) else {
+            return false;
+        };
+        is_real_directory(&root.join(base))
+    }
+
+    /// Moves history and opens the target page without recording a new history entry.
+    ///
+    /// The target is verified before moving the history cursor so a deleted
+    /// page does not strand navigation on a missing path.
+    pub(super) fn perform_history(&self, direction: HistoryDirection) {
+        let Some(target) = self.history_target(direction) else {
+            return;
+        };
+        if !self.page_target_exists(&target) {
+            let message = match direction {
+                HistoryDirection::Back => "Couldn't open previous page",
+                HistoryDirection::Forward => "Couldn't open next page",
+            };
+            self.show_toast(message);
+            return;
+        }
+        {
+            let mut state = self.state.borrow_mut();
+            match direction {
+                HistoryDirection::Back => {
+                    let _ = state.history.back();
+                }
+                HistoryDirection::Forward => {
+                    let _ = state.history.forward();
+                }
+            }
+        }
+        self.open_note_inner(&target, false, None);
+    }
+
+    pub(super) fn open_note(&self, path: &Path) {
+        self.open_note_inner(path, true, None);
+    }
+
+    /// Loads a page file or implicit page draft into the editor, then refreshes sidebar and controls.
+    ///
+    /// `record_history` is false only when traversal itself already moved the
+    /// history cursor (back/forward), preventing duplicate entries.
+    /// `initial_mode` overrides the default of Read for existing pages and
+    /// Edit for implicit drafts when a creation flow or in-place move requires it.
+    pub(super) fn open_note_inner(
+        &self,
+        path: &Path,
+        record_history: bool,
+        initial_mode: Option<ViewMode>,
+    ) {
+        self.cancel_autosave_timer();
+        self.title_error_label.set_visible(false);
+        let content_exists = is_regular_file(path);
+        let base = page_base_from_content(path);
+        let implicit_exists = base.as_deref().is_some_and(is_real_directory);
+        if content_exists {
+            match load_note(path) {
+                Ok(note) => {
+                    self.set_editor_text(&note.body);
+                    self.read_view.buffer().set_text("");
+                    let display = page_display_title(&note.title, base.as_deref().unwrap_or(path));
+                    self.set_title_widget(&note.title, base.as_deref());
+                    self.window_title.set_subtitle(&display);
+                    self.hide_save_banner();
+                    self.set_note_state(path, Some(note), false);
+                    self.content_stack.set_visible_child_name("note");
+                    self.enter_view_mode(initial_mode.unwrap_or(ViewMode::Read));
+                    if record_history {
+                        self.state.borrow_mut().history.push(path.to_path_buf());
+                    }
+                }
+                Err(error) => {
+                    self.set_editor_text("");
+                    self.read_view.buffer().set_text("");
+                    self.set_note_state(path, None, false);
+                    self.apply_view_mode_widgets(ViewMode::Read);
+                    self.clear_title_widgets();
+                    self.hide_save_banner();
+                    let display = self.display_note_path(path);
+                    self.note_error_page.set_description(Some(&format!(
+                        "{display} could not be opened: {error}. Fix the file and try again"
+                    )));
+                    self.window_title.set_subtitle(&display);
+                    self.content_stack.set_visible_child_name("note-error");
+                }
+            }
+        } else if implicit_exists {
+            let title = base.as_deref().map_or_else(
+                || "Untitled".to_owned(),
+                |base| page_display_title("", base),
+            );
+            let draft = Note::draft(&title, "", Local::now().fixed_offset());
+            self.set_editor_text("");
+            self.read_view.buffer().set_text("");
+            self.set_title_widget(&title, base.as_deref());
+            self.window_title.set_subtitle(&title);
+            self.hide_save_banner();
+            self.set_note_state(path, Some(draft), true);
+            self.content_stack.set_visible_child_name("note");
+            self.enter_view_mode(initial_mode.unwrap_or(ViewMode::Edit));
+            if record_history {
+                self.state.borrow_mut().history.push(path.to_path_buf());
+            }
+        } else {
+            self.show_toast("Couldn't open page");
+            return;
+        }
+        self.refresh_sidebar();
+        self.sync_controls();
+    }
+
+    /// Replaces editor text while suppressing the dirty-state callback.
+    pub(super) fn set_editor_text(&self, text: &str) {
+        self.state.borrow_mut().transient.loading_note = true;
+        self.editor_view.buffer().set_text(text);
+        self.state.borrow_mut().transient.loading_note = false;
+    }
+
+    /// Replaces the inline title field text without treating it as a user edit.
+    pub(super) fn set_title_entry_text(&self, text: &str) {
+        self.state.borrow_mut().transient.title.updating = true;
+        self.note_title_entry.set_text(text);
+        self.state.borrow_mut().transient.title.updating = false;
+    }
+
+    /// Sets the inline title text, placeholder, Read heading, and clears any previous inline error.
+    pub(super) fn set_title_widget(&self, title: &str, base: Option<&Path>) {
+        let placeholder = self.title_placeholder(base);
+        self.state.borrow_mut().transient.title.updating = true;
+        self.note_title_entry.set_text(title);
+        self.note_title_entry
+            .set_placeholder_text(Some(&placeholder));
+        self.state.borrow_mut().transient.title.updating = false;
+        let heading = resolved_display_title(title, base, &placeholder);
+        self.read_title_label.set_label(&heading);
+        self.title_error_label.set_visible(false);
+    }
+
+    /// Clears the inline title field, Read heading, and restores the generic placeholder.
+    pub(super) fn clear_title_widgets(&self) {
+        self.state.borrow_mut().transient.title.updating = true;
+        self.note_title_entry.set_text("");
+        self.note_title_entry
+            .set_placeholder_text(Some("Page Title"));
+        self.state.borrow_mut().transient.title.updating = false;
+        self.read_title_label.set_label("");
+        self.title_error_label.set_visible(false);
+    }
+
+    /// Computes the placeholder title for the current or prospective page base.
+    pub(super) fn title_placeholder(&self, base: Option<&Path>) -> String {
+        let Some(base) = base else {
+            return "Page Title".to_owned();
+        };
+        let is_unnamed_base = base
+            .file_name()
+            .is_some_and(|name| unnamed_page_number(&name.to_string_lossy()).is_some());
+        if is_unnamed_base {
+            return page_display_title("", base);
+        }
+        if let Some(root) = self.notebook_root() {
+            let parent = base.parent().unwrap_or_else(|| Path::new(""));
+            if let Ok(next) = next_unnamed_base(&root, parent, Some(base)) {
+                return page_display_title("", &next);
+            }
+        }
+        page_display_title("", base)
+    }
+
+    pub(super) fn set_note_state(&self, path: &Path, note: Option<Note>, draft: bool) {
+        let mut state = self.state.borrow_mut();
+        cancel_autosave_source(&mut state);
+        state.transient.loading_note = false;
+        state.selected_note = Some(path.to_path_buf());
+        state.note = note;
+        state.draft = draft;
+        state.view_mode = ViewMode::Read;
+        state.showing_tasks = false;
+    }
+
+    pub(super) fn display_note_path(&self, path: &Path) -> String {
+        let root = self
+            .state
+            .borrow()
+            .notebook
+            .as_ref()
+            .map(|notebook| notebook.root.clone());
+        root.and_then(|root| path.strip_prefix(root).ok().map(Path::to_path_buf))
+            .unwrap_or_else(|| path.to_path_buf())
+            .display()
+            .to_string()
+    }
+
+    /// Updates autosave scheduling when the editor body changes.
+    ///
+    /// Programmatic loads and error pages are ignored; reverting the body to
+    /// its saved baseline cancels any pending debounce timer.
+    pub(super) fn on_editor_changed(self: &Rc<Self>) {
+        if self.state.borrow().transient.loading_note || self.state.borrow().selected_note.is_none()
+        {
+            return;
+        }
+        if self.has_pending_body() {
+            self.schedule_autosave();
+        } else {
+            self.cancel_autosave_timer();
+        }
+    }
+
+    /// Reads the current Markdown editor buffer.
+    pub(super) fn current_body(&self) -> String {
+        let buffer = self.editor_view.buffer();
+        buffer
+            .text(&buffer.start_iter(), &buffer.end_iter(), true)
+            .to_string()
+    }
+
+    /// Reports whether the editor body differs from the saved baseline.
+    pub(super) fn has_pending_body(&self) -> bool {
+        let body = self.current_body();
+        let state = self.state.borrow();
+        state
+            .note
+            .as_ref()
+            .is_some_and(|note| buffer_is_modified(&body, &note.body))
+    }
+
+    /// Returns the trimmed title text when it differs from the saved title.
+    pub(super) fn pending_title(&self) -> Option<String> {
+        let trimmed = self.note_title_entry.text().trim().to_string();
+        let state = self.state.borrow();
+        let note = state.note.as_ref()?;
+        (trimmed != note.title).then_some(trimmed)
+    }
+
+    /// Schedules one debounced body autosave, replacing any earlier timer.
+    pub(super) fn schedule_autosave(self: &Rc<Self>) {
+        self.cancel_autosave_timer();
+        let ui = Rc::downgrade(self);
+        let source = glib::timeout_add_local_once(AUTOSAVE_DELAY, move || {
+            let Some(ui) = ui.upgrade() else {
+                return;
+            };
+            ui.state.borrow_mut().autosave_source = None;
+            if ui.has_pending_body() {
+                let _ = ui.perform_save();
+            }
+        });
+        self.state.borrow_mut().autosave_source = Some(source);
+    }
+
+    /// Cancels and clears any pending body autosave timer.
+    pub(super) fn cancel_autosave_timer(&self) {
+        let mut state = self.state.borrow_mut();
+        cancel_autosave_source(&mut state);
+    }
+
+    /// Restores the inline title field to the saved page title and clears errors.
+    pub(super) fn revert_title_entry(&self) {
+        let title = self
+            .state
+            .borrow()
+            .note
+            .as_ref()
+            .map_or_else(String::new, |note| note.title.clone());
+        let base = self.selected_page_base();
+        self.set_title_widget(&title, base.as_deref());
+    }
+
+    /// Commits an inline title edit through rename while flushing pending body edits first.
+    pub(super) fn commit_title(&self) -> bool {
+        let Some(note) = self.state.borrow().note.clone() else {
+            return true;
+        };
+        if self.state.borrow().transient.title.updating
+            || self.state.borrow().transient.title.committing
+        {
+            return true;
+        }
+        let raw = self.note_title_entry.text().to_string();
+        let trimmed = raw.trim().to_string();
+        if trimmed == note.title {
+            if raw != trimmed {
+                self.set_title_entry_text(&trimmed);
+            }
+            self.title_error_label.set_visible(false);
+            return true;
+        }
+        self.state.borrow_mut().transient.title.committing = true;
+        let result = (|| -> bool {
+            if !self.save_body_if_pending() {
+                return false;
+            }
+            let Some(root) = self.notebook_root() else {
+                return false;
+            };
+            let Some(selected) = self.state.borrow().selected_note.clone() else {
+                return false;
+            };
+            let Ok(relative) = selected.strip_prefix(&root) else {
+                return false;
+            };
+            let Some(base) = page_base_from_content(relative) else {
+                return false;
+            };
+            let now = Local::now().fixed_offset();
+            match rename_page(&root, &base, &trimmed, now) {
+                Ok(change) => {
+                    self.title_error_label.set_visible(false);
+                    self.finish_inline_page_change(&change);
+                    for error in &change.rewrite_errors {
+                        self.show_toast(&format!(
+                            "Couldn't update links in {}",
+                            error.note_path.display()
+                        ));
+                    }
+                    true
+                }
+                Err(error) => {
+                    self.title_error_label
+                        .set_label(&manage::inline_message(&error));
+                    self.title_error_label.set_visible(true);
+                    let entry = self.note_title_entry.clone();
+                    let _ = glib::idle_add_local_once(move || {
+                        let _ = entry.grab_focus();
+                    });
+                    false
+                }
+            }
+        })();
+        self.state.borrow_mut().transient.title.committing = false;
+        result
+    }
+
+    /// Updates open-page paths, history, sidebar, and title widgets after an inline rename.
+    pub(super) fn finish_inline_page_change(&self, change: &PageChange) {
+        let Some(root) = self.notebook_root() else {
+            return;
+        };
+        let selected = self.state.borrow().selected_note.clone();
+        let mapped = selected.as_deref().and_then(|path| {
+            let relative = path.strip_prefix(&root).ok()?;
+            remap_content_path(relative, &change.old_base, &change.new_base)
+        });
+        {
+            let mut state = self.state.borrow_mut();
+            state
+                .history
+                .remap_for_page_move_under_root(&root, &change.old_base, &change.new_base);
+        }
+        if !self.reload_notebook_from_disk() {
+            return;
+        }
+        if let Some(mapped) = mapped {
+            let new_path = root.join(&mapped);
+            let base = page_base_from_content(&mapped);
+            let loaded = if is_regular_file(&new_path) {
+                load_note(&new_path).ok().map(|note| (note, false))
+            } else {
+                base.as_deref().map(|base| {
+                    let title = page_display_title("", base);
+                    (Note::draft(&title, "", Local::now().fixed_offset()), true)
+                })
+            };
+            if let Some((note, draft)) = loaded {
+                let display = page_display_title(&note.title, base.as_deref().unwrap_or(&mapped));
+                self.set_title_widget(&note.title, base.as_deref());
+                self.window_title.set_subtitle(&display);
+                let mut state = self.state.borrow_mut();
+                state.selected_note = Some(new_path);
+                state.note = Some(note);
+                state.draft = draft;
+                state.transient.loading_note = false;
+                state.showing_tasks = false;
+            }
+        }
+        self.refresh_sidebar();
+        self.refresh_empty_state();
+        self.sync_controls();
+    }
+
+    /// Saves the body only when it differs from the saved baseline.
+    pub(super) fn save_body_if_pending(&self) -> bool {
+        if self.has_pending_body() {
+            self.perform_save()
+        } else {
+            true
+        }
+    }
+
+    /// Flushes pending title and body edits, returning false on save failure.
+    pub(super) fn flush_pending_changes(&self) -> bool {
+        self.cancel_autosave_timer();
+        if self.pending_title().is_some() && !self.commit_title() {
+            return false;
+        }
+        if self.has_pending_body() && !self.perform_save() {
+            return false;
+        }
+        self.hide_save_banner();
+        true
+    }
+
+    /// Applies mode-specific page stack and title visibility without rendering or syncing controls.
+    pub(super) fn apply_view_mode_widgets(&self, mode: ViewMode) {
+        self.editor_stack.set_visible_child_name(mode.stack_child());
+        let editing = mode == ViewMode::Edit;
+        self.note_title_entry.set_visible(editing);
+        self.read_title_label.set_visible(!editing);
+        if !editing {
+            self.title_error_label.set_visible(false);
+        }
+    }
+
+    /// Renders the current editor buffer, capabilities, and page extras into Read view.
+    pub(super) fn render_read_view(&self) {
+        let text = self.current_body();
+        let features = self.state.borrow().features.clone();
+        let context = read_preview_context(&self.read_view);
+        let document = parse_markdown_with(&text, &features);
+        let preview = render_document_with_context(&document, &features, &context);
+        let headings = apply_preview(&self.read_view, &preview);
+        let page_extras = {
+            let state = self.state.borrow();
+            let root = state
+                .notebook
+                .as_ref()
+                .map(|notebook| notebook.root.as_path());
+            let relative_path = state
+                .selected_note
+                .as_deref()
+                .and_then(|path| root.and_then(|root| path.strip_prefix(root).ok()));
+            let page_context = PageContext {
+                document: &document,
+                relative_path,
+                note: state.note.as_ref(),
+                notebook_root: root,
+                notebook: state.notebook.as_ref(),
+            };
+            features.page_extras(&page_context)
+        };
+        self.state.borrow_mut().preview_headings = headings;
+        let heading = self.read_display_title();
+        self.read_title_label.set_label(&heading);
+
+        let weak = self.self_weak.clone();
+        let on_action: Rc<dyn Fn(PageExtraAction)> = Rc::new(move |action| {
+            if let Some(ui) = weak.upgrade() {
+                ui.activate_page_extra_action(&action);
+            }
+        });
+        extras::render_page_extras(
+            &page_extras,
+            &self.page_extras_before,
+            &self.page_extras_after,
+            &on_action,
+        );
+    }
+
+    /// Reports whether a page is currently displayed in Read mode.
+    pub(super) fn is_read_page_active(&self) -> bool {
+        let state = self.state.borrow();
+        state.view_mode == ViewMode::Read
+            && !state.showing_tasks
+            && state.selected_note.is_some()
+            && state.note.is_some()
+            && self.content_stack.visible_child_name().as_deref() == Some("note")
+    }
+
+    /// Re-renders the open page in Read view when a Read page is active.
+    pub(super) fn rerender_read_if_active(&self) {
+        if self.is_read_page_active() {
+            self.render_read_view();
+        }
+    }
+
+    /// Activates a page-extra entry action through existing Read/navigation flows.
+    pub(super) fn activate_page_extra_action(&self, action: &PageExtraAction) {
+        match action {
+            PageExtraAction::HeadingAnchor { ordinal } => self.scroll_to_heading(*ordinal),
+            PageExtraAction::OpenPage { relative_path } => {
+                if let Some(root) = self.notebook_root()
+                    && let Some(ui) = self.self_weak.upgrade()
+                {
+                    ui.request_open_note(&root.join(relative_path));
+                }
+            }
+            PageExtraAction::None => {}
+        }
+    }
+
+    /// Scrolls the Read view to a heading ordinal, places the cursor, and focuses it.
+    pub(super) fn scroll_to_heading(&self, ordinal: usize) {
+        let offset = self
+            .state
+            .borrow()
+            .preview_headings
+            .iter()
+            .find(|heading| heading.ordinal == ordinal)
+            .and_then(|heading| i32::try_from(heading.char_offset).ok());
+        let Some(offset) = offset else {
+            return;
+        };
+        let buffer = self.read_view.buffer();
+        let mut iter = buffer.iter_at_offset(offset);
+        buffer.place_cursor(&iter);
+        let view = self.read_view.clone();
+        view.grab_focus();
+        view.scroll_to_iter(&mut iter, 0.1, true, 0.0, 0.0);
+    }
+
+    /// Resolves the display heading for the current page state.
+    pub(super) fn read_display_title(&self) -> String {
+        let (title, base) = {
+            let state = self.state.borrow();
+            let title = state
+                .note
+                .as_ref()
+                .map_or_else(String::new, |note| note.title.clone());
+            let base = state.selected_note.as_deref().and_then(|path| {
+                let root = state.notebook.as_ref()?.root.as_path();
+                let relative = path.strip_prefix(root).ok()?;
+                page_base_from_content(relative)
+            });
+            (title, base)
+        };
+        let base = base.as_deref();
+        resolved_display_title(&title, base, &self.title_placeholder(base))
+    }
+
+    /// Enters a page mode, rendering the current buffer when entering Read.
+    pub(super) fn enter_view_mode(&self, mode: ViewMode) {
+        if mode == ViewMode::Read {
+            self.render_read_view();
+        }
+        self.state.borrow_mut().view_mode = mode;
+        self.apply_view_mode_widgets(mode);
+        self.sync_controls();
+    }
+
+    /// Toggles Read and Edit modes, flushing pending edits before leaving Edit.
+    pub(super) fn toggle_edit(&self) {
+        let mode = self.state.borrow().view_mode;
+        match mode {
+            ViewMode::Read => {
+                self.enter_view_mode(ViewMode::Edit);
+                self.focus_editor_view();
+            }
+            ViewMode::Edit => {
+                if self.flush_pending_changes() {
+                    self.enter_view_mode(ViewMode::Read);
+                    self.focus_read_view();
+                }
+            }
+        }
+    }
+}

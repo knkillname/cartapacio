@@ -39,7 +39,7 @@ pub(super) fn build_tasks_page() -> TasksWidgets {
     let empty_page = adw::StatusPage::new();
     empty_page.set_icon_name(Some("checkbox-symbolic"));
     empty_page.set_title("No Pending Tasks");
-    empty_page.set_description(Some("Add tasks to notes with - [ ]"));
+    empty_page.set_description(Some("Add tasks to pages with - [ ]"));
 
     let list_view = gtk::ListView::new(
         None::<gtk::SingleSelection>,

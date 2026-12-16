@@ -1,0 +1,315 @@
+//! Save handling, shell controls, persistence, focus, and toast feedback.
+//!
+//! These methods update persistent page state, refresh sidebar/task controls,
+//! restore notebook snapshots, and coordinate focus and window state.
+
+use std::path::{Path, PathBuf};
+
+use adw::prelude::*;
+use chrono::Local;
+use gtk::glib;
+use gtk4 as gtk;
+use libadwaita as adw;
+
+use cartapacio::note::{NoteError, save_new_note, save_note};
+use cartapacio::notebook::{Notebook, page_base_from_content, scan_notebook};
+use cartapacio::state::AppState;
+
+use super::sidebar::rebuild_sidebar;
+use super::{APP_ID, ShellUi, ViewMode, buffer_is_modified, set_accessible_label};
+
+impl ShellUi {
+    /// Saves the current buffer through the note module and updates the saved baseline.
+    ///
+    /// Implicit page drafts use [`save_new_note`] so their content file is
+    /// created on the first autosave or flush. Returns false only when writing
+    /// fails, showing the persistent save-failure banner.
+    pub(super) fn perform_save(&self) -> bool {
+        let (path, note, draft) = {
+            let state = self.state.borrow();
+            (state.selected_note.clone(), state.note.clone(), state.draft)
+        };
+        let (Some(path), Some(note)) = (path, note) else {
+            return true;
+        };
+        let body = self.current_body();
+        if !draft && !buffer_is_modified(&body, &note.body) {
+            return true;
+        }
+        let now = Local::now().fixed_offset();
+        if draft {
+            match save_new_note(&path, &note.title, &body, now) {
+                Ok(saved) => {
+                    {
+                        let mut state = self.state.borrow_mut();
+                        state.note = Some(saved);
+                        state.draft = false;
+                        state.save_error = None;
+                    }
+                    self.hide_save_banner();
+                    let _ = self.reload_notebook_from_disk();
+                    self.refresh_sidebar();
+                    self.sync_controls();
+                    true
+                }
+                Err(error) => {
+                    self.record_save_error(&error);
+                    false
+                }
+            }
+        } else {
+            let mut updated = note;
+            updated.body = body;
+            match save_note(&path, &mut updated, now) {
+                Ok(()) => {
+                    {
+                        let mut state = self.state.borrow_mut();
+                        state.note = Some(updated);
+                        state.save_error = None;
+                    }
+                    self.hide_save_banner();
+                    self.sync_controls();
+                    true
+                }
+                Err(error) => {
+                    self.record_save_error(&error);
+                    false
+                }
+            }
+        }
+    }
+
+    /// Shows the persistent save-failure banner with the latest error detail.
+    pub(super) fn record_save_error(&self, error: &NoteError) {
+        let message = error.to_string();
+        self.state.borrow_mut().save_error = Some(message.clone());
+        self.save_banner.set_tooltip_text(Some(&message));
+        self.save_banner.set_revealed(true);
+    }
+
+    /// Hides the save-failure banner and clears its error state.
+    pub(super) fn hide_save_banner(&self) {
+        self.state.borrow_mut().save_error = None;
+        self.save_banner.set_tooltip_text(None);
+        self.save_banner.set_revealed(false);
+    }
+
+    /// Rebuilds sidebar rows from the current notebook and replaces the row index map.
+    pub(super) fn refresh_sidebar(&self) {
+        let notebook = self.state.borrow().notebook.clone();
+        let active = self.state.borrow().selected_note.clone();
+        let Some(notebook) = notebook else {
+            self.sidebar_list.remove_all();
+            self.state.borrow_mut().sidebar_entries.clear();
+            return;
+        };
+        let entries = rebuild_sidebar(&self.sidebar_list, &notebook, active.as_deref());
+        self.state.borrow_mut().sidebar_entries = entries;
+    }
+
+    /// Updates widget visibility, sensitivity, labels, and accessible names to match shell state.
+    ///
+    /// Called after any state transition so header controls always reflect
+    /// whether a notebook, note, history, or tasks view is active.
+    pub(super) fn sync_controls(&self) {
+        let (has_notebook, has_note, mode, show_history, can_back, can_forward, showing_tasks) = {
+            let state = self.state.borrow();
+            (
+                state.notebook.is_some(),
+                state.note.is_some() && state.selected_note.is_some(),
+                state.view_mode,
+                state.history.len() > 1,
+                state.history.can_go_back(),
+                state.history.can_go_forward(),
+                state.showing_tasks,
+            )
+        };
+        self.back_button.set_visible(show_history);
+        self.forward_button.set_visible(show_history);
+        self.back_action.set_enabled(can_back);
+        self.forward_action.set_enabled(can_forward);
+        self.new_note_action.set_enabled(has_notebook);
+        self.note_menu_button
+            .set_visible(has_note && !showing_tasks);
+        self.edit_button.set_visible(has_note && !showing_tasks);
+        self.edit_action.set_enabled(has_note && !showing_tasks);
+        self.tasks_toggle.set_sensitive(has_notebook);
+        self.set_tasks_toggle_active(showing_tasks);
+        match mode {
+            ViewMode::Read => {
+                self.edit_button_content
+                    .set_icon_name("document-edit-symbolic");
+                self.edit_button_content.set_label("Edit");
+                self.edit_button.set_tooltip_text(Some("Edit Markdown"));
+                set_accessible_label(&self.edit_button, "Edit Page");
+            }
+            ViewMode::Edit => {
+                self.edit_button_content
+                    .set_icon_name("object-select-symbolic");
+                self.edit_button_content.set_label("Done");
+                self.edit_button.set_tooltip_text(Some("Finish Editing"));
+                set_accessible_label(&self.edit_button, "Done Editing");
+            }
+        }
+    }
+
+    /// Returns the canonical root of the active notebook, if any.
+    pub(super) fn notebook_root(&self) -> Option<PathBuf> {
+        self.state
+            .borrow()
+            .notebook
+            .as_ref()
+            .map(|notebook| notebook.root.clone())
+    }
+
+    /// Re-scans the active notebook and replaces its tree, showing a toast on failure.
+    pub(super) fn reload_notebook_from_disk(&self) -> bool {
+        let Some(root) = self.notebook_root() else {
+            return false;
+        };
+        scan_notebook(&root).map_or_else(
+            |_| {
+                self.show_toast("Couldn't refresh notebook");
+                false
+            },
+            |notebook| {
+                self.state.borrow_mut().notebook = Some(notebook);
+                true
+            },
+        )
+    }
+
+    /// Updates the tasks toggle without triggering its user-facing `toggled` handler.
+    pub(super) fn set_tasks_toggle_active(&self, active: bool) {
+        self.state.borrow_mut().transient.updating_tasks_toggle = true;
+        self.tasks_toggle.set_active(active);
+        self.state.borrow_mut().transient.updating_tasks_toggle = false;
+    }
+
+    /// Refreshes the no-page placeholder and window subtitle after notebook disk changes.
+    pub(super) fn refresh_empty_state(&self) {
+        let (has_selection, showing_tasks, has_pages, subtitle) = {
+            let state = self.state.borrow();
+            let has_pages = state.notebook.as_ref().is_some_and(Notebook::has_pages);
+            let subtitle = state
+                .notebook
+                .as_ref()
+                .and_then(|notebook| notebook.root.file_name())
+                .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+            (
+                state.selected_note.is_some(),
+                state.showing_tasks,
+                has_pages,
+                subtitle,
+            )
+        };
+        if has_selection || showing_tasks {
+            return;
+        }
+        self.window_title.set_subtitle(&subtitle);
+        let page = if has_pages {
+            "selection"
+        } else {
+            "empty-notebook"
+        };
+        self.content_stack.set_visible_child_name(page);
+    }
+
+    /// Returns the active page's notebook-relative base path, if a page is open.
+    pub(super) fn selected_page_base(&self) -> Option<PathBuf> {
+        let state = self.state.borrow();
+        let root = state.notebook.as_ref()?.root.as_path();
+        let selected = state.selected_note.as_deref()?;
+        let relative = selected.strip_prefix(root).ok()?;
+        page_base_from_content(relative)
+    }
+
+    /// Returns the parent page base for a new note/folder: the active page or the notebook root.
+    pub(super) fn new_note_target_base(&self) -> PathBuf {
+        if self.state.borrow().showing_tasks {
+            PathBuf::new()
+        } else {
+            self.selected_page_base().unwrap_or_default()
+        }
+    }
+
+    /// Opens a notebook-relative note path in a specific mode, returning false if no notebook is open.
+    pub(super) fn open_relative_note_with_mode(&self, relative: &Path, mode: ViewMode) -> bool {
+        let Some(root) = self.notebook_root() else {
+            return false;
+        };
+        self.open_note_inner(&root.join(relative), true, Some(mode));
+        true
+    }
+
+    pub(super) fn show_about(&self) {
+        let about = adw::AboutDialog::builder()
+            .application_name("Cartapacio")
+            .application_icon(APP_ID)
+            .developer_name("Cartapacio Contributors")
+            .version(env!("CARGO_PKG_VERSION"))
+            .comments("A native GNOME notebook for Markdown pages")
+            .build();
+        about.present(Some(&self.window));
+    }
+
+    /// Focuses the inline page title field on the next idle turn.
+    pub(super) fn focus_title_entry(&self) {
+        let entry = self.note_title_entry.clone();
+        let _ = glib::idle_add_local_once(move || {
+            let _ = entry.grab_focus();
+        });
+    }
+
+    /// Focuses the Markdown source editor on the next idle turn.
+    pub(super) fn focus_editor_view(&self) {
+        let view = self.editor_view.clone();
+        let _ = glib::idle_add_local_once(move || {
+            let _ = view.grab_focus();
+        });
+    }
+
+    /// Focuses the Read view on the next idle turn.
+    pub(super) fn focus_read_view(&self) {
+        let view = self.read_view.clone();
+        let _ = glib::idle_add_local_once(move || {
+            let _ = view.grab_focus();
+        });
+    }
+
+    pub(super) fn show_toast(&self, title: &str) {
+        self.toast_overlay.add_toast(adw::Toast::new(title));
+    }
+
+    /// Persists last notebook, non-maximized geometry, and maximized flag, ignoring save errors.
+    ///
+    /// While maximized, the last known normal width and height are kept so
+    /// unmaximizing after restart does not restore full-screen dimensions.
+    pub(super) fn save_state(&self) {
+        let mut state = self.state.borrow_mut();
+        let Some(path) = state.state_path.clone() else {
+            return;
+        };
+
+        let maximized = self.window.is_maximized();
+        if !maximized {
+            let width = self.window.width();
+            let height = self.window.height();
+            if width > 0 && height > 0 {
+                state.normal_width = width;
+                state.normal_height = height;
+            }
+        }
+
+        let app_state = AppState {
+            last_notebook: state
+                .notebook
+                .as_ref()
+                .map(|notebook| notebook.root.clone()),
+            window_width: state.normal_width,
+            window_height: state.normal_height,
+            maximized,
+        };
+        let _ = app_state.save(&path);
+    }
+}

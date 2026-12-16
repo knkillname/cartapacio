@@ -20,27 +20,12 @@ A non-empty page title MUST be derived into a filename slug using lowercase Unic
 - **WHEN** a non-empty page title contains only punctuation or path separators
 - **THEN** the slug base falls back to `note` and cannot escape the notebook folder
 
-### Requirement: Create a folder
-The user MUST be able to create a new folder from the main menu with `New Folder…` in the notebook root or inside the selected page's subpage folder, including nested `/` or `\` separated names whose segments are slugified. The new folder MUST appear as an implicit page in the sidebar, become selected, and open as an unmodified draft without creating a `.md` file.
-
-#### Scenario: Create folder in the root
-- **WHEN** the user creates a folder while no page is selected
-- **THEN** the folder is created in the notebook root as an implicit page, appears in the sidebar, and opens as an unmodified draft without a `.md` file
-
-#### Scenario: Create nested or section folder
-- **WHEN** the user creates `foo/bar` while a page is selected
-- **THEN** missing folders `foo` and `bar` are created inside that page's folder and `bar` appears under implicit page `foo` in the sidebar
-
-#### Scenario: Folder collision is rejected
-- **WHEN** the target folder or same-stem `.md` page already exists or a file blocks the path
-- **THEN** no file or folder is overwritten, an inline error is shown in the dialog, and the dialog stays open
-
 ### Requirement: Sidebar page context menu
-The sidebar MUST open a context menu for every page row from secondary click or the keyboard Menu key / `Shift+F10`, containing `New Note in Folder`, `Rename…`, `Move…`, `Properties`, and `Delete`. Actions MUST target that page or its subtree and reuse pending-save flushing, validation, undo toast, feedback, and sidebar refresh.
+The sidebar MUST open a context menu for every page row from secondary click or the keyboard Menu key / `Shift+F10`, containing `New Subpage`, `Rename…`, `Move…`, `Properties`, and `Delete`. Actions MUST target that page or its subtree and reuse pending-save flushing, validation, undo toast, feedback, and sidebar refresh.
 
 #### Scenario: Secondary click opens page menu
 - **WHEN** the user secondary-clicks a page row in the sidebar
-- **THEN** a context menu anchored to that row opens with `New Note in Folder`, `Rename…`, `Move…`, `Properties`, and `Delete` targeting that page
+- **THEN** a context menu anchored to that row opens with `New Subpage`, `Rename…`, `Move…`, `Properties`, and `Delete` targeting that page
 
 #### Scenario: Keyboard opens page menu
 - **WHEN** a page row has keyboard focus and the user presses the Menu key or `Shift+F10`
@@ -51,7 +36,7 @@ The sidebar MUST open a context menu for every page row from secondary click or 
 - **THEN** all page actions are available and Rename, Move, Properties, and Delete operate on that directory-backed page subtree
 
 #### Scenario: Create subpage from page context menu
-- **WHEN** the user chooses `New Note in Folder` on a page
+- **WHEN** the user chooses `New Subpage` on a page
 - **THEN** the next unnamed page is created inside that page's subpage folder and opened without changing the target to another selected sidebar row
 
 #### Scenario: Context action targets clicked page
@@ -63,7 +48,7 @@ The sidebar MUST open a context menu for every page row from secondary click or 
 - **THEN** pending changes flush before the action dialog opens and no Save / Discard / Cancel dialog is shown
 
 ### Requirement: Rename a note
-The user MUST be able to rename an open page by committing its inline title field or rename another page through the sidebar `Rename…` dialog. Rename MUST rename the `.md` file and same-named page folder when present together in the same parent, update YAML `title`, preserve body, subpages, and other metadata, and reject collisions or partial overwrites.
+The user MUST be able to rename an open page by committing its inline title field or rename another page through the sidebar `Rename Page` dialog. Rename MUST rename the `.md` file and same-named page folder when present together in the same parent, update YAML `title`, preserve body, subpages, and other metadata, and reject collisions or partial overwrites.
 
 #### Scenario: Rename succeeds
 - **WHEN** the user commits a new title for an open page or confirms a new title in the sidebar rename dialog
@@ -86,7 +71,7 @@ The user MUST be able to rename an open page by committing its inline title fiel
 - **THEN** no file or folder is overwritten, an inline error appears in the inline title field or active dialog, and the original page stays unchanged
 
 ### Requirement: Move a note
-The user MUST be able to move a page to another page's subpage folder or the notebook root while preserving its content and subpages. The application MUST move the `.md` content file when present and the same-named page folder when present together, reject collisions, same-location moves, and moves into the page's own descendant.
+The user MUST be able to move a page through the `Move Page` dialog to another page's subpage folder or the notebook root while preserving its content and subpages. The application MUST move the `.md` content file when present and the same-named page folder when present together, reject collisions, same-location moves, and moves into the page's own descendant.
 
 #### Scenario: Move succeeds
 - **WHEN** the user chooses a different notebook folder for a leaf page
@@ -109,11 +94,11 @@ The user MUST be able to move a page to another page's subpage folder or the not
 - **THEN** the move is rejected inline and no file or folder is changed
 
 ### Requirement: Delete a note with undo
-The user MUST be able to delete a page immediately; the application MUST snapshot and remove its `.md` content file when present and its same-named page folder recursively, update the sidebar, and show a toast with an Undo action that restores the complete page subtree unchanged if activated before the toast closes.
+The user MUST be able to delete a page immediately; the application MUST snapshot and remove its `.md` content file when present and its same-named page folder recursively, update the sidebar, and show a `Page deleted` toast with an Undo action that restores the complete page subtree unchanged if activated before the toast closes.
 
 #### Scenario: Deleting a note offers undo
 - **WHEN** the user activates Delete for a page
-- **THEN** the page files are removed, its sidebar entry disappears, and a toast with an Undo action appears without a blocking confirmation dialog
+- **THEN** the page files are removed, its sidebar entry disappears, and a toast with a `Page deleted` message and an Undo action appears without a blocking confirmation dialog
 
 #### Scenario: Deleting a page with subpages removes the subtree
 - **WHEN** the user deletes a page that has subpages
@@ -136,51 +121,51 @@ The user MUST be able to delete a page immediately; the application MUST snapsho
 - **THEN** the page remains deleted
 
 ### Requirement: HIG action dialogs
-New Folder, sidebar Rename, and Move MUST use modal action dialogs with a heading, Cancel before the affirmative button, a specific affirmative label, initial keyboard focus on the first control, Esc cancelling, and Return activating the affirmative action unless it is destructive.
+Sidebar Rename and Move MUST use modal action dialogs with headings `Rename Page` and `Move Page`, Cancel before the affirmative button, a specific affirmative label, initial keyboard focus on the first control, Esc cancelling, and Return activating the affirmative action unless it is destructive.
 
 #### Scenario: Dialog button order and keyboard behavior
-- **WHEN** a New Folder, Rename, or Move dialog is open
+- **WHEN** a Rename Page or Move Page dialog is open
 - **THEN** Cancel appears before the affirmative button, the first control has focus, Esc cancels without changing files, and Return performs the affirmative action
 
 #### Scenario: Inline validation stays in the dialog
-- **WHEN** creating a folder, renaming a note from the sidebar, or moving a note produces a validation or collision error
+- **WHEN** renaming a page from the sidebar or moving a page produces a validation or collision error
 - **THEN** an inline error appears in that dialog without stacking another dialog, the dialog stays open, and no file is overwritten
 
 #### Scenario: Move folder selection
-- **WHEN** the Move dialog opens
-- **THEN** notebook folders including the root are listed for selection and keyboard navigation
+- **WHEN** the Move Page dialog opens
+- **THEN** the notebook root and all pages are listed as destination locations for selection and keyboard navigation
 
 ### Requirement: Accessible note management actions
-New Note MUST be a leading header bar action with accessible name, header-capitalized tooltip without an ellipsis, and `Ctrl+N`; `Move…`, `Properties`, and `Delete` MUST be available in a secondary page menu in the header bar with accessible names, tooltips, and ellipses only where further input is required. The page menu MUST work for open content pages and opened implicit directory pages.
+New Page MUST be a leading header bar action with accessible name, header-capitalized tooltip without an ellipsis, and `Ctrl+N`; `Move…`, `Properties`, and `Delete` MUST be available in a secondary `Page Menu` in the header bar with accessible names, tooltips, and ellipses only where further input is required. The Page Menu MUST work for open content pages and opened implicit directory pages.
 
 #### Scenario: New Note shortcut and control
 - **WHEN** the user presses `Ctrl+N` or inspects the leading header bar controls
-- **THEN** the next unnamed page is created and opened immediately, and the control has an accessible name and tooltip without an ellipsis
+- **THEN** the next unnamed page is created and opened immediately, and the control has the accessible name and tooltip `New Page` without an ellipsis
 
 #### Scenario: Secondary note menu
 - **WHEN** a content page or implicit directory page is open
-- **THEN** the header bar shows a Note Menu button with accessible name and tooltip containing `Move…`, `Properties`, and `Delete`
+- **THEN** the header bar shows a Page Menu button with accessible name and tooltip containing `Move…`, `Properties`, and `Delete`
 
 ### Requirement: Management error feedback
-Validation errors MUST appear inline in the active action dialog and failures outside a dialog MUST appear as a brief toast error, while notebook entries and editor content stay consistent with disk.
+Validation errors MUST appear inline in the active action dialog and failures outside a dialog MUST appear as a brief page-oriented toast error, while notebook entries and editor content stay consistent with disk.
 
 #### Scenario: Failed mutation outside a dialog
-- **WHEN** a note restoration or other management operation outside a dialog fails
-- **THEN** a short toast error is shown, the sidebar reflects disk state, and current editor content is not lost
+- **WHEN** a page restoration or other management operation outside a dialog fails
+- **THEN** a short page-oriented toast error is shown, the sidebar reflects disk state, and current editor content is not lost
 
 ### Requirement: Create an untitled page
 The user MUST be able to create a new page in the notebook root or inside a chosen page's subpage folder. Activation MUST immediately create and open the next available untitled page in that target folder, focus its inline title field, and MUST NOT show a title dialog.
 
 #### Scenario: Create note in the root
-- **WHEN** the user activates `New Note` in the notebook root
+- **WHEN** the user activates `New Page` in the notebook root
 - **THEN** the next unnamed page is created and opened, its title field is focused, and it is ready for body and title editing
 
 #### Scenario: Create note in a section
-- **WHEN** the user activates `New Note` with a page selected or open
+- **WHEN** the user activates `New Page` with a page selected or open
 - **THEN** the new unnamed page is created inside that page's subpage folder
 
 #### Scenario: New Note has no ellipsis
-- **WHEN** the user inspects the `New Note` header action or `New Note in Folder` context item
+- **WHEN** the user inspects the `New Page` header action or `New Subpage` context item
 - **THEN** its label and tooltip do not end with an ellipsis because no further confirmation dialog is shown
 
 ### Requirement: Untitled placeholder pages

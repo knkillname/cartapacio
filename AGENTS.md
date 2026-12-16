@@ -23,7 +23,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items
 openspec validate --all --strict
 ```
 
-Automated unit tests live alongside the core library and UI helpers; `cargo test` also runs doc examples as doctests (`cargo test --doc` runs only doctests). Visual verification uses `cargo run` on the host desktop; without `/dev/dri`, fall back to `GSK_RENDERER=cairo`.
+Automated unit tests live alongside the core library and UI helpers; `cargo test` also runs doc examples as doctests (`cargo test --doc` runs only doctests). `cargo test` includes `tests/source_file_length.rs`, a repository-wide lint that fails when any Rust source file exceeds 1000 lines (excluding `.git/`, `target/`, and local `tmp/` scratch). Visual verification uses `cargo run` on the host desktop; without `/dev/dri`, fall back to `GSK_RENDERER=cairo`.
 
 To browse API documentation locally, run `cargo doc --no-deps --document-private-items --open`. The warning-free check above treats rustdoc warnings and broken intra-doc links as errors.
 

@@ -1,7 +1,7 @@
-//! Page and folder management dialogs, unified page context menus, and undo flow.
+//! Page management dialogs, unified page context menus, and undo flow.
 //!
-//! Provides the shared [`ActionDialog`] shell for creation, rename, and move
-//! prompts, a unified page context menu for every sidebar page row, and
+//! Provides the shared [`ActionDialog`] shell for rename, move, and journal
+//! date prompts, a unified page context menu for every sidebar page row, and
 //! handlers that route mutations through `cartapacio::notebook` before
 //! refreshing the notebook, sidebar, open page, history, and placeholders.
 //! Deletes keep a complete subtree snapshot in the undo toast until its
@@ -19,9 +19,9 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use cartapacio::notebook::{
-    DeletedPage, NoteManagementError, Page, PageChange, create_folder, create_untitled_note,
-    current_page_title, delete_page, move_page, page_base_from_content, page_content_path,
-    page_is_within, remap_content_path, rename_page, restore_deleted_page,
+    DeletedPage, NoteManagementError, Page, PageChange, create_untitled_note, current_page_title,
+    delete_page, move_page, page_base_from_content, page_is_within, remap_content_path,
+    rename_page, restore_deleted_page,
 };
 
 use super::{ShellUi, ViewMode, set_accessible_label};
@@ -210,63 +210,13 @@ impl ShellUi {
                     self.focus_title_entry();
                 }
             }
-            Err(_) => self.show_toast("Couldn't create note"),
+            Err(_) => self.show_toast("Couldn't create page"),
         }
-    }
-
-    pub(super) fn request_new_folder(self: &Rc<Self>) {
-        if self.state.borrow().notebook.is_none() {
-            return;
-        }
-        if self.flush_pending_changes() {
-            self.show_new_folder_dialog();
-        }
-    }
-
-    pub(super) fn show_new_folder_dialog(self: &Rc<Self>) {
-        let Some(root) = self.notebook_root() else {
-            return;
-        };
-        let parent = self.new_note_target_base();
-
-        let action = Rc::new(ActionDialog::new("New Folder", "Create"));
-        let entry = add_name_entry(&action, "", "Folder Name", "Folder Name");
-        wire_title_entry(&action, &entry);
-
-        let ui = Rc::clone(self);
-        let action_click = Rc::clone(&action);
-        let entry_click = entry.clone();
-        action.confirm.connect_clicked(move |_| {
-            let name = entry_click.text().to_string();
-            if name.trim().is_empty() {
-                action_click.set_error("Enter a folder name");
-                return;
-            }
-            match create_folder(&root, &parent, &name) {
-                Ok(relative) => {
-                    action_click.dialog.close();
-                    ui.after_folder_created(&relative);
-                }
-                Err(error) => action_click.set_error(&folder_inline_message(&error)),
-            }
-        });
-
-        present_with_focus(&action, &self.window, entry);
-    }
-
-    /// Refreshes the notebook and opens the newly created implicit page draft.
-    fn after_folder_created(&self, relative: &Path) {
-        if !self.reload_notebook_from_disk() {
-            return;
-        }
-        let _ = self.open_relative_note_with_mode(&page_content_path(relative), ViewMode::Edit);
-        self.refresh_sidebar();
-        self.sync_controls();
     }
 
     pub(super) fn show_page_context_menu(self: &Rc<Self>, row: &gtk::ListBoxRow, page_base: &Path) {
         let menu = gio::Menu::new();
-        menu.append(Some("_New Note in Folder"), Some("page.new-note"));
+        menu.append(Some("_New Subpage"), Some("page.new-note"));
         menu.append(Some("_Rename…"), Some("page.rename-note"));
         menu.append(Some("_Move…"), Some("page.move-note"));
         menu.append(Some("_Properties"), Some("page.properties"));
@@ -327,8 +277,8 @@ impl ShellUi {
         };
         let current_title = current_page_title(&root, page_base);
 
-        let action = Rc::new(ActionDialog::new("Rename Note", "Rename"));
-        let entry = add_name_entry(&action, &current_title, "Title", "Note Title");
+        let action = Rc::new(ActionDialog::new("Rename Page", "Rename"));
+        let entry = add_name_entry(&action, &current_title, "Title", "Page Title");
 
         wire_title_entry(&action, &entry);
 
@@ -416,7 +366,7 @@ impl ShellUi {
             .parent()
             .map_or_else(PathBuf::new, Path::to_path_buf);
 
-        let action = Rc::new(ActionDialog::new("Move Note", "Move"));
+        let action = Rc::new(ActionDialog::new("Move Page", "Move"));
 
         let list = gtk::ListBox::new();
         list.add_css_class("boxed-list");
@@ -540,7 +490,7 @@ impl ShellUi {
     /// The undo button takes the snapshot so repeated activation cannot restore
     /// twice, and dismissal drops the snapshot to release the deleted bytes.
     fn show_undo_toast(self: &Rc<Self>, deleted: DeletedPage) {
-        let toast = adw::Toast::new("Note deleted");
+        let toast = adw::Toast::new("Page deleted");
         toast.set_button_label(Some("Undo"));
         let snapshot = Rc::new(RefCell::new(Some(deleted)));
 
@@ -656,15 +606,6 @@ fn add_destination_row(list: &gtk::ListBox, label: &str, depth: usize, is_root: 
     list.append(&row);
 }
 
-/// Maps folder creation errors to user-facing inline messages.
-fn folder_inline_message(error: &NoteManagementError) -> String {
-    match error {
-        NoteManagementError::EmptyName => "Enter a folder name".to_owned(),
-        NoteManagementError::AlreadyExists => "A page with that name already exists".to_owned(),
-        _ => inline_message(error),
-    }
-}
-
 /// Maps page management errors to inline dialog validation messages.
 pub(super) fn inline_message(error: &NoteManagementError) -> String {
     match error {
@@ -674,7 +615,7 @@ pub(super) fn inline_message(error: &NoteManagementError) -> String {
         NoteManagementError::SectionNotFound { .. } => {
             "The selected page no longer exists".to_owned()
         }
-        NoteManagementError::SameLocation => "The page is already in that page".to_owned(),
+        NoteManagementError::SameLocation => "The page is already at that location".to_owned(),
         NoteManagementError::MoveIntoDescendant => {
             "Cannot move a page into itself or its subpages".to_owned()
         }
@@ -683,8 +624,8 @@ pub(super) fn inline_message(error: &NoteManagementError) -> String {
         }
         NoteManagementError::NotFound { .. } => "The page no longer exists".to_owned(),
         NoteManagementError::InvalidPath { .. } => "That page or title cannot be used".to_owned(),
-        NoteManagementError::Io { source, .. } => format!("Couldn't write the note: {source}"),
-        NoteManagementError::Note(error) => format!("Couldn't write the note: {error}"),
+        NoteManagementError::Io { source, .. } => format!("Couldn't write the page: {source}"),
+        NoteManagementError::Note(error) => format!("Couldn't write the page: {error}"),
     }
 }
 
@@ -693,7 +634,7 @@ const fn toast_message(error: &NoteManagementError) -> &'static str {
     match error {
         NoteManagementError::NotFound { .. } => "The page no longer exists",
         NoteManagementError::UnsupportedEntry { .. } => "This page cannot be deleted safely",
-        _ => "Couldn't delete note",
+        _ => "Couldn't delete page",
     }
 }
 
@@ -701,6 +642,6 @@ const fn toast_message(error: &NoteManagementError) -> &'static str {
 const fn restore_error_message(error: &NoteManagementError) -> &'static str {
     match error {
         NoteManagementError::AlreadyExists => "A page already exists at that path",
-        _ => "Couldn't restore note",
+        _ => "Couldn't restore page",
     }
 }

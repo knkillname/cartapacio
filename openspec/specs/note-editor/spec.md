@@ -60,6 +60,7 @@ Opening an existing page MUST show the rendered Read view by default instead of 
 #### Scenario: In-place page change preserves mode
 - **WHEN** the open page is renamed or moved while the user is in Read or Edit view
 - **THEN** the same page remains open in the same view mode
+
 ### Requirement: Read view Markdown rendering
 Read view MUST render the note body using strict CommonMark rules, excluding YAML front matter from display and leaving CamelCase or bare-URL text as plain text; explicitly enabled capabilities MAY add declared Read-view elements, page extras, or syntax extensions without changing the note file.
 
@@ -78,6 +79,7 @@ Read view MUST render the note body using strict CommonMark rules, excluding YAM
 #### Scenario: Edit view remains raw Markdown
 - **WHEN** the user switches to Edit view with optional capabilities enabled
 - **THEN** the editor shows only the original Markdown source excluding front matter and capability-rendered widgets
+
 ### Requirement: Read and edit mode controls
 The header bar MUST show a visible labelled mode button: pencil icon plus `Edit` in Read view and check icon plus `Done` in Edit view. The button MUST have header-capitalized tooltips and accessible names, and `Ctrl+E` MUST toggle between Read and Edit without discarding editor content.
 
@@ -225,14 +227,14 @@ Before opening another page or notebook, switching to the tasks view, navigating
 - **THEN** the current page or window stays open, the editor content remains intact, and the save-failure banner with Retry is shown
 
 ### Requirement: New pages open in Edit mode
-Creating a new note or opening an implicit directory draft MUST open the page in Edit view. New Note MUST focus its inline title field.
+Creating a new page or opening an implicit directory draft MUST open the page in Edit view. `New Page` MUST focus its inline title field.
 
 #### Scenario: New note opens in Edit
-- **WHEN** the user activates New Note
+- **WHEN** the user activates `New Page`
 - **THEN** the new unnamed page opens in Edit view with its title field focused
 
 #### Scenario: New folder draft opens in Edit
-- **WHEN** the user creates a folder and its implicit page opens
+- **WHEN** the user opens an implicit directory page
 - **THEN** the page opens in Edit view as an editable draft without creating a `.md` file
 
 ### Requirement: Finish editing flushes pending changes
