@@ -1,8 +1,8 @@
-//! App appearance, Markdown reading theme, and generated feature preferences.
+//! Color theme and generated feature preferences.
 //!
-//! Preference rows include accessible Adwaita combo rows for app appearance
-//! and Markdown reading theme plus generated capability and shell plugin rows
-//! from the compile-time registries. Changes persist outside notebooks, apply
+//! Preference rows include an accessible Adwaita combo row for the app-wide
+//! color theme plus generated capability and shell plugin rows from the
+//! compile-time registries. Changes persist outside notebooks, apply polarity
 //! immediately, and re-render an open Read view without modifying note files.
 
 use std::rc::Rc;
@@ -17,10 +17,9 @@ use cartapacio::plugins::{
     registry_descriptors as plugin_registry_descriptors,
     validate_descriptors as validate_plugin_descriptors,
 };
-use cartapacio::storage::preferences::Appearance;
-use cartapacio::theme::{READING_THEMES, ReadingTheme};
+use cartapacio::theme::{COLOR_THEMES, ColorTheme};
 
-use crate::app::style::apply_appearance;
+use crate::app::style::apply_color_theme;
 use crate::app::{ShellUi, set_accessible_label};
 
 /// Builds one accessible switch row and wires its toggle callback.
@@ -74,63 +73,36 @@ fn selected_index<T: PartialEq + Copy>(options: &[T], value: T) -> u32 {
 }
 
 impl ShellUi {
-    /// Builds the appearance preference group and its initial focus target.
-    fn build_appearance_group(self: &Rc<Self>) -> (adw::PreferencesGroup, gtk::Widget) {
+    /// Builds the color-theme preference group and its initial focus target.
+    fn build_color_theme_group(self: &Rc<Self>) -> (adw::PreferencesGroup, gtk::Widget) {
         let group = adw::PreferencesGroup::builder()
             .title("Appearance")
-            .description("Apply light or dark Adwaita styling to the application window")
+            .description(
+                "Use Automatic to follow system colors, or choose a color theme for the whole app and Read view",
+            )
             .build();
-        let labels: Vec<&str> = Appearance::ALL.iter().map(|item| item.label()).collect();
-        let current = self.state.borrow().preferences.appearance();
-        let row = build_choice_row(
-            "Style",
-            "Follow the system preference or force Light or Dark",
-            &labels,
-            selected_index(&Appearance::ALL, current),
-        );
-        let ui = Rc::clone(self);
-        row.connect_selected_notify(move |row| {
-            let Some(appearance) = usize::try_from(row.selected())
-                .ok()
-                .and_then(|index| Appearance::ALL.get(index))
-                .copied()
-            else {
-                return;
-            };
-            ui.set_appearance(appearance);
-        });
-        let focus: gtk::Widget = row.clone().upcast();
-        group.add(&row);
-        (group, focus)
-    }
-
-    /// Builds the Markdown reading-theme preference group.
-    fn build_reading_group(self: &Rc<Self>) -> adw::PreferencesGroup {
-        let group = adw::PreferencesGroup::builder()
-            .title("Reading")
-            .description("Choose colors for rendered Markdown content only")
-            .build();
-        let labels: Vec<&str> = READING_THEMES.iter().map(|item| item.label()).collect();
-        let current = self.state.borrow().preferences.reading_theme();
+        let labels: Vec<&str> = COLOR_THEMES.iter().map(|item| item.label()).collect();
+        let current = self.state.borrow().preferences.color_theme();
         let row = build_choice_row(
             "Color Theme",
-            "Changes headings, tasks, and code in the Markdown Read view",
+            "Named themes also set the application light or dark style",
             &labels,
-            selected_index(&READING_THEMES, current),
+            selected_index(&COLOR_THEMES, current),
         );
         let ui = Rc::clone(self);
         row.connect_selected_notify(move |row| {
             let Some(theme) = usize::try_from(row.selected())
                 .ok()
-                .and_then(|index| READING_THEMES.get(index))
+                .and_then(|index| COLOR_THEMES.get(index))
                 .copied()
             else {
                 return;
             };
-            ui.set_reading_theme(theme);
+            ui.set_color_theme(theme);
         });
+        let focus: gtk::Widget = row.clone().upcast();
         group.add(&row);
-        group
+        (group, focus)
     }
 
     /// Builds and presents the modal preferences dialog.
@@ -151,8 +123,7 @@ impl ShellUi {
             .content_width(420)
             .build();
         let page = adw::PreferencesPage::builder().title("General").build();
-        let (appearance_group, first_focus) = self.build_appearance_group();
-        let reading_group = self.build_reading_group();
+        let (color_theme_group, first_focus) = self.build_color_theme_group();
         let capability_group = adw::PreferencesGroup::builder()
             .title("Markdown")
             .description("Enable optional Read-view Markdown capabilities")
@@ -202,8 +173,7 @@ impl ShellUi {
             );
             plugin_group.add(&row);
         }
-        page.add(&appearance_group);
-        page.add(&reading_group);
+        page.add(&color_theme_group);
         page.add(&capability_group);
         page.add(&plugin_group);
         dialog.add(&page);
@@ -213,33 +183,17 @@ impl ShellUi {
         });
     }
 
-    /// Updates, persists, and applies the app-wide Adwaita appearance choice.
-    fn set_appearance(self: &Rc<Self>, appearance: Appearance) {
+    /// Updates, persists, applies, and live-renders the app-wide color theme.
+    fn set_color_theme(self: &Rc<Self>, theme: ColorTheme) {
         let (store, preferences) = {
             let mut state = self.state.borrow_mut();
-            if state.preferences.appearance() == appearance {
+            if state.preferences.color_theme() == theme {
                 return;
             }
-            state.preferences.set_appearance(appearance);
+            state.preferences.set_color_theme(theme);
             (state.preferences_store.clone(), state.preferences.clone())
         };
-        apply_appearance(appearance);
-        if store.save_app(&preferences).is_err() {
-            self.show_toast("Couldn't save preferences");
-        }
-        self.rerender_read_if_active();
-    }
-
-    /// Updates, persists, and live-applies the Markdown reading theme.
-    fn set_reading_theme(self: &Rc<Self>, theme: ReadingTheme) {
-        let (store, preferences) = {
-            let mut state = self.state.borrow_mut();
-            if state.preferences.reading_theme() == theme {
-                return;
-            }
-            state.preferences.set_reading_theme(theme);
-            (state.preferences_store.clone(), state.preferences.clone())
-        };
+        apply_color_theme(theme);
         if store.save_app(&preferences).is_err() {
             self.show_toast("Couldn't save preferences");
         }
@@ -268,8 +222,7 @@ impl ShellUi {
 
 #[cfg(test)]
 mod tests {
-    use cartapacio::storage::preferences::Appearance;
-    use cartapacio::theme::{READING_THEMES, ReadingTheme};
+    use cartapacio::theme::{COLOR_THEMES, ColorTheme};
 
     use super::{feature_subtitle, selected_index};
 
@@ -287,18 +240,10 @@ mod tests {
 
     #[test]
     fn choice_rows_select_current_preference_and_fall_back_to_first_option() {
-        assert_eq!(selected_index(&Appearance::ALL, Appearance::Dark), 2_u32);
-        assert_eq!(
-            selected_index(&READING_THEMES, ReadingTheme::Dracula),
-            2_u32
-        );
-        assert_eq!(
-            selected_index(&READING_THEMES, ReadingTheme::IdleClassic),
-            5_u32
-        );
-        assert_eq!(
-            selected_index(&Appearance::ALL, Appearance::FollowSystem),
-            0_u32
-        );
+        assert_eq!(selected_index(&COLOR_THEMES, ColorTheme::Automatic), 0_u32);
+        assert_eq!(selected_index(&COLOR_THEMES, ColorTheme::Dracula), 2_u32);
+        assert_eq!(selected_index(&COLOR_THEMES, ColorTheme::IdleNew), 5_u32);
+        assert_eq!(selected_index(&COLOR_THEMES, ColorTheme::IdleDark), 6_u32);
+        assert_eq!(selected_index(&COLOR_THEMES, ColorTheme::OneDark), 12_u32);
     }
 }

@@ -1,7 +1,7 @@
 ---
 title: Tasks
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-16T19:49:44+00:00
+updated: 2026-12-17T05:07:03+00:00
 tags:
   - documentation
   - user-guide
@@ -9,7 +9,7 @@ tags:
 
 # Tasks
 
-- Markdown task items use `- [ ]` for pending and `- [x]` or `- [X]` for done. Task-like lines in code blocks are ignored. Task-list parsing and Read-view checkboxes remain part of the Markdown baseline whether or not the Tasks Explorer plugin is enabled. In Read view, pending items show a colorblind-safe red `☒` cross and done items show a green `☑` check, so cross and check shapes distinguish states even without color or in high-contrast mode, while Edit view keeps the raw Markdown markers.
+- Markdown task items use `- [ ]` for pending and `- [x]` or `- [X]` for done. Task-like lines in code blocks are ignored. Task-list parsing and Read-view checkboxes remain part of the Markdown baseline whether or not the Tasks Explorer plugin is enabled. In Read view, pending items show a `☒` cross and done items show a `☑` check using theme-appropriate contrast-checked colors—red and green under **Automatic**—so cross and check shapes distinguish states even without color or in high-contrast mode, while Edit view keeps the raw Markdown markers.
 - The **Tasks Explorer** shell plugin is enabled by default; with it enabled, the header bar **Tasks** toggle shows pending tasks from every page with their source title.
 - Disabling **Tasks Explorer** in **Preferences** immediately hides the header toggle and leaves the Tasks view if it is open, restoring the page or placeholder. Markdown task syntax still renders in Read view and remains editable in Edit view.
 - Tasks in folders listed in `ignored_folders` are excluded from the Tasks view while their files remain on disk. Adding or removing an ignored folder in **Notebook Settings…** refreshes the Tasks view immediately.

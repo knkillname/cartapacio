@@ -1,7 +1,82 @@
 use super::{
-    BODY_TEXT_MIN_CONTRAST, InkRole, LARGE_TEXT_MIN_CONTRAST, READING_THEMES, ReadPalette,
-    ReadTypography, ReadingTheme, Rgb, SyntaxRole, TextWeight,
+    BODY_TEXT_MIN_CONTRAST, COLOR_THEMES, ColorTheme, InkRole, LARGE_TEXT_MIN_CONTRAST,
+    ReadPalette, ReadTypography, Rgb, SyntaxRole, TextWeight, ThemePolarity,
 };
+
+const EXPECTED_NAMED_THEMES: [(ColorTheme, &str, &str, ThemePolarity); 12] = [
+    (
+        ColorTheme::Monokai,
+        "monokai",
+        "Monokai",
+        ThemePolarity::Dark,
+    ),
+    (
+        ColorTheme::Dracula,
+        "dracula",
+        "Dracula",
+        ThemePolarity::Dark,
+    ),
+    (
+        ColorTheme::GitHubLight,
+        "github-light",
+        "GitHub Light",
+        ThemePolarity::Light,
+    ),
+    (
+        ColorTheme::GitHubDark,
+        "github-dark",
+        "GitHub Dark",
+        ThemePolarity::Dark,
+    ),
+    (
+        ColorTheme::IdleNew,
+        "idle-new",
+        "IDLE New",
+        ThemePolarity::Light,
+    ),
+    (
+        ColorTheme::IdleDark,
+        "idle-dark",
+        "IDLE Dark",
+        ThemePolarity::Dark,
+    ),
+    (
+        ColorTheme::SolarizedLight,
+        "solarized-light",
+        "Solarized Light",
+        ThemePolarity::Light,
+    ),
+    (
+        ColorTheme::SolarizedDark,
+        "solarized-dark",
+        "Solarized Dark",
+        ThemePolarity::Dark,
+    ),
+    (
+        ColorTheme::GruvboxLight,
+        "gruvbox-light",
+        "Gruvbox Light",
+        ThemePolarity::Light,
+    ),
+    (
+        ColorTheme::GruvboxDark,
+        "gruvbox-dark",
+        "Gruvbox Dark",
+        ThemePolarity::Dark,
+    ),
+    (
+        ColorTheme::OneLight,
+        "one-light",
+        "One Light",
+        ThemePolarity::Light,
+    ),
+    (
+        ColorTheme::OneDark,
+        "one-dark",
+        "One Dark",
+        ThemePolarity::Dark,
+    ),
+];
 
 #[test]
 fn heading_size_steps_are_distinct_and_deep_levels_stay_at_body_scale() {
@@ -129,6 +204,48 @@ fn rgb_hex_roundtrip_and_contrast_math() {
 }
 
 #[test]
+fn color_themes_expose_stable_ids_labels_aliases_and_polarity() {
+    assert_eq!(COLOR_THEMES[0], ColorTheme::Automatic);
+    assert_eq!(COLOR_THEMES.len(), 13);
+    assert_eq!(ColorTheme::default(), ColorTheme::Automatic);
+    assert_eq!(ColorTheme::Automatic.polarity(), None);
+    assert_eq!(
+        ColorTheme::from_id("colorblind-safe"),
+        Some(ColorTheme::Automatic)
+    );
+    assert_eq!(
+        ColorTheme::from_id("idle-classic"),
+        Some(ColorTheme::IdleNew)
+    );
+    assert_eq!(ColorTheme::from_id("unknown"), None);
+
+    for (theme, id, label, polarity) in EXPECTED_NAMED_THEMES {
+        assert_eq!(theme.id(), id);
+        assert_eq!(theme.label(), label);
+        assert_eq!(theme.polarity(), Some(polarity));
+        assert_eq!(ColorTheme::from_id(id), Some(theme));
+    }
+    for theme in COLOR_THEMES {
+        assert_eq!(ColorTheme::from_id(theme.id()), Some(theme));
+        assert_ne!(theme.label(), "");
+    }
+    assert_eq!(
+        COLOR_THEMES
+            .iter()
+            .filter(|theme| theme.polarity() == Some(ThemePolarity::Light))
+            .count(),
+        5
+    );
+    assert_eq!(
+        COLOR_THEMES
+            .iter()
+            .filter(|theme| theme.polarity() == Some(ThemePolarity::Dark))
+            .count(),
+        7
+    );
+}
+
+#[test]
 fn light_and_dark_palette_derivations_meet_contrast_targets() {
     let light = ReadPalette::derive(
         Rgb::new(0x20, 0x20, 0x20),
@@ -219,7 +336,7 @@ fn contrast_fallback_fixes_low_contrast_foreground_and_deepens_roles() {
 }
 
 #[test]
-fn named_reading_themes_meet_contrast_targets() {
+fn named_color_themes_meet_contrast_targets_with_distinct_surfaces() {
     let light_background = Rgb::WHITE;
     let dark_background = Rgb::new(0x1d, 0x1d, 0x1d);
     let light_fg = Rgb::new(0x20, 0x20, 0x20);
@@ -232,36 +349,56 @@ fn named_reading_themes_meet_contrast_targets() {
             light_background,
             accent,
             false,
-            ReadingTheme::ColorblindSafe
+            ColorTheme::Automatic
         ),
         default
     );
-    for theme in READING_THEMES {
-        if theme == ReadingTheme::ColorblindSafe {
+    for theme in COLOR_THEMES {
+        if theme == ColorTheme::Automatic {
             continue;
         }
+        let spec = super::themes::named_spec(theme).expect("named theme spec");
         for (foreground, background) in [(light_fg, light_background), (dark_fg, dark_background)] {
             let palette =
                 ReadPalette::derive_with_theme(foreground, background, accent, false, theme);
-            assert!(palette.ink.contrast_ratio(background) >= BODY_TEXT_MIN_CONTRAST);
-            assert!(palette.heading.contrast_ratio(background) >= BODY_TEXT_MIN_CONTRAST);
-            assert!(palette.secondary_heading.contrast_ratio(background) >= BODY_TEXT_MIN_CONTRAST);
-            assert!(palette.task_checked.contrast_ratio(background) >= BODY_TEXT_MIN_CONTRAST);
-            assert!(palette.task_unchecked.contrast_ratio(background) >= BODY_TEXT_MIN_CONTRAST);
+            assert_eq!(palette.background, spec.page_background);
+            assert!(palette.ink.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST);
+            assert!(
+                palette.secondary_ink.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST
+            );
+            assert!(palette.heading.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST);
+            assert!(
+                palette.secondary_heading.contrast_ratio(palette.background)
+                    >= BODY_TEXT_MIN_CONTRAST
+            );
+            assert!(palette.link.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST);
+            assert!(palette.rule.contrast_ratio(palette.background) >= LARGE_TEXT_MIN_CONTRAST);
+            assert!(
+                palette.task_checked.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST
+            );
+            assert!(
+                palette.task_unchecked.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST
+            );
+            assert_ne!(palette.task_checked, palette.task_unchecked);
+            assert!(palette.ink.contrast_ratio(palette.code_surface) >= BODY_TEXT_MIN_CONTRAST);
             assert!(
                 palette
                     .code_block_ink
                     .contrast_ratio(palette.code_block_surface)
                     >= BODY_TEXT_MIN_CONTRAST
             );
-            for role in [
+            assert_ne!(palette.code_surface, palette.background);
+            assert_ne!(palette.code_block_surface, palette.background);
+            assert_ne!(palette.code_block_surface, palette.code_surface);
+            let roles = [
                 SyntaxRole::Keyword,
                 SyntaxRole::Type,
                 SyntaxRole::Function,
                 SyntaxRole::String,
                 SyntaxRole::Number,
                 SyntaxRole::Comment,
-            ] {
+            ];
+            for role in roles {
                 assert!(
                     palette
                         .syntax
@@ -271,35 +408,41 @@ fn named_reading_themes_meet_contrast_targets() {
                     "{theme:?} {role:?} needs body contrast on its code surface"
                 );
             }
-            assert_ne!(
-                palette.code_block_surface, palette.code_surface,
-                "named themes own their code block surface"
-            );
+            for (index, first) in roles.iter().enumerate() {
+                for second in &roles[index + 1..] {
+                    assert_ne!(
+                        palette.syntax.color(*first),
+                        palette.syntax.color(*second),
+                        "{theme:?} syntax tokens must remain distinct"
+                    );
+                }
+            }
         }
     }
 }
 
 #[test]
-fn named_reading_themes_are_distinct_and_high_contrast_flattens_each_theme() {
+fn named_color_themes_are_distinct_and_high_contrast_flattens_each_theme() {
     let light_background = Rgb::WHITE;
     let light_fg = Rgb::new(0x20, 0x20, 0x20);
     let accent = Rgb::new(0x1c, 0x71, 0xd8);
-    let mut named_surfaces = Vec::new();
-    let mut named_headings = Vec::new();
-    assert_eq!(READING_THEMES[0], ReadingTheme::ColorblindSafe);
-    for theme in READING_THEMES {
-        if theme != ReadingTheme::ColorblindSafe {
+    let mut named_page_surfaces = Vec::new();
+    let mut named_inline_surfaces = Vec::new();
+    let mut named_code_surfaces = Vec::new();
+    assert_eq!(COLOR_THEMES[0], ColorTheme::Automatic);
+    for theme in COLOR_THEMES {
+        if theme != ColorTheme::Automatic {
             let light =
                 ReadPalette::derive_with_theme(light_fg, light_background, accent, false, theme);
-            named_surfaces.push(light.code_block_surface);
-            named_headings.push(light.heading);
-            assert_ne!(theme.id(), "");
-            assert!(ReadingTheme::from_id(theme.id()).is_some());
-            assert_ne!(theme.label(), "");
+            named_page_surfaces.push(light.background);
+            named_inline_surfaces.push(light.code_surface);
+            named_code_surfaces.push(light.code_block_surface);
         }
         let high_contrast =
             ReadPalette::derive_with_theme(Rgb::WHITE, Rgb::BLACK, accent, true, theme);
+        assert_eq!(high_contrast.background, Rgb::BLACK);
         assert_eq!(high_contrast.heading, Rgb::WHITE);
+        assert_eq!(high_contrast.code_surface, Rgb::BLACK);
         assert_eq!(high_contrast.code_block_surface, Rgb::BLACK);
         assert_eq!(high_contrast.code_block_ink, Rgb::WHITE);
         assert_eq!(high_contrast.task_checked, Rgb::WHITE);
@@ -311,45 +454,64 @@ fn named_reading_themes_are_distinct_and_high_contrast_flattens_each_theme() {
                 Rgb::BLACK,
                 accent,
                 true,
-                ReadingTheme::ColorblindSafe
+                ColorTheme::Automatic
             )
             .syntax
         );
     }
-    assert_eq!(named_surfaces.len(), READING_THEMES.len() - 1);
-    let unique_surfaces: std::collections::HashSet<_> = named_surfaces.iter().copied().collect();
-    assert_eq!(unique_surfaces.len(), named_surfaces.len());
-    let unique_headings: std::collections::HashSet<_> = named_headings.iter().copied().collect();
-    assert!(unique_headings.len() >= 2);
+    assert_eq!(named_code_surfaces.len(), COLOR_THEMES.len() - 1);
+    let unique_inline: std::collections::HashSet<_> =
+        named_inline_surfaces.iter().copied().collect();
+    assert_eq!(unique_inline.len(), named_inline_surfaces.len());
+    let unique_code: std::collections::HashSet<_> = named_code_surfaces.iter().copied().collect();
+    assert_eq!(unique_code.len(), named_code_surfaces.len());
+    assert!(named_page_surfaces.len() >= COLOR_THEMES.len() - 1);
 }
 
 #[test]
-fn idle_classic_theme_keeps_idle_classic_anchors_and_distinct_tokens() {
-    let spec = super::themes::named_spec(ReadingTheme::IdleClassic).expect("named IDLE theme");
-    assert_eq!(spec.code_block_surface, Rgb::new(0xf7, 0xf7, 0xf7));
-    assert_eq!(spec.code_block_ink, Rgb::new(0x00, 0x00, 0x00));
-    assert_eq!(spec.heading, Rgb::new(0x00, 0x00, 0xff));
-    assert_eq!(spec.task_checked, Rgb::new(0x00, 0xaa, 0x00));
-    assert_eq!(spec.task_unchecked, Rgb::new(0xdd, 0x00, 0x00));
-    assert_eq!(spec.syntax.keyword, Rgb::new(0xff, 0x77, 0x00));
-    assert_eq!(spec.syntax.type_name, Rgb::new(0x90, 0x00, 0x90));
-    assert_eq!(spec.syntax.function, Rgb::new(0x00, 0x00, 0xff));
-    assert_eq!(spec.syntax.string, Rgb::new(0x00, 0xaa, 0x00));
-    assert_eq!(spec.syntax.number, Rgb::new(0x77, 0x00, 0x00));
-    assert_eq!(spec.syntax.comment, Rgb::new(0xdd, 0x00, 0x00));
-    assert_eq!(ReadingTheme::IdleClassic.id(), "idle-classic");
-    assert_eq!(ReadingTheme::IdleClassic.label(), "IDLE Classic");
+fn idle_new_and_dark_themes_keep_idle_anchors_and_polarity() {
+    let light = super::themes::named_spec(ColorTheme::IdleNew).expect("named IDLE New theme");
+    assert_eq!(light.polarity, ThemePolarity::Light);
+    assert_eq!(light.page_background, Rgb::WHITE);
+    assert_eq!(light.page_ink, Rgb::BLACK);
+    assert_eq!(light.code_surface, Rgb::new(0xec, 0xec, 0xec));
+    assert_eq!(light.code_block_surface, Rgb::new(0xf7, 0xf7, 0xf7));
+    assert_eq!(light.code_block_ink, Rgb::new(0x00, 0x00, 0x00));
+    assert_eq!(light.heading, Rgb::new(0x00, 0x00, 0xff));
+    assert_eq!(light.task_checked, Rgb::new(0x00, 0xaa, 0x00));
+    assert_eq!(light.task_unchecked, Rgb::new(0xdd, 0x00, 0x00));
+    assert_eq!(light.syntax.keyword, Rgb::new(0xff, 0x77, 0x00));
+    assert_eq!(light.syntax.type_name, Rgb::new(0x90, 0x00, 0x90));
+    assert_eq!(light.syntax.function, Rgb::new(0x00, 0x00, 0xff));
+    assert_eq!(light.syntax.string, Rgb::new(0x00, 0xaa, 0x00));
+    assert_eq!(light.syntax.number, Rgb::new(0x77, 0x00, 0x00));
+    assert_eq!(light.syntax.comment, Rgb::new(0xdd, 0x00, 0x00));
+    assert_eq!(ColorTheme::IdleNew.id(), "idle-new");
+    assert_eq!(ColorTheme::IdleNew.label(), "IDLE New");
     assert_eq!(
-        ReadingTheme::from_id("idle-classic"),
-        Some(ReadingTheme::IdleClassic)
+        ColorTheme::from_id("idle-classic"),
+        Some(ColorTheme::IdleNew)
     );
+
+    let dark = super::themes::named_spec(ColorTheme::IdleDark).expect("named IDLE Dark theme");
+    assert_eq!(dark.polarity, ThemePolarity::Dark);
+    assert_eq!(dark.page_background, Rgb::new(0x00, 0x22, 0x40));
+    assert_eq!(dark.page_ink, Rgb::WHITE);
+    assert_eq!(dark.code_block_surface, Rgb::new(0x00, 0x1a, 0x33));
+    assert_eq!(dark.syntax.keyword, Rgb::new(0xff, 0x80, 0x00));
+    assert_eq!(dark.syntax.type_name, Rgb::new(0xff, 0x00, 0xff));
+    assert_eq!(dark.syntax.function, Rgb::new(0x5e, 0x5e, 0xff));
+    assert_eq!(dark.syntax.string, Rgb::new(0x02, 0xff, 0x02));
+    assert_eq!(dark.syntax.comment, Rgb::new(0xdd, 0x00, 0x00));
+    assert_eq!(ColorTheme::IdleDark.id(), "idle-dark");
+    assert_eq!(ColorTheme::IdleDark.label(), "IDLE Dark");
 
     let palette = ReadPalette::derive_with_theme(
         Rgb::new(0x20, 0x20, 0x20),
         Rgb::WHITE,
         Rgb::new(0x1c, 0x71, 0xd8),
         false,
-        ReadingTheme::IdleClassic,
+        ColorTheme::IdleNew,
     );
     let roles = [
         SyntaxRole::Keyword,
@@ -364,7 +526,7 @@ fn idle_classic_theme_keeps_idle_classic_anchors_and_distinct_tokens() {
             assert_ne!(
                 palette.syntax.color(*first),
                 palette.syntax.color(*second),
-                "IDLE Classic tokens must remain distinct after contrast enforcement"
+                "IDLE New tokens must remain distinct after contrast enforcement"
             );
         }
     }

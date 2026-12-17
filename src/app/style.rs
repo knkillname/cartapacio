@@ -5,7 +5,7 @@
 //! place that reads GTK/libadwaita style settings and translates semantic roles
 //! into `GtkTextTag` properties and CSS classes.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 use adw::prelude::*;
 use gtk::glib::translate::IntoGlib;
@@ -13,14 +13,15 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use cartapacio::document::preview::{PreviewContext, PreviewTag};
-use cartapacio::storage::preferences::Appearance;
 use cartapacio::theme::{
-    CODE_BLOCK_SCALE, CODE_SPAN_SCALE, DEFAULT_BODY_FONT_SIZE, InkRole, ReadPalette, ReadRole,
-    ReadTypography, ReadingTheme, Rgb, SyntaxRole, TextWeight,
+    CODE_BLOCK_SCALE, CODE_SPAN_SCALE, ColorTheme, DEFAULT_BODY_FONT_SIZE, InkRole, ReadPalette,
+    ReadRole, ReadTypography, Rgb, SyntaxRole, TextWeight, ThemePolarity,
 };
 
 /// CSS class added to the Read view and rule widgets.
 const READ_VIEW_CLASS: &str = "cartapacio-read-view";
+/// CSS class applied to the Read view and scrolled surface for named themes.
+const THEMED_SURFACE_CLASS: &str = "cartapacio-themed-surface";
 /// CSS class added to compact sidebar branch disclosure buttons.
 pub(super) const SIDEBAR_DISCLOSURE_CLASS: &str = "cartapacio-sidebar-disclosure";
 /// CSS class added to rendered thematic rule widgets.
@@ -42,7 +43,7 @@ const FONT_FAMILY_FALLBACKS: &[&str] = &[
 /// Fallback light page background.
 const LIGHT_BACKGROUND: Rgb = Rgb::new(0xff, 0xff, 0xff);
 /// Fallback dark page background.
-const DARK_BACKGROUND: Rgb = Rgb::new(0x1d, 0x1d, 0x1d);
+const DARK_BACKGROUND: Rgb = Rgb::new(0x1d, 0x1d, 0x20);
 /// Default logical screen DPI used when GTK reports no DPI.
 const DEFAULT_DPI: f64 = 96.0;
 /// Shared application CSS declarations for the Read view and sidebar controls.
@@ -66,6 +67,8 @@ const APP_CSS: &str = r"
 
 thread_local! {
     static CSS_INSTALLED: Cell<bool> = const { Cell::new(false) };
+    static THEMED_SURFACE_PROVIDER: RefCell<Option<gtk::CssProvider>> =
+        const { RefCell::new(None) };
 }
 
 /// Concrete Read-view typography, palette, font, and scale snapshot.
@@ -86,9 +89,9 @@ pub(super) struct ReadViewStyle {
 }
 
 impl ReadViewStyle {
-    /// Resolves the active theme, font metrics, and reading theme for a
+    /// Resolves the active theme, font metrics, and color theme for a
     /// Read-view widget.
-    pub(super) fn resolve(view: &gtk::TextView, reading_theme: ReadingTheme) -> Self {
+    pub(super) fn resolve(view: &gtk::TextView, theme: ColorTheme) -> Self {
         let style_manager = adw::StyleManager::default();
         let high_contrast = style_manager.is_high_contrast();
         let settings = gtk::Settings::default();
@@ -114,13 +117,8 @@ impl ReadViewStyle {
             parse_font_family_or(&style_manager.monospace_font_name(), "Monospace");
         let semibold_available = family_has_semibold(view, &font_family);
         let (foreground, background, accent) = resolve_theme_colors(view, &style_manager);
-        let palette = ReadPalette::derive_with_theme(
-            foreground,
-            background,
-            accent,
-            high_contrast,
-            reading_theme,
-        );
+        let palette =
+            ReadPalette::derive_with_theme(foreground, background, accent, high_contrast, theme);
         let typography = ReadTypography::new(body_font_size);
         Self {
             typography,
@@ -294,18 +292,67 @@ pub(super) const fn read_role(tag: &PreviewTag) -> ReadRole {
     }
 }
 
-/// Maps the persisted app appearance preference to an Adwaita color scheme.
-pub(super) const fn color_scheme(appearance: Appearance) -> adw::ColorScheme {
-    match appearance {
-        Appearance::FollowSystem => adw::ColorScheme::Default,
-        Appearance::Light => adw::ColorScheme::ForceLight,
-        Appearance::Dark => adw::ColorScheme::ForceDark,
+/// Maps a color theme's declared polarity to an Adwaita color scheme.
+pub(super) const fn color_scheme(theme: ColorTheme) -> adw::ColorScheme {
+    match theme.polarity() {
+        Some(ThemePolarity::Light) => adw::ColorScheme::ForceLight,
+        Some(ThemePolarity::Dark) => adw::ColorScheme::ForceDark,
+        None => adw::ColorScheme::Default,
     }
 }
 
-/// Applies the app-wide Adwaita appearance preference to the style manager.
-pub(super) fn apply_appearance(appearance: Appearance) {
-    adw::StyleManager::default().set_color_scheme(color_scheme(appearance));
+/// Applies the app-wide Adwaita polarity for a color theme.
+pub(super) fn apply_color_theme(theme: ColorTheme) {
+    adw::StyleManager::default().set_color_scheme(color_scheme(theme));
+}
+
+/// Applies or removes the full-surface Read-view background for named themes.
+///
+/// Automatic and high-contrast modes remove the class so native Adwaita or
+/// system high-contrast backgrounds show through.
+pub(super) fn apply_surface_background(
+    view: &gtk::TextView,
+    surface: &gtk::ScrolledWindow,
+    style: &ReadViewStyle,
+    theme: ColorTheme,
+) {
+    if theme.polarity().is_some() && !style.palette.high_contrast {
+        view.add_css_class(THEMED_SURFACE_CLASS);
+        surface.add_css_class(THEMED_SURFACE_CLASS);
+        if let Some(provider) = themed_surface_provider() {
+            provider.load_from_string(&themed_surface_css(style.palette.background));
+        }
+    } else {
+        view.remove_css_class(THEMED_SURFACE_CLASS);
+        surface.remove_css_class(THEMED_SURFACE_CLASS);
+    }
+}
+
+/// Builds the CSS rule that paints a themed surface color.
+fn themed_surface_css(background: Rgb) -> String {
+    let background = background.to_hex();
+    format!(
+        ".{THEMED_SURFACE_CLASS} {{ background-color: {background}; }} \
+         .{THEMED_SURFACE_CLASS} text {{ background-color: {background}; }}"
+    )
+}
+
+/// Returns the lazily installed CSS provider used for themed Read-view surfaces.
+fn themed_surface_provider() -> Option<gtk::CssProvider> {
+    THEMED_SURFACE_PROVIDER.with(|slot| {
+        if let Some(provider) = slot.borrow().as_ref() {
+            return Some(provider.clone());
+        }
+        let display = gtk::gdk::Display::default()?;
+        let provider = gtk::CssProvider::new();
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+        *slot.borrow_mut() = Some(provider.clone());
+        Some(provider)
+    })
 }
 
 /// Adds the Read-view CSS class and installs the shared CSS provider once.
@@ -542,12 +589,14 @@ fn rgba_of(color: Rgb) -> gtk::gdk::RGBA {
 #[cfg(test)]
 mod tests {
     use cartapacio::document::preview::PreviewTag;
-    use cartapacio::storage::preferences::Appearance;
-    use cartapacio::theme::{DEFAULT_BODY_FONT_SIZE, ReadRole, SyntaxRole, TextWeight};
+    use cartapacio::theme::{
+        COLOR_THEMES, ColorTheme, DEFAULT_BODY_FONT_SIZE, ReadRole, Rgb, SyntaxRole, TextWeight,
+        ThemePolarity,
+    };
 
     use super::{
         body_pixels_from_description, color_scheme, parse_font_family, parse_font_family_or,
-        read_role, resolve_weight, select_available_family,
+        read_role, resolve_weight, select_available_family, themed_surface_css,
     };
 
     #[test]
@@ -655,18 +704,34 @@ mod tests {
     }
 
     #[test]
-    fn appearance_maps_to_adwaita_color_schemes() {
+    fn color_theme_polarity_maps_to_adwaita_color_schemes() {
         assert_eq!(
-            color_scheme(Appearance::FollowSystem),
+            color_scheme(ColorTheme::Automatic),
             libadwaita::ColorScheme::Default
         );
         assert_eq!(
-            color_scheme(Appearance::Light),
+            color_scheme(ColorTheme::GitHubLight),
             libadwaita::ColorScheme::ForceLight
         );
         assert_eq!(
-            color_scheme(Appearance::Dark),
+            color_scheme(ColorTheme::Monokai),
             libadwaita::ColorScheme::ForceDark
         );
+        for theme in COLOR_THEMES {
+            let expected = match theme.polarity() {
+                Some(ThemePolarity::Light) => libadwaita::ColorScheme::ForceLight,
+                Some(ThemePolarity::Dark) => libadwaita::ColorScheme::ForceDark,
+                None => libadwaita::ColorScheme::Default,
+            };
+            assert_eq!(color_scheme(theme), expected);
+        }
+    }
+
+    #[test]
+    fn themed_surface_css_targets_view_and_text_nodes_with_named_background() {
+        let css = themed_surface_css(Rgb::new(0x27, 0x28, 0x22));
+        assert!(css.contains(".cartapacio-themed-surface"));
+        assert!(css.contains(".cartapacio-themed-surface text"));
+        assert!(css.contains("background-color: #272822"));
     }
 }

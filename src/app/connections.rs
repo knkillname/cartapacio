@@ -267,7 +267,9 @@ pub(super) fn connect_close_request(window: &adw::ApplicationWindow, ui: &Rc<She
     });
 }
 
-/// Re-renders an active Read page when theme, contrast, fonts, text size, or scale change.
+/// Re-renders an active Read page when system style, contrast, fonts, text size,
+/// or scale change. Named color themes still consume font, contrast, and scale
+/// updates, while Automatic also follows system light/dark and accent changes.
 pub(super) fn connect_presentation_changes(ui: &Rc<ShellUi>) {
     let style_manager = adw::StyleManager::default();
     let ui_dark = Rc::downgrade(ui);

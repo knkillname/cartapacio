@@ -211,7 +211,7 @@ pub(super) fn build_content_stack() -> ContentWidgets {
     let editor_view = build_editor_view();
     let read_view = build_read_view();
     let read_layout = ReadLayout::default();
-    let editor_stack = build_editor_stack(&editor_view, &read_view, &read_layout);
+    let (editor_stack, read_surface) = build_editor_stack(&editor_view, &read_view, &read_layout);
     let note_title_entry = build_note_title_entry();
     let title_error_label = build_title_error_label();
     let save_banner = build_save_banner();
@@ -234,6 +234,7 @@ pub(super) fn build_content_stack() -> ContentWidgets {
         editor_stack,
         editor_view,
         read_view,
+        read_surface,
         read_layout,
         note_title_entry,
         title_error_label,
@@ -273,7 +274,7 @@ fn build_editor_stack(
     editor_view: &gtk::TextView,
     read_view: &gtk::TextView,
     read_layout: &ReadLayout,
-) -> gtk::Stack {
+) -> (gtk::Stack, gtk::ScrolledWindow) {
     let editor_scroll = gtk::ScrolledWindow::new();
     editor_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
     editor_scroll.set_vexpand(true);
@@ -321,7 +322,7 @@ fn build_editor_stack(
     stack.add_named(&editor_scroll, Some("edit"));
     stack.add_named(&read_scroll, Some("read"));
     stack.set_visible_child_name("read");
-    stack
+    (stack, read_scroll)
 }
 
 fn build_note_title_entry() -> gtk::Entry {

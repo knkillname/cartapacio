@@ -1,12 +1,16 @@
 //! App-wide preference persistence outside notebooks.
 //!
-//! Preferences include capability and shell plugin toggles, app appearance
-//! (follow system, light, or dark), and the Markdown reading theme. They live
-//! under `$XDG_CONFIG_HOME/cartapacio/preferences.conf`, falling back to
+//! Preferences include capability and shell plugin toggles and the app-wide
+//! color theme (Automatic or a named light/dark theme). They live under
+//! `$XDG_CONFIG_HOME/cartapacio/preferences.conf`, falling back to
 //! `$HOME/.config/cartapacio/preferences.conf`. The file uses a small versioned
-//! `key=value` format, ignores unknown capability and plugin identifiers,
-//! resolves missing or malformed files to defaults, and is written through an
-//! atomic temporary file.
+//! `key=value` format: version 2 stores `color-theme`, while legacy version-1
+//! files with `appearance` and `reading-theme` keys migrate deterministically.
+//! Named legacy themes win over legacy appearance, missing or
+//! `colorblind-safe` themes migrate to `Automatic`, and `idle-classic` maps to
+//! `IDLE New`. Unknown capability and plugin identifiers are ignored, missing
+//! or malformed files resolve to defaults, and writes use an atomic temporary
+//! file.
 
 use std::env;
 use std::ffi::OsStr;
@@ -16,102 +20,41 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::capabilities::RequestedPreferences;
-use crate::theme::ReadingTheme;
+use crate::theme::ColorTheme;
 
 /// Current preferences file format version.
-pub const PREFERENCES_VERSION: &str = "1";
-
-/// App-wide Adwaita appearance preference.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Appearance {
-    /// Follow the system light or dark style preference.
-    #[default]
-    FollowSystem,
-    /// Force the light libadwaita style.
-    Light,
-    /// Force the dark libadwaita style.
-    Dark,
-}
-
-impl Appearance {
-    /// All selectable appearance options in display order.
-    pub const ALL: [Self; 3] = [Self::FollowSystem, Self::Light, Self::Dark];
-
-    /// Returns the stable identifier persisted in `preferences.conf`.
-    #[must_use]
-    pub const fn id(self) -> &'static str {
-        match self {
-            Self::FollowSystem => "system",
-            Self::Light => "light",
-            Self::Dark => "dark",
-        }
-    }
-
-    /// Parses a persisted appearance identifier, returning `None` for unknown values.
-    #[must_use]
-    pub fn from_id(value: &str) -> Option<Self> {
-        match value {
-            "system" => Some(Self::FollowSystem),
-            "light" => Some(Self::Light),
-            "dark" => Some(Self::Dark),
-            _ => None,
-        }
-    }
-
-    /// Returns the user-facing label shown in Preferences.
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::FollowSystem => "Follow System",
-            Self::Light => "Light",
-            Self::Dark => "Dark",
-        }
-    }
-}
+pub const PREFERENCES_VERSION: &str = "2";
 
 /// App-wide preferences outside notebooks.
 ///
-/// This combines feature/plugin requested states with app appearance and the
-/// Markdown reading theme. It is persisted in `preferences.conf` separately
-/// from notebook folders and state files.
+/// This combines feature/plugin requested states with the app-wide color
+/// theme. It is persisted in `preferences.conf` separately from notebook
+/// folders and state files.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct AppPreferences {
     requested: RequestedPreferences,
-    appearance: Appearance,
-    reading_theme: ReadingTheme,
+    color_theme: ColorTheme,
 }
 
 impl AppPreferences {
-    /// Creates preferences with default appearance/theme and explicit feature states.
+    /// Creates preferences with the Automatic color theme and explicit feature states.
     #[must_use]
     pub const fn with_requested(requested: RequestedPreferences) -> Self {
         Self {
             requested,
-            appearance: Appearance::FollowSystem,
-            reading_theme: ReadingTheme::ColorblindSafe,
+            color_theme: ColorTheme::Automatic,
         }
     }
 
-    /// Returns the app-wide appearance preference.
+    /// Returns the selected app-wide color theme.
     #[must_use]
-    pub const fn appearance(&self) -> Appearance {
-        self.appearance
+    pub const fn color_theme(&self) -> ColorTheme {
+        self.color_theme
     }
 
-    /// Updates the app-wide appearance preference.
-    pub const fn set_appearance(&mut self, appearance: Appearance) {
-        self.appearance = appearance;
-    }
-
-    /// Returns the selected Markdown reading theme.
-    #[must_use]
-    pub const fn reading_theme(&self) -> ReadingTheme {
-        self.reading_theme
-    }
-
-    /// Updates the selected Markdown reading theme.
-    pub const fn set_reading_theme(&mut self, theme: ReadingTheme) {
-        self.reading_theme = theme;
+    /// Updates the selected app-wide color theme.
+    pub const fn set_color_theme(&mut self, theme: ColorTheme) {
+        self.color_theme = theme;
     }
 
     /// Returns requested capability and plugin states.
@@ -126,7 +69,7 @@ impl AppPreferences {
     }
 }
 
-/// Environment-resolved location for persisted capability preferences.
+/// Environment-resolved location for persisted app preferences.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PreferencesStore {
     path: Option<PathBuf>,
@@ -262,6 +205,25 @@ pub fn load_preferences(path: &Path) -> RequestedPreferences {
 }
 
 /// Loads all app preferences from `path`, falling back to defaults when absent or malformed.
+///
+/// # Examples
+///
+/// ```
+/// use cartapacio::storage::preferences::{
+///     AppPreferences, load_app_preferences, save_app_preferences,
+/// };
+/// use cartapacio::theme::ColorTheme;
+///
+/// let path = std::env::temp_dir().join(format!(
+///     "cartapacio-app-preferences-example-{}.conf",
+///     std::process::id()
+/// ));
+/// let mut preferences = AppPreferences::default();
+/// preferences.set_color_theme(ColorTheme::SolarizedDark);
+/// save_app_preferences(&path, &preferences).unwrap();
+/// assert_eq!(load_app_preferences(&path).color_theme(), ColorTheme::SolarizedDark);
+/// let _ = std::fs::remove_file(path);
+/// ```
 #[must_use]
 pub fn load_app_preferences(path: &Path) -> AppPreferences {
     let Ok(contents) = fs::read_to_string(path) else {
@@ -283,7 +245,8 @@ pub fn save_preferences(path: &Path, preferences: &RequestedPreferences) -> io::
 /// Saves all app preferences to `path`, creating parent directories atomically.
 ///
 /// The content is written to a sibling temporary file and renamed into place so
-/// a failed write cannot leave a half-written preferences file.
+/// a failed write cannot leave a half-written preferences file. Saves always
+/// write the version-2 format regardless of the loaded file version.
 ///
 /// # Errors
 ///
@@ -313,9 +276,8 @@ pub fn save_app_preferences(path: &Path, preferences: &AppPreferences) -> io::Re
 /// Serializes app preferences with known keys and sorted feature states.
 fn serialize_app_preferences(preferences: &AppPreferences) -> String {
     let mut output = format!(
-        "version={PREFERENCES_VERSION}\nappearance={}\nreading-theme={}\n",
-        preferences.appearance.id(),
-        preferences.reading_theme.id()
+        "version={PREFERENCES_VERSION}\ncolor-theme={}\n",
+        preferences.color_theme.id()
     );
     for (id, requested) in preferences.requested.iter() {
         let enabled = if requested { "true" } else { "false" };
@@ -324,10 +286,24 @@ fn serialize_app_preferences(preferences: &AppPreferences) -> String {
     output
 }
 
+/// Parses a boolean feature preference value.
+fn parse_bool(value: &str) -> Option<bool> {
+    match value {
+        "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
+    }
+}
+
+/// Reports whether a version-1 appearance value is valid.
+fn is_legacy_appearance(value: &str) -> bool {
+    matches!(value, "system" | "light" | "dark")
+}
+
 /// Parses versioned app preferences, returning `None` for malformed input.
 fn parse_app_preferences(contents: &str) -> Option<AppPreferences> {
-    let mut preferences = AppPreferences::default();
-    let mut version_seen = false;
+    let mut version: Option<&str> = None;
+    let mut entries = Vec::new();
     for line in contents.lines().filter(|line| !line.trim().is_empty()) {
         let (key, value) = line.split_once('=')?;
         let key = key.trim();
@@ -335,26 +311,48 @@ fn parse_app_preferences(contents: &str) -> Option<AppPreferences> {
         if key.is_empty() || key.chars().any(char::is_whitespace) {
             return None;
         }
-        match key {
-            "version" => {
-                if value != PREFERENCES_VERSION {
-                    return None;
-                }
-                version_seen = true;
-            }
-            "appearance" => preferences.set_appearance(Appearance::from_id(value)?),
-            "reading-theme" => preferences.set_reading_theme(ReadingTheme::from_id(value)?),
-            _ => {
-                let enabled = match value {
-                    "true" => true,
-                    "false" => false,
-                    _ => return None,
-                };
-                preferences.requested_mut().set_requested(key, enabled);
-            }
+        if key == "version" {
+            version = Some(value);
+        } else {
+            entries.push((key, value));
         }
     }
-    version_seen.then_some(preferences)
+    let version = version?;
+    let mut preferences = AppPreferences::default();
+    match version {
+        PREFERENCES_VERSION => {
+            for (key, value) in entries {
+                if key == "color-theme" {
+                    preferences.set_color_theme(ColorTheme::from_id(value)?);
+                } else {
+                    let enabled = parse_bool(value)?;
+                    preferences.requested_mut().set_requested(key, enabled);
+                }
+            }
+        }
+        "1" => {
+            let mut legacy_theme = None;
+            for (key, value) in entries {
+                match key {
+                    "appearance" => {
+                        if !is_legacy_appearance(value) {
+                            return None;
+                        }
+                    }
+                    "reading-theme" => {
+                        legacy_theme = Some(ColorTheme::from_id(value)?);
+                    }
+                    _ => {
+                        let enabled = parse_bool(value)?;
+                        preferences.requested_mut().set_requested(key, enabled);
+                    }
+                }
+            }
+            preferences.set_color_theme(legacy_theme.unwrap_or_default());
+        }
+        _ => return None,
+    }
+    Some(preferences)
 }
 
 /// Parses requested capability and plugin preferences, returning `None` for malformed input.
@@ -402,10 +400,15 @@ mod tests {
 
         for contents in [
             "toc=true\n",
-            "version=2\ntoc=true\n",
+            "version=3\ntoc=true\n",
             "version=1\ntoc=maybe\n",
             "version=1\nnot-a-line\n",
             "version=1\nbad key=true\n",
+            "version=1\nappearance=neon\n",
+            "version=1\nreading-theme=unknown\n",
+            "version=1\nappearance=light\nnot-a-line\n",
+            "version=2\ncolor-theme=unknown\n",
+            "version=2\ntoc=maybe\n",
         ] {
             assert_eq!(
                 parse_preferences(contents),
@@ -451,11 +454,13 @@ mod tests {
         save_preferences(&path, &preferences).unwrap();
         assert_eq!(load_preferences(&path), preferences);
         let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(saved.contains("version=2\n"));
+        assert!(saved.contains("color-theme=automatic\n"));
         assert!(saved.contains("toc=false\n"));
         assert!(saved.contains("tasks-explorer=false\n"));
 
         let with_unknown =
-            "version=1\ntoc=false\ntasks-explorer=false\nfuture-capability=true\nunknown=false\n";
+            "version=2\ntoc=false\ntasks-explorer=false\nfuture-capability=true\nunknown=false\n";
         std::fs::write(&path, with_unknown).unwrap();
         let loaded = load_preferences(&path);
         assert!(!loaded.is_requested("toc"));
@@ -496,58 +501,103 @@ mod tests {
     }
 
     #[test]
-    fn appearance_and_reading_theme_defaults_round_trip_and_validate() {
+    fn color_theme_preferences_default_round_trip_and_validate() {
         use super::{
-            AppPreferences, Appearance, load_app_preferences, parse_app_preferences,
-            save_app_preferences,
+            AppPreferences, load_app_preferences, parse_app_preferences, save_app_preferences,
         };
-        use crate::theme::{READING_THEMES, ReadingTheme};
+        use crate::theme::{COLOR_THEMES, ColorTheme};
 
         let defaults = AppPreferences::default();
-        assert_eq!(defaults.appearance(), Appearance::FollowSystem);
-        assert_eq!(defaults.reading_theme(), ReadingTheme::ColorblindSafe);
+        assert_eq!(defaults.color_theme(), ColorTheme::Automatic);
 
-        let temp = TempDir::new("preferences-appearance");
+        let temp = TempDir::new("preferences-color-theme");
         let path = temp.path().join("preferences.conf");
         let mut preferences = AppPreferences::default();
-        preferences.set_appearance(Appearance::Dark);
-        preferences.set_reading_theme(ReadingTheme::Dracula);
+        preferences.set_color_theme(ColorTheme::Dracula);
         preferences.requested_mut().set_requested("toc", false);
         save_app_preferences(&path, &preferences).unwrap();
         assert_eq!(load_app_preferences(&path), preferences);
         let stored = std::fs::read_to_string(&path).unwrap();
-        assert!(stored.contains("appearance=dark\n"));
-        assert!(stored.contains("reading-theme=dracula\n"));
+        assert!(stored.contains("version=2\n"));
+        assert!(stored.contains("color-theme=dracula\n"));
+        assert!(!stored.contains("appearance="));
+        assert!(!stored.contains("reading-theme="));
 
-        for theme in READING_THEMES {
-            assert_eq!(ReadingTheme::from_id(theme.id()), Some(theme));
+        for theme in COLOR_THEMES {
+            assert_eq!(ColorTheme::from_id(theme.id()), Some(theme));
             assert_ne!(theme.label(), "");
         }
-        for appearance in Appearance::ALL {
-            assert_eq!(Appearance::from_id(appearance.id()), Some(appearance));
-            assert_ne!(appearance.label(), "");
-        }
         for malformed in [
-            "version=1\nappearance=neon\n",
-            "version=1\nreading-theme=unknown\n",
-            "version=1\nappearance=light\nnot-a-line\n",
+            "version=2\ncolor-theme=neon\n",
+            "version=2\nnot-a-line\n",
+            "version=2\ncolor-theme=dracula\ntoc=maybe\n",
         ] {
             assert!(parse_app_preferences(malformed).is_none());
             std::fs::write(&path, malformed).unwrap();
             assert_eq!(load_app_preferences(&path), AppPreferences::default());
         }
-        let legacy = "version=1\ntoc=false\n";
-        std::fs::write(&path, legacy).unwrap();
-        let loaded = load_app_preferences(&path);
-        assert!(!loaded.requested().is_requested("toc"));
-        assert_eq!(loaded.appearance(), Appearance::FollowSystem);
-        assert_eq!(loaded.reading_theme(), ReadingTheme::ColorblindSafe);
 
         let mut store_permissions = AppPreferences::default();
-        store_permissions.set_appearance(Appearance::Light);
-        store_permissions.set_reading_theme(ReadingTheme::Monokai);
+        store_permissions.set_color_theme(ColorTheme::OneDark);
         let store = PreferencesStore::with_path(Some(path));
         store.save_app(&store_permissions).unwrap();
         assert_eq!(store.load_app(), store_permissions);
+    }
+
+    #[test]
+    fn legacy_v1_preferences_migrate_named_themes_and_aliases() {
+        use super::{load_app_preferences, save_app_preferences};
+        use crate::theme::ColorTheme;
+
+        let temp = TempDir::new("preferences-migration");
+        let path = temp.path().join("preferences.conf");
+
+        let named =
+            "version=1\nappearance=light\nreading-theme=dracula\ntoc=false\ntasks-explorer=false\n";
+        std::fs::write(&path, named).unwrap();
+        let loaded = load_app_preferences(&path);
+        assert_eq!(loaded.color_theme(), ColorTheme::Dracula);
+        assert!(!loaded.requested().is_requested("toc"));
+        assert!(!loaded.requested().is_requested(TASKS_EXPLORER_ID));
+
+        let idle_classic = "version=1\nappearance=dark\nreading-theme=idle-classic\ntoc=false\n";
+        std::fs::write(&path, idle_classic).unwrap();
+        let loaded = load_app_preferences(&path);
+        assert_eq!(loaded.color_theme(), ColorTheme::IdleNew);
+        assert!(!loaded.requested().is_requested("toc"));
+        save_app_preferences(&path, &loaded).unwrap();
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(saved.contains("color-theme=idle-new\n"));
+        assert!(!saved.contains("idle-classic"));
+
+        for (legacy, expected) in [
+            (
+                "version=1\nappearance=dark\nreading-theme=colorblind-safe\ntoc=false\n",
+                ColorTheme::Automatic,
+            ),
+            (
+                "version=1\nappearance=dark\ntoc=false\n",
+                ColorTheme::Automatic,
+            ),
+            (
+                "version=2\ncolor-theme=colorblind-safe\ntoc=false\n",
+                ColorTheme::Automatic,
+            ),
+            (
+                "version=2\ncolor-theme=idle-classic\ntoc=false\n",
+                ColorTheme::IdleNew,
+            ),
+        ] {
+            std::fs::write(&path, legacy).unwrap();
+            let loaded = load_app_preferences(&path);
+            assert_eq!(loaded.color_theme(), expected, "legacy: {legacy:?}");
+            assert!(!loaded.requested().is_requested("toc"));
+        }
+
+        std::fs::write(&path, "version=2\ncolor-theme=colorblind-safe\n").unwrap();
+        let loaded = load_app_preferences(&path);
+        save_app_preferences(&path, &loaded).unwrap();
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(saved.contains("color-theme=automatic\n"));
     }
 }

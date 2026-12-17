@@ -5,47 +5,108 @@ Provide app-wide libadwaita appearance choices and Markdown-only reading color t
 
 ## Requirements
 
-### Requirement: App-wide appearance preference
-The Preferences dialog MUST provide an accessible Appearance preference with `Follow System` (default), `Light`, and `Dark` options that apply to the application through `AdwStyleManager` and persist app-wide outside notebook folders.
-
-#### Scenario: Default follows system style
-- **WHEN** the application starts without a saved appearance preference
-- **THEN** the appearance is `Follow System`, so libadwaita follows the system light or dark style setting
-
-#### Scenario: User forces light or dark style
-- **WHEN** the user selects `Light` or `Dark` in Preferences
-- **THEN** the application window and dialogs immediately switch to the corresponding Adwaita color scheme, the selected option is persisted, and the choice survives restart
-
-#### Scenario: Appearance is independent of notebooks
-- **WHEN** the user changes appearance while a notebook is open
-- **THEN** no file inside the notebook folder is created or modified and the same appearance applies to every notebook
-
-### Requirement: Markdown reading color themes
-Preferences MUST provide a Markdown reading color-theme choice with `Colorblind-safe` (default), `Monokai`, `Dracula`, `GitHub Light`, `GitHub Dark`, and `IDLE Classic`, and the selected theme MUST affect only rendered Markdown content—headings, task markers, code-block surfaces, and syntax token colors—while application chrome remains standard libadwaita styling.
-
-#### Scenario: Default theme keeps colorblind-safe palette
-- **WHEN** the application starts without a saved reading theme
-- **THEN** Read view uses the built-in colorblind-safe palette derived from the active system theme
-
-#### Scenario: Named themes recolor Markdown only
-- **WHEN** the user selects Monokai, Dracula, GitHub Light, GitHub Dark, or IDLE Classic in Preferences while a page is open in Read view
-- **THEN** the open Read view re-renders immediately with the theme's Markdown heading, task, code-block surface, and syntax colors while sidebar, header bar, dialogs, and Edit view remain unchanged, and note files remain byte-for-byte unchanged
-
-#### Scenario: Named themes meet contrast and high-contrast rules
-- **WHEN** a named reading theme is active in light or dark app appearance
-- **THEN** its Markdown semantic colors meet body-text contrast against their active surfaces, task markers retain distinct shapes, syntax keywords retain a non-color weight cue, and high-contrast mode ignores the named theme and flattens all decorative colors to the system foreground and background
-
-#### Scenario: Theme choice persists independently from notes
-- **WHEN** the user selects a reading theme and later restarts the application
-- **THEN** the selected theme is restored from app-wide preferences and no notebook files were modified
-
 ### Requirement: Persisted app preferences remain backward compatible
-The versioned `preferences.conf` store MUST persist appearance and reading-theme keys alongside capability and plugin toggles, resolve missing keys or legacy files to defaults, reject malformed values safely, and ignore unknown identifiers without failing startup.
+The versioned `preferences.conf` store MUST persist the color-theme key alongside capability and plugin toggles, resolve missing keys or legacy files to defaults, reject malformed values safely, and ignore unknown identifiers without failing startup.
+
+#### Scenario: Version-2 preferences round trip
+- **WHEN** the user selects any color theme and saves preferences
+- **THEN** the store writes the version-2 format with the `color-theme` key and restores the same selection on restart without modifying notebook files
 
 #### Scenario: Legacy preferences still load
-- **WHEN** an existing version-1 preferences file contains only capability or plugin toggles
-- **THEN** those toggles load as before and appearance and reading theme default to `Follow System` and `Colorblind-safe`
+- **WHEN** an existing version-1 preferences file contains only capability or plugin toggles, or lacks a version-2 color-theme key
+- **THEN** those toggles load as before and the color theme resolves to `Automatic`
+
+#### Scenario: Legacy named themes win over legacy appearance
+- **WHEN** a version-1 preferences file contains a named reading theme together with an appearance value
+- **THEN** the named theme becomes the color theme and determines the application polarity while capability and plugin toggles are preserved
+
+#### Scenario: Legacy adaptive or missing themes migrate to Automatic
+- **WHEN** a version-1 preferences file contains `colorblind-safe` or no reading theme, regardless of its legacy appearance value
+- **THEN** the color theme becomes `Automatic`, the legacy appearance is ignored, and capability and plugin toggles are preserved
+
+#### Scenario: Legacy colorblind-safe identifier is accepted
+- **WHEN** a stored color theme uses the legacy `colorblind-safe` identifier
+- **THEN** it resolves to `Automatic` and subsequent saves write the `automatic` identifier
+
+#### Scenario: Legacy IDLE Classic identifier migrates to IDLE New
+- **WHEN** a version-1 or stored color-theme value uses the legacy `idle-classic` identifier
+- **THEN** it resolves to `IDLE New` and subsequent saves write the `idle-new` identifier
 
 #### Scenario: Malformed appearance or theme falls back safely
-- **WHEN** the preferences file contains an unknown appearance or reading-theme value
-- **THEN** preferences fall back to defaults without failing startup
+- **WHEN** the preferences file contains an unknown color-theme value or malformed legacy appearance or theme data
+- **THEN** preferences fall back to safe defaults without failing startup
+
+### Requirement: Unified color theme selector
+Preferences MUST provide one accessible Color Theme choice with `Automatic` (default), `Monokai`, `Dracula`, `GitHub Light`, `GitHub Dark`, `IDLE New`, `IDLE Dark`, `Solarized Light`, `Solarized Dark`, `Gruvbox Light`, `Gruvbox Dark`, `One Light`, and `One Dark`, replacing separate appearance and reading-theme controls.
+
+#### Scenario: Single color theme control
+- **WHEN** the user opens Preferences
+- **THEN** the dialog exposes the color-theme choice and no separate application style selector
+
+#### Scenario: Default selection is Automatic
+- **WHEN** the application starts without a saved color theme
+- **THEN** Preferences shows `Automatic` selected and the application follows the system light or dark Adwaita style
+
+#### Scenario: Selection persists independently of notebooks
+- **WHEN** the user selects a color theme while a notebook is open and later restarts the application
+- **THEN** the selection is persisted app-wide, restored on restart, and no file inside the notebook folder is created or modified
+
+### Requirement: Automatic theme follows system Adwaita
+The `Automatic` color theme MUST follow the system light or dark style and derive its page background, foreground ink, and accent from the active runtime Adwaita colors while preserving colorblind-safe semantic roles.
+
+#### Scenario: Automatic follows system changes
+- **WHEN** the system switches between light and dark style while `Automatic` is active
+- **THEN** the application and Read view immediately update to the corresponding Adwaita colors and high-contrast flattening still applies
+
+#### Scenario: Automatic respects runtime system colors and accent
+- **WHEN** `Automatic` renders Read view under a system theme or accent color different from standard Adwaita defaults
+- **THEN** the page background, body ink, and link accent match the active system colors and semantic colors still meet contrast requirements
+
+#### Scenario: Automatic keeps colorblind-safe roles
+- **WHEN** `Automatic` renders headings, syntax-highlighted code, and pending or completed task markers
+- **THEN** headings use colorblind-safe blue tints, syntax roles remain distinct and contrast-checked, pending tasks keep red crosses, and completed tasks keep green checks
+
+### Requirement: Color theme polarity controls application style
+Each named color theme MUST declare a fixed light or dark polarity that controls the application-wide Adwaita style, while application chrome, dialogs, sidebar, and Edit view continue using native Adwaita colors for that polarity.
+
+#### Scenario: Named dark theme switches whole application dark
+- **WHEN** the user selects Monokai, Dracula, GitHub Dark, IDLE Dark, Solarized Dark, Gruvbox Dark, or One Dark while the application is light
+- **THEN** the application window, dialogs, sidebar, and Edit view switch immediately to the dark Adwaita style and the Read view uses the named theme palette
+
+#### Scenario: Named light theme switches whole application light
+- **WHEN** the user selects GitHub Light, IDLE New, Solarized Light, Gruvbox Light, or One Light while the application is dark
+- **THEN** the application window, dialogs, sidebar, and Edit view switch immediately to the light Adwaita style and the Read view uses the named theme palette
+
+#### Scenario: Application chrome keeps native Adwaita styling
+- **WHEN** any named color theme is active
+- **THEN** sidebar, header bar, dialogs, and Edit view keep standard Adwaita styling for the active polarity instead of using the named theme's accent or syntax colors
+
+### Requirement: Named color themes style complete Read-view content
+Each named color theme MUST define a complete Read-view palette covering page background, body and secondary ink, links, rules, inline-code and code-block surfaces, headings, task markers, and syntax roles, applying the page background to the full rendered Read-view area.
+
+#### Scenario: Named theme colors the whole Read-view page
+- **WHEN** the user selects a named color theme with a page open in Read view
+- **THEN** the open page re-renders immediately with the theme's page background, body ink, links, rules, inline code, code blocks, headings, tasks, and syntax colors, affecting margins and empty space as well as text runs without changing note files
+
+#### Scenario: Page and code surfaces remain distinct
+- **WHEN** a named color theme renders a page containing inline code and fenced code blocks
+- **THEN** the page background, inline-code surface, and code-block surface remain visually distinct while all text and tokens meet contrast against their active surface
+
+#### Scenario: Capabilities inherit the themed background
+- **WHEN** a page rendered with a named color theme contains LaTeX math or Mermaid diagrams
+- **THEN** those capabilities receive the theme's page background and foreground and refresh when the color theme changes
+
+### Requirement: Color themes preserve contrast and accessibility
+Every color theme MUST enforce body-text contrast for semantic colors against its active page or code surface, retain non-color cues, and flatten decorative theme colors and theme backgrounds in high-contrast mode.
+
+#### Scenario: Named themes meet contrast targets
+- **WHEN** any named color theme is active in normal contrast mode
+- **THEN** body ink, secondary ink, headings, links, task markers, and syntax tokens meet body-text contrast against their active surfaces and rules meet their contrast target
+
+#### Scenario: Non-color cues remain visible
+- **WHEN** any color theme renders links, tasks, or highlighted code
+- **THEN** links remain underlined, pending and completed tasks keep distinct cross and check shapes, and keywords keep a non-color weight cue
+
+#### Scenario: High contrast overrides named theme decoration
+- **WHEN** high-contrast mode is enabled while any named color theme is active
+- **THEN** the named theme's decorative colors and page background are ignored and Read-view text, surfaces, headings, syntax, and tasks flatten to the active high-contrast foreground and background while structural cues remain visible

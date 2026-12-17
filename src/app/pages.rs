@@ -35,7 +35,7 @@ use cartapacio::notebook::{
 
 use super::read_view::{apply_preview, heading_offset};
 use super::sidebar::SidebarExpansion;
-use super::style::{ReadViewStyle, install_css};
+use super::style::{ReadViewStyle, apply_surface_background, install_css};
 use super::{
     AUTOSAVE_DELAY, FolderPurpose, HistoryDirection, ShellUi, ViewMode, buffer_is_modified,
     cancel_autosave_source, is_real_directory, is_regular_file, manage,
@@ -787,8 +787,9 @@ impl ShellUi {
         let text = self.current_body();
         let features = self.state.borrow().features.clone();
         install_css();
-        let reading_theme = self.state.borrow().preferences.reading_theme();
-        let style = ReadViewStyle::resolve(&self.read_view, reading_theme);
+        let color_theme = self.state.borrow().preferences.color_theme();
+        let style = ReadViewStyle::resolve(&self.read_view, color_theme);
+        apply_surface_background(&self.read_view, &self.read_surface, &style, color_theme);
         let context = style.preview_context();
         let document = parse_markdown_with(&text, &features);
         let preview = render_document_with_context(&document, &features, &context);

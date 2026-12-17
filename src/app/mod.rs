@@ -62,7 +62,7 @@ use connections::{
 };
 use plugins::journal::calendar::JournalCalendarWidgets;
 use sidebar::{SidebarEntry, SidebarExpansion};
-use style::{apply_appearance, install_css};
+use style::{apply_color_theme, install_css};
 use widgets::{
     ContentPage, SidebarWidgets, build_content_page, build_content_stack, build_header_actions,
     build_main_menu_button, build_sidebar_list, build_sidebar_page,
@@ -337,6 +337,7 @@ struct ShellUi {
     editor_stack: gtk::Stack,
     editor_view: gtk::TextView,
     read_view: gtk::TextView,
+    read_surface: gtk::ScrolledWindow,
     read_layout: read_view::ReadLayout,
     note_title_entry: gtk::Entry,
     title_error_label: gtk::Label,
@@ -370,6 +371,7 @@ struct ContentWidgets {
     editor_stack: gtk::Stack,
     editor_view: gtk::TextView,
     read_view: gtk::TextView,
+    read_surface: gtk::ScrolledWindow,
     read_layout: read_view::ReadLayout,
     note_title_entry: gtk::Entry,
     title_error_label: gtk::Label,
@@ -404,18 +406,13 @@ pub fn build_ui(app: &adw::Application) {
         .as_deref()
         .map_or_else(AppState::default, AppState::load);
     let (preferences_store, app_preferences) = load_preference_state();
-    apply_appearance(app_preferences.appearance());
+    apply_color_theme(app_preferences.color_theme());
     let preliminary_settings =
         NotebookSettings::resolve(app_preferences.requested(), &NotebookConfig::default());
 
     register_accels(app);
 
-    let window = adw::ApplicationWindow::builder()
-        .application(app)
-        .title("Cartapacio")
-        .default_width(loaded_state.window_width)
-        .default_height(loaded_state.window_height)
-        .build();
+    let window = build_main_window(app, &loaded_state);
 
     let sidebar_list = build_sidebar_list();
     let initial_journal_enabled = preliminary_settings.plugins().is_active(JOURNAL_ID);
@@ -464,6 +461,7 @@ pub fn build_ui(app: &adw::Application) {
         editor_stack: content.editor_stack,
         editor_view: content.editor_view,
         read_view: content.read_view,
+        read_surface: content.read_surface,
         read_layout: content.read_layout,
         note_title_entry: content.note_title_entry,
         title_error_label: content.title_error_label,
@@ -511,6 +509,16 @@ pub fn build_ui(app: &adw::Application) {
     if let Some(last_notebook) = loaded_state.last_notebook {
         ui.restore_last_notebook(&last_notebook);
     }
+}
+
+/// Builds the main application window using persisted geometry.
+fn build_main_window(app: &adw::Application, loaded_state: &AppState) -> adw::ApplicationWindow {
+    adw::ApplicationWindow::builder()
+        .application(app)
+        .title("Cartapacio")
+        .default_width(loaded_state.window_width)
+        .default_height(loaded_state.window_height)
+        .build()
 }
 
 /// Builds initial shell state from persisted window geometry and preferences.
