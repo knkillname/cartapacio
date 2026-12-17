@@ -61,8 +61,8 @@ use connections::{
     connect_presentation_changes,
 };
 use plugins::journal::calendar::JournalCalendarWidgets;
-use sidebar::SidebarEntry;
-use style::apply_appearance;
+use sidebar::{SidebarEntry, SidebarExpansion};
+use style::{apply_appearance, install_css};
 use widgets::{
     ContentPage, SidebarWidgets, build_content_page, build_content_stack, build_header_actions,
     build_main_menu_button, build_sidebar_list, build_sidebar_page,
@@ -97,6 +97,8 @@ const REQUIRED_ICONS: &[&str] = &[
     "document-new-symbolic",
     "document-edit-symbolic",
     "object-select-symbolic",
+    "pan-down-symbolic",
+    "pan-end-symbolic",
     "go-previous-symbolic",
     "go-next-symbolic",
     "view-list-symbolic",
@@ -288,6 +290,8 @@ struct ShellState {
     save_error: Option<String>,
     /// Sidebar entries parallel to list row indexes.
     sidebar_entries: Vec<SidebarEntry>,
+    /// In-session collapsed state for sidebar page branches.
+    sidebar_expansion: SidebarExpansion,
     /// Back/forward note navigation history.
     history: NavigationHistory,
     /// Whether the tasks view is currently active.
@@ -394,6 +398,7 @@ struct HeaderActions {
 /// while leaving the shell usable.
 pub fn build_ui(app: &adw::Application) {
     ensure_icon_theme_fallback();
+    install_css();
     let state_path = AppState::path();
     let loaded_state = state_path
         .as_deref()
@@ -530,6 +535,7 @@ fn build_shell_state(
         autosave_source: None,
         save_error: None,
         sidebar_entries: Vec::new(),
+        sidebar_expansion: SidebarExpansion::default(),
         history: NavigationHistory::default(),
         showing_tasks: false,
         pending_tasks: Vec::new(),

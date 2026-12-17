@@ -4,6 +4,7 @@
 //! restore notebook snapshots, and coordinate focus and window state.
 
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use adw::prelude::*;
 use chrono::Local;
@@ -18,11 +19,24 @@ use cartapacio::plugins::TASKS_EXPLORER_ID;
 use cartapacio::storage::state::AppState;
 
 use super::plugins::tasks_explorer::tasks_toggle_available;
-use super::sidebar::rebuild_sidebar;
+use super::sidebar::{SidebarExpansion, SidebarToggleCallback, rebuild_sidebar};
 use super::{
     APP_ID, ShellUi, SyncingToggle, ViewMode, buffer_is_modified, page_menu_available,
     set_accessible_label, toc_panel_visible, toc_toggle_available,
 };
+
+/// Retains existing page branches for a notebook or resets expansion when none is open.
+pub(super) fn prepare_sidebar_expansion(
+    expansion: &mut SidebarExpansion,
+    notebook: Option<&Notebook>,
+) -> SidebarExpansion {
+    if let Some(notebook) = notebook {
+        expansion.retain_existing(&notebook.pages);
+    } else {
+        *expansion = SidebarExpansion::default();
+    }
+    expansion.clone()
+}
 
 impl ShellUi {
     /// Saves the current buffer through the note module and updates the saved baseline.
@@ -102,15 +116,47 @@ impl ShellUi {
 
     /// Rebuilds sidebar rows from the current notebook and replaces the row index map.
     pub(super) fn refresh_sidebar(&self) {
-        let notebook = self.state.borrow().notebook.clone();
-        let active = self.state.borrow().selected_note.clone();
+        self.refresh_sidebar_focusing(None);
+    }
+
+    /// Rebuilds sidebar rows while optionally restoring focus to a branch disclosure.
+    fn refresh_sidebar_focusing(&self, focus_disclosure: Option<&Path>) {
+        let (notebook, active, expansion) = {
+            let mut state = self.state.borrow_mut();
+            let notebook = state.notebook.clone();
+            let active = state.selected_note.clone();
+            let expansion =
+                prepare_sidebar_expansion(&mut state.sidebar_expansion, notebook.as_ref());
+            if notebook.is_none() {
+                state.sidebar_entries.clear();
+            }
+            (notebook, active, expansion)
+        };
         let Some(notebook) = notebook else {
             self.sidebar_list.remove_all();
-            self.state.borrow_mut().sidebar_entries.clear();
             return;
         };
-        let entries = rebuild_sidebar(&self.sidebar_list, &notebook, active.as_deref());
+        let weak = self.self_weak.clone();
+        let on_toggle: SidebarToggleCallback = Rc::new(move |base_path| {
+            if let Some(ui) = weak.upgrade() {
+                ui.toggle_sidebar_branch(base_path);
+            }
+        });
+        let entries = rebuild_sidebar(
+            &self.sidebar_list,
+            &notebook,
+            &expansion,
+            active.as_deref(),
+            focus_disclosure,
+            &on_toggle,
+        );
         self.state.borrow_mut().sidebar_entries = entries;
+    }
+
+    /// Toggles a page branch's disclosure state and restores focus after refresh.
+    pub(super) fn toggle_sidebar_branch(&self, base_path: &Path) {
+        self.state.borrow_mut().sidebar_expansion.toggle(base_path);
+        self.refresh_sidebar_focusing(Some(base_path));
     }
 
     /// Updates widget visibility, sensitivity, labels, and accessible names to match shell state.

@@ -1,7 +1,7 @@
 ---
 title: Manual UI Verification
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-16T20:15:47+00:00
+updated: 2026-12-17T03:23:01+00:00
 tags:
   - documentation
   - development
@@ -9,8 +9,9 @@ tags:
 
 # Manual UI Verification
 
-Some GTK interactions depend on the host compositor, theme, and accessibility stack. When changing **Preferences**, **Properties**, or the **Table of Contents** side panel, run `GSK_RENDERER=cairo cargo run` and verify:
+Some GTK interactions depend on the host compositor, theme, and accessibility stack. When changing **Preferences**, **Properties**, the **Table of Contents** side panel, or sidebar page branching, run `GSK_RENDERER=cairo cargo run` and verify:
 
+- **Sidebar page branches:** open a notebook with nested parent and leaf pages and confirm every branch starts expanded, only rows with subpages show a disclosure control, leaf rows keep their icon alignment and have no disclosure control, and indentation and page icons match the existing sidebar. Click a disclosure control to verify descendants hide and reappear while the page row keeps its selection behavior and toggling itself never opens or switches the page. Tab to a disclosure control and operate it with Space and Return, confirming the directional icon flips, focus returns to the rebuilt control, its accessible name and tooltip identify the page with the expanded or collapsed state, and the accessibility tree exposes the state. Collapse an ancestor, open a descendant from a link, history entry, task, move, rename, or Properties entry, and confirm the ancestor expands and the active row is visible and selected. Edit and save a note, open a context menu, and trigger other non-navigation refreshes to confirm collapsed branches keep their state, context-menu actions still target the clicked visible row, switching notebooks resets branches to expanded, and notebook files remain unchanged. Repeat with high-contrast mode, large text, and keyboard-only navigation to confirm focus indicators, accessible names, and indentation stay clear.
 - **Preferences:** toggling capabilities updates the open Read view immediately; opening Properties afterwards reflects the new capability state and Page Information sections without restarting or modifying notes.
 - **Properties:** opening from the Page Menu targets the open page, while every sidebar context-menu entry targets the clicked page without changing the open editor, selection, or history. Focus starts on the Tags field, Esc closes the dialog, Return/Space on page entries closes it and opens the target page, and editing tags refreshes related pages and Page Facts without losing tag focus. Implicit directory pages show empty tags and timestamps, and adding a tag creates their content file.
 - **Table of Contents side panel:** with headings and the capability enabled, the right-hand panel and header toggle appear; toggling hides or shows the panel with its pressed state exposed, pointer clicks and Return/Space on entries scroll and focus the matching heading (including duplicate headings), and long lists scroll independently. Pages without headings, the disabled capability, and Edit view hide both the panel and its toggle while Edit remains raw Markdown.

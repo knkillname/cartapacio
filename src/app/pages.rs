@@ -34,6 +34,7 @@ use cartapacio::notebook::{
 };
 
 use super::read_view::{apply_preview, heading_offset};
+use super::sidebar::SidebarExpansion;
 use super::style::{ReadViewStyle, install_css};
 use super::{
     AUTOSAVE_DELAY, FolderPurpose, HistoryDirection, ShellUi, ViewMode, buffer_is_modified,
@@ -186,6 +187,7 @@ impl ShellUi {
             state.transient.syncing_toggle = None;
             state.pending_tasks.clear();
             state.sidebar_view = super::SidebarView::Tree;
+            state.sidebar_expansion = SidebarExpansion::default();
             state.journal_month = super::current_local_month();
         }
         self.recompute_effective_settings();
@@ -464,6 +466,12 @@ impl ShellUi {
             self.show_toast("Couldn't open page");
             return;
         }
+        if let Some(base) = base.as_deref() {
+            self.state
+                .borrow_mut()
+                .sidebar_expansion
+                .reveal_ancestors(base);
+        }
         self.refresh_sidebar();
         self.sync_controls();
     }
@@ -732,6 +740,9 @@ impl ShellUi {
                 state.draft = draft;
                 state.transient.loading_note = false;
                 state.showing_tasks = false;
+                if let Some(base) = page_base_from_content(&mapped) {
+                    state.sidebar_expansion.reveal_ancestors(&base);
+                }
             }
         }
         self.refresh_sidebar();

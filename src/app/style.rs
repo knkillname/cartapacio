@@ -21,6 +21,8 @@ use cartapacio::theme::{
 
 /// CSS class added to the Read view and rule widgets.
 const READ_VIEW_CLASS: &str = "cartapacio-read-view";
+/// CSS class added to compact sidebar branch disclosure buttons.
+pub(super) const SIDEBAR_DISCLOSURE_CLASS: &str = "cartapacio-sidebar-disclosure";
 /// CSS class added to rendered thematic rule widgets.
 pub(super) const RULE_CLASS: &str = "cartapacio-rule";
 /// CSS class added to rule widgets when high contrast is active.
@@ -43,10 +45,16 @@ const LIGHT_BACKGROUND: Rgb = Rgb::new(0xff, 0xff, 0xff);
 const DARK_BACKGROUND: Rgb = Rgb::new(0x1d, 0x1d, 0x1d);
 /// Default logical screen DPI used when GTK reports no DPI.
 const DEFAULT_DPI: f64 = 96.0;
-/// Relative line-height CSS declaration for the Read view.
-const READ_VIEW_CSS: &str = r"
+/// Shared application CSS declarations for the Read view and sidebar controls.
+const APP_CSS: &str = r"
 .cartapacio-read-view {
     line-height: 1.5;
+}
+.cartapacio-sidebar-disclosure {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    margin: 0;
 }
 .cartapacio-rule {
     min-height: 1px;
@@ -320,7 +328,7 @@ pub(super) fn install_css() {
         return;
     };
     let provider = gtk::CssProvider::new();
-    provider.load_from_string(READ_VIEW_CSS);
+    provider.load_from_string(APP_CSS);
     gtk::style_context_add_provider_for_display(
         &display,
         &provider,

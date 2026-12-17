@@ -1,7 +1,7 @@
 ---
 title: Notebooks
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-16T19:05:00+00:00
+updated: 2026-12-17T03:23:01+00:00
 tags:
   - documentation
   - user-guide
@@ -12,7 +12,8 @@ tags:
 - Open an existing folder with **Open Notebook…** (`Ctrl+O`) or create a new one with **New Notebook…**. A new notebook must not already contain visible pages.
 - When a notebook opens—including a new notebook or the restored last notebook—Cartapacio opens its initial namesake page: the top-level page matching the notebook folder name (or its slugified page name). If that page exists with a `.md` file, it opens in Read view; if it is a directory-backed implicit page, it opens as an Edit draft without creating a file. If no matching page exists, Cartapacio creates a new top-level page titled with the notebook folder name, including its leading level-one heading, and opens it in Edit view with the title field focused. If creation fails, a toast appears and the normal selection or empty-notebook placeholder remains available.
 - Non-hidden folders and `.md` files form one unified page tree. A page `Projects` stores its content in `Projects.md` beside a `Projects/` folder holding its subpages; a folder without a sibling `.md` file is an implicit directory-backed page. Hidden entries, symlinks, other files, and configured ignored folders with their sibling page content and subtrees are ignored.
-- Every sidebar row is an activatable page with the same page iconography and indentation for subpages. Existing pages open in the rendered Read view; selecting a directory-backed implicit page opens an empty draft in Edit view.
+- Every sidebar row is an activatable page with the same page iconography and indentation for subpages. Pages with subpages show a disclosure control before the page icon: branches start expanded, and activating the control collapses or expands all descendant rows while leaving the page row itself selectable and activatable for its own content. Leaf pages have no disclosure control. Existing pages open in the rendered Read view; selecting a directory-backed implicit page opens an empty draft in Edit view.
+- Collapse state is session-only for the active notebook: it survives sidebar refreshes from navigation, saving, and page-management updates, resets when switching or closing notebooks, and is never written to notebook files or preferences. Opening a descendant page from a link, history entry, task, move, rename, or Properties entry automatically expands its collapsed ancestors so the active row is visible and selected. Every disclosure control has a page-specific accessible name and tooltip with its expanded or collapsed state, shows directional icons, and can be operated by pointer or keyboard without opening or switching the page.
 - Cartapacio remembers the last notebook and restores window size and maximized state. State lives under `$XDG_STATE_HOME/cartapacio/state.conf` (or `$HOME/.local/state/cartapacio/state.conf`), never inside the notebook.
 - At narrow widths the sidebar collapses and remains reachable from the header bar.
 

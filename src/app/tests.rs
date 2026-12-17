@@ -1,15 +1,19 @@
 use super::connections::{coordinate_to_i32, is_context_menu_key};
 use super::plugins::tasks_explorer::{should_hide_tasks_view, tasks_toggle_available};
+use super::shell::prepare_sidebar_expansion;
+use super::sidebar::SidebarExpansion;
 use super::{
     CONTENT_MAX_WIDTH, MAIN_MENU_ABOUT_ITEMS, MAIN_MENU_PREFERENCES_ITEMS, NOTE_MENU_ITEMS,
     SidebarView, ViewMode, buffer_is_modified, current_local_month, main_menu_items,
     notebook_settings_action_enabled, page_menu_available, toc_panel_visible, toc_toggle_available,
 };
+use cartapacio::notebook::{Notebook, Page};
 use cartapacio::theme::{
     READ_HORIZONTAL_MARGIN, READ_MEASURE_WIDTH, READ_VERTICAL_MARGIN, ReadTypography,
 };
 use chrono::Datelike;
 use gtk4 as gtk;
+use std::path::{Path, PathBuf};
 
 #[test]
 fn read_view_uses_narrower_measure_and_generous_margins_than_edit_content() {
@@ -143,6 +147,54 @@ fn pointer_coordinate_rounds_to_row_index() {
     assert_eq!(coordinate_to_i32(12.6), Some(13));
     assert_eq!(coordinate_to_i32(0.0), Some(0));
     assert_eq!(coordinate_to_i32(-1.2), Some(-1));
+}
+
+fn page(name: &str, base: &str, subpages: Vec<Page>) -> Page {
+    Page {
+        name: name.to_owned(),
+        base_path: PathBuf::from(base),
+        has_content_file: true,
+        subpages,
+    }
+}
+
+#[test]
+fn sidebar_expansion_refresh_retains_existing_branches_and_prunes_stale_paths() {
+    let notebook = Notebook {
+        root: PathBuf::from("/tmp/notebook"),
+        pages: vec![
+            page(
+                "Projects",
+                "Projects",
+                vec![page("Plan", "Projects/Plan", Vec::new())],
+            ),
+            page("Archive", "Archive", Vec::new()),
+        ],
+    };
+    let mut expansion = SidebarExpansion::default();
+    expansion.toggle(Path::new("Projects"));
+    expansion.toggle(Path::new("Projects/Plan"));
+    expansion.toggle(Path::new("Projects/Gone"));
+    expansion.toggle(Path::new("Archive"));
+
+    let retained = prepare_sidebar_expansion(&mut expansion, Some(&notebook));
+
+    assert!(retained.is_collapsed(Path::new("Projects")));
+    assert!(retained.is_collapsed(Path::new("Projects/Plan")));
+    assert!(retained.is_collapsed(Path::new("Archive")));
+    assert!(!retained.is_collapsed(Path::new("Projects/Gone")));
+    assert_eq!(retained, expansion);
+}
+
+#[test]
+fn sidebar_expansion_resets_when_notebook_refresh_has_no_open_notebook() {
+    let mut expansion = SidebarExpansion::default();
+    expansion.toggle(Path::new("Projects"));
+
+    let reset = prepare_sidebar_expansion(&mut expansion, None);
+
+    assert_eq!(reset, SidebarExpansion::default());
+    assert_eq!(expansion, SidebarExpansion::default());
 }
 
 #[test]
