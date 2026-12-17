@@ -324,8 +324,18 @@ impl ShellUi {
                 state.note.is_some(),
             )
         };
+        let view_mode = self.state.borrow().view_mode;
+        if selected && has_note && view_mode == super::super::ViewMode::Resources {
+            self.refresh_resources_view();
+        }
         let page = if selected {
-            if has_note { "note" } else { "note-error" }
+            if has_note && view_mode == super::super::ViewMode::Resources {
+                "resources"
+            } else if has_note {
+                "note"
+            } else {
+                "note-error"
+            }
         } else if has_notebook {
             if has_notes {
                 "selection"

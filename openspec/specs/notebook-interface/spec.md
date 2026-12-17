@@ -25,19 +25,19 @@ The application MUST present the notebook workspace in a resizable libadwaita ma
 - **THEN** the sidebar collapses while remaining reachable from a header bar control and the content area stays usable
 
 ### Requirement: Sidebar notebook index
-The sidebar MUST display the active notebook's pages as a nested navigation index matching the discovered page hierarchy. Every sidebar row MUST be an activatable page row with consistent page iconography and subpage indentation, including directory-backed implicit pages. Pages with subpages MUST expose an accessible collapse/expand control while leaf pages MUST NOT; branches default to expanded, preserve state across refreshes, and reveal the active page by expanding collapsed ancestors.
+The sidebar MUST display active notebook pages as a nested index matching the discovered hierarchy, including pending pages backed by directories with pages and excluding asset-only folders and unmanaged files. Every sidebar row MUST be an activatable page row with consistent iconography and indentation. Pages with subpages MUST expose an accessible collapse/expand control; branches default expanded, preserve state across refreshes, and reveal the active page.
 
 #### Scenario: Nested sections appear in the sidebar
 - **WHEN** a notebook with nested pages and subpages is opened
 - **THEN** the sidebar shows each page as a nested entry containing its subpages
 
 #### Scenario: Folder-backed page appears once
-- **WHEN** a notebook contains `Projects.md` and a `Projects/` folder with `Projects/Plan.md`
+- **WHEN** a notebook contains marker-valid `Projects.md` and a `Projects/` folder with marker-valid `Projects/Plan.md`
 - **THEN** the sidebar shows one `Projects` row with `Plan` nested under it
 
 #### Scenario: Implicit directory page is a normal row
-- **WHEN** a notebook contains an `Archive/` folder without `Archive.md`
-- **THEN** the sidebar shows `Archive` as an activatable page row with the same row treatment as other pages
+- **WHEN** a notebook contains `Journal/2026/12/2026-12-17.md` with intermediate directories lacking sibling `.md` files while asset-only folders exist elsewhere
+- **THEN** the sidebar shows `Journal`, `2026`, and `12` as activatable pending page rows with the same row treatment as other pages and omits asset-only folders
 
 #### Scenario: Pages with subpages collapse and expand
 - **WHEN** the user activates the disclosure control on a page that has subpages
@@ -67,7 +67,7 @@ The application MUST show a placeholder page with a heading and short guidance d
 - **THEN** the content area shows an illustration placeholder page with a heading, guidance, and Open Notebook… and New Notebook… actions
 
 #### Scenario: Notebook without notes
-- **WHEN** the open notebook contains no non-hidden folders or Markdown files
+- **WHEN** the open notebook contains no discovered pages, even if unmanaged files or asset-only folders exist
 - **THEN** the content area shows a neutral symbolic placeholder page with a heading, page-creation guidance, and a New Page action that creates a page in the notebook root
 
 ### Requirement: Primary menu
@@ -177,7 +177,7 @@ User-facing interface text MUST follow GNOME writing style: header capitalizatio
 - **THEN** they do not end with a period unless the text contains multiple sentences
 
 ### Requirement: Contextual header bar controls
-The content header bar MUST keep a small, context-relevant set of controls: it MUST NOT duplicate the Open Notebook action already in the primary menu, MUST hide New Page when no notebook is open, and MUST group remaining navigation, creation, page, view, and mode controls with hidden-when-empty `spacer` separators while preserving contextual visibility and tooltips.
+The content header bar MUST keep a small, context-relevant set of controls: it MUST NOT duplicate the Open Notebook action already in the primary menu, MUST hide New Page when no notebook is open, and MUST group remaining navigation, creation, page, view, and mode controls with hidden-when-empty `spacer` separators while preserving contextual visibility and tooltips. The view group MUST expose a `Resources` toggle for an open page in Read or Resources view, hidden in Edit and Tasks view.
 
 #### Scenario: No notebook opens with a minimal header
 - **WHEN** no notebook is open
@@ -185,7 +185,7 @@ The content header bar MUST keep a small, context-relevant set of controls: it M
 
 #### Scenario: Open notebook shows contextual controls only
 - **WHEN** a notebook is open and a page is in Read view with history, headings, and the Tasks plugin enabled
-- **THEN** the header shows Back/Forward, New Page, Page Menu, Tasks, Table of Contents, and Edit without duplicating Open Notebook, and hides controls unavailable in the current context
+- **THEN** the header shows Back/Forward, New Page, Page Menu, Tasks, Resources, Table of Contents, and Edit without duplicating Open Notebook, and hides controls unavailable in the current context
 
 #### Scenario: Header groups are visually separated
 - **WHEN** the header controls are inspected

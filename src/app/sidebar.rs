@@ -636,3 +636,47 @@ mod tests {
         assert!(!is_disclosure_activation_key(gtk::gdk::Key::Escape));
     }
 }
+
+#[cfg(test)]
+mod pending_tests {
+    use super::{SidebarExpansion, flatten_rows, sidebar_entry};
+    use cartapacio::notebook::scan_notebook;
+    use std::fs;
+    use std::path::PathBuf;
+
+    #[test]
+    fn pending_pages_appear_as_normal_rows_and_asset_folders_do_not() {
+        let root =
+            std::env::temp_dir().join(format!("cartapacio-sidebar-pending-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("Journal/2026/12")).unwrap();
+        fs::create_dir_all(root.join("Assets")).unwrap();
+        fs::write(
+            root.join("Journal/2026/12/Day.md"),
+            "---\nmime: application/x-cartapacio-note\ntitle: Day\n---\nBody\n",
+        )
+        .unwrap();
+        fs::write(root.join("Assets/logo.png"), "png").unwrap();
+        fs::write(root.join("Plain.md"), "# Plain markdown is not a page\n").unwrap();
+        let notebook = scan_notebook(&root).unwrap();
+        let rows = flatten_rows(&notebook, &SidebarExpansion::default());
+        let labels: Vec<(&str, &PathBuf)> = rows
+            .iter()
+            .map(|row| (row.label.as_str(), &row.base_path))
+            .collect();
+        assert_eq!(
+            labels,
+            vec![
+                ("Journal", &PathBuf::from("Journal")),
+                ("2026", &PathBuf::from("Journal/2026")),
+                ("12", &PathBuf::from("Journal/2026/12")),
+                ("Day", &PathBuf::from("Journal/2026/12/Day")),
+            ]
+        );
+        assert_eq!(
+            sidebar_entry(&rows[0]).content_path,
+            PathBuf::from("Journal.md")
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+}

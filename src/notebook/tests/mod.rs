@@ -31,7 +31,7 @@ fn write_managed_note(temp: &TempDir, relative: &str, title: &str, body: &str) {
     temp.write(
         relative,
         &format!(
-            "---\ntitle: {title}\ncreated: 2026-01-01T00:00:00+00:00\nupdated: 2026-01-02T00:00:00+00:00\ntags:\n  - work\nauthor:\n  name: Ada\n---\n{body}"
+            "---\nmime: application/x-cartapacio-note\ntitle: {title}\ncreated: 2026-01-01T00:00:00+00:00\nupdated: 2026-01-02T00:00:00+00:00\ntags:\n  - work\nauthor:\n  name: Ada\n---\n{body}"
         ),
     );
 }
@@ -80,24 +80,35 @@ fn path_helpers_round_trip_and_remap_subtrees() {
     );
 }
 
+fn write_marker_note_file(path: &Path, title: &str, body: &str) {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).unwrap();
+    }
+    fs::write(
+        path,
+        format!("---\nmime: application/x-cartapacio-note\ntitle: {title}\n---\n{body}"),
+    )
+    .unwrap();
+}
+
 #[test]
 fn initial_page_base_matches_notebook_folder_name_and_slug() {
     let temp = TempDir::new("pages-initial");
     let root = temp.path().join("My Notebook");
     fs::create_dir_all(&root).unwrap();
-    fs::write(root.join("Other.md"), "# Other").unwrap();
+    write_marker_note_file(&root.join("Other.md"), "Other", "# Other");
 
     let notebook = scan_notebook(&root).expect("scan succeeds");
     assert_eq!(notebook.initial_page_base(), None);
 
-    fs::write(root.join("my-notebook.md"), "# Home").unwrap();
+    write_marker_note_file(&root.join("my-notebook.md"), "Home", "# Home");
     let notebook = scan_notebook(&root).expect("scan succeeds");
     assert_eq!(
         notebook.initial_page_base(),
         Some(PathBuf::from("my-notebook"))
     );
 
-    fs::write(root.join("My Notebook.md"), "# Exact").unwrap();
+    write_marker_note_file(&root.join("My Notebook.md"), "Exact", "# Exact");
     let notebook = scan_notebook(&root).expect("scan succeeds");
     assert_eq!(
         notebook.initial_page_base(),
@@ -107,7 +118,7 @@ fn initial_page_base_matches_notebook_folder_name_and_slug() {
     let case_temp = TempDir::new("pages-initial-case");
     let case_root = case_temp.path().join("notes");
     fs::create_dir_all(&case_root).unwrap();
-    fs::write(case_root.join("Notes.md"), "# Notes").unwrap();
+    write_marker_note_file(&case_root.join("Notes.md"), "Notes", "# Notes");
     let case_notebook = scan_notebook(&case_root).expect("scan succeeds");
     assert_eq!(
         case_notebook.initial_page_base(),
@@ -117,7 +128,7 @@ fn initial_page_base_matches_notebook_folder_name_and_slug() {
     let implicit_temp = TempDir::new("pages-initial-implicit");
     let implicit_root = implicit_temp.path().join("Archive");
     fs::create_dir_all(&implicit_root).unwrap();
-    fs::create_dir_all(implicit_root.join("Archive")).unwrap();
+    write_marker_note_file(&implicit_root.join("Archive/Note.md"), "Note", "# Note");
     let implicit_notebook = scan_notebook(&implicit_root).expect("scan succeeds");
     assert_eq!(
         implicit_notebook.initial_page_base(),
@@ -128,9 +139,9 @@ fn initial_page_base_matches_notebook_folder_name_and_slug() {
 #[test]
 fn scanner_merges_folder_and_sibling_file_into_one_page() {
     let temp = TempDir::new("pages-merge");
-    temp.write("Projects.md", "# Projects");
-    temp.write("Projects/Plan.md", "# Plan");
-    temp.write("Projects/2026/Q1.md", "# Q1");
+    write_managed_note(&temp, "Projects.md", "Projects", "# Projects");
+    write_managed_note(&temp, "Projects/Plan.md", "Plan", "# Plan");
+    write_managed_note(&temp, "Projects/2026/Q1.md", "Q1", "# Q1");
 
     let notebook = scan_notebook(temp.path()).expect("scan succeeds");
     assert_eq!(notebook.root, fs::canonicalize(temp.path()).unwrap());
@@ -161,14 +172,14 @@ fn scanner_merges_folder_and_sibling_file_into_one_page() {
 #[test]
 fn scanner_emits_implicit_directory_pages_and_ignores_other_entries() {
     let temp = TempDir::new("pages-ignore");
-    temp.write("Visible.md", "note");
+    write_managed_note(&temp, "Visible.md", "Visible", "note");
     temp.write("notes.txt", "ignored");
     temp.write(".hidden.md", "ignored");
-    temp.write(".hidden/Secret.md", "ignored");
+    write_managed_note(&temp, ".hidden/Secret.md", "Secret", "ignored");
     temp.write("Assets/Logo.png", "ignored");
     temp.mkdir("Archive");
     let external = TempDir::new("external");
-    external.write("Outside.md", "outside");
+    write_marker_note_file(&external.path().join("Outside.md"), "Outside", "outside");
     symlink(
         external.path().join("Outside.md"),
         temp.path().join("Linked.md"),
@@ -179,11 +190,7 @@ fn scanner_emits_implicit_directory_pages_and_ignores_other_entries() {
     let notebook = scan_notebook(temp.path()).expect("scan succeeds");
     assert_eq!(
         notebook.pages,
-        vec![
-            page("Archive", "Archive", false, Vec::new()),
-            page("Assets", "Assets", false, Vec::new()),
-            page("Visible", "Visible", true, Vec::new()),
-        ]
+        vec![page("Visible", "Visible", true, Vec::new())]
     );
     assert_eq!(notebook.note_paths(), vec![PathBuf::from("Visible.md")]);
 }
@@ -191,11 +198,11 @@ fn scanner_emits_implicit_directory_pages_and_ignores_other_entries() {
 #[test]
 fn pages_sort_case_insensitively_at_every_level() {
     let temp = TempDir::new("pages-order");
-    temp.write("beta.md", "b");
-    temp.write("Alpha.md", "a");
-    temp.write("zebra/Note.md", "z");
-    temp.write("Apple/Note.md", "a");
-    temp.write("beta/Note.md", "b");
+    write_managed_note(&temp, "beta.md", "beta", "b");
+    write_managed_note(&temp, "Alpha.md", "Alpha", "a");
+    write_managed_note(&temp, "zebra/Note.md", "Note", "z");
+    write_managed_note(&temp, "Apple/Note.md", "Note", "a");
+    write_managed_note(&temp, "beta/Note.md", "Note", "b");
 
     let notebook = scan_notebook(temp.path()).expect("scan succeeds");
     let names: Vec<&str> = notebook
@@ -210,19 +217,17 @@ fn pages_sort_case_insensitively_at_every_level() {
 }
 
 #[test]
-fn empty_notebook_has_no_pages_but_implicit_folder_has_page() {
+fn empty_notebook_and_asset_only_folders_have_no_pages() {
     let temp = TempDir::new("pages-empty");
     let notebook = scan_notebook(temp.path()).expect("scan succeeds");
     assert!(!notebook.has_pages());
     assert_eq!(notebook.pages, Vec::<Page>::new());
     let temp_implicit = TempDir::new("pages-implicit");
     temp_implicit.mkdir("Empty");
+    temp_implicit.write("Empty/asset.png", "asset");
     let notebook = scan_notebook(temp_implicit.path()).expect("scan succeeds");
-    assert!(notebook.has_pages());
-    assert_eq!(
-        notebook.find_page(Path::new("Empty")),
-        Some(&page("Empty", "Empty", false, vec![]))
-    );
+    assert!(!notebook.has_pages());
+    assert_eq!(notebook.find_page(Path::new("Empty")), None);
 }
 
 #[test]
@@ -336,7 +341,7 @@ fn rename_to_empty_title_uses_placeholder_and_preserves_metadata() {
     let temp = TempDir::new("pages-rename-untitled");
     write_managed_note(&temp, "Projects.md", "Projects", "Root body");
     write_managed_note(&temp, "Projects/Plan.md", "Plan", "Plan body");
-    temp.write("ref.md", "See [Projects](Projects.md)");
+    write_managed_note(&temp, "ref.md", "Ref", "See [Projects](Projects.md)");
     let now = timestamp("2026-12-14T12:00:00+00:00");
     let changed = rename_page(temp.path(), Path::new("Projects"), "", now).expect("clear title");
     assert_eq!(changed.old_base, PathBuf::from("Projects"));
@@ -446,7 +451,7 @@ fn create_note_and_folder_create_pages_and_reject_collisions() {
 #[test]
 fn create_note_uses_content_only_parent_page_and_creates_its_folder() {
     let temp = TempDir::new("pages-content-parent");
-    temp.write("Projects.md", "content");
+    write_managed_note(&temp, "Projects.md", "Projects", "content");
     let now = timestamp("2026-12-14T10:00:00+00:00");
     let created =
         create_note(temp.path(), Path::new("Projects"), "Plan", now).expect("create subpage");
@@ -511,7 +516,7 @@ fn rename_page_updates_title_and_moves_subtree() {
 fn rename_implicit_page_keeps_it_implicit_and_rejects_collision() {
     let temp = TempDir::new("pages-rename-implicit");
     temp.mkdir("Archive");
-    temp.write("Archive/Old.md", "child");
+    write_managed_note(&temp, "Archive/Old.md", "Old", "child");
     let changed = rename_page(
         temp.path(),
         Path::new("Archive"),
@@ -560,7 +565,7 @@ fn move_page_moves_subtree_and_rejects_descendant_and_collision() {
     assert!(!temp.path().join("Projects").exists());
     assert!(temp.path().join("Destination/Projects.md").is_file());
     assert!(temp.path().join("Destination/Projects/Plan.md").is_file());
-    temp.write("Destination/Projects/Child.md", "child");
+    write_managed_note(&temp, "Destination/Projects/Child.md", "Child", "child");
 
     assert!(matches!(
         move_page(
@@ -588,7 +593,7 @@ fn move_page_moves_subtree_and_rejects_descendant_and_collision() {
 #[test]
 fn move_page_to_content_only_page_creates_destination_folder() {
     let temp = TempDir::new("pages-move-content-parent");
-    temp.write("Parent.md", "parent");
+    write_managed_note(&temp, "Parent.md", "Parent", "parent");
     write_managed_note(&temp, "Plan.md", "Plan", "body");
     let moved = move_page(
         temp.path(),
@@ -720,11 +725,13 @@ fn rename_and_move_rewrite_links_and_report_failures() {
     temp.mkdir("locked");
     write_managed_note(&temp, "projects.md", "Projects", "Root");
     write_managed_note(&temp, "projects/plan.md", "Plan", "Plan");
-    temp.write(
+    write_managed_note(
+        &temp,
         "a.md",
+        "A",
         "See [Root](projects.md) and [Plan](projects/plan.md)",
     );
-    temp.write("locked/ref.md", "See [Root](../projects.md)");
+    write_managed_note(&temp, "locked/ref.md", "Ref", "See [Root](../projects.md)");
     let locked = temp.path().join("locked");
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
     let now = timestamp("2026-12-14T12:00:00+00:00");
@@ -827,7 +834,12 @@ fn rename_preserves_existing_body_heading() {
 #[test]
 fn opening_and_moving_existing_note_keep_body_without_retrofitting_heading() {
     let temp = TempDir::new("pages-move-existing-body");
-    temp.write("Existing.md", "Existing body without heading\n");
+    write_managed_note(
+        &temp,
+        "Existing.md",
+        "Existing",
+        "Existing body without heading\n",
+    );
     temp.mkdir("Destination");
     let source = temp.path().join("Existing.md");
     let before = fs::read(&source).unwrap();
@@ -855,7 +867,7 @@ fn existing_note_saves_and_draft_materialization_keep_body_unchanged() {
     let now = timestamp("2026-12-14T12:00:00+00:00");
     temp.write(
         "Existing.md",
-        "---\ntitle: Existing\ncreated: 2026-01-01T00:00:00+00:00\nupdated: 2026-01-01T00:00:00+00:00\n---\nOriginal body\n",
+        "---\nmime: application/x-cartapacio-note\ntitle: Existing\ncreated: 2026-01-01T00:00:00+00:00\nupdated: 2026-01-01T00:00:00+00:00\n---\nOriginal body\n",
     );
     let existing_path = temp.path().join("Existing.md");
     let mut note = load_note(&existing_path).unwrap();
@@ -926,3 +938,6 @@ fn restore_rejects_invalid_snapshot_paths() {
         NoteManagementError::InvalidPath { .. }
     ));
 }
+
+mod manage;
+mod scanning;

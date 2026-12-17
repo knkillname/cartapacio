@@ -1,8 +1,8 @@
 //! Notebook, navigation, editor, and Read-view page workflows.
 //!
 //! Owns folder selection, notebook application, page loading, inline title
-//! commits, autosave scheduling and flushing, history traversal, rendering,
-//! and link activation.
+//! commits, explicit saving and flushing, history traversal, rendering, and
+//! link activation.
 
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -17,7 +17,7 @@ use libadwaita as adw;
 use cartapacio::capabilities::PageContext;
 use cartapacio::document::markdown::parse_markdown_with;
 use cartapacio::document::note::{Note, load_note};
-use cartapacio::document::preview::render_document_with_context;
+use cartapacio::document::preview::{AvailableLinks, LinkState, render_document_with_links};
 use cartapacio::notebook::config::{
     CONFIG_FILE_NAME, ConfigDiagnostic, NotebookConfig, NotebookConfigLoad, create_default_config,
     load_config,
@@ -25,21 +25,25 @@ use cartapacio::notebook::config::{
 use cartapacio::notebook::initial_page::{
     InitialPageNotice, InitialPageTarget, prepare_initial_page_with_config,
 };
-use cartapacio::notebook::links::{
-    LinkError, LinkTarget, NavigationHistory, resolve_link_with_ignored,
-};
+use cartapacio::notebook::links::{LinkAction, LinkPresentation, NavigationHistory, classify_link};
 use cartapacio::notebook::{
     Notebook, PageChange, next_unnamed_base, page_base_from_content, page_display_title,
-    remap_content_path, rename_page, scan_notebook_with_ignored, unnamed_page_number,
+    remap_content_path, rename_page_with_ignored, scan_notebook_with_ignored, unnamed_page_number,
 };
 
-use super::read_view::{apply_preview, heading_offset};
+use super::read_view::{ImageContext, apply_preview, heading_offset};
 use super::sidebar::SidebarExpansion;
 use super::style::{ReadViewStyle, apply_surface_background, install_css};
 use super::{
-    AUTOSAVE_DELAY, FolderPurpose, HistoryDirection, ShellUi, ViewMode, buffer_is_modified,
-    cancel_autosave_source, is_real_directory, is_regular_file, manage,
+    FolderPurpose, HistoryDirection, ShellUi, ViewMode, buffer_is_modified, is_real_directory,
+    is_regular_file, manage,
 };
+
+mod drafts;
+
+pub(super) use drafts::pending_draft_title;
+#[cfg(test)]
+pub(super) use drafts::{draft_relative_path_is_safe, missing_link_draft_title};
 
 /// Maps an initial-page notice to its concise user-facing toast message.
 fn initial_page_notice_message(notice: &InitialPageNotice) -> String {
@@ -176,7 +180,6 @@ impl ShellUi {
             let mut state = self.state.borrow_mut();
             state.notebook = Some(notebook);
             state.notebook_config = config;
-            cancel_autosave_source(&mut state);
             state.selected_note = None;
             state.note = None;
             state.draft = false;
@@ -270,10 +273,12 @@ impl ShellUi {
 
     /// Resolves and opens a Read view link from the active note.
     ///
-    /// Internal links flush pending edits through normal page navigation,
-    /// external URIs launch with the system handler, and unsupported or
-    /// invalid links produce user-facing toast feedback.
-    pub(super) fn activate_link(self: &Rc<Self>, destination: &str) {
+    /// The shared classifier drives both presentation and activation: existing
+    /// pages navigate normally, pending and missing `.md` pages open Edit
+    /// drafts, existing assets launch with the system default handler, external
+    /// URIs launch through the system URI handler, and broken links show a
+    /// concise error toast without creating or opening files.
+    pub(super) fn activate_link(self: &Rc<Self>, destination: &str, label: Option<&str>) {
         let Some(root) = self.notebook_root() else {
             return;
         };
@@ -289,11 +294,31 @@ impl ShellUi {
             .notebook_settings
             .ignored_folders()
             .to_vec();
-        match resolve_link_with_ignored(&root, current_rel, destination, &ignored) {
-            Ok(LinkTarget::Internal { relative_path }) => {
+        let resolution = classify_link(&root, current_rel, destination, &ignored);
+        match resolution.action {
+            LinkAction::OpenPage { relative_path } => {
                 self.request_open_note(&root.join(relative_path));
             }
-            Ok(LinkTarget::External(uri)) => {
+            LinkAction::OpenPendingPage { content_path } => {
+                self.request_open_note(&root.join(content_path));
+            }
+            LinkAction::OpenMissingPage { content_path } => {
+                if self.flush_pending_changes() {
+                    self.open_missing_link_draft(&root.join(content_path), label);
+                }
+            }
+            LinkAction::OpenAsset { relative_path } => {
+                let file = gio::File::for_path(root.join(relative_path));
+                let launcher = gtk::FileLauncher::new(Some(&file));
+                let ui = Rc::clone(self);
+                let parent = ui.window.clone();
+                launcher.launch(Some(&parent), None::<&gio::Cancellable>, move |result| {
+                    if result.is_err() {
+                        ui.show_toast("Couldn’t open resource");
+                    }
+                });
+            }
+            LinkAction::OpenExternal(uri) => {
                 let launcher = gtk::UriLauncher::new(&uri);
                 let ui = Rc::clone(self);
                 let parent = ui.window.clone();
@@ -303,10 +328,11 @@ impl ShellUi {
                     }
                 });
             }
-            Ok(LinkTarget::Unsupported) => self.show_toast("Unsupported link"),
-            Err(LinkError::Missing) => self.show_toast("Link target not found"),
-            Err(LinkError::EscapesNotebook) => {
-                self.show_toast("Link points outside notebook");
+            LinkAction::ShowError => {
+                let message = resolution
+                    .broken_reason()
+                    .map_or("Link target not found", |reason| reason.message());
+                self.show_toast(message);
             }
         }
     }
@@ -409,7 +435,6 @@ impl ShellUi {
         record_history: bool,
         initial_mode: Option<ViewMode>,
     ) {
-        self.cancel_autosave_timer();
         self.title_error_label.set_visible(false);
         let content_exists = is_regular_file(path);
         let base = page_base_from_content(path);
@@ -446,10 +471,9 @@ impl ShellUi {
                 }
             }
         } else if implicit_exists {
-            let title = base.as_deref().map_or_else(
-                || "Untitled".to_owned(),
-                |base| page_display_title("", base),
-            );
+            let title = base
+                .as_deref()
+                .map_or_else(|| "Untitled".to_owned(), pending_draft_title);
             let draft = Note::draft(&title, "", Local::now().fixed_offset());
             self.set_editor_text("");
             self.read_view.buffer().set_text("");
@@ -534,7 +558,6 @@ impl ShellUi {
     pub(super) fn set_note_state(&self, path: &Path, note: Option<Note>, draft: bool) {
         {
             let mut state = self.state.borrow_mut();
-            cancel_autosave_source(&mut state);
             state.transient.loading_note = false;
             state.selected_note = Some(path.to_path_buf());
             state.note = note;
@@ -557,22 +580,6 @@ impl ShellUi {
             .unwrap_or_else(|| path.to_path_buf())
             .display()
             .to_string()
-    }
-
-    /// Updates autosave scheduling when the editor body changes.
-    ///
-    /// Programmatic loads and error pages are ignored; reverting the body to
-    /// its saved baseline cancels any pending debounce timer.
-    pub(super) fn on_editor_changed(self: &Rc<Self>) {
-        if self.state.borrow().transient.loading_note || self.state.borrow().selected_note.is_none()
-        {
-            return;
-        }
-        if self.has_pending_body() {
-            self.schedule_autosave();
-        } else {
-            self.cancel_autosave_timer();
-        }
     }
 
     /// Reads the current Markdown editor buffer.
@@ -601,28 +608,6 @@ impl ShellUi {
         (trimmed != note.title).then_some(trimmed)
     }
 
-    /// Schedules one debounced body autosave, replacing any earlier timer.
-    pub(super) fn schedule_autosave(self: &Rc<Self>) {
-        self.cancel_autosave_timer();
-        let ui = Rc::downgrade(self);
-        let source = glib::timeout_add_local_once(AUTOSAVE_DELAY, move || {
-            let Some(ui) = ui.upgrade() else {
-                return;
-            };
-            ui.state.borrow_mut().autosave_source = None;
-            if ui.has_pending_body() {
-                let _ = ui.perform_save();
-            }
-        });
-        self.state.borrow_mut().autosave_source = Some(source);
-    }
-
-    /// Cancels and clears any pending body autosave timer.
-    pub(super) fn cancel_autosave_timer(&self) {
-        let mut state = self.state.borrow_mut();
-        cancel_autosave_source(&mut state);
-    }
-
     /// Restores the inline title field to the saved page title and clears errors.
     pub(super) fn revert_title_entry(&self) {
         let title = self
@@ -647,6 +632,13 @@ impl ShellUi {
         }
         let raw = self.note_title_entry.text().to_string();
         let trimmed = raw.trim().to_string();
+        if self.state.borrow().draft {
+            if raw != trimmed {
+                self.set_title_entry_text(&trimmed);
+            }
+            self.title_error_label.set_visible(false);
+            return true;
+        }
         if trimmed == note.title {
             if raw != trimmed {
                 self.set_title_entry_text(&trimmed);
@@ -672,7 +664,13 @@ impl ShellUi {
                 return false;
             };
             let now = Local::now().fixed_offset();
-            match rename_page(&root, &base, &trimmed, now) {
+            let ignored = self
+                .state
+                .borrow()
+                .notebook_settings
+                .ignored_folders()
+                .to_vec();
+            match rename_page_with_ignored(&root, &base, &trimmed, now, &ignored) {
                 Ok(change) => {
                     self.title_error_label.set_visible(false);
                     self.finish_inline_page_change(&change);
@@ -761,7 +759,14 @@ impl ShellUi {
 
     /// Flushes pending title and body edits, returning false on save failure.
     pub(super) fn flush_pending_changes(&self) -> bool {
-        self.cancel_autosave_timer();
+        if self.state.borrow().draft {
+            let modified = self.pending_title().is_some() || self.has_pending_body();
+            if modified && !self.perform_save() {
+                return false;
+            }
+            self.hide_save_banner();
+            return true;
+        }
         if self.pending_title().is_some() && !self.commit_title() {
             return false;
         }
@@ -774,7 +779,15 @@ impl ShellUi {
 
     /// Applies mode-specific page stack and title visibility without rendering or syncing controls.
     pub(super) fn apply_view_mode_widgets(&self, mode: ViewMode) {
-        self.editor_stack.set_visible_child_name(mode.stack_child());
+        match mode {
+            ViewMode::Read | ViewMode::Edit => {
+                self.content_stack.set_visible_child_name("note");
+                self.editor_stack.set_visible_child_name(mode.stack_child());
+            }
+            ViewMode::Resources => {
+                self.content_stack.set_visible_child_name("resources");
+            }
+        }
         let editing = mode == ViewMode::Edit;
         self.note_title_entry.set_visible(editing);
         if !editing {
@@ -792,8 +805,48 @@ impl ShellUi {
         apply_surface_background(&self.read_view, &self.read_surface, &style, color_theme);
         let context = style.preview_context();
         let document = parse_markdown_with(&text, &features);
-        let preview = render_document_with_context(&document, &features, &context);
-        let headings = apply_preview(&self.read_view, &preview, &style, &self.read_layout);
+        let (link_root, link_note, ignored_folders) = {
+            let state = self.state.borrow();
+            let root = state
+                .notebook
+                .as_ref()
+                .map(|notebook| notebook.root.clone());
+            let relative = state
+                .selected_note
+                .as_deref()
+                .and_then(|path| {
+                    root.as_deref()
+                        .and_then(|root| path.strip_prefix(root).ok())
+                })
+                .map(Path::to_path_buf);
+            let ignored = state.notebook_settings.ignored_folders().to_vec();
+            (root, relative, ignored)
+        };
+        let preview = match (link_root.as_deref(), link_note.as_deref()) {
+            (Some(root), Some(relative)) => {
+                let resolver = |destination: &str| {
+                    let resolution = classify_link(root, relative, destination, &ignored_folders);
+                    match resolution.presentation {
+                        LinkPresentation::Available => LinkState::Available,
+                        LinkPresentation::Broken(reason) => LinkState::broken(reason.message()),
+                    }
+                };
+                render_document_with_links(&document, &features, &context, &resolver)
+            }
+            _ => render_document_with_links(&document, &features, &context, &AvailableLinks),
+        };
+        let image_context = ImageContext {
+            root: link_root,
+            note_relative: link_note,
+            ignored_folders,
+        };
+        let headings = apply_preview(
+            &self.read_view,
+            &preview,
+            &style,
+            &self.read_layout,
+            &image_context,
+        );
         let side_panel = {
             let state = self.state.borrow();
             let root = state
@@ -865,10 +918,12 @@ impl ShellUi {
         view.scroll_to_iter(&mut iter, 0.1, true, 0.0, 0.0);
     }
 
-    /// Enters a page mode, rendering the current buffer when entering Read.
+    /// Enters a page mode, rendering Read or refreshing Resources as needed.
     pub(super) fn enter_view_mode(&self, mode: ViewMode) {
         if mode == ViewMode::Read {
             self.render_read_view();
+        } else if mode == ViewMode::Resources {
+            self.refresh_resources_view();
         }
         self.state.borrow_mut().view_mode = mode;
         self.apply_view_mode_widgets(mode);
@@ -879,7 +934,7 @@ impl ShellUi {
     pub(super) fn toggle_edit(&self) {
         let mode = self.state.borrow().view_mode;
         match mode {
-            ViewMode::Read => {
+            ViewMode::Read | ViewMode::Resources => {
                 self.enter_view_mode(ViewMode::Edit);
                 self.focus_editor_view();
             }

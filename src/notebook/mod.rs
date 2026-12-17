@@ -1,11 +1,13 @@
 //! Notebook scanning and safe page, folder, and note management.
 //!
-//! A notebook is an ordinary folder whose non-hidden subdirectories and `.md`
-//! files form one page tree. Page `X` stores content in sibling `X.md` and
-//! subpages in folder `X/`; a folder without sibling `X.md` is an implicit
-//! page. Mutation operations validate relative paths, reject hidden
-//! components, symlinks, and escapes, and keep page subtrees together for
-//! rename, move, delete, undo, and internal link rewriting.
+//! A notebook is an ordinary folder whose non-hidden, marker-valid `.md` files
+//! define pages. A page `X` stores content in sibling `X.md` and owns folder
+//! `X/` as its bundle of subpages and assets. Intermediate directories that
+//! contain descendant pages without a sibling `.md` file appear as pending
+//! pages, while asset-only folders are transparent or unmanaged. Mutation
+//! operations validate relative paths, reject hidden components, symlinks, and
+//! escapes, and keep complete page bundles together for rename, move, delete,
+//! undo, and internal link rewriting.
 
 use std::ffi::{OsStr, OsString};
 use std::fmt;
@@ -13,7 +15,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::document::note::{NoteError, load_note};
+use crate::document::note::{HeaderInspection, NoteError, inspect_note_file_header, load_note};
 use crate::notebook::links::LinkRewriteError;
 
 use self::config::folder_path_is_ignored;
@@ -23,6 +25,7 @@ pub mod config;
 pub mod initial_page;
 pub mod journal;
 pub mod links;
+pub mod resources;
 pub mod settings;
 pub mod tasks;
 
@@ -44,6 +47,12 @@ impl Page {
     #[must_use]
     pub fn content_path(&self) -> PathBuf {
         page_content_path(&self.base_path)
+    }
+
+    /// Reports whether this page is pending because its content file is absent.
+    #[must_use]
+    pub const fn is_pending(&self) -> bool {
+        !self.has_content_file
     }
 
     /// Reports whether this page has any nested subpages.
@@ -387,9 +396,10 @@ pub fn scan_notebook(root: &Path) -> Result<Notebook, NotebookError> {
 ///     std::process::id()
 /// ));
 /// fs::create_dir_all(root.join("Archive")).unwrap();
-/// fs::write(root.join("Archive.md"), "# Archive\n").unwrap();
-/// fs::write(root.join("Archive/Old.md"), "# Old\n").unwrap();
-/// fs::write(root.join("Home.md"), "# Home\n").unwrap();
+/// let header = "---\nmime: application/x-cartapacio-note\n";
+/// fs::write(root.join("Archive.md"), format!("{header}---\n# Archive\n")).unwrap();
+/// fs::write(root.join("Archive/Old.md"), format!("{header}---\n# Old\n")).unwrap();
+/// fs::write(root.join("Home.md"), format!("{header}---\n# Home\n")).unwrap();
 /// let notebook = scan_notebook_with_ignored(&root, &[PathBuf::from("Archive")]).unwrap();
 /// assert_eq!(notebook.pages.len(), 1);
 /// assert_eq!(notebook.pages[0].base_path, Path::new("Home"));
@@ -413,12 +423,14 @@ pub fn scan_notebook_with_ignored(
     })
 }
 
-/// Recursively scans one directory, merging same-stem folders and `.md` files into pages.
+/// Recursively scans one directory for marker-valid pages and their bundles.
 ///
-/// Hidden entries, symlinks, and ignored folders or page content files are
-/// skipped so scanning never follows links out of the notebook root or exposes
-/// ignored content. Entry names are converted lossily only for display; actual
-/// relative paths keep the original OS strings.
+/// Only non-hidden, non-symlink, marker-valid `.md` files define pages. A
+/// sibling folder with descendant pages attaches to its same-named page; if no
+/// marker-valid sibling file exists, a folder containing pages becomes a
+/// pending page. Folders containing no pages at any depth are asset-only and
+/// transparent, so they never create phantom pages. Ignored folders and their
+/// sibling content files are excluded without touching disk.
 fn scan_directory(
     directory: &Path,
     relative: &Path,
@@ -462,20 +474,18 @@ fn scan_directory(
             {
                 continue;
             }
-            markdown_files.push((stem.to_os_string(), relative_path));
+            let is_note = matches!(
+                inspect_note_file_header(&entry_path),
+                Ok(HeaderInspection::Note(_))
+            );
+            if is_note {
+                markdown_files.push((stem.to_os_string(), relative_path));
+            }
         }
     }
 
     let mut matched_files = vec![false; markdown_files.len()];
     for (dir_name, base_path) in directories {
-        let mut has_content_file = false;
-        for (index, (stem, _)) in markdown_files.iter().enumerate() {
-            if !matched_files[index] && stem == &dir_name {
-                matched_files[index] = true;
-                has_content_file = true;
-                break;
-            }
-        }
         let mut subpages = Vec::new();
         scan_directory(
             &directory.join(&dir_name),
@@ -484,12 +494,28 @@ fn scan_directory(
             &mut subpages,
         )?;
         sort_pages(&mut subpages);
-        pages.push(Page {
-            name: dir_name.to_string_lossy().into_owned(),
-            base_path,
-            has_content_file,
-            subpages,
-        });
+        let content_index = markdown_files
+            .iter()
+            .enumerate()
+            .find_map(|(index, (stem, _))| {
+                (stem == &dir_name && !matched_files[index]).then_some(index)
+            });
+        if let Some(index) = content_index {
+            matched_files[index] = true;
+            pages.push(Page {
+                name: dir_name.to_string_lossy().into_owned(),
+                base_path,
+                has_content_file: true,
+                subpages,
+            });
+        } else if !subpages.is_empty() {
+            pages.push(Page {
+                name: dir_name.to_string_lossy().into_owned(),
+                base_path,
+                has_content_file: false,
+                subpages,
+            });
+        }
     }
 
     for (index, (stem, content_path)) in markdown_files.into_iter().enumerate() {
@@ -705,5 +731,6 @@ mod tests;
 pub use manage::{
     create_folder, create_note, create_note_at_path, create_note_at_path_with_template,
     create_note_with_template, create_untitled_note, create_untitled_note_with_template,
-    delete_page, move_page, rename_page, restore_deleted_page,
+    delete_page, materialize_draft_note, materialize_note_file, move_page, move_page_with_ignored,
+    rename_page, rename_page_with_ignored, restore_deleted_page,
 };

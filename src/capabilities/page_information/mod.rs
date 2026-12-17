@@ -15,7 +15,7 @@ use crate::capabilities::{
 };
 use crate::document::markdown::{Block, Document, Inline, collect_headings, parse_markdown};
 use crate::document::note::{Note, load_note};
-use crate::notebook::links::{LinkTarget, resolve_link};
+use crate::notebook::links::{LinkAction, classify_link};
 use crate::notebook::{Notebook, page_base_from_content, page_display_title, scan_notebook};
 
 /// Capability contributing the collapsible Page Information detail.
@@ -251,14 +251,24 @@ fn compute_page_facts(context: &PageContext<'_>, note: &Note) -> Vec<PageFact> {
         Some(tags) => tags.join(", "),
         None => "Unsupported format".to_owned(),
     };
+    let created = note
+        .metadata
+        .get("created")
+        .and_then(|value| value.as_str())
+        .map_or_else(|| "None".to_owned(), str::to_owned);
+    let updated = note
+        .metadata
+        .get("updated")
+        .and_then(|value| value.as_str())
+        .map_or_else(|| "None".to_owned(), str::to_owned);
     let heading_count = collect_headings(context.document).len();
     let word_count = note.body.split_whitespace().count();
     vec![
         fact("Title", title),
         fact("Path", path),
         fact("Tags", tags),
-        fact("Created", note.created.to_rfc3339()),
-        fact("Updated", note.updated.to_rfc3339()),
+        fact("Created", created),
+        fact("Updated", updated),
         fact("Headings", heading_count.to_string()),
         fact("Words", word_count.to_string()),
     ]
@@ -283,21 +293,27 @@ fn internal_targets(
     collect_block_destinations(&document.blocks, &mut destinations);
     destinations
         .into_iter()
-        .filter_map(
-            |destination| match resolve_link(root, source_rel, &destination) {
-                Ok(LinkTarget::Internal { relative_path }) => {
-                    if notebook.is_some_and(|notebook| {
-                        page_base_from_content(&relative_path)
-                            .is_none_or(|base| notebook.find_page(&base).is_none())
-                    }) {
-                        None
-                    } else {
-                        Some(relative_path)
-                    }
-                }
-                Ok(LinkTarget::External(_) | LinkTarget::Unsupported) | Err(_) => None,
-            },
-        )
+        .filter_map(|destination| {
+            let resolution = classify_link(root, source_rel, &destination, &[]);
+            let relative_path = match resolution.action {
+                LinkAction::OpenPage { relative_path }
+                | LinkAction::OpenPendingPage {
+                    content_path: relative_path,
+                } => relative_path,
+                LinkAction::OpenMissingPage { .. }
+                | LinkAction::OpenAsset { .. }
+                | LinkAction::OpenExternal(_)
+                | LinkAction::ShowError => return None,
+            };
+            if notebook.is_some_and(|notebook| {
+                page_base_from_content(&relative_path)
+                    .is_none_or(|base| notebook.find_page(&base).is_none())
+            }) {
+                None
+            } else {
+                Some(relative_path)
+            }
+        })
         .collect()
 }
 

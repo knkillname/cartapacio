@@ -198,7 +198,10 @@ fn load_config_handles_missing_present_and_unreadable_files() {
         load_config(temp.path()).expect("missing config defaults"),
         super::NotebookConfigLoad::default()
     );
-    temp.write("home.md", "# Home\n");
+    temp.write(
+        "home.md",
+        "---\nmime: application/x-cartapacio-note\ntitle: Home\n---\n# Home\n",
+    );
     temp.write(CONFIG_FILE_NAME, "initial_page = \"home\"\n");
     let loaded = load_config(temp.path()).expect("valid config");
     assert_eq!(loaded.config.initial_page(), Some(Path::new("home.md")));
@@ -467,14 +470,38 @@ fn failed_update_write_leaves_existing_file_unchanged() {
 #[test]
 fn scanning_excludes_ignored_folders_sibling_content_and_subtrees() {
     let temp = TempDir::new("notebook-scan-ignored");
-    temp.write("Home.md", "# Home\n");
-    temp.write("Archive.md", "# Archive\n");
-    temp.write("Archive/Old.md", "# Old\n");
-    temp.write("Archive/Deep/Note.md", "# Note\n");
-    temp.write("Projects/Plan.md", "# Plan\n");
-    temp.write("Projects/Drafts.md", "# Drafts\n");
-    temp.write("Projects/Drafts/Work.md", "# Work\n");
-    temp.write("Projects/Drafts/Deep/Idea.md", "# Idea\n");
+    temp.write(
+        "Home.md",
+        "---\nmime: application/x-cartapacio-note\ntitle: Home\n---\n# Home\n",
+    );
+    temp.write(
+        "Archive.md",
+        "---\nmime: application/x-cartapacio-note\ntitle: Archive\n---\n# Archive\n",
+    );
+    temp.write(
+        "Archive/Old.md",
+        "---\nmime: application/x-cartapacio-note\ntitle: Old\n---\n# Old\n",
+    );
+    temp.write(
+        "Archive/Deep/Note.md",
+        "---\nmime: application/x-cartapacio-note\ntitle: Note\n---\n# Note\n",
+    );
+    temp.write(
+        "Projects/Plan.md",
+        "---\nmime: application/x-cartapacio-note\ntitle: Plan\n---\n# Plan\n",
+    );
+    temp.write(
+        "Projects/Drafts.md",
+        "---\nmime: application/x-cartapacio-note\ntitle: Drafts\n---\n# Drafts\n",
+    );
+    temp.write(
+        "Projects/Drafts/Work.md",
+        "---\nmime: application/x-cartapacio-note\ntitle: Work\n---\n# Work\n",
+    );
+    temp.write(
+        "Projects/Drafts/Deep/Idea.md",
+        "---\nmime: application/x-cartapacio-note\ntitle: Idea\n---\n# Idea\n",
+    );
     let ignored = [PathBuf::from("Archive"), PathBuf::from("Projects/Drafts")];
     let notebook = scan_notebook_with_ignored(temp.path(), &ignored).expect("scan succeeds");
     assert_eq!(notebook.root, temp.path().canonicalize().unwrap());
@@ -502,10 +529,22 @@ fn scanning_excludes_ignored_folders_sibling_content_and_subtrees() {
 #[test]
 fn links_to_ignored_pages_report_missing() {
     let temp = TempDir::new("notebook-links-ignored");
-    temp.write("Home.md", "# Home\n");
-    temp.write("Archive.md", "# Archive\n");
-    temp.write("Archive/Page.md", "# Page\n");
-    temp.write("Visible.md", "# Visible\n");
+    temp.write(
+        "Home.md",
+        "---\nmime: application/x-cartapacio-note\ntitle: Home\n---\n# Home\n",
+    );
+    temp.write(
+        "Archive.md",
+        "---\nmime: application/x-cartapacio-note\ntitle: Archive\n---\n# Archive\n",
+    );
+    temp.write(
+        "Archive/Page.md",
+        "---\nmime: application/x-cartapacio-note\ntitle: Page\n---\n# Page\n",
+    );
+    temp.write(
+        "Visible.md",
+        "---\nmime: application/x-cartapacio-note\ntitle: Visible\n---\n# Visible\n",
+    );
     let ignored = [PathBuf::from("Archive")];
     assert!(matches!(
         resolve_link_with_ignored(

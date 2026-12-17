@@ -20,8 +20,8 @@ use libadwaita as adw;
 
 use cartapacio::notebook::{
     DeletedPage, NoteManagementError, Page, PageChange, create_untitled_note_with_template,
-    current_page_title, delete_page, move_page, page_base_from_content, page_is_within,
-    remap_content_path, rename_page, restore_deleted_page,
+    current_page_title, delete_page, move_page_with_ignored, page_base_from_content,
+    page_is_within, remap_content_path, rename_page_with_ignored, restore_deleted_page,
 };
 
 use super::mnemonics::{MnemonicAllocator, mnemonic_button, mnemonic_label};
@@ -306,7 +306,19 @@ impl ShellUi {
         let target_base = page_base.to_path_buf();
         action.confirm.connect_clicked(move |_| {
             let new_title = entry_click.text().to_string();
-            match rename_page(&root, &target_base, &new_title, Local::now().fixed_offset()) {
+            let ignored = ui
+                .state
+                .borrow()
+                .notebook_settings
+                .ignored_folders()
+                .to_vec();
+            match rename_page_with_ignored(
+                &root,
+                &target_base,
+                &new_title,
+                Local::now().fixed_offset(),
+                &ignored,
+            ) {
                 Ok(change) => {
                     action_click.dialog.close();
                     ui.finish_page_change(&change);
@@ -432,11 +444,18 @@ impl ShellUi {
                 action_click.set_error("Choose a destination page");
                 return;
             };
-            match move_page(
+            let ignored = ui
+                .state
+                .borrow()
+                .notebook_settings
+                .ignored_folders()
+                .to_vec();
+            match move_page_with_ignored(
                 &root,
                 &target_base,
                 &destination,
                 Local::now().fixed_offset(),
+                &ignored,
             ) {
                 Ok(change) => {
                     action_click.dialog.close();
@@ -479,7 +498,6 @@ impl ShellUi {
         match delete_page(&root, page_base) {
             Ok(deleted) => {
                 if selected_in_subtree {
-                    self.cancel_autosave_timer();
                     {
                         let mut state = self.state.borrow_mut();
                         state.selected_note = None;

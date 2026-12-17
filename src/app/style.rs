@@ -163,6 +163,18 @@ impl ReadViewStyle {
 
     /// Configures one semantic preview tag from the resolved tokens.
     pub(super) fn configure_tag(&self, tag: &gtk::TextTag, preview_tag: &PreviewTag) {
+        if let PreviewTag::Link { state, .. } = preview_tag {
+            let color = if state.is_broken() {
+                self.palette.broken_link
+            } else {
+                self.palette.link
+            };
+            let underline = link_underline_style(state.is_broken());
+            tag.set_foreground_rgba(Some(&rgba_of(color)));
+            tag.set_underline(underline);
+            tag.set_underline_rgba(Some(&rgba_of(color)));
+            return;
+        }
         match read_role(preview_tag) {
             ReadRole::Body => {}
             ReadRole::Heading(level) => self.configure_heading(tag, level),
@@ -271,6 +283,19 @@ impl ReadViewStyle {
     /// Resolves a weight token using the semibold fallback policy.
     fn pango_weight(&self, weight: TextWeight) -> i32 {
         pango_weight(resolve_weight(weight, self.semibold_available)).into_glib()
+    }
+}
+
+/// Returns the Pango underline cue for available or broken link state.
+///
+/// Available links use a single underline; broken and pending links use the
+/// error/wavy underline so state never relies on color alone, including in
+/// high-contrast mode where palette colors flatten.
+pub(super) const fn link_underline_style(broken: bool) -> gtk::pango::Underline {
+    if broken {
+        gtk::pango::Underline::Error
+    } else {
+        gtk::pango::Underline::Single
     }
 }
 
@@ -595,8 +620,9 @@ mod tests {
     };
 
     use super::{
-        body_pixels_from_description, color_scheme, parse_font_family, parse_font_family_or,
-        read_role, resolve_weight, select_available_family, themed_surface_css,
+        body_pixels_from_description, color_scheme, link_underline_style, parse_font_family,
+        parse_font_family_or, read_role, resolve_weight, select_available_family,
+        themed_surface_css,
     };
 
     #[test]
@@ -669,6 +695,13 @@ mod tests {
     }
 
     #[test]
+    fn broken_links_keep_a_distinct_non_color_underline_style() {
+        assert_eq!(link_underline_style(false), gtk4::pango::Underline::Single);
+        assert_eq!(link_underline_style(true), gtk4::pango::Underline::Error);
+        assert_ne!(link_underline_style(true), link_underline_style(false));
+    }
+
+    #[test]
     fn preview_tags_map_to_semantic_roles() {
         assert_eq!(read_role(&PreviewTag::Heading(2)), ReadRole::Heading(2));
         assert_eq!(read_role(&PreviewTag::Emphasis), ReadRole::Emphasis);
@@ -685,6 +718,7 @@ mod tests {
             read_role(&PreviewTag::Link {
                 destination: "note.md".to_owned(),
                 title: None,
+                state: cartapacio::document::preview::LinkState::Available,
             }),
             ReadRole::Link
         );

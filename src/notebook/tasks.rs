@@ -267,38 +267,42 @@ mod tests {
         temp.mkdir("Projects");
         temp.write(
             "a.md",
-            "---\ntitle: Alpha\ncreated: 2026-01-01T00:00:00+00:00\nupdated: 2026-01-02T00:00:00+00:00\n---\n- [ ] One\n- [x] Done\n",
+            "---\nmime: application/x-cartapacio-note\ntitle: Alpha\ncreated: 2026-01-01T00:00:00+00:00\nupdated: 2026-01-02T00:00:00+00:00\n---\n- [ ] One\n- [x] Done\n",
         );
         temp.write("Projects/plain.md", "- [ ] Two\n");
-        temp.write("broken.md", "---\ntitle: [bad\n---\n- [ ] Hidden\n");
+        temp.write(
+            "broken.md",
+            "---\nmime: application/x-cartapacio-note\ntitle: [bad\n---\n- [ ] Hidden\n",
+        );
         let notebook = scan_notebook(temp.path()).expect("scan");
         let result = collect_pending_tasks(&notebook);
-        assert_eq!(result.skipped_notes, vec![PathBuf::from("broken.md")]);
+        assert_eq!(result.skipped_notes, Vec::<PathBuf>::new());
         assert_eq!(
             result.tasks,
-            vec![
-                PendingTask {
-                    note_relative_path: PathBuf::from("a.md"),
-                    note_title: "Alpha".to_owned(),
-                    text: "One".to_owned(),
-                    marker_range: 2..5,
-                },
-                PendingTask {
-                    note_relative_path: PathBuf::from("Projects/plain.md"),
-                    note_title: "plain".to_owned(),
-                    text: "Two".to_owned(),
-                    marker_range: 2..5,
-                },
-            ]
+            vec![PendingTask {
+                note_relative_path: PathBuf::from("a.md"),
+                note_title: "Alpha".to_owned(),
+                text: "One".to_owned(),
+                marker_range: 2..5,
+            }]
         );
     }
 
     #[test]
     fn collect_pending_tasks_excludes_ignored_folders_and_refreshes_on_change() {
         let temp = TempDir::new("tasks-ignored-refresh");
-        temp.write("Home.md", "- [ ] Visible task\n");
-        temp.write("Archive.md", "- [ ] Hidden root task\n");
-        temp.write("Archive/2026/Old.md", "- [ ] Hidden child task\n");
+        temp.write(
+            "Home.md",
+            "---\nmime: application/x-cartapacio-note\n---\n- [ ] Visible task\n",
+        );
+        temp.write(
+            "Archive.md",
+            "---\nmime: application/x-cartapacio-note\n---\n- [ ] Hidden root task\n",
+        );
+        temp.write(
+            "Archive/2026/Old.md",
+            "---\nmime: application/x-cartapacio-note\n---\n- [ ] Hidden child task\n",
+        );
         let all = scan_notebook(temp.path()).expect("scan all pages");
         let before = collect_pending_tasks(&all);
         let before_texts: Vec<&str> = before.tasks.iter().map(|task| task.text.as_str()).collect();
@@ -328,7 +332,7 @@ mod tests {
     #[test]
     fn complete_task_preserves_bytes_metadata_and_refreshes_updated() {
         let temp = TempDir::new("tasks-complete");
-        let body_prefix = "---\ntitle: Tasks\ncreated: 2026-01-01T00:00:00+00:00\nupdated: 2026-01-02T00:00:00+00:00\ntags:\n  - work\n---\n";
+        let body_prefix = "---\nmime: application/x-cartapacio-note\ntitle: Tasks\ncreated: 2026-01-01T00:00:00+00:00\nupdated: 2026-01-02T00:00:00+00:00\ntags:\n  - work\n---\n";
         temp.write(
             "tasks.md",
             &format!("{body_prefix}- [ ] Buy milk\n- [ ] Other\n"),
@@ -359,7 +363,10 @@ mod tests {
     #[test]
     fn complete_task_rejects_mismatch_and_missing_or_escaping_paths() {
         let temp = TempDir::new("tasks-errors");
-        temp.write("note.md", "- [ ] Task\n");
+        temp.write(
+            "note.md",
+            "---\nmime: application/x-cartapacio-note\n---\n- [ ] Task\n",
+        );
         let original = fs::read(temp.path().join("note.md")).unwrap();
         let error = complete_task(
             temp.path(),
@@ -394,7 +401,10 @@ mod tests {
     fn complete_task_failure_leaves_file_unchanged() {
         let temp = TempDir::new("tasks-unwritable");
         temp.mkdir("locked");
-        temp.write("locked/note.md", "- [ ] Task\n");
+        temp.write(
+            "locked/note.md",
+            "---\nmime: application/x-cartapacio-note\n---\n- [ ] Task\n",
+        );
         let locked = temp.path().join("locked");
         fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
         let before = fs::read(temp.path().join("locked/note.md")).unwrap();

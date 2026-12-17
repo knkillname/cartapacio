@@ -1,7 +1,8 @@
 ---
+mime: application/x-cartapacio-note
 title: Cartapacio Documentation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-17T06:03:08+00:00
+updated: 2026-12-17T12:00:00+00:00
 tags:
   - documentation
   - index
@@ -18,7 +19,7 @@ This `docs/` folder is itself a Cartapacio notebook: open it in Cartapacio to br
 ## Start here
 
 - [Installation](installation.md) — install a release, configure the installer, or run from source.
-- [User Guide](user-guide.md) — read, edit, organize, link, and customize notebooks.
+- [User Guide](user-guide.md) — read, edit, organize, link, manage resources, and customize notebooks.
 - [Note Format](note-format.md) — YAML front matter, managed fields, tags, and Markdown rules.
 - [Development](development.md) — repository layout, verification, API docs, and contributor workflows.
 - [Collaborating](collaborating.md) — contribution expectations and license information.
@@ -27,10 +28,10 @@ This `docs/` folder is itself a Cartapacio notebook: open it in Cartapacio to br
 
 - **Plain-folder notebooks** — open any folder and browse its pages and subpages in a nested sidebar tree.
 - **Read-first Markdown pages** — open pages as rendered Markdown documents with enabled optional capabilities and switch to Edit mode to edit raw Markdown with YAML front matter.
-- **Page management** — create, rename inline, move, and delete pages with their subpages, autosave, undo, and inline validation.
+- **Page management** — create, rename inline, move, and delete pages with their complete bundles of subpages and assets, explicit saving, undo, and inline validation.
 - **Page metadata** — edit page tags and inspect capability-enabled page information in the Properties dialog while managed timestamps and unknown YAML stay safe.
 - **Pending tasks** — see every open `- [ ]` task across the notebook and mark it done from one place through the enabled-by-default Tasks Explorer plugin.
 - **Journal** — jump to today's entry or pick a date; entries are stored as normal pages under `Journal/YYYY/MM/`.
-- **Internal links** — follow relative `.md` links in the Read view, navigate back and forward, and keep link targets updated when pages are renamed or moved.
+- **Internal links and resources** — follow relative `.md` links, open missing links and pending pages as drafts, render supported images inline, browse page assets in Resources mode, and keep asset and page paths updated when pages or assets are renamed or moved.
 - **Optional Markdown capabilities and shell plugins** — a right-hand table of contents side panel, LaTeX math, Mermaid diagrams, page information in Properties, and the Tasks Explorer are enabled by default and can be overridden per notebook from generated Notebook Settings controls without changing note files.
 - **Native GNOME experience** — libadwaita styling, accessible controls, light/dark and high-contrast support, and host file-chooser integration.

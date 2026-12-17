@@ -116,7 +116,7 @@ fn preview_emits_svg_elements_for_inline_and_display_math() {
                 assert!(svg.width > 0.0);
                 assert!(svg.height > 0.0);
             }
-            PreviewElementKind::Unsupported => panic!("expected rendered SVG"),
+            _ => panic!("expected rendered SVG"),
         }
     }
     assert!(preview.text().contains("Before "));
@@ -258,7 +258,7 @@ fn preview_items_keep_element_order() {
 fn math_parsing_never_modifies_note_bytes_or_strict_baseline() {
     let temp = crate::test_support::TempDir::new("math-note");
     let path = temp.path().join("formula.md");
-    let contents = "---\ntitle: Formula\n---\n\n# Math\n\nInline $a^2$ and display $$b^2$$\n";
+    let contents = "---\nmime: application/x-cartapacio-note\ntitle: Formula\n---\n\n# Math\n\nInline $a^2$ and display $$b^2$$\n";
     std::fs::write(&path, contents).unwrap();
     let before = std::fs::read(&path).unwrap();
     let note = crate::document::note::load_note(&path).unwrap();
@@ -295,23 +295,21 @@ fn math_elements_scale_with_context_body_font_size() {
     );
     let mut small_elements = small.elements();
     let mut large_elements = large.elements();
-    let small_inline = match &small_elements.next().expect("inline").kind {
-        PreviewElementKind::Svg(svg) => svg,
-        PreviewElementKind::Unsupported => panic!("expected rendered inline math"),
+    let PreviewElementKind::Svg(small_inline) = &small_elements.next().expect("inline").kind else {
+        panic!("expected rendered inline math");
     };
-    let large_inline = match &large_elements.next().expect("inline").kind {
-        PreviewElementKind::Svg(svg) => svg,
-        PreviewElementKind::Unsupported => panic!("expected rendered inline math"),
+    let PreviewElementKind::Svg(large_inline) = &large_elements.next().expect("inline").kind else {
+        panic!("expected rendered inline math");
     };
     assert!(large_inline.width > small_inline.width);
     assert!(large_inline.height > small_inline.height);
-    let small_display = match &small_elements.next().expect("display").kind {
-        PreviewElementKind::Svg(svg) => svg,
-        PreviewElementKind::Unsupported => panic!("expected rendered display math"),
+    let PreviewElementKind::Svg(small_display) = &small_elements.next().expect("display").kind
+    else {
+        panic!("expected rendered display math");
     };
-    let large_display = match &large_elements.next().expect("display").kind {
-        PreviewElementKind::Svg(svg) => svg,
-        PreviewElementKind::Unsupported => panic!("expected rendered display math"),
+    let PreviewElementKind::Svg(large_display) = &large_elements.next().expect("display").kind
+    else {
+        panic!("expected rendered display math");
     };
     assert!(large_display.height > small_display.height);
     assert!(large_display.width > small_display.width);

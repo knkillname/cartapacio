@@ -17,7 +17,7 @@ use cartapacio::notebook::page_content_path;
 
 use super::plugins::journal::connect_journal_ui;
 use super::plugins::tasks_explorer::connect_tasks_ui;
-use super::read_view::{link_destination_at_iter, link_destination_at_position};
+use super::read_view::{link_at_iter, link_at_position, link_destination_at_position};
 use super::sidebar::page_base_at;
 use super::{FolderPurpose, HistoryDirection, ShellUi};
 
@@ -118,10 +118,6 @@ pub(super) fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>)
 /// event time rather than captured paths, so rebuilt sidebars never leave
 /// callbacks pointing at stale entries.
 pub(super) fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
-    let ui_changed = Rc::clone(ui);
-    ui.editor_view
-        .buffer()
-        .connect_changed(move |_| ui_changed.on_editor_changed());
     connect_title_entry(ui);
 
     let ui_activate = Rc::clone(ui);
@@ -144,6 +140,7 @@ pub(super) fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
 
     connect_sidebar_context_menu(ui);
     connect_read_view_links(ui);
+    super::resources::connect_resources_ui(ui);
     connect_journal_ui(ui);
     connect_tasks_ui(ui);
 }
@@ -344,12 +341,13 @@ fn connect_read_view_links(ui: &Rc<ShellUi>) {
     let view_tooltip = ui.read_view.clone();
     ui.read_view
         .connect_query_tooltip(move |_, x, y, _, tooltip| {
-            link_destination_at_position(&view_tooltip, f64::from(x), f64::from(y)).is_some_and(
-                |destination| {
-                    tooltip.set_text(Some(&destination));
-                    true
-                },
-            )
+            link_at_position(&view_tooltip, f64::from(x), f64::from(y)).is_some_and(|hit| {
+                tooltip.set_text(Some(&hit.tooltip_text()));
+                let description = hit.accessible_description();
+                view_tooltip
+                    .update_property(&[gtk::accessible::Property::Description(&description)]);
+                true
+            })
         });
 
     let motion = gtk::EventControllerMotion::new();
@@ -370,9 +368,9 @@ fn connect_read_view_links(ui: &Rc<ShellUi>) {
     let view_click = ui.read_view.clone();
     click.connect_released(move |_, n_press, x, y| {
         if n_press == 1
-            && let Some(destination) = link_destination_at_position(&view_click, x, y)
+            && let Some(link) = link_at_position(&view_click, x, y)
         {
-            ui_click.activate_link(&destination);
+            ui_click.activate_link(&link.destination, Some(&link.label));
         }
     });
     ui.read_view.add_controller(click);
@@ -383,8 +381,12 @@ fn connect_read_view_links(ui: &Rc<ShellUi>) {
         if matches!(key, gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter) {
             let buffer = ui_keys.read_view.buffer();
             let iter = buffer.iter_at_mark(&buffer.get_insert());
-            if let Some(destination) = link_destination_at_iter(&iter) {
-                ui_keys.activate_link(&destination);
+            if let Some(link) = link_at_iter(&iter) {
+                let description = link.accessible_description();
+                ui_keys
+                    .read_view
+                    .update_property(&[gtk::accessible::Property::Description(&description)]);
+                ui_keys.activate_link(&link.destination, Some(&link.label));
                 return glib::Propagation::Stop;
             }
         }

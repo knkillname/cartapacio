@@ -100,6 +100,8 @@ pub enum Inline {
         destination: String,
         /// Optional image title.
         title: Option<String>,
+        /// Byte range of the original image markup in the source body.
+        source_range: std::ops::Range<usize>,
     },
     /// Markdown task list checkbox marker.
     TaskMarker(bool),
@@ -251,6 +253,7 @@ enum Frame {
         alt: Vec<Inline>,
         destination: String,
         title: Option<String>,
+        source_range: Option<std::ops::Range<usize>>,
     },
     CodeBlock {
         language: Option<String>,
@@ -430,6 +433,7 @@ fn start_tag(stack: &mut Vec<Frame>, tag: Tag<'_>, range: std::ops::Range<usize>
             alt: Vec::new(),
             destination: dest_url.to_string(),
             title: non_empty_title(&title),
+            source_range: Some(range),
         },
         _ => return,
     };
@@ -522,6 +526,7 @@ fn end_tag(stack: &mut Vec<Frame>, tag: TagEnd) {
                 alt,
                 destination,
                 title,
+                source_range: Some(source_range),
             }) = stack.pop()
             {
                 push_inline(
@@ -530,6 +535,7 @@ fn end_tag(stack: &mut Vec<Frame>, tag: TagEnd) {
                         alt,
                         destination,
                         title,
+                        source_range,
                     },
                 );
             }

@@ -128,7 +128,7 @@ fn template_loading_excludes_front_matter_and_reports_unavailable() {
 
     temp.write(
         "Templates/Page.md",
-        "---\ntitle: Page\ncreated: 2026-01-01T00:00:00+00:00\nupdated: 2026-01-01T00:00:00+00:00\n---\n## Notes\nBody\n",
+        "---\nmime: application/x-cartapacio-note\ntitle: Page\ncreated: 2026-01-01T00:00:00+00:00\nupdated: 2026-01-01T00:00:00+00:00\n---\n## Notes\nBody\n",
     );
     let loaded = settings.load_template(temp.path());
     assert_eq!(
@@ -142,6 +142,14 @@ fn template_loading_excludes_front_matter_and_reports_unavailable() {
         settings.load_template(temp.path()),
         PageTemplateResolution::Unavailable { .. }
     ));
+
+    temp.write("Templates/Page.md", "---\ntitle: Plain\n---\n## Notes\n");
+    assert_eq!(
+        settings.load_template(temp.path()),
+        PageTemplateResolution::Unavailable {
+            path: PathBuf::from("Templates/Page.md"),
+        }
+    );
 
     let no_template =
         NotebookSettings::resolve(&RequestedPreferences::default(), &NotebookConfig::default());

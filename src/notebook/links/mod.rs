@@ -7,7 +7,7 @@
 //! destinations, and applies replacements from the end of the file backwards
 //! so earlier byte offsets remain valid.
 
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::fs;
 use std::ops::Range;
 use std::path::{Component, Path, PathBuf};
@@ -16,9 +16,12 @@ use chrono::{DateTime, FixedOffset};
 
 use crate::document::markdown::{Block, Inline, parse_markdown};
 use crate::document::note::{load_note, save_note};
-use crate::notebook::config::{content_path_is_ignored, folder_path_is_ignored};
-use crate::notebook::{
-    page_base_from_content, page_content_path, remap_base_path, remap_content_path, scan_notebook,
+use crate::notebook::{page_content_path, remap_content_path, scan_notebook_with_ignored};
+
+mod classify;
+pub use classify::{
+    BrokenLinkReason, LinkAction, LinkPresentation, LinkResolution, classify_link,
+    pending_content_path,
 };
 
 /// Classification of a Markdown link destination.
@@ -68,17 +71,18 @@ pub struct LinkRewriteError {
 
 /// Resolves a Markdown destination relative to the current page.
 ///
-/// External `http`, `https`, and `mailto` destinations are returned as
-/// [`LinkTarget::External`]. Other URI schemes and relative non-Markdown,
-/// empty, fragment-only, or query destinations are unsupported. Relative
-/// `.md` targets must resolve within the notebook root and identify a real
-/// regular `.md` file or an implicit directory-backed page whose sibling
-/// `.md` file does not exist yet; absolute paths are rejected as escaping the
-/// notebook.
+/// Compatibility wrapper around [`classify_link`]. External `http`, `https`,
+/// and `mailto` destinations return [`LinkTarget::External`]. Internal relative
+/// destinations, including existing pages, pending or missing `.md` drafts,
+/// and existing assets, return [`LinkTarget::Internal`] when safe. Escaping
+/// paths return [`LinkError::EscapesNotebook`], ignored or missing targets and
+/// symlinks return [`LinkError::Missing`], and unsupported schemes or forms
+/// return [`LinkTarget::Unsupported`].
 ///
 /// # Errors
 ///
-/// Returns an error when an internal page link is missing or escapes the notebook root.
+/// Returns an error when an internal link escapes the notebook root or points
+/// to an ignored, symlinked, or missing non-draft target.
 ///
 /// # Examples
 ///
@@ -92,22 +96,17 @@ pub struct LinkRewriteError {
 ///     "cartapacio-doc-link-{}",
 ///     std::process::id()
 /// ));
-/// fs::create_dir_all(root.join("notes")).unwrap();
-/// fs::write(root.join("notes/target.md"), "# Target\n").unwrap();
-/// fs::create_dir_all(root.join("projects")).unwrap();
+/// fs::create_dir_all(&root).unwrap();
+/// fs::write(
+///     root.join("target.md"),
+///     "---\nmime: application/x-cartapacio-note\n---\n# Target\n",
+/// ).unwrap();
 ///
-/// let target = resolve_link(&root, Path::new("current.md"), "notes/target.md").unwrap();
+/// let target = resolve_link(&root, Path::new("current.md"), "target.md").unwrap();
 /// assert_eq!(
 ///     target,
 ///     LinkTarget::Internal {
-///         relative_path: PathBuf::from("notes/target.md"),
-///     },
-/// );
-/// let implicit = resolve_link(&root, Path::new("current.md"), "projects.md").unwrap();
-/// assert_eq!(
-///     implicit,
-///     LinkTarget::Internal {
-///         relative_path: PathBuf::from("projects.md"),
+///         relative_path: PathBuf::from("target.md"),
 ///     },
 /// );
 /// let _ = fs::remove_dir_all(&root);
@@ -122,59 +121,44 @@ pub fn resolve_link(
 
 /// Resolves a Markdown destination while treating ignored folders as missing.
 ///
-/// Behaves like [`resolve_link`] except that internal targets equal to or
-/// inside any notebook-relative path in `ignored_folders` - including sibling
-/// page content files such as `Archive.md` for an ignored `Archive` folder -
-/// report [`LinkError::Missing`].
+/// Behaves like [`resolve_link`] using the shared classifier with
+/// `ignored_folders`.
 ///
 /// # Errors
 ///
-/// Returns an error when an internal page link is missing, ignored, or escapes
-/// the notebook root.
+/// Returns an error when an internal link is missing, ignored, or escapes the
+/// notebook root.
 pub fn resolve_link_with_ignored(
     root: &Path,
     current_note_rel: &Path,
     destination: &str,
     ignored_folders: &[PathBuf],
 ) -> Result<LinkTarget, LinkError> {
-    if let Some(scheme) = scheme_of(destination) {
-        return if is_external_scheme(scheme) {
-            Ok(LinkTarget::External(destination.to_owned()))
-        } else {
-            Ok(LinkTarget::Unsupported)
-        };
+    let resolution = classify_link(root, current_note_rel, destination, ignored_folders);
+    match resolution.action {
+        LinkAction::OpenExternal(uri) => Ok(LinkTarget::External(uri)),
+        LinkAction::OpenPage { relative_path } | LinkAction::OpenAsset { relative_path } => {
+            Ok(LinkTarget::Internal { relative_path })
+        }
+        LinkAction::OpenPendingPage { content_path }
+        | LinkAction::OpenMissingPage { content_path } => Ok(LinkTarget::Internal {
+            relative_path: content_path,
+        }),
+        LinkAction::ShowError => match resolution.broken_reason() {
+            Some(BrokenLinkReason::Escaping) => Err(LinkError::EscapesNotebook),
+            Some(BrokenLinkReason::Unsupported) => Ok(LinkTarget::Unsupported),
+            _ => Err(LinkError::Missing),
+        },
     }
-    let Some(relative_path) = resolve_lexical_target(current_note_rel, destination)? else {
-        return Ok(LinkTarget::Unsupported);
-    };
-    if folder_path_is_ignored(&relative_path, ignored_folders)
-        || content_path_is_ignored(&relative_path, ignored_folders)
-    {
-        return Err(LinkError::Missing);
-    }
-    if is_real_file(root, &relative_path) {
-        return Ok(LinkTarget::Internal { relative_path });
-    }
-    if let Some(base_path) = page_base_from_content(&relative_path)
-        && is_real_directory(root, &base_path)
-    {
-        return Ok(LinkTarget::Internal { relative_path });
-    }
-    Err(LinkError::Missing)
-}
-
-/// Reports whether a notebook-relative path resolves to a regular file without symlinks.
-fn is_real_file(root: &Path, relative: &Path) -> bool {
-    existing_path_metadata(root, relative).is_some_and(|metadata| metadata.is_file())
 }
 
 /// Reports whether a notebook-relative path resolves to a directory without symlinks.
-fn is_real_directory(root: &Path, relative: &Path) -> bool {
+pub(super) fn is_real_directory(root: &Path, relative: &Path) -> bool {
     existing_path_metadata(root, relative).is_some_and(|metadata| metadata.is_dir())
 }
 
 /// Walks a notebook-relative path checking every component is not a symlink.
-fn existing_path_metadata(root: &Path, relative: &Path) -> Option<fs::Metadata> {
+pub(super) fn existing_path_metadata(root: &Path, relative: &Path) -> Option<fs::Metadata> {
     let mut current = root.to_path_buf();
     let components: Vec<_> = relative
         .components()
@@ -223,7 +207,7 @@ pub fn relative_link_path(from_note_rel: &Path, target_rel: &Path) -> String {
 ///
 /// A destination with a colon whose prefix is not a valid scheme (for example
 /// `notes/file:name.md`) is treated as a path rather than a URI.
-fn scheme_of(destination: &str) -> Option<&str> {
+pub(super) fn scheme_of(destination: &str) -> Option<&str> {
     let colon = destination.find(':')?;
     let scheme = &destination[..colon];
     let mut characters = scheme.chars();
@@ -240,7 +224,7 @@ fn scheme_of(destination: &str) -> Option<&str> {
 }
 
 /// Returns whether a URI scheme is handled by the system's default launcher.
-fn is_external_scheme(scheme: &str) -> bool {
+pub(super) fn is_external_scheme(scheme: &str) -> bool {
     matches!(
         scheme.to_ascii_lowercase().as_str(),
         "http" | "https" | "mailto"
@@ -258,58 +242,6 @@ fn normal_components(path: &Path) -> Vec<String> {
             _ => None,
         })
         .collect()
-}
-
-/// Resolves a destination lexically against the current note without touching disk.
-///
-/// Returns `Ok(None)` for non-note destinations the preview does not navigate,
-/// and an error when a `.md` destination tries to leave the notebook root.
-fn resolve_lexical_target(
-    current_note_rel: &Path,
-    destination: &str,
-) -> Result<Option<PathBuf>, LinkError> {
-    if destination.is_empty() || destination.contains('#') || destination.contains('?') {
-        return Ok(None);
-    }
-    if Path::new(destination).is_absolute() {
-        return Err(LinkError::EscapesNotebook);
-    }
-    if Path::new(destination).extension() != Some(OsStr::new("md")) {
-        return Ok(None);
-    }
-
-    // Resolve `..` by popping components lexically; popping an empty stack
-    // means the link climbed above the notebook root.
-    let base = current_note_rel.parent().unwrap_or_else(|| Path::new(""));
-    let mut components: Vec<OsString> = base
-        .components()
-        .filter_map(|component| match component {
-            Component::Normal(name) => Some(name.to_os_string()),
-            _ => None,
-        })
-        .collect();
-    for component in Path::new(destination).components() {
-        match component {
-            Component::Normal(name) => components.push(name.to_os_string()),
-            Component::CurDir => {}
-            Component::ParentDir => {
-                if components.pop().is_none() {
-                    return Err(LinkError::EscapesNotebook);
-                }
-            }
-            Component::RootDir | Component::Prefix(_) => {
-                return Err(LinkError::EscapesNotebook);
-            }
-        }
-    }
-    let mut relative_path = PathBuf::new();
-    for component in components {
-        relative_path.push(component);
-    }
-    if relative_path.extension() != Some(OsStr::new("md")) {
-        return Ok(None);
-    }
-    Ok(Some(relative_path))
 }
 
 impl NavigationHistory {
@@ -422,16 +354,15 @@ impl NavigationHistory {
     }
 }
 
-/// Rewrites internal links to a page subtree after it moves from `old_base` to `new_base`.
+/// Rewrites internal link and image destinations after a page subtree moves.
 ///
-/// Scans the notebook fresh, skips the moved page's own content file, and
-/// rewrites relative destinations that resolved to the old page content path
-/// or any descendant underneath the old page folder to the corresponding new
-/// path, including links inside subpages that referenced an old ancestor
-/// slug. Notes whose bodies do not match are untouched; notes that cannot be
-/// read are skipped silently, and save failures are collected as
-/// [`LinkRewriteError`] values so the caller can report them without failing
-/// the rename or move.
+/// Scans the notebook fresh, processes every marker-valid note including the
+/// moved page's own body and moved descendant pages, and rewrites relative
+/// destinations that resolved to the old page content path or any file inside
+/// the old page bundle folder to the corresponding new path. Unrelated links
+/// are untouched; notes that cannot be read are skipped silently, and save
+/// failures are collected as [`LinkRewriteError`] values so callers can report
+/// them without failing the rename or move.
 #[must_use]
 pub fn rewrite_links(
     root: &Path,
@@ -439,20 +370,90 @@ pub fn rewrite_links(
     new_base: &Path,
     now: DateTime<FixedOffset>,
 ) -> Vec<LinkRewriteError> {
-    let Ok(notebook) = scan_notebook(root) else {
+    rewrite_links_with_ignored(root, old_base, new_base, now, &[])
+}
+
+/// Rewrites page and bundle destinations while excluding configured ignored folders.
+///
+/// Behaves like [`rewrite_links`] but omits notes inside `ignored_folders`
+/// from scanning and rewriting so ignored files remain untouched on disk.
+#[must_use]
+pub fn rewrite_links_with_ignored(
+    root: &Path,
+    old_base: &Path,
+    new_base: &Path,
+    now: DateTime<FixedOffset>,
+    ignored_folders: &[PathBuf],
+) -> Vec<LinkRewriteError> {
+    rewrite_matching_destinations(root, now, ignored_folders, |note_rel, destination| {
+        let old_note_rel = remap_content_path(note_rel, new_base, old_base)
+            .unwrap_or_else(|| note_rel.to_path_buf());
+        let resolved = resolve_rewrite_target(&old_note_rel, destination)?;
+        let mapped = map_moved_target(&resolved, old_base, new_base)?;
+        Some(relative_link_path(note_rel, &mapped))
+    })
+}
+
+/// Rewrites relative link and image destinations that point to a renamed asset.
+///
+/// Every marker-valid note is scanned, including the owning page body and any
+/// other note referencing the asset. Only destinations resolving exactly to
+/// `old_asset_rel` are rewritten to the new relative path; unrelated links stay
+/// unchanged, and save failures are collected as [`LinkRewriteError`] values.
+#[must_use]
+pub fn rewrite_asset_links(
+    root: &Path,
+    old_asset_rel: &Path,
+    new_asset_rel: &Path,
+    now: DateTime<FixedOffset>,
+) -> Vec<LinkRewriteError> {
+    rewrite_asset_links_with_ignored(root, old_asset_rel, new_asset_rel, now, &[])
+}
+
+/// Rewrites renamed asset destinations while excluding configured ignored folders.
+///
+/// Behaves like [`rewrite_asset_links`] but neither scans nor rewrites notes
+/// inside `ignored_folders`, keeping ignored files untouched on disk.
+#[must_use]
+pub fn rewrite_asset_links_with_ignored(
+    root: &Path,
+    old_asset_rel: &Path,
+    new_asset_rel: &Path,
+    now: DateTime<FixedOffset>,
+    ignored_folders: &[PathBuf],
+) -> Vec<LinkRewriteError> {
+    rewrite_matching_destinations(root, now, ignored_folders, |note_rel, destination| {
+        let resolved = resolve_rewrite_target(note_rel, destination)?;
+        (resolved == old_asset_rel).then(|| relative_link_path(note_rel, new_asset_rel))
+    })
+}
+
+/// Applies a replacement callback across all link and image destinations in notes.
+///
+/// The callback receives the current note-relative path and destination text
+/// and returns a replacement destination when the link matches. Destination
+/// source ranges come from the shared Markdown parser and rewriting machinery
+/// so links, images, labels, and unrelated body bytes stay consistent. Notes
+/// inside `ignored_folders` are excluded from scanning and rewriting.
+fn rewrite_matching_destinations<F>(
+    root: &Path,
+    now: DateTime<FixedOffset>,
+    ignored_folders: &[PathBuf],
+    mut replacement: F,
+) -> Vec<LinkRewriteError>
+where
+    F: FnMut(&Path, &str) -> Option<String>,
+{
+    let Ok(notebook) = scan_notebook_with_ignored(root, ignored_folders) else {
         return Vec::new();
     };
-    let target_content = page_content_path(new_base);
     let mut errors = Vec::new();
     for relative_path in notebook.note_paths() {
-        if relative_path == target_content {
-            continue;
-        }
         let full_path = root.join(&relative_path);
         let Ok(mut note) = load_note(&full_path) else {
             continue;
         };
-        let rewrites = destination_rewrites(&note.body, &relative_path, old_base, new_base);
+        let rewrites = destination_rewrites(&note.body, &relative_path, &mut replacement);
         if rewrites.is_empty() {
             continue;
         }
@@ -467,37 +468,85 @@ pub fn rewrite_links(
     errors
 }
 
+/// Maps a resolved path inside the old page subtree to its new path.
+fn map_moved_target(resolved: &Path, old_base: &Path, new_base: &Path) -> Option<PathBuf> {
+    if resolved == page_content_path(old_base) {
+        return Some(page_content_path(new_base));
+    }
+    let suffix = resolved.strip_prefix(old_base).ok()?;
+    Some(if suffix.as_os_str().is_empty() {
+        new_base.to_path_buf()
+    } else {
+        new_base.join(suffix)
+    })
+}
+
+/// Resolves any safe relative destination lexically against a note path.
+///
+/// Returns `None` for external URIs, fragments, queries, empty destinations,
+/// absolute paths, and paths that climb above the notebook root.
+fn resolve_rewrite_target(note_rel: &Path, destination: &str) -> Option<PathBuf> {
+    if destination.is_empty() || destination.contains('#') || destination.contains('?') {
+        return None;
+    }
+    if scheme_of(destination).is_some() || Path::new(destination).is_absolute() {
+        return None;
+    }
+    let base = note_rel.parent().unwrap_or_else(|| Path::new(""));
+    let mut components: Vec<OsString> = base
+        .components()
+        .filter_map(|component| match component {
+            Component::Normal(name) => Some(name.to_os_string()),
+            _ => None,
+        })
+        .collect();
+    for component in Path::new(destination).components() {
+        match component {
+            Component::Normal(name) => components.push(name.to_os_string()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                components.pop()?;
+            }
+            Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+    if components.is_empty() {
+        return None;
+    }
+    let mut relative = PathBuf::new();
+    for component in components {
+        relative.push(component);
+    }
+    Some(relative)
+}
+
 /// Maximum number of entries retained in a [`NavigationHistory`].
 const MAX_HISTORY: usize = 50;
 
-/// Computes byte-range replacements for links in one note that point into a moved page subtree.
-fn destination_rewrites(
+/// Computes byte-range replacements for matching destinations in one note.
+fn destination_rewrites<F>(
     body: &str,
     note_rel: &Path,
-    old_base: &Path,
-    new_base: &Path,
-) -> Vec<(Range<usize>, String)> {
+    replacement: &mut F,
+) -> Vec<(Range<usize>, String)>
+where
+    F: FnMut(&Path, &str) -> Option<String>,
+{
     let document = parse_markdown(body);
     let mut links = Vec::new();
     collect_link_spans(&document.blocks, &mut links);
     let mut rewrites = Vec::new();
     for (destination, source_range) in links {
-        let Ok(Some(resolved)) = resolve_lexical_target(note_rel, destination) else {
+        let Some(new_destination) = replacement(note_rel, destination) else {
             continue;
         };
-        let Some(resolved_base) = page_base_from_content(&resolved) else {
+        if new_destination == destination {
             continue;
-        };
-        let Some(mapped_base) = remap_base_path(&resolved_base, old_base, new_base) else {
-            continue;
-        };
+        }
         let Some(range) = destination_range(body, source_range) else {
             continue;
         };
-        rewrites.push((
-            range,
-            relative_link_path(note_rel, &page_content_path(&mapped_base)),
-        ));
+        rewrites.push((range, new_destination));
     }
     rewrites
 }
@@ -536,7 +585,15 @@ fn collect_inline_spans<'a>(inlines: &'a [Inline], links: &mut Vec<(&'a str, Ran
             Inline::Emphasis(children) | Inline::Strong(children) => {
                 collect_inline_spans(children, links);
             }
-            Inline::Image { alt, .. } => collect_inline_spans(alt, links),
+            Inline::Image {
+                alt,
+                destination,
+                source_range,
+                ..
+            } => {
+                links.push((destination.as_str(), source_range.clone()));
+                collect_inline_spans(alt, links);
+            }
             Inline::Text(_)
             | Inline::Code(_)
             | Inline::TaskMarker(_)
@@ -556,7 +613,8 @@ fn collect_inline_spans<'a>(inlines: &'a [Inline], links: &mut Vec<(&'a str, Ran
 fn destination_range(body: &str, source_range: Range<usize>) -> Option<Range<usize>> {
     let slice = body.get(source_range.clone())?;
     let bytes = slice.as_bytes();
-    let after_label = label_end(bytes)?;
+    let label_start = usize::from(bytes.first() == Some(&b'!'));
+    let after_label = label_start + label_end(bytes.get(label_start..)?)?;
     if bytes.get(after_label) != Some(&b'(') {
         return None;
     }

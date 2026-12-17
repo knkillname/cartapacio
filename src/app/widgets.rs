@@ -188,6 +188,12 @@ pub(super) fn build_header_actions() -> HeaderActions {
     set_accessible_label(&toc_toggle, "Table of Contents");
     toc_toggle.set_visible(false);
 
+    let resources_toggle = gtk::ToggleButton::new();
+    resources_toggle.set_icon_name("folder-symbolic");
+    resources_toggle.set_tooltip_text(Some("Resources"));
+    set_accessible_label(&resources_toggle, "Resources");
+    resources_toggle.set_visible(false);
+
     HeaderActions {
         edit: edit_button,
         edit_content,
@@ -197,6 +203,7 @@ pub(super) fn build_header_actions() -> HeaderActions {
         forward: forward_button,
         tasks: tasks_toggle,
         toc: toc_toggle,
+        resources: resources_toggle,
         separators: build_header_separators(),
     }
 }
@@ -247,6 +254,8 @@ pub(super) fn build_content_stack() -> ContentWidgets {
     stack.add_named(&note_page, Some("note"));
     let tasks = build_tasks_page();
     stack.add_named(&tasks.stack, Some("tasks"));
+    let resources = super::resources::build_resources_page();
+    stack.add_named(&resources.root, Some("resources"));
     stack.set_visible_child_name("no-notebook");
 
     let window_title = adw::WindowTitle::new("Cartapacio", "");
@@ -264,6 +273,7 @@ pub(super) fn build_content_stack() -> ContentWidgets {
         save_banner,
         tasks_stack: tasks.stack,
         tasks_list_view: tasks.list_view,
+        resources,
     }
 }
 
@@ -433,6 +443,7 @@ pub(super) fn build_content_page(
     header.pack_end(&actions.separators.page_view);
     header.pack_end(&actions.tasks);
     header.pack_end(&actions.toc);
+    header.pack_end(&actions.resources);
     header.pack_end(&actions.separators.view_mode);
     header.pack_end(&actions.edit);
     header.set_title_widget(Some(window_title));

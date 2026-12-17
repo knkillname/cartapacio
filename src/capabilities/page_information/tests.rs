@@ -237,7 +237,7 @@ fn related_pages_order_by_shared_count_then_title_and_ignore_bad_tags() {
     write_note(&temp, "Absent.md", "Absent", "Body", None);
     temp.write(
         "ScalarTags.md",
-        "---\ntitle: Scalar\ntags: not-a-list\n---\n\nBody\n",
+        "---\nmime: application/x-cartapacio-note\ntitle: Scalar\ntags: not-a-list\n---\n\nBody\n",
     );
     let info = info_for(&temp, "Open.md");
     let titles: Vec<&str> = info
@@ -274,34 +274,71 @@ fn page_facts_report_title_path_tags_timestamps_headings_and_words() {
 }
 
 #[test]
-fn plain_markdown_and_malformed_notes_are_handled_safely() {
+fn plain_and_malformed_markdown_are_skipped_as_non_notes() {
     let temp = TempDir::new("page-info-plain-malformed");
     temp.write("Plain.md", "# Plain heading\n\nSome words here\n");
     temp.write(
         "Malformed.md",
-        "---\ntitle: [broken\n---\n\nBody\n\n[Open](Plain.md)\n",
+        "---\nmime: application/x-cartapacio-note\ntitle: [broken\n---\n\nBody\n\n[Open](Open.md)\n",
     );
     write_note(&temp, "Open.md", "Open", "See [Plain](Plain.md)", None);
-    let info = info_for(&temp, "Plain.md");
+    let info = info_for(&temp, "Open.md");
     let facts: Vec<(&str, &str)> = info
         .page_facts
         .iter()
         .map(|fact| (fact.label.as_str(), fact.value.as_str()))
         .collect();
-    assert_eq!(facts[0], ("Title", "Plain"));
-    assert_eq!(facts[2], ("Tags", "None"));
-    assert_eq!(facts[5], ("Headings", "1"));
-    assert_eq!(facts[6], ("Words", "6"));
-    assert_eq!(
-        info.what_links_here,
-        vec![PageLink {
-            title: "Open".to_owned(),
-            relative_path: PathBuf::from("Open.md"),
-        }]
-    );
-    let details = details_for(&temp, "Plain.md", true);
+    assert_eq!(facts[0], ("Title", "Open"));
+    assert_eq!(info.what_links_here, Vec::new());
+    assert_eq!(info.see_also, Vec::new());
+    assert_eq!(info.related_pages, Vec::new());
+    let details = details_for(&temp, "Open.md", true);
     assert_eq!(details.len(), 1);
-    assert_eq!(details[0].sections[0].entries.len(), 1);
+    assert_eq!(details[0].sections[0].entries, Vec::new());
+    assert_eq!(details[0].sections[1].entries, Vec::new());
+}
+
+#[test]
+fn pending_page_facts_show_title_path_and_empty_optional_values() {
+    let temp = TempDir::new("page-info-pending");
+    write_note(&temp, "Projects/Plan.md", "Plan", "Plan body", None);
+    let root = temp.path().canonicalize().unwrap();
+    let notebook = scan_notebook(&root).unwrap();
+    let document = parse_markdown("");
+    let note = Note::draft("Projects", "", timestamp());
+    let relative_path = PathBuf::from("Projects.md");
+    let context = PageContext {
+        document: &document,
+        relative_path: Some(&relative_path),
+        note: Some(&note),
+        notebook_root: Some(&root),
+        notebook: Some(&notebook),
+    };
+    assert!(!root.join("Projects.md").exists());
+    let info = compute_page_information(&context);
+    let facts: Vec<(&str, &str)> = info
+        .page_facts
+        .iter()
+        .map(|fact| (fact.label.as_str(), fact.value.as_str()))
+        .collect();
+    assert_eq!(facts[0], ("Title", "Projects"));
+    assert_eq!(facts[1], ("Path", "Projects.md"));
+    assert_eq!(facts[2], ("Tags", "None"));
+    assert_eq!(facts[3], ("Created", "None"));
+    assert_eq!(facts[4], ("Updated", "None"));
+    assert_eq!(facts[5], ("Headings", "0"));
+    assert_eq!(facts[6], ("Words", "0"));
+    assert!(!root.join("Projects.md").exists());
+}
+
+#[test]
+fn non_note_markdown_links_do_not_count_as_see_also_or_backlinks() {
+    let temp = TempDir::new("page-info-non-note-links");
+    temp.write("Asset.md", "# Plain markdown asset\n");
+    write_note(&temp, "Source.md", "Source", "[Asset](Asset.md)", None);
+    let source = info_for(&temp, "Source.md");
+    assert_eq!(source.see_also, Vec::new());
+    assert_eq!(source.what_links_here, Vec::new());
 }
 
 #[test]
@@ -335,10 +372,16 @@ fn scan_failure_degrades_to_page_facts_only() {
 fn recomputing_after_editing_backlink_reflects_current_link() {
     let temp = TempDir::new("page-info-refresh-backlink");
     write_note(&temp, "Target.md", "Target", "Target body", None);
-    temp.write("Source.md", "No link yet\n");
+    temp.write(
+        "Source.md",
+        "---\nmime: application/x-cartapacio-note\ntitle: Source\n---\nNo link yet\n",
+    );
     assert_eq!(info_for(&temp, "Target.md").what_links_here, Vec::new());
 
-    temp.write("Source.md", "See [Target](Target.md)\n");
+    temp.write(
+        "Source.md",
+        "---\nmime: application/x-cartapacio-note\ntitle: Source\n---\nSee [Target](Target.md)\n",
+    );
     assert_eq!(
         info_for(&temp, "Target.md").what_links_here,
         vec![PageLink {
@@ -347,7 +390,10 @@ fn recomputing_after_editing_backlink_reflects_current_link() {
         }]
     );
 
-    temp.write("Source.md", "Link removed\n");
+    temp.write(
+        "Source.md",
+        "---\nmime: application/x-cartapacio-note\ntitle: Source\n---\nLink removed\n",
+    );
     assert_eq!(info_for(&temp, "Target.md").what_links_here, Vec::new());
 }
 
@@ -412,7 +458,13 @@ fn renaming_page_updates_backlinks_see_also_titles_and_facts() {
 fn unreadable_notes_are_skipped_without_breaking_target_details() {
     let temp = TempDir::new("page-info-unreadable");
     write_note(&temp, "Target.md", "Target", "Target body", None);
-    temp.write("Unreadable.md", "See [Target](Target.md)\n");
+    write_note(
+        &temp,
+        "Unreadable.md",
+        "Unreadable",
+        "See [Target](Target.md)\n",
+        None,
+    );
     let unreadable = temp.path().join("Unreadable.md");
     fs::set_permissions(&unreadable, fs::Permissions::from_mode(0o000)).unwrap();
     let details = details_for(&temp, "Target.md", true);

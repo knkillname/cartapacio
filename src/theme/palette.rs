@@ -20,6 +20,8 @@ const SYNTAX_FUNCTION_ORANGE: Rgb = Rgb::new(0xe6, 0x9f, 0x00);
 const SYNTAX_STRING_GREEN: Rgb = Rgb::new(0x00, 0x9e, 0x73);
 /// Colorblind-safe vermillion used as the number syntax anchor.
 const SYNTAX_NUMBER_VERMILLION: Rgb = Rgb::new(0xd5, 0x5e, 0x00);
+/// Colorblind-safe vermillion anchor for broken and pending links.
+const BROKEN_LINK_VERMILLION: Rgb = Rgb::new(0xd5, 0x5e, 0x00);
 
 /// Resolved semantic colors for syntax-highlighted code tokens.
 ///
@@ -93,6 +95,8 @@ pub struct ReadPalette {
     pub secondary_heading: Rgb,
     /// Link accent color.
     pub link: Rgb,
+    /// Broken and pending link semantic color, distinct from [`Self::link`].
+    pub broken_link: Rgb,
     /// Subtle surface used behind inline code and diagram fills.
     pub code_surface: Rgb,
     /// Surface used behind fenced or indented code blocks.
@@ -124,6 +128,28 @@ fn derive_secondary_heading(heading: Rgb, background: Rgb) -> Rgb {
     heading
         .blend_toward(background, 0.25)
         .ensure_contrast(background, BODY_TEXT_MIN_CONTRAST)
+}
+
+/// Derives a contrast-checked broken-link color distinct from the available link color.
+fn derive_broken_link(anchor: Rgb, link: Rgb, background: Rgb) -> Rgb {
+    let candidate = anchor.ensure_contrast(background, BODY_TEXT_MIN_CONTRAST);
+    if candidate != link {
+        return candidate;
+    }
+    let target = if background.relative_luminance() >= 0.5 {
+        Rgb::BLACK
+    } else {
+        Rgb::WHITE
+    };
+    for step in [0.25, 0.5, 0.75, 1.0] {
+        let adjusted = candidate
+            .blend_toward(target, step)
+            .ensure_contrast(background, BODY_TEXT_MIN_CONTRAST);
+        if adjusted != link {
+            return adjusted;
+        }
+    }
+    candidate
 }
 
 /// Derives the structural rule color against the active page background.
@@ -240,6 +266,7 @@ impl ReadPalette {
             heading: ink,
             secondary_heading: ink,
             link: ink,
+            broken_link: ink,
             code_surface: background,
             code_block_surface: background,
             code_block_ink: ink,
@@ -274,12 +301,14 @@ impl ReadPalette {
         let secondary_heading = derive_secondary_heading(heading, background);
         let task_checked = TASK_CHECK_GREEN.ensure_contrast(background, BODY_TEXT_MIN_CONTRAST);
         let task_unchecked = TASK_CROSS_RED.ensure_contrast(background, BODY_TEXT_MIN_CONTRAST);
+        let broken_link = derive_broken_link(BROKEN_LINK_VERMILLION, link_accent, background);
         Self {
             ink,
             secondary_ink,
             heading,
             secondary_heading,
             link: link_accent,
+            broken_link,
             code_surface,
             code_block_surface: code_surface,
             code_block_ink: ink.ensure_contrast(code_surface, BODY_TEXT_MIN_CONTRAST),
@@ -316,12 +345,14 @@ impl ReadPalette {
         let task_unchecked = spec
             .task_unchecked
             .ensure_contrast(background, BODY_TEXT_MIN_CONTRAST);
+        let broken_link = derive_broken_link(spec.task_unchecked, heading, background);
         Self {
             ink,
             secondary_ink,
             heading,
             secondary_heading,
             link: heading,
+            broken_link,
             code_surface,
             code_block_surface,
             code_block_ink,
@@ -348,6 +379,13 @@ impl ReadPalette {
     /// Links always keep an underline cue in addition to accent color.
     #[must_use]
     pub const fn link_uses_underline(self) -> bool {
+        true
+    }
+
+    /// Broken links keep a distinct non-color underline cue in every theme,
+    /// including high contrast where semantic colors flatten to the foreground.
+    #[must_use]
+    pub const fn broken_link_uses_distinct_underline(self) -> bool {
         true
     }
 

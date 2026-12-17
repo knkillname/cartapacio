@@ -47,10 +47,6 @@ impl TempDir {
         }
         fs::write(path, contents).unwrap();
     }
-
-    fn mkdir(&self, relative: &str) {
-        fs::create_dir_all(self.path.join(relative)).unwrap();
-    }
 }
 
 impl Drop for TempDir {
@@ -198,8 +194,14 @@ fn journal_plugin_override_updates_live_and_preserves_journal_notes() {
 #[test]
 fn ignored_folder_edit_rescans_and_hides_open_page() {
     let temp = TempDir::new("notebook-settings-live-ignored");
-    temp.write("Home.md", "# Home\n");
-    temp.write("Archive/Page.md", "# Page\n");
+    temp.write(
+        "Home.md",
+        "---\nmime: application/x-cartapacio-note\n---\n# Home\n",
+    );
+    temp.write(
+        "Archive/Page.md",
+        "---\nmime: application/x-cartapacio-note\n---\n# Page\n",
+    );
     let before = scan_notebook(temp.path()).unwrap();
     assert!(before.find_page(Path::new("Archive/Page")).is_some());
 
@@ -267,10 +269,22 @@ fn generated_row_states_map_effective_state_and_overrides() {
 #[test]
 fn picker_candidates_stay_inside_visible_notebook_content() {
     let temp = TempDir::new("notebook-settings-candidates");
-    temp.write("Home.md", "# Home\n");
-    temp.write("Projects/Plan.md", "# Plan\n");
-    temp.write("Projects/Template.md", "## Notes\n");
-    temp.write("Archive/Old.md", "# Old\n");
+    temp.write(
+        "Home.md",
+        "---\nmime: application/x-cartapacio-note\n---\n# Home\n",
+    );
+    temp.write(
+        "Projects/Plan.md",
+        "---\nmime: application/x-cartapacio-note\n---\n# Plan\n",
+    );
+    temp.write(
+        "Projects/Template.md",
+        "---\nmime: application/x-cartapacio-note\n---\n## Notes\n",
+    );
+    temp.write(
+        "Archive/Old.md",
+        "---\nmime: application/x-cartapacio-note\n---\n# Old\n",
+    );
     temp.write("Broken.md", "---\nbroken: [\n---\n");
     let config = parse_config(
         "initial_page = \"Home.md\"\nignored_folders = [\"Archive\"]\n[journal]\nfolder = \"Projects\"\n",
@@ -308,8 +322,14 @@ fn picker_candidates_stay_inside_visible_notebook_content() {
 #[test]
 fn choice_filters_ignore_broken_template_and_hidden_folders() {
     let temp = TempDir::new("notebook-settings-candidates-skip");
-    temp.mkdir("Empty");
-    fs::write(temp.path().join("Hidden.md"), "# Hidden\n").unwrap();
+    temp.write(
+        "Empty/Note.md",
+        "---\nmime: application/x-cartapacio-note\n---\n# Note\n",
+    );
+    temp.write(
+        "Hidden.md",
+        "---\nmime: application/x-cartapacio-note\n---\n# Hidden\n",
+    );
     let config = parse_config("ignored_folders = []\n").unwrap().config;
     let settings = NotebookSettings::resolve(&RequestedPreferences::default(), &config);
     let notebook = scan_notebook(temp.path()).unwrap();
@@ -319,7 +339,7 @@ fn choice_filters_ignore_broken_template_and_hidden_folders() {
     );
     assert_eq!(
         template_page_candidates(&notebook, &settings),
-        vec![PathBuf::from("Hidden.md")]
+        vec![PathBuf::from("Empty/Note.md"), PathBuf::from("Hidden.md")]
     );
     assert_eq!(
         ignored_folder_candidates(&notebook, &config, &settings),

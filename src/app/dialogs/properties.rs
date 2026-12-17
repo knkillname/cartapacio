@@ -20,11 +20,17 @@ use cartapacio::capabilities::{
     PageContext, PageDetail, PageDetailAction, PageDetailEntry, PageDetailSection,
 };
 use cartapacio::document::markdown::parse_markdown;
-use cartapacio::document::note::{Note, NoteError, load_note, save_new_note_file, save_note};
-use cartapacio::notebook::{page_content_path, page_display_title};
+use cartapacio::document::note::{Note, NoteError, load_note, save_note};
+use cartapacio::notebook::{materialize_note_file, page_content_path};
 
 use crate::app::mnemonics::{MnemonicAllocator, mnemonic_button, mnemonic_label};
 use crate::app::{ShellUi, ViewMode, is_real_directory, is_regular_file, set_accessible_label};
+
+/// Builds the in-memory draft note shown for a pending directory page.
+fn properties_draft_note(page_base: &Path, now: chrono::DateTime<chrono::FixedOffset>) -> Note {
+    let title = crate::app::pages::pending_draft_title(page_base);
+    Note::draft(&title, "", now)
+}
 
 /// Access key for the dialog header Close button.
 const CLOSE_MNEMONIC: char = 'C';
@@ -481,8 +487,7 @@ impl ShellUi {
             });
         }
         if is_real_directory(&root.join(page_base)) {
-            let title = page_display_title("", page_base);
-            let note = Note::draft(&title, "", Local::now().fixed_offset());
+            let note = properties_draft_note(page_base, Local::now().fixed_offset());
             return Some(PropertiesTarget {
                 content_path,
                 base_path,
@@ -618,7 +623,36 @@ impl ShellUi {
         let result = if was_draft {
             let mut new_note = Note::new(&note.title, &note.body, now);
             new_note.metadata = note.metadata.clone();
-            save_new_note_file(&target.content_path, &new_note).map(|()| new_note)
+            let Some(root) = self.notebook_root() else {
+                return Err(NoteError::Write {
+                    path: target.content_path.clone(),
+                    source: io::Error::other("notebook root unavailable"),
+                });
+            };
+            let Ok(relative) = target.content_path.strip_prefix(&root) else {
+                return Err(NoteError::Write {
+                    path: target.content_path.clone(),
+                    source: io::Error::other("draft path is outside the notebook"),
+                });
+            };
+            if self
+                .state
+                .borrow()
+                .notebook_settings
+                .hides_relative_path(relative)
+            {
+                return Err(NoteError::Write {
+                    path: target.content_path.clone(),
+                    source: io::Error::other("draft path is inside an ignored folder"),
+                });
+            }
+            materialize_note_file(&root, relative, &new_note).map_err(|error| {
+                NoteError::Write {
+                    path: target.content_path.clone(),
+                    source: io::Error::other(error.to_string()),
+                }
+            })?;
+            Ok(new_note)
         } else {
             save_note(&target.content_path, &mut note, now).map(|()| note)
         };
@@ -849,10 +883,24 @@ fn entry_accessible_name(entry: &PageDetailEntry, section_title: Option<&str>) -
 mod tests {
     use super::{
         PropertiesDismissal, PropertiesFocus, entry_accessible_name, entry_indent,
-        properties_dismissal, properties_mnemonic_base,
+        properties_dismissal, properties_draft_note, properties_mnemonic_base,
     };
     use cartapacio::capabilities::{PageDetailAction, PageDetailEntry};
+    use chrono::DateTime;
     use std::path::PathBuf;
+
+    #[test]
+    fn pending_properties_draft_uses_directory_title_and_empty_tags_without_writing() {
+        let now = DateTime::parse_from_rfc3339("2026-12-15T10:00:00+00:00").unwrap();
+        let note = properties_draft_note(std::path::Path::new("Journal/2026/12"), now);
+        assert_eq!(note.title, "12");
+        assert_eq!(note.body, "");
+        assert_eq!(note.tags(), Some(Vec::new()));
+        assert_eq!(
+            note.metadata.get("mime"),
+            Some(&serde_yaml_ng::Value::from("application/x-cartapacio-note"))
+        );
+    }
 
     #[test]
     fn pending_navigation_skips_focus_restore_and_clears_target() {

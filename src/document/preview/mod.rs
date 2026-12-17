@@ -13,6 +13,73 @@ use crate::document::markdown::{Block, Document, Inline, ListItem, inline_text};
 use crate::document::syntax::highlight;
 use crate::theme::SyntaxRole;
 
+/// Presentation state supplied for one link destination while rendering.
+///
+/// The document layer stays independent from notebook storage: callers adapt
+/// link classification into this UI-independent state, and preview tags carry
+/// it to the GTK adapter for styling and tooltips.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum LinkState {
+    /// Existing page, existing asset, or valid external destination.
+    #[default]
+    Available,
+    /// Unresolved, missing, escaping, ignored, or otherwise broken destination.
+    Broken {
+        /// Short accessible description shown in tooltips for the broken state.
+        description: String,
+    },
+}
+
+impl LinkState {
+    /// Builds a broken state with an accessible description.
+    #[must_use]
+    pub fn broken(description: impl Into<String>) -> Self {
+        Self::Broken {
+            description: description.into(),
+        }
+    }
+
+    /// Reports whether this link should use broken-link presentation.
+    #[must_use]
+    pub const fn is_broken(&self) -> bool {
+        matches!(self, Self::Broken { .. })
+    }
+
+    /// Returns the accessible broken-state description when present.
+    #[must_use]
+    pub fn description(&self) -> Option<&str> {
+        match self {
+            Self::Available => None,
+            Self::Broken { description } => Some(description),
+        }
+    }
+}
+
+/// Supplies link presentation states to preview rendering without coupling it
+/// to notebook filesystem classification.
+pub trait LinkStateProvider {
+    /// Returns the presentation state for one Markdown link destination.
+    fn link_state(&self, destination: &str) -> LinkState;
+}
+
+/// Default provider treating every destination as available.
+pub struct AvailableLinks;
+
+impl LinkStateProvider for AvailableLinks {
+    fn link_state(&self, _destination: &str) -> LinkState {
+        LinkState::Available
+    }
+}
+
+impl<F> LinkStateProvider for F
+where
+    F: Fn(&str) -> LinkState,
+{
+    fn link_state(&self, destination: &str) -> LinkState {
+        self(destination)
+    }
+}
+
 /// Semantic style attached to a preview text run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PreviewTag {
@@ -32,12 +99,14 @@ pub enum PreviewTag {
     ListMarker,
     /// List nesting depth, starting at 0.
     ListDepth(usize),
-    /// Link styling carrying destination and optional title metadata.
+    /// Link styling carrying destination, optional title, and presentation state.
     Link {
         /// Link destination used to activate the link on click or Return.
         destination: String,
         /// Optional link title.
         title: Option<String>,
+        /// Presentation state resolved before rendering.
+        state: LinkState,
     },
     /// Task-list marker with its checked state.
     TaskMarker(bool),
@@ -117,6 +186,15 @@ pub enum PreviewElementKind {
     Unsupported,
     /// Scalable vector content rasterized by the shared SVG helper.
     Svg(SvgElement),
+    /// Relative image asset resolved and loaded safely by the GTK Read view.
+    ImageAsset {
+        /// Destination exactly as written in the Markdown image syntax.
+        destination: String,
+        /// Plain-text alt label.
+        alt: String,
+        /// Optional image title.
+        title: Option<String>,
+    },
 }
 
 /// Declarative non-text element contributed by an active capability.
@@ -224,9 +302,55 @@ pub fn render_document_with_context(
     features: &FeatureSet,
     context: &PreviewContext,
 ) -> PreviewDocument {
+    render_document_with_links(document, features, context, &AvailableLinks)
+}
+
+/// Renders a parsed Markdown document with resolved link presentation states.
+///
+/// The provider adapts notebook link classification into [`LinkState`] values,
+/// so preview rendering stays independent from notebook storage. Available and
+/// broken links keep the same text runs but carry distinct presentation state
+/// on [`PreviewTag::Link`] for styling, tooltips, and activation.
+///
+/// # Examples
+///
+/// ```
+/// use cartapacio::capabilities::FeatureSet;
+/// use cartapacio::document::markdown::parse_markdown;
+/// use cartapacio::document::preview::{
+///     LinkState, PreviewTag, PreviewContext, render_document_with_links,
+/// };
+///
+/// let document = parse_markdown("[Missing](missing.md) and [Web](https://example.com)");
+/// let preview = render_document_with_links(
+///     &document,
+///     &FeatureSet::empty(),
+///     &PreviewContext::default(),
+///     &|destination: &str| {
+///         if destination.ends_with(".md") {
+///             LinkState::broken("Missing page")
+///         } else {
+///             LinkState::Available
+///         }
+///     },
+/// );
+/// assert!(preview.runs().any(|run| run.tags.iter().any(|tag| matches!(
+///     tag,
+///     PreviewTag::Link { destination, state, .. }
+///         if destination == "missing.md" && state.is_broken()
+/// ))));
+/// ```
+#[must_use]
+pub fn render_document_with_links(
+    document: &Document,
+    features: &FeatureSet,
+    context: &PreviewContext,
+    links: &dyn LinkStateProvider,
+) -> PreviewDocument {
     let mut renderer = Renderer {
         features,
         context,
+        links,
         items: Vec::new(),
         headings: Vec::new(),
         char_offset: 0,
@@ -242,6 +366,7 @@ pub fn render_document_with_context(
 struct Renderer<'a> {
     features: &'a FeatureSet,
     context: &'a PreviewContext,
+    links: &'a dyn LinkStateProvider,
     items: Vec<PreviewContent>,
     headings: Vec<PreviewHeading>,
     char_offset: usize,
@@ -449,6 +574,7 @@ fn render_inlines(inlines: &[Inline], tags: &[PreviewTag], renderer: &mut Render
                 link_tags.push(PreviewTag::Link {
                     destination: destination.clone(),
                     title: title.clone(),
+                    state: renderer.links.link_state(destination),
                 });
                 render_inlines(label, &link_tags, renderer);
             }
@@ -456,13 +582,25 @@ fn render_inlines(inlines: &[Inline], tags: &[PreviewTag], renderer: &mut Render
                 alt,
                 destination,
                 title,
+                ..
             } => {
-                let mut link_tags = tags.to_vec();
-                link_tags.push(PreviewTag::Link {
-                    destination: destination.clone(),
-                    title: title.clone(),
+                let alt_text = inline_text(alt);
+                let accessible = if alt_text.trim().is_empty() {
+                    destination.clone()
+                } else {
+                    alt_text.clone()
+                };
+                renderer.push_element(PreviewElement {
+                    capability_id: "image".to_owned(),
+                    accessible_source: accessible.clone(),
+                    fallback_text: accessible,
+                    display: PreviewElementDisplay::Inline,
+                    kind: PreviewElementKind::ImageAsset {
+                        destination: destination.clone(),
+                        alt: alt_text,
+                        title: title.clone(),
+                    },
                 });
-                render_inlines(alt, &link_tags, renderer);
             }
             Inline::TaskMarker(checked) => {
                 let mut task_tags = tags.to_vec();
@@ -484,317 +622,4 @@ fn render_inlines(inlines: &[Inline], tags: &[PreviewTag], renderer: &mut Render
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{
-        PreviewContent, PreviewContext, PreviewDocument, PreviewElement, PreviewElementDisplay,
-        PreviewElementKind, PreviewHeading, PreviewRun, PreviewTag, render_document,
-        render_document_with,
-    };
-    use crate::capabilities::{FeatureSet, RequestedPreferences};
-    use crate::document::markdown::parse_markdown;
-    use crate::theme::SyntaxRole;
-
-    fn preview(markdown: &str) -> PreviewDocument {
-        render_document(&parse_markdown(markdown))
-    }
-
-    fn find_run<'a>(document: &'a PreviewDocument, text: &str) -> &'a PreviewRun {
-        document
-            .runs()
-            .find(|run| run.text == text)
-            .unwrap_or_else(|| panic!("missing run {text:?} in {:?}", document.items))
-    }
-
-    #[test]
-    fn headings_paragraphs_and_inline_styles_have_runs_and_tags() {
-        let document = preview("# Title\n\nHello *world* **bold** and `code`");
-        assert_eq!(document.text(), "Title\n\nHello world bold and code\n");
-        assert_eq!(
-            find_run(&document, "Title"),
-            &PreviewRun {
-                text: "Title".to_owned(),
-                tags: vec![PreviewTag::Heading(1)],
-            }
-        );
-        assert!(
-            find_run(&document, "world")
-                .tags
-                .contains(&PreviewTag::Emphasis)
-        );
-        assert!(
-            find_run(&document, "bold")
-                .tags
-                .contains(&PreviewTag::Strong)
-        );
-        assert!(
-            find_run(&document, "code")
-                .tags
-                .contains(&PreviewTag::CodeSpan)
-        );
-        assert_eq!(find_run(&document, "Hello ").tags, Vec::new());
-    }
-
-    #[test]
-    fn lists_render_markers_and_depth_tags() {
-        let document = preview("- one\n  - nested\n- two\n\n3. three");
-        assert!(document.text().contains("• one\n"));
-        assert!(document.text().contains("• nested\n"));
-        assert!(document.text().contains("• two\n"));
-        assert!(document.text().contains("3. three\n"));
-        assert!(
-            document
-                .runs()
-                .any(|run| run.text == "• " && run.tags.contains(&PreviewTag::ListMarker))
-        );
-        assert!(
-            document.runs().any(|run| {
-                run.text == "nested" && run.tags.contains(&PreviewTag::ListDepth(1))
-            })
-        );
-    }
-
-    #[test]
-    fn blockquotes_and_code_blocks_carry_structure_tags() {
-        let document = preview("> quoted\n\n```rust\nfn main() {}\n```\n\n---");
-        assert!(
-            find_run(&document, "quoted")
-                .tags
-                .contains(&PreviewTag::BlockQuote(1))
-        );
-        let code: String = document
-            .runs()
-            .filter(|run| run.tags.contains(&PreviewTag::CodeBlock))
-            .map(|run| run.text.as_str())
-            .collect();
-        assert_eq!(code, "fn main() {}\n");
-        assert!(
-            document
-                .runs()
-                .any(|run| run.tags.contains(&PreviewTag::Syntax(SyntaxRole::Keyword)))
-        );
-        assert!(
-            document
-                .runs()
-                .any(|run| run.tags.contains(&PreviewTag::Syntax(SyntaxRole::Function)))
-        );
-        assert!(document.text().contains("────────"));
-        assert!(
-            document
-                .runs()
-                .any(|run| run.tags.contains(&PreviewTag::ThematicBreak))
-        );
-    }
-
-    #[test]
-    fn untagged_unknown_and_indented_code_falls_back_to_plain_code_runs() {
-        let document =
-            preview("```\nplain text\n```\n\n```unknown\nmystery\n```\n\n    indented\n");
-        assert_eq!(document.text(), "plain text\n\nmystery\n\nindented\n");
-        let code_runs: Vec<&PreviewRun> = document
-            .runs()
-            .filter(|run| run.tags.contains(&PreviewTag::CodeBlock))
-            .collect();
-        assert_eq!(code_runs.len(), 3);
-        assert!(document.runs().all(|run| {
-            !run.tags
-                .iter()
-                .any(|tag| matches!(tag, PreviewTag::Syntax(_)))
-        }));
-        assert_eq!(
-            code_runs
-                .iter()
-                .map(|run| run.text.as_str())
-                .collect::<String>(),
-            "plain text\nmystery\nindented\n"
-        );
-    }
-
-    #[test]
-    fn highlighted_code_preserves_text_and_neighboring_heading_offsets() {
-        let code = "fn main() {\n    let x = 42; // ok\n}\n";
-        let document = preview(&format!(
-            "# Café\n\nSee [docs](guide.md) and é $x$.\n\n- [ ] Pending\n\n```rust\n{code}```\n\n## After\n"
-        ));
-        let expected = "Café\n\nSee docs and é $x$.\n\n• ☒ Pending\n\nfn main() {\n    let x = 42; // ok\n}\n\nAfter\n";
-        assert_eq!(document.text(), expected);
-        let prefix = "Café\n\nSee docs and é $x$.\n\n• ☒ Pending\n\nfn main() {\n    let x = 42; // ok\n}\n\n";
-        assert_eq!(document.headings.len(), 2);
-        assert_eq!(document.headings[0].text, "Café");
-        assert_eq!(document.headings[0].char_offset, 0);
-        assert_eq!(document.headings[1].text, "After");
-        assert_eq!(document.headings[1].char_offset, prefix.chars().count());
-        let rendered_code: String = document
-            .runs()
-            .filter(|run| run.tags.contains(&PreviewTag::CodeBlock))
-            .map(|run| run.text.as_str())
-            .collect();
-        assert_eq!(rendered_code, code);
-        assert!(
-            document
-                .runs()
-                .any(|run| run.tags.contains(&PreviewTag::Syntax(SyntaxRole::Keyword)))
-        );
-        assert!(
-            document
-                .runs()
-                .any(|run| run.tags.contains(&PreviewTag::TaskMarker(false)))
-        );
-        assert!(
-            document
-                .runs()
-                .any(|run| run.tags.iter().any(|tag| matches!(
-                    tag,
-                    PreviewTag::Link { destination, .. } if destination == "guide.md"
-                )))
-        );
-    }
-
-    #[test]
-    fn links_keep_destination_and_plain_words_have_no_link_tag() {
-        let document =
-            preview("[Home](notes/home.md \"Home\") and SomePageName https://example.com");
-        assert_eq!(
-            find_run(&document, "Home"),
-            &PreviewRun {
-                text: "Home".to_owned(),
-                tags: vec![PreviewTag::Link {
-                    destination: "notes/home.md".to_owned(),
-                    title: Some("Home".to_owned()),
-                }],
-            }
-        );
-        let plain = find_run(&document, " and SomePageName https://example.com");
-        assert!(
-            plain
-                .tags
-                .iter()
-                .all(|tag| !matches!(tag, PreviewTag::Link { .. }))
-        );
-        assert_eq!(
-            document.text(),
-            "Home and SomePageName https://example.com\n"
-        );
-    }
-
-    #[test]
-    fn nested_inline_styles_combine_tags() {
-        let document = preview("**bold *and emphasized***");
-        assert!(document.runs().any(|run| {
-            run.text == "and emphasized"
-                && run.tags.contains(&PreviewTag::Strong)
-                && run.tags.contains(&PreviewTag::Emphasis)
-        }));
-    }
-
-    #[test]
-    fn task_markers_render_distinct_checkbox_shapes() {
-        let document = preview("- [ ] Pending\n- [x] Done\n\n```md\n- [ ] Example\n```");
-        assert!(document.text().contains("☒ Pending\n"));
-        assert!(document.text().contains("☑ Done\n"));
-        assert!(document.runs().any(|run| {
-            run.text == "☒ " && run.tags.contains(&PreviewTag::TaskMarker(false))
-        }));
-        assert!(
-            document.runs().any(|run| {
-                run.text == "☑ " && run.tags.contains(&PreviewTag::TaskMarker(true))
-            })
-        );
-        let examples = document
-            .runs()
-            .filter(|run| run.tags.contains(&PreviewTag::CodeBlock))
-            .map(|run| run.text.as_str())
-            .collect::<String>();
-        assert_eq!(examples, "- [ ] Example\n");
-    }
-
-    #[test]
-    fn heading_metadata_tracks_unicode_character_offsets_and_duplicates() {
-        let document = preview("αβγ\n\n# Café\n\nBody é\n\n## Café");
-        let rendered = document.text();
-        let occurrences: Vec<usize> = rendered
-            .match_indices("Café")
-            .map(|(byte_index, _)| rendered[..byte_index].chars().count())
-            .collect();
-        assert_eq!(occurrences.len(), 2);
-        assert_eq!(
-            document.headings,
-            vec![
-                PreviewHeading {
-                    ordinal: 0,
-                    level: 1,
-                    text: "Café".to_owned(),
-                    char_offset: occurrences[0],
-                },
-                PreviewHeading {
-                    ordinal: 1,
-                    level: 2,
-                    text: "Café".to_owned(),
-                    char_offset: occurrences[1],
-                },
-            ]
-        );
-        assert_ne!(
-            document.headings[0].char_offset,
-            document.headings[1].char_offset
-        );
-    }
-
-    #[test]
-    fn extension_elements_keep_order_and_fallback_text() {
-        let document = PreviewDocument {
-            items: vec![
-                PreviewContent::Run(PreviewRun {
-                    text: "Before ".to_owned(),
-                    tags: Vec::new(),
-                }),
-                PreviewContent::Element(PreviewElement {
-                    capability_id: "sample".to_owned(),
-                    accessible_source: "Sample source".to_owned(),
-                    fallback_text: "[fallback]".to_owned(),
-                    display: PreviewElementDisplay::Inline,
-                    kind: PreviewElementKind::Unsupported,
-                }),
-                PreviewContent::Run(PreviewRun {
-                    text: " after".to_owned(),
-                    tags: Vec::new(),
-                }),
-            ],
-            headings: Vec::new(),
-        };
-        assert_eq!(document.text(), "Before [fallback] after");
-        assert_eq!(document.elements().count(), 1);
-        let lengths: Vec<usize> = document
-            .items
-            .iter()
-            .map(PreviewDocument::item_char_len)
-            .collect();
-        assert_eq!(lengths, vec![7, 10, 6]);
-    }
-
-    #[test]
-    fn toc_capability_keeps_strict_preview_output() {
-        let markdown = "# Heading\n\nWith **bold** text";
-        let mut requested = RequestedPreferences::default();
-        assert!(requested.set_requested("toc", true));
-        let features = FeatureSet::from_requested(&requested);
-        let document = parse_markdown(markdown);
-        assert_eq!(
-            render_document_with(&document, &features),
-            render_document(&document)
-        );
-    }
-
-    #[test]
-    fn preview_context_defaults_include_typography_tokens() {
-        let context = PreviewContext::default();
-        assert_eq!(context.body_font_size, crate::theme::DEFAULT_BODY_FONT_SIZE);
-        assert_eq!(context.font_family, "Sans");
-        assert_eq!(context.foreground_color, "#000000");
-        assert_eq!(context.background_color, "#ffffff");
-    }
-
-    #[test]
-    fn empty_document_renders_no_runs() {
-        assert_eq!(preview(""), PreviewDocument::default());
-    }
-}
+mod tests;

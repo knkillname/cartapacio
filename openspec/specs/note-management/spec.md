@@ -21,7 +21,7 @@ A non-empty page title MUST be derived into a filename slug using lowercase Unic
 - **THEN** the slug base falls back to `note` and cannot escape the notebook folder
 
 ### Requirement: Sidebar page context menu
-The sidebar MUST open a context menu for every page row from secondary click or the keyboard Menu key / `Shift+F10`, containing `New Subpage`, `Rename…`, `Move…`, `Properties`, and `Delete`. Actions MUST target that page or its subtree and reuse pending-save flushing, validation, undo toast, feedback, and sidebar refresh.
+The sidebar MUST open a context menu for every page row from secondary click or the keyboard Menu key / `Shift+F10`, containing `New Subpage`, `Rename…`, `Move…`, `Properties`, and `Delete`. Actions MUST target that page or its subtree and reuse pending-save saving, validation, undo toast, feedback, and sidebar refresh.
 
 #### Scenario: Secondary click opens page menu
 - **WHEN** the user secondary-clicks a page row in the sidebar
@@ -32,8 +32,8 @@ The sidebar MUST open a context menu for every page row from secondary click or 
 - **THEN** the same context menu opens and is operable with arrow keys, Return, and Esc
 
 #### Scenario: Implicit directory page supports page actions
-- **WHEN** the user opens the context menu on an implicit directory page
-- **THEN** all page actions are available and Rename, Move, Properties, and Delete operate on that directory-backed page subtree
+- **WHEN** the user opens the context menu on a pending page directory
+- **THEN** all page actions are available and Rename, Move, Properties, and Delete operate on that directory-backed page and its subtree
 
 #### Scenario: Create subpage from page context menu
 - **WHEN** the user chooses `New Subpage` on a page
@@ -41,26 +41,26 @@ The sidebar MUST open a context menu for every page row from secondary click or 
 
 #### Scenario: Context action targets clicked page
 - **WHEN** the user opens the context menu on a page that is not the currently open page and chooses an action
-- **THEN** the action applies to that page or subtree without changing the open editor content, except when deleting the open page or a pending save must flush first, and Properties opens for the clicked page without switching pages
+- **THEN** the action applies to that page or subtree without changing the open editor content, except when deleting the open page or a pending save must be saved like Done first, and Properties opens for the clicked page without switching pages
 
 #### Scenario: Page context action respects unsaved changes
-- **WHEN** the open page has pending autosave changes and the user chooses an action that needs a dialog from a page context menu, including Properties
-- **THEN** pending changes flush before the action dialog opens and no Save / Discard / Cancel dialog is shown
+- **WHEN** the open page has pending changes and the user chooses an action that needs a dialog from a page context menu, including Properties
+- **THEN** pending changes are saved like Done before the action dialog opens and no Save / Discard / Cancel dialog is shown
 
 ### Requirement: Rename a note
-The user MUST be able to rename an open page by committing its inline title field or rename another page through the sidebar `Rename Page` dialog. Rename MUST rename the `.md` file and same-named page folder when present together in the same parent, update YAML `title`, preserve body, subpages, and other metadata, and reject collisions or partial overwrites.
+The user MUST be able to rename an open page by committing its inline title field or rename another page through the sidebar `Rename Page` dialog. Rename MUST rename the `.md` file when present and the same-named bundle folder when present, including assets and subpages, update YAML `title` when a content file exists, preserve body and metadata, and reject collisions or partial overwrites.
 
 #### Scenario: Rename succeeds
 - **WHEN** the user commits a new title for an open page or confirms a new title in the sidebar rename dialog
 - **THEN** the page content file is renamed in place, its sidebar entry shows the new title, and its body and other metadata stay unchanged
 
 #### Scenario: Rename keeps subpages attached
-- **WHEN** a page with subpages is renamed
-- **THEN** its page folder is renamed with the page and all subpages remain nested under it
+- **WHEN** a page with subpages and asset files is renamed
+- **THEN** its bundle folder is renamed with the page and all subpages and assets remain nested under it
 
 #### Scenario: Rename implicit directory page
-- **WHEN** the user renames a page backed only by a directory
-- **THEN** its page folder is renamed and it remains an implicit page without a `.md` file
+- **WHEN** the user renames a pending page backed only by a directory
+- **THEN** its page folder is renamed and it remains a pending page without a `.md` file
 
 #### Scenario: Open descendant follows page rename
 - **WHEN** a subpage of the renamed page is open in the editor
@@ -71,15 +71,15 @@ The user MUST be able to rename an open page by committing its inline title fiel
 - **THEN** no file or folder is overwritten, an inline error appears in the inline title field or active dialog, and the original page stays unchanged
 
 ### Requirement: Move a note
-The user MUST be able to move a page through the `Move Page` dialog to another page's subpage folder or the notebook root while preserving its content and subpages. The application MUST move the `.md` content file when present and the same-named page folder when present together, reject collisions, same-location moves, and moves into the page's own descendant.
+The user MUST be able to move a page through the `Move Page` dialog to another page's subpage folder or the notebook root while preserving its content, subpages, and assets. The application MUST move the `.md` content file when present and the same-named bundle folder when present together, reject collisions, same-location moves, and moves into the page's own descendant.
 
 #### Scenario: Move succeeds
 - **WHEN** the user chooses a different notebook folder for a leaf page
 - **THEN** the `.md` file moves to that folder and appears under its parent page or root in the sidebar
 
 #### Scenario: Move keeps subpages together
-- **WHEN** a page with subpages is moved into another page's folder
-- **THEN** its content file and page folder move together and its subpages appear nested under it at the destination
+- **WHEN** a page with subpages and assets is moved into another page's folder
+- **THEN** its content file and bundle folder move together and its subpages and assets appear nested under it at the destination
 
 #### Scenario: Open descendant follows page move
 - **WHEN** a subpage of the moved page is open in the editor
@@ -94,15 +94,15 @@ The user MUST be able to move a page through the `Move Page` dialog to another p
 - **THEN** the move is rejected inline and no file or folder is changed
 
 ### Requirement: Delete a note with undo
-The user MUST be able to delete a page immediately; the application MUST snapshot and remove its `.md` content file when present and its same-named page folder recursively, update the sidebar, and show a `Page deleted` toast with an Undo action that restores the complete page subtree unchanged if activated before the toast closes.
+The user MUST be able to delete a page immediately; the application MUST snapshot and remove its `.md` content file when present and its same-named bundle folder recursively including assets and subpages, update the sidebar, and show a `Page deleted` toast with an Undo action that restores the complete page subtree unchanged if activated before the toast closes.
 
 #### Scenario: Deleting a note offers undo
 - **WHEN** the user activates Delete for a page
 - **THEN** the page files are removed, its sidebar entry disappears, and a toast with a `Page deleted` message and an Undo action appears without a blocking confirmation dialog
 
 #### Scenario: Deleting a page with subpages removes the subtree
-- **WHEN** the user deletes a page that has subpages
-- **THEN** its content file and page folder are removed and none of its subpages remain in the sidebar
+- **WHEN** the user deletes a page that has subpages and asset files in its bundle
+- **THEN** its content file and bundle folder are removed, including a pending page directory, and none of its subpages, assets, or sidebar entries remain
 
 #### Scenario: Deleting a page closes an open descendant
 - **WHEN** a subpage of the deleted page is open in the editor
@@ -110,7 +110,7 @@ The user MUST be able to delete a page immediately; the application MUST snapsho
 
 #### Scenario: Undo restores the note
 - **WHEN** the user activates Undo before the deletion toast closes
-- **THEN** every file and folder of the deleted page subtree is restored at its original path with original content and metadata and its sidebar entry returns
+- **THEN** every file and folder of the deleted page subtree, including assets, is restored at its original path with original content and metadata and its sidebar entry returns
 
 #### Scenario: Undo conflict or failure
 - **WHEN** the original path is occupied or restoring the page fails

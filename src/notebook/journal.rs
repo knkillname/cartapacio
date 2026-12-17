@@ -2,10 +2,11 @@
 //!
 //! Journal entries are ordinary notes stored under
 //! `<folder>/YYYY/MM/YYYY-MM-DD.md`, where `<folder>` defaults to `Journal`
-//! and can be configured per notebook. Opening an existing entry leaves its
-//! bytes untouched; opening a missing entry creates its parent page folders
-//! and a note with the date as its title, rejecting blocked or non-regular
-//! paths. Intermediate folders are implicit pages in the unified page tree.
+//! and can be configured per notebook. Opening an existing marker-valid entry
+//! leaves its bytes untouched; opening a missing entry creates its parent page
+//! folders and a new note carrying the Cartapacio marker with the date as its
+//! title, rejecting blocked, non-regular, or non-note paths. Intermediate
+//! folders appear as pending pages in the unified page tree.
 
 use std::fs;
 use std::io;
@@ -13,6 +14,7 @@ use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Datelike, FixedOffset, NaiveDate};
 
+use crate::document::note::load_note;
 use crate::notebook::config::DEFAULT_JOURNAL_FOLDER;
 use crate::notebook::{NoteManagementError, create_note_at_path_with_template};
 
@@ -75,10 +77,10 @@ pub fn journal_title(date: NaiveDate) -> String {
 
 /// Opens the journal note for a date, creating it with managed front matter if missing.
 ///
-/// Existing regular files are left byte-for-byte unchanged. Missing paths,
-/// including missing `Journal` folders, are created with the date as title.
-/// A path occupied by a directory, symlink, or other non-regular file is
-/// rejected without touching it.
+/// Existing marker-valid note files are left byte-for-byte unchanged. Missing
+/// paths, including missing `Journal` folders, are created with the date as
+/// title and a managed marker header. A path occupied by a directory, symlink,
+/// non-regular file, or non-note Markdown file is rejected without touching it.
 ///
 /// # Errors
 ///
@@ -111,6 +113,12 @@ pub fn open_journal_note_with(
     let full_path = root.join(&relative_path);
     match fs::symlink_metadata(&full_path) {
         Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
+            load_note(&full_path).map_err(|_| NoteManagementError::InvalidPath {
+                reason: format!(
+                    "journal path is not a Cartapacio note: {}",
+                    relative_path.display()
+                ),
+            })?;
             Ok(JournalOpen {
                 relative_path,
                 created: false,
@@ -227,7 +235,8 @@ mod tests {
     #[test]
     fn opening_existing_configured_journal_preserves_bytes_without_applying_template() {
         let temp = TempDir::new("journal-configured-existing");
-        let contents = "---\ntitle: Keep Me\n---\nExisting body\n";
+        let contents =
+            "---\nmime: application/x-cartapacio-note\ntitle: Keep Me\n---\nExisting body\n";
         temp.write("Diario/2026/12/2026-12-14.md", contents);
         let result = open_journal_note_with(
             temp.path(),
@@ -269,7 +278,7 @@ mod tests {
     #[test]
     fn opening_existing_journal_leaves_bytes_unchanged() {
         let temp = TempDir::new("journal-existing");
-        let contents = "---\ntitle: Keep Me\ncustom: yes\n---\nExisting body\n";
+        let contents = "---\nmime: application/x-cartapacio-note\ntitle: Keep Me\ncustom: yes\n---\nExisting body\n";
         temp.write("Journal/2026/12/2026-12-14.md", contents);
         let result = open_journal_note(
             temp.path(),

@@ -6,11 +6,12 @@
 //! Existing pages open in the rendered Read view by default; Edit is a
 //! temporary secondary mode entered through the labelled Edit button or
 //! `Ctrl+E`, exposing the inline title field and Markdown source editor.
-//! Leaving Edit through Done or `Ctrl+E` flushes pending autosave changes
-//! first and keeps Edit open with the save-failure banner if flushing fails.
-//! Mutable UI state lives in [`ShellState`] behind `Rc<RefCell<...>>` on
-//! [`ShellUi`]; handlers borrow it briefly, release the borrow before touching
-//! widgets, and flush pending autosave edits before navigation or mutations.
+//! Modified pages are saved explicitly on Done, `Ctrl+S`, navigation, window
+//! close, or quit (leaving is equivalent to Done); there is no debounce
+//! autosave. Save failures keep the editor open with the persistent Retry
+//! banner. Mutable UI state lives in [`ShellState`] behind `Rc<RefCell<...>>`
+//! on [`ShellUi`]; handlers borrow it briefly, release the borrow before
+//! touching widgets, and flush pending edits before navigation or mutations.
 //! The `transient` flags suppress callbacks triggered while code is
 //! programmatically updating the editor, title field, or task toggle. Sidebar
 //! rows are mirrored by index in `sidebar_entries`, which is the single source
@@ -21,12 +22,10 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
-use std::time::Duration;
 
 use adw::prelude::*;
 use chrono::{Datelike, NaiveDate};
 use gtk::gio;
-use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
@@ -49,6 +48,7 @@ mod mnemonics;
 mod pages;
 mod plugins;
 mod read_view;
+mod resources;
 mod shell;
 mod sidebar;
 mod style;
@@ -95,7 +95,6 @@ const MAIN_MENU_SETTINGS_ITEMS: [(&str, &str); 1] =
     [("Notebook _Settings", "win.notebook-settings")];
 const MAIN_MENU_PREFERENCES_ITEMS: [(&str, &str); 1] = [("_Preferences", "win.preferences")];
 const MAIN_MENU_ABOUT_ITEMS: [(&str, &str); 1] = [("_About Cartapacio", "win.about")];
-const AUTOSAVE_DELAY: Duration = Duration::from_millis(500);
 const REQUIRED_ICONS: &[&str] = &[
     "open-menu-symbolic",
     "document-new-symbolic",
@@ -106,6 +105,7 @@ const REQUIRED_ICONS: &[&str] = &[
     "go-previous-symbolic",
     "go-next-symbolic",
     "view-list-symbolic",
+    "view-grid-symbolic",
     "x-office-calendar-symbolic",
     "checkbox-checked-symbolic",
     "checkbox-symbolic",
@@ -170,6 +170,8 @@ enum ViewMode {
     Read,
     /// Raw Markdown editor with inline title field.
     Edit,
+    /// Temporary Resource Explorer mode for the open page.
+    Resources,
 }
 
 impl ViewMode {
@@ -178,6 +180,7 @@ impl ViewMode {
         match self {
             Self::Read => "read",
             Self::Edit => "edit",
+            Self::Resources => "resources",
         }
     }
 }
@@ -229,6 +232,8 @@ enum SyncingToggle {
     Journal,
     /// Header bar table-of-contents toggle.
     Toc,
+    /// Header bar Resources mode toggle.
+    Resources,
 }
 
 /// Re-entrancy guards for callbacks caused by programmatic widget updates.
@@ -335,8 +340,6 @@ struct ShellState {
     draft: bool,
     /// Active Read or Edit mode.
     view_mode: ViewMode,
-    /// Pending debounce timer for autosaving the editor body.
-    autosave_source: Option<glib::SourceId>,
     /// Latest save-failure message shown by the page banner.
     save_error: Option<String>,
     /// Sidebar entries parallel to list row indexes.
@@ -402,6 +405,8 @@ struct ShellUi {
     tasks_toggle: gtk::ToggleButton,
     toc_split: adw::OverlaySplitView,
     toc_toggle: gtk::ToggleButton,
+    resources_toggle: gtk::ToggleButton,
+    resources: resources::ResourceExplorer,
     toc_panel: toc_panel::TocPanel,
     header_separators: HeaderSeparators,
     tasks_stack: gtk::Stack,
@@ -433,6 +438,7 @@ struct ContentWidgets {
     save_banner: adw::Banner,
     tasks_stack: gtk::Stack,
     tasks_list_view: gtk::ListView,
+    resources: resources::ResourceExplorer,
 }
 
 /// Header bar buttons, toggle, and group separators built once for [`ShellUi`].
@@ -445,6 +451,7 @@ struct HeaderActions {
     forward: gtk::Button,
     tasks: gtk::ToggleButton,
     toc: gtk::ToggleButton,
+    resources: gtk::ToggleButton,
     separators: HeaderSeparators,
 }
 
@@ -573,6 +580,8 @@ pub fn build_ui(app: &adw::Application) {
         tasks_toggle: actions.tasks,
         toc_split,
         toc_toggle: actions.toc,
+        resources_toggle: actions.resources,
+        resources: content.resources,
         toc_panel,
         header_separators: actions.separators,
         tasks_stack: content.tasks_stack,
@@ -647,7 +656,6 @@ fn build_shell_state(
         note: None,
         draft: false,
         view_mode: ViewMode::Read,
-        autosave_source: None,
         save_error: None,
         sidebar_entries: Vec::new(),
         sidebar_expansion: SidebarExpansion::default(),
@@ -727,13 +735,6 @@ fn disabled_action(name: &str) -> gio::SimpleAction {
     action
 }
 
-/// Cancels and clears a pending autosave timer stored in shell state.
-fn cancel_autosave_source(state: &mut ShellState) {
-    if let Some(source) = state.autosave_source.take() {
-        source.remove();
-    }
-}
-
 /// Returns whether an editor buffer differs from its loaded saved baseline.
 fn buffer_is_modified(buffer: &str, baseline: &str) -> bool {
     buffer != baseline
@@ -774,6 +775,11 @@ const fn toc_toggle_available(
     toc_available: bool,
 ) -> bool {
     has_note && !showing_tasks && matches!(mode, ViewMode::Read) && toc_available
+}
+
+/// Returns whether the header Resources mode toggle is available.
+const fn resources_toggle_available(has_note: bool, showing_tasks: bool, mode: ViewMode) -> bool {
+    has_note && !showing_tasks && matches!(mode, ViewMode::Read | ViewMode::Resources)
 }
 
 /// Builds a max-width breakpoint condition for adaptive shell layout.

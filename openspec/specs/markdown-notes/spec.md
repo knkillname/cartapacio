@@ -42,23 +42,12 @@ Saving a note MUST preserve every unrecognized YAML key and value, including nes
 - **WHEN** the user edits tags in the properties dialog
 - **THEN** only the `tags` field changes and all other YAML fields remain present with the same values
 
-### Requirement: Plain Markdown without front matter
-A `.md` file without YAML front matter MUST load as a note using its file stem as the title and its filesystem timestamps, and MUST remain untouched until the note is saved.
-
-#### Scenario: Load a plain Markdown file
-- **WHEN** a notebook note file has no front matter
-- **THEN** the note loads with the file stem as its title and its body as Markdown content
-
-#### Scenario: Saving adds managed metadata
-- **WHEN** a previously plain Markdown note is saved
-- **THEN** the file is written with valid managed front matter and the original body
-
 ### Requirement: Malformed front matter is safe
-If a note has malformed YAML front matter, the note codec MUST report an error and MUST NOT overwrite or discard the file.
+If a `.md` file has malformed YAML front matter or invalid managed fields, it MUST NOT be treated as a Cartapacio note and its file MUST NEVER be overwritten or discarded. Inside a page bundle it is handled as an asset; outside any bundle it is ignored.
 
 #### Scenario: Invalid YAML front matter
-- **WHEN** the note codec reads a note whose front matter is not valid YAML
-- **THEN** it returns an error for that note and leaves the file unchanged
+- **WHEN** the note codec encounters a `.md` file whose front matter is not valid YAML or has an invalid managed field
+- **THEN** the file is not loaded as a note, its bytes remain unchanged, and inside a page bundle it is treated as an asset while outside any bundle it is ignored
 
 ### Requirement: Strict Markdown document parsing
 The Markdown parser MUST parse note bodies using strict CommonMark rules, with task lists and any explicitly enabled registered capability extensions, into blocks and inline spans without CamelCase or non-Markdown automatic link syntax. With all optional capabilities disabled, notes retain the strict CommonMark baseline.
@@ -78,6 +67,7 @@ The Markdown parser MUST parse note bodies using strict CommonMark rules, with t
 #### Scenario: Enabled capabilities extend the parsed model without format changes
 - **WHEN** a registered parsing capability is enabled and its syntax appears in a note body
 - **THEN** the parser produces the capability's extension nodes while the original Markdown bytes and front matter remain unchanged on disk
+
 ### Requirement: Recognized tags metadata
 The note codec MUST recognize a YAML `tags` sequence of strings as editable page tags while preserving any existing non-list or non-string `tags` value untouched.
 
@@ -115,3 +105,22 @@ When the application creates a new page through page or journal creation flows, 
 #### Scenario: Existing note saves keep the original body
 - **WHEN** an existing note without a body heading is edited and saved, or an implicit directory draft is materialized from user-edited content
 - **THEN** the saved body contains only the user's content and no automatically inserted title heading
+
+### Requirement: Cartapacio note marker header
+Every Cartapacio note MUST have YAML front matter whose mapping contains `mime: application/x-cartapacio-note`. The `mime` field is managed: the codec validates it on read, writes it on save, and treats files without the exact marker as non-notes.
+
+#### Scenario: New note writes the marker
+- **WHEN** the application serializes or creates a new Cartapacio note
+- **THEN** its YAML front matter contains `mime: application/x-cartapacio-note`
+
+#### Scenario: Valid marker note loads
+- **WHEN** a `.md` file has YAML front matter with `mime: application/x-cartapacio-note` and valid managed fields
+- **THEN** the note codec loads it as a Cartapacio note
+
+#### Scenario: Missing or different marker is not a note
+- **WHEN** a `.md` file has no front matter or its `mime` value differs from `application/x-cartapacio-note`
+- **THEN** the file is not loaded as a Cartapacio note and its bytes remain unchanged
+
+#### Scenario: Saving preserves the managed marker
+- **WHEN** a marker-valid note with unknown YAML keys is saved after editing
+- **THEN** the saved front matter keeps `mime: application/x-cartapacio-note` alongside managed and unknown fields

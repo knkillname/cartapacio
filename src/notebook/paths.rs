@@ -8,6 +8,8 @@ use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
+use crate::document::note::{HeaderInspection, inspect_note_file_header};
+
 use super::{NoteManagementError, page_content_path};
 
 /// Canonicalizes the notebook root so later containment checks compare absolute paths.
@@ -125,26 +127,7 @@ pub(super) fn resolve_parent_page_folder(
                 });
             }
             Ok(metadata) if metadata.is_dir() => {}
-            Ok(_) if is_last => {
-                let content = root.join(page_content_path(parent_base));
-                match fs::symlink_metadata(&content) {
-                    Ok(meta) if meta.is_file() && !meta.file_type().is_symlink() => {}
-                    Ok(_) => {
-                        return Err(NoteManagementError::InvalidPath {
-                            reason: format!(
-                                "parent page content is invalid: {}",
-                                parent_base.display()
-                            ),
-                        });
-                    }
-                    Err(source) if source.kind() == io::ErrorKind::NotFound => {
-                        return Err(NoteManagementError::SectionNotFound {
-                            path: parent_base.to_path_buf(),
-                        });
-                    }
-                    Err(source) => return Err(io_error(&content, source)),
-                }
-            }
+            Ok(_) if is_last => return validate_parent_content(root, parent_base),
             Ok(_) => {
                 return Err(NoteManagementError::SectionNotFound {
                     path: parent_base.to_path_buf(),
@@ -152,34 +135,61 @@ pub(super) fn resolve_parent_page_folder(
             }
             Err(source) if source.kind() == io::ErrorKind::NotFound => {
                 if is_last {
-                    let content = root.join(page_content_path(parent_base));
-                    match fs::symlink_metadata(&content) {
-                        Ok(meta) if meta.is_file() && !meta.file_type().is_symlink() => {}
-                        Ok(_) => {
-                            return Err(NoteManagementError::InvalidPath {
-                                reason: format!(
-                                    "parent page content is invalid: {}",
-                                    parent_base.display()
-                                ),
-                            });
-                        }
-                        Err(source) if source.kind() == io::ErrorKind::NotFound => {
-                            return Err(NoteManagementError::SectionNotFound {
-                                path: parent_base.to_path_buf(),
-                            });
-                        }
-                        Err(source) => return Err(io_error(&content, source)),
-                    }
-                } else {
-                    return Err(NoteManagementError::SectionNotFound {
-                        path: parent_base.to_path_buf(),
-                    });
+                    return validate_parent_content(root, parent_base);
                 }
+                return Err(NoteManagementError::SectionNotFound {
+                    path: parent_base.to_path_buf(),
+                });
             }
             Err(source) => return Err(io_error(&current, source)),
         }
     }
     Ok(current)
+}
+
+/// Validates that a content-only parent page has a marker-valid sibling note file.
+fn validate_parent_content(
+    root: &Path,
+    parent_base: &Path,
+) -> Result<PathBuf, NoteManagementError> {
+    let content = root.join(page_content_path(parent_base));
+    match fs::symlink_metadata(&content) {
+        Ok(meta) if meta.is_file() && !meta.file_type().is_symlink() => {
+            if matches!(
+                inspect_note_file_header(&content),
+                Ok(HeaderInspection::Note(_))
+            ) {
+                let components: Vec<OsString> = parent_base
+                    .components()
+                    .filter_map(|component| match component {
+                        Component::Normal(name) => Some(name.to_os_string()),
+                        _ => None,
+                    })
+                    .collect();
+                let mut folder = root.to_path_buf();
+                for component in components {
+                    folder.push(component);
+                }
+                Ok(folder)
+            } else {
+                Err(NoteManagementError::InvalidPath {
+                    reason: format!(
+                        "parent page content is not a Cartapacio note: {}",
+                        parent_base.display()
+                    ),
+                })
+            }
+        }
+        Ok(_) => Err(NoteManagementError::InvalidPath {
+            reason: format!("parent page content is invalid: {}", parent_base.display()),
+        }),
+        Err(source) if source.kind() == io::ErrorKind::NotFound => {
+            Err(NoteManagementError::SectionNotFound {
+                path: parent_base.to_path_buf(),
+            })
+        }
+        Err(source) => Err(io_error(&content, source)),
+    }
 }
 
 /// Resolves an existing real folder relative to the notebook root.

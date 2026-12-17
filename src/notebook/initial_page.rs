@@ -15,7 +15,7 @@ use crate::document::note::load_note;
 use crate::notebook::config::{ConfigDiagnostic, NotebookConfig, load_config};
 use crate::notebook::settings::{PageTemplateResolution, load_configured_template};
 use crate::notebook::{
-    Notebook, create_note_with_template, page_base_from_content, page_content_path,
+    Notebook, create_note_with_template, page_base_from_content, page_content_path, slugify_title,
 };
 
 /// Action the shell should take for the resolved initial page.
@@ -158,6 +158,14 @@ fn plan_initial_page(
         };
     }
 
+    if namesake_creation_blocked(&notebook.root, notebook_name) {
+        notices.push(InitialPageNotice::CreateFailed);
+        return InitialPagePlan {
+            target: InitialPageTarget::None,
+            notices,
+        };
+    }
+
     let template_body = template_for_creation(&notebook.root, config, &mut notices);
     if let Ok(relative_path) = create_note_with_template(
         &notebook.root,
@@ -177,6 +185,19 @@ fn plan_initial_page(
             notices,
         }
     }
+}
+
+/// Reports whether a non-note entry already occupies a namesake creation path.
+///
+/// Both the exact notebook folder name and its slug are checked so a malformed
+/// or plain Markdown sibling is never overwritten or duplicated by a newly
+/// created initial page.
+fn namesake_creation_blocked(root: &Path, notebook_name: &str) -> bool {
+    let exact = format!("{notebook_name}.md");
+    let slug = format!("{}.md", slugify_title(notebook_name));
+    [exact, slug]
+        .iter()
+        .any(|name| root.join(name).symlink_metadata().is_ok())
 }
 
 /// Summarizes per-key diagnostics into one concise warning message.
@@ -246,11 +267,23 @@ mod tests {
         scan_notebook(root).expect("scan notebook")
     }
 
+    fn write_note(root: &Path, relative: &str, title: &str, body: &str) {
+        let path = root.join(relative);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).unwrap();
+        }
+        fs::write(
+            &path,
+            format!("---\nmime: application/x-cartapacio-note\ntitle: {title}\n---\n{body}"),
+        )
+        .unwrap();
+    }
+
     #[test]
     fn existing_and_slugged_namesake_pages_open_in_read_view() {
         let exact_temp = TempDir::new("initial-exact");
         let exact_root = create_root(&exact_temp, "Notes");
-        fs::write(exact_root.join("Notes.md"), "# Notes\n").unwrap();
+        write_note(&exact_root, "Notes.md", "Notes", "# Notes\n");
         let exact = scan(&exact_root);
         let plan = prepare_initial_page(&exact, "Notes", timestamp("2026-12-16T00:00:00+00:00"));
         assert_eq!(plan.notices, Vec::new());
@@ -264,7 +297,7 @@ mod tests {
 
         let slug_temp = TempDir::new("initial-slug");
         let slug_root = create_root(&slug_temp, "My Notebook");
-        fs::write(slug_root.join("my-notebook.md"), "# Home\n").unwrap();
+        write_note(&slug_root, "my-notebook.md", "Home", "# Home\n");
         let slug = scan(&slug_root);
         let plan =
             prepare_initial_page(&slug, "My Notebook", timestamp("2026-12-16T00:00:00+00:00"));
@@ -282,7 +315,7 @@ mod tests {
     fn missing_namesake_page_is_created_with_title_heading() {
         let temp = TempDir::new("initial-create");
         let root = create_root(&temp, "Notes");
-        fs::write(root.join("Other.md"), "# Other\n").unwrap();
+        write_note(&root, "Other.md", "Other", "# Other\n");
         let notebook = scan(&root);
         let plan = prepare_initial_page(&notebook, "Notes", timestamp("2026-12-16T00:00:00+00:00"));
         assert_eq!(plan.notices, Vec::new());
@@ -301,7 +334,7 @@ mod tests {
     fn implicit_namesake_page_opens_as_draft_without_creating_file() {
         let temp = TempDir::new("initial-implicit");
         let root = create_root(&temp, "Archive");
-        fs::create_dir_all(root.join("Archive")).unwrap();
+        write_note(&root, "Archive/Note.md", "Note", "# Note\n");
         let notebook = scan(&root);
         let plan =
             prepare_initial_page(&notebook, "Archive", timestamp("2026-12-16T00:00:00+00:00"));
@@ -318,28 +351,38 @@ mod tests {
     }
 
     #[test]
-    fn malformed_namesake_page_opens_error_target_without_duplicate() {
+    fn malformed_namesake_page_is_not_overwritten_and_reports_failure() {
         let temp = TempDir::new("initial-malformed");
         let root = create_root(&temp, "Notes");
-        fs::write(root.join("Notes.md"), "---\nbroken: [\n---\n").unwrap();
+        let contents = "---\nbroken: [\n---\n";
+        fs::write(root.join("Notes.md"), contents).unwrap();
         let notebook = scan(&root);
         let plan = prepare_initial_page(&notebook, "Notes", timestamp("2026-12-16T00:00:00+00:00"));
-        assert_eq!(plan.notices, Vec::new());
-        assert_eq!(
-            plan.target,
-            InitialPageTarget::Open {
-                content_path: notebook.root.join("Notes.md"),
-                draft: false,
-            }
-        );
+        assert_eq!(plan.notices, vec![InitialPageNotice::CreateFailed]);
+        assert_eq!(plan.target, InitialPageTarget::None);
+        assert_eq!(fs::read_to_string(root.join("Notes.md")).unwrap(), contents);
         assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn plain_markdown_namesake_collision_is_rejected_without_overwriting() {
+        let temp = TempDir::new("initial-plain-collision");
+        let root = create_root(&temp, "Notes");
+        let contents = "# Plain\n";
+        fs::write(root.join("notes.md"), contents).unwrap();
+        let notebook = scan(&root);
+        assert!(!notebook.has_pages());
+        let plan = prepare_initial_page(&notebook, "Notes", timestamp("2026-12-16T00:00:00+00:00"));
+        assert_eq!(plan.notices, vec![InitialPageNotice::CreateFailed]);
+        assert_eq!(plan.target, InitialPageTarget::None);
+        assert_eq!(fs::read_to_string(root.join("notes.md")).unwrap(), contents);
     }
 
     #[test]
     fn restored_notebook_reuses_existing_initial_page_after_creation() {
         let temp = TempDir::new("initial-restore");
         let root = create_root(&temp, "Notes");
-        fs::write(root.join("Other.md"), "# Other\n").unwrap();
+        write_note(&root, "Other.md", "Other", "# Other\n");
         let now = timestamp("2026-12-16T00:00:00+00:00");
         let first = prepare_initial_page(&scan(&root), "Notes", now);
         assert!(matches!(first.target, InitialPageTarget::Created { .. }));
@@ -359,8 +402,8 @@ mod tests {
     fn configured_initial_page_overrides_namesake_page() {
         let temp = TempDir::new("initial-config");
         let root = create_root(&temp, "Notes");
-        fs::write(root.join("Notes.md"), "# Namesake\n").unwrap();
-        fs::write(root.join("home.md"), "# Home\n").unwrap();
+        write_note(&root, "Notes.md", "Namesake", "# Namesake\n");
+        write_note(&root, "home.md", "Home", "# Home\n");
         fs::write(root.join("cartapacio.toml"), "initial_page = \"home.md\"\n").unwrap();
         let notebook = scan(&root);
         let plan = prepare_initial_page(&notebook, "Notes", timestamp("2026-12-16T00:00:00+00:00"));
@@ -379,7 +422,7 @@ mod tests {
         let temp = TempDir::new("initial-config-nested");
         let root = create_root(&temp, "Notes");
         fs::create_dir_all(root.join("Projects")).unwrap();
-        fs::write(root.join("Projects/Inicio.md"), "# Inicio\n").unwrap();
+        write_note(&root, "Projects/Inicio.md", "Inicio", "# Inicio\n");
         fs::write(
             root.join("cartapacio.toml"),
             "initial_page = \"Projects/Inicio\"\n",
@@ -401,7 +444,7 @@ mod tests {
     fn unreadable_configured_initial_page_falls_back_with_warning() {
         let temp = TempDir::new("initial-config-unreadable");
         let root = create_root(&temp, "Notes");
-        fs::write(root.join("Notes.md"), "# Namesake\n").unwrap();
+        write_note(&root, "Notes.md", "Namesake", "# Namesake\n");
         fs::write(root.join("home.md"), [0xff, 0xfe, 0x00]).unwrap();
         fs::write(root.join("cartapacio.toml"), "initial_page = \"home.md\"\n").unwrap();
         let notebook = scan(&root);
@@ -424,7 +467,7 @@ mod tests {
     fn configured_implicit_initial_page_opens_as_draft() {
         let temp = TempDir::new("initial-config-implicit");
         let root = create_root(&temp, "Notes");
-        fs::create_dir_all(root.join("Archive")).unwrap();
+        write_note(&root, "Archive/Note.md", "Note", "# Note\n");
         fs::write(root.join("cartapacio.toml"), "initial_page = \"Archive\"\n").unwrap();
         let notebook = scan(&root);
         let plan = prepare_initial_page(&notebook, "Notes", timestamp("2026-12-16T00:00:00+00:00"));
@@ -442,9 +485,9 @@ mod tests {
     fn configured_initial_page_inside_ignored_folder_warns_and_uses_namesake() {
         let temp = TempDir::new("initial-config-ignored");
         let root = create_root(&temp, "Notes");
-        fs::write(root.join("Notes.md"), "# Namesake\n").unwrap();
+        write_note(&root, "Notes.md", "Namesake", "# Namesake\n");
         fs::create_dir_all(root.join("Archive")).unwrap();
-        fs::write(root.join("Archive/Start.md"), "# Start\n").unwrap();
+        write_note(&root, "Archive/Start.md", "Start", "# Start\n");
         fs::write(
             root.join("cartapacio.toml"),
             "initial_page = \"Archive/Start\"\nignored_folders = [\"Archive\"]\n",
@@ -477,7 +520,7 @@ mod tests {
         fs::create_dir_all(root.join("Templates")).unwrap();
         fs::write(
             root.join("Templates/Page.md"),
-            "---\ntitle: Template\ncustom: value\n---\n## Notes\n\nBody\n",
+            "---\nmime: application/x-cartapacio-note\ntitle: Template\ncustom: value\n---\n## Notes\n\nBody\n",
         )
         .unwrap();
         fs::write(
@@ -526,7 +569,7 @@ mod tests {
     fn invalid_or_unavailable_configuration_falls_back_with_notice() {
         let missing_temp = TempDir::new("initial-config-missing");
         let missing_root = create_root(&missing_temp, "Notes");
-        fs::write(missing_root.join("Notes.md"), "# Notes\n").unwrap();
+        write_note(&missing_root, "Notes.md", "Notes", "# Notes\n");
         fs::write(
             missing_root.join("cartapacio.toml"),
             "initial_page = \"missing.md\"\n",
@@ -552,7 +595,7 @@ mod tests {
 
         let invalid_temp = TempDir::new("initial-config-invalid");
         let invalid_root = create_root(&invalid_temp, "Notes");
-        fs::write(invalid_root.join("Notes.md"), "# Notes\n").unwrap();
+        write_note(&invalid_root, "Notes.md", "Notes", "# Notes\n");
         fs::write(invalid_root.join("cartapacio.toml"), "initial_page = [\n").unwrap();
         let invalid_notebook = scan(&invalid_root);
         let invalid = prepare_initial_page(

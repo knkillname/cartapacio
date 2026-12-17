@@ -176,7 +176,6 @@ impl ShellUi {
 
     /// Clears the open page state when its path becomes ignored.
     fn close_ignored_open_page(&self) {
-        self.cancel_autosave_timer();
         {
             let mut state = self.state.borrow_mut();
             state.selected_note = None;

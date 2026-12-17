@@ -1,6 +1,8 @@
 use super::{
-    LinkError, LinkRewriteError, LinkTarget, NavigationHistory, relative_link_path, resolve_link,
-    rewrite_links,
+    BrokenLinkReason, LinkAction, LinkError, LinkPresentation, LinkResolution, LinkRewriteError,
+    LinkTarget, NavigationHistory, classify_link, relative_link_path, resolve_link,
+    rewrite_asset_links, rewrite_asset_links_with_ignored, rewrite_links,
+    rewrite_links_with_ignored,
 };
 use crate::document::note::load_note;
 use crate::test_support::TempDir;
@@ -63,9 +65,10 @@ fn implicit_directory_pages_resolve_but_symlinked_targets_do_not() {
     );
     let external = TempDir::new("links-implicit-external");
     external.mkdir("real");
+    external.write("real/plan.md", "outside");
     symlink(external.path().join("real"), temp.path().join("linked")).unwrap();
     assert_eq!(
-        resolve_link(root, Path::new("a.md"), "linked.md"),
+        resolve_link(root, Path::new("a.md"), "linked/plan.md"),
         Err(LinkError::Missing)
     );
 }
@@ -77,7 +80,9 @@ fn missing_and_escaping_links_are_rejected() {
     let root = temp.path();
     assert_eq!(
         resolve_link(root, Path::new("notes/a.md"), "missing.md"),
-        Err(LinkError::Missing)
+        Ok(LinkTarget::Internal {
+            relative_path: PathBuf::from("notes/missing.md"),
+        })
     );
     assert_eq!(
         resolve_link(root, Path::new("notes/a.md"), "../../escape.md"),
@@ -112,7 +117,6 @@ fn external_and_unsupported_links_are_classified() {
     );
     for destination in [
         "file:///tmp/note.md",
-        "notes.txt",
         "other.md#heading",
         "#fragment",
         "",
@@ -124,6 +128,10 @@ fn external_and_unsupported_links_are_classified() {
             "destination {destination:?}"
         );
     }
+    assert_eq!(
+        resolve_link(root, Path::new("a.md"), "notes.txt"),
+        Err(LinkError::Missing)
+    );
 }
 
 #[test]
@@ -208,14 +216,160 @@ fn history_remaps_entries_in_moved_page_subtrees() {
 }
 
 #[test]
+fn classifier_distinguishes_pages_pending_drafts_assets_and_external_links() {
+    let temp = TempDir::new("links-classifier");
+    write_note(&temp, "Page.md", "Body");
+    write_note(&temp, "Projects/Plan.md", "Plan");
+    temp.write("asset.pdf", "pdf");
+    temp.write("plain.md", "# plain markdown asset");
+
+    let page = classify_link(temp.path(), Path::new("Home.md"), "Page.md", &[]);
+    assert_eq!(page.presentation, LinkPresentation::Available);
+    assert_eq!(
+        page.action,
+        LinkAction::OpenPage {
+            relative_path: PathBuf::from("Page.md"),
+        }
+    );
+    assert!(page.is_available());
+
+    let pending = classify_link(temp.path(), Path::new("Home.md"), "Projects.md", &[]);
+    assert_eq!(
+        pending.presentation,
+        LinkPresentation::Broken(BrokenLinkReason::PendingPage)
+    );
+    assert_eq!(
+        pending.action,
+        LinkAction::OpenPendingPage {
+            content_path: PathBuf::from("Projects.md"),
+        }
+    );
+
+    let missing = classify_link(temp.path(), Path::new("Home.md"), "New Idea.md", &[]);
+    assert_eq!(
+        missing.presentation,
+        LinkPresentation::Broken(BrokenLinkReason::MissingPage)
+    );
+    assert_eq!(
+        missing.action,
+        LinkAction::OpenMissingPage {
+            content_path: PathBuf::from("New Idea.md"),
+        }
+    );
+
+    for asset in ["asset.pdf", "plain.md"] {
+        let resolved = classify_link(temp.path(), Path::new("Home.md"), asset, &[]);
+        assert_eq!(resolved.presentation, LinkPresentation::Available);
+        assert_eq!(
+            resolved.action,
+            LinkAction::OpenAsset {
+                relative_path: PathBuf::from(asset),
+            }
+        );
+    }
+
+    let external = classify_link(
+        temp.path(),
+        Path::new("Home.md"),
+        "https://example.com",
+        &[],
+    );
+    assert_eq!(external.presentation, LinkPresentation::Available);
+    assert_eq!(
+        external.action,
+        LinkAction::OpenExternal("https://example.com".to_owned())
+    );
+}
+
+#[test]
+fn classifier_marks_ignored_escaping_symlinked_missing_and_unsupported_links_broken() {
+    let temp = TempDir::new("links-classifier-broken");
+    temp.write("Archive/hidden.pdf", "hidden");
+    let external = TempDir::new("links-classifier-external");
+    external.write("outside.pdf", "outside");
+    symlink(
+        external.path().join("outside.pdf"),
+        temp.path().join("linked.pdf"),
+    )
+    .unwrap();
+
+    let ignored = classify_link(
+        temp.path(),
+        Path::new("Home.md"),
+        "Archive/hidden.pdf",
+        &[PathBuf::from("Archive")],
+    );
+    assert_eq!(
+        ignored.presentation,
+        LinkPresentation::Broken(BrokenLinkReason::Ignored)
+    );
+    assert_eq!(ignored.action, LinkAction::ShowError);
+    assert_eq!(ignored.broken_reason(), Some(BrokenLinkReason::Ignored));
+
+    for destination in ["../outside.pdf", "/tmp/absolute.pdf"] {
+        let escaping = classify_link(temp.path(), Path::new("Home.md"), destination, &[]);
+        assert_eq!(
+            escaping.presentation,
+            LinkPresentation::Broken(BrokenLinkReason::Escaping),
+            "{destination}"
+        );
+        assert_eq!(escaping.action, LinkAction::ShowError);
+    }
+
+    let missing_asset = classify_link(temp.path(), Path::new("Home.md"), "missing.png", &[]);
+    assert_eq!(
+        missing_asset.presentation,
+        LinkPresentation::Broken(BrokenLinkReason::MissingAsset)
+    );
+    assert_eq!(missing_asset.action, LinkAction::ShowError);
+
+    let symlinked = classify_link(temp.path(), Path::new("Home.md"), "linked.pdf", &[]);
+    assert_eq!(
+        symlinked.presentation,
+        LinkPresentation::Broken(BrokenLinkReason::Symlink)
+    );
+    assert_eq!(symlinked.action, LinkAction::ShowError);
+
+    for destination in ["ftp://example.com/x", "#anchor", ""] {
+        let unsupported = classify_link(temp.path(), Path::new("Home.md"), destination, &[]);
+        assert_eq!(
+            unsupported.presentation,
+            LinkPresentation::Broken(BrokenLinkReason::Unsupported)
+        );
+        assert_eq!(unsupported.action, LinkAction::ShowError);
+    }
+
+    let resolution = LinkResolution {
+        presentation: LinkPresentation::Broken(BrokenLinkReason::MissingAsset),
+        action: LinkAction::ShowError,
+    };
+    assert!(!resolution.is_available());
+    assert_eq!(
+        resolution.broken_reason(),
+        Some(BrokenLinkReason::MissingAsset)
+    );
+    assert_eq!(
+        BrokenLinkReason::MissingAsset.message(),
+        "Link target not found"
+    );
+}
+
+fn write_note(temp: &TempDir, relative: &str, body: &str) {
+    temp.write(
+        relative,
+        &format!("---\nmime: application/x-cartapacio-note\ntitle: Note\n---\n{body}"),
+    );
+}
+
+#[test]
 fn rewrite_updates_only_matching_link_destinations_and_preserves_body_bytes() {
     let temp = TempDir::new("links-rewrite");
-    temp.write("b.md", "target");
+    write_note(&temp, "b.md", "target");
     let source_body = "Before [B](b.md \"Note B\") middle [Ext](https://example.com) [B2](<./b.md>) [Missing](missing.md) SomePageName after\n\n```md\n[B](b.md)\n```\n";
     temp.write(
         "a.md",
         &format!(
-            "---\ntitle: A\ncreated: 2026-01-01T00:00:00+00:00\nupdated: 2026-01-02T00:00:00+00:00\ntags:\n  - work\n---\n{source_body}"
+            "---\nmime: application/x-cartapacio-note\ntitle: A\ncreated: 2026-01-01T00:00:00+00:00\nupdated: 2026-01-02T00:00:00+00:00\ntags:\n  - work\n---\n{source_body}"
         ),
     );
     let now = timestamp("2026-12-14T12:00:00+00:00");
@@ -240,9 +394,13 @@ fn rewrite_updates_only_matching_link_destinations_and_preserves_body_bytes() {
 #[test]
 fn rewrite_recomputes_relative_paths_from_nested_notes() {
     let temp = TempDir::new("links-rewrite-nested");
-    temp.write("b.md", "target");
-    temp.write("notes/c.md", "See [B](../b.md \"B\") and [Other](d.md)\n");
-    temp.write("notes/d.md", "other");
+    write_note(&temp, "b.md", "target");
+    write_note(
+        &temp,
+        "notes/c.md",
+        "See [B](../b.md \"B\") and [Other](d.md)\n",
+    );
+    write_note(&temp, "notes/d.md", "other");
     let errors = rewrite_links(
         temp.path(),
         Path::new("b"),
@@ -262,8 +420,8 @@ fn rewrite_recomputes_relative_paths_from_nested_notes() {
 #[test]
 fn rewrite_skips_the_renamed_or_moved_note() {
     let temp = TempDir::new("links-rewrite-self");
-    temp.write("old.md", "[Self](old.md)");
-    temp.write("new.md", "[Self](new.md)");
+    write_note(&temp, "old.md", "[Self](old.md)");
+    write_note(&temp, "new.md", "[Self](new.md)");
     let original = fs::read_to_string(temp.path().join("new.md")).unwrap();
     let errors = rewrite_links(
         temp.path(),
@@ -281,9 +439,9 @@ fn rewrite_skips_the_renamed_or_moved_note() {
 #[test]
 fn rewrite_reports_failing_note_and_leaves_it_unchanged() {
     let temp = TempDir::new("links-rewrite-fail");
-    temp.write("b.md", "target");
-    temp.write("ok.md", "[B](b.md)");
-    temp.write("locked/ref.md", "[B](../b.md)");
+    write_note(&temp, "b.md", "target");
+    write_note(&temp, "ok.md", "[B](b.md)");
+    write_note(&temp, "locked/ref.md", "[B](../b.md)");
     let locked_dir = temp.path().join("locked");
     fs::set_permissions(&locked_dir, fs::Permissions::from_mode(0o555)).unwrap();
     let before_locked = fs::read(temp.path().join("locked/ref.md")).unwrap();
@@ -310,9 +468,10 @@ fn rewrite_reports_failing_note_and_leaves_it_unchanged() {
 #[test]
 fn rewrite_maps_descendant_and_implicit_page_destinations() {
     let temp = TempDir::new("links-rewrite-subtree");
-    temp.write("work.md", "root");
-    temp.write("work/plan.md", "plan");
-    temp.write(
+    write_note(&temp, "work.md", "root");
+    write_note(&temp, "work/plan.md", "plan");
+    write_note(
+        &temp,
         "a.md",
         "See [Work](work.md), [Plan](work/plan.md), [Old](missing.md)\n",
     );
@@ -336,11 +495,13 @@ fn rewrite_maps_descendant_and_implicit_page_destinations() {
 fn rewrite_maps_implicit_parent_page_and_updates_descendant_ancestor_links() {
     let temp = TempDir::new("links-rewrite-implicit");
     temp.mkdir("work");
-    temp.write(
+    write_note(
+        &temp,
         "work/plan.md",
         "See [Root](../projects.md) and [Self](plan.md)\n",
     );
-    temp.write(
+    write_note(
+        &temp,
         "a.md",
         "See [Projects](projects.md) and [Plan](projects/plan.md)\n",
     );
@@ -363,4 +524,161 @@ fn link_rewrite_error_is_comparable() {
         message: "failed".to_owned(),
     };
     assert_eq!(error.note_path, PathBuf::from("a.md"));
+}
+
+#[test]
+fn page_rename_rewrites_asset_links_in_moved_page_body() {
+    let temp = TempDir::new("links-rewrite-page-assets");
+    write_note(
+        &temp,
+        "work.md",
+        "![Diagram](Projects/diagram.svg) and [Other](other.md)\n",
+    );
+    temp.write("work/diagram.svg", "<svg/>");
+    write_note(&temp, "other.md", "Other");
+    let now = timestamp("2026-12-14T12:00:00+00:00");
+    let errors = rewrite_links(temp.path(), Path::new("Projects"), Path::new("work"), now);
+    assert_eq!(errors, Vec::new());
+    let rewritten = load_note(&temp.path().join("work.md")).unwrap();
+    assert_eq!(
+        rewritten.body,
+        "![Diagram](work/diagram.svg) and [Other](other.md)\n"
+    );
+    assert_eq!(rewritten.updated, now);
+}
+
+#[test]
+fn page_move_rewrites_nested_asset_links_and_moved_descendant_body() {
+    let temp = TempDir::new("links-rewrite-move-assets");
+    write_note(
+        &temp,
+        "home.md",
+        "![Logo](Projects/logo.png) and [Flow](Projects/diagrams/flow.svg)\n",
+    );
+    write_note(
+        &temp,
+        "archive/Projects/Plan.md",
+        "[Diagram](../Projects/logo.png) and [Budget](Plan/budget.csv)\n",
+    );
+    temp.write("archive/Projects/logo.png", "png");
+    temp.write("archive/Projects/diagrams/flow.svg", "<svg/>");
+    temp.write("archive/Projects/Plan/budget.csv", "csv");
+    let now = timestamp("2026-12-14T12:00:00+00:00");
+    let errors = rewrite_links(
+        temp.path(),
+        Path::new("Projects"),
+        Path::new("archive/Projects"),
+        now,
+    );
+    assert_eq!(errors, Vec::new());
+    let home = load_note(&temp.path().join("home.md")).unwrap();
+    assert_eq!(
+        home.body,
+        "![Logo](archive/Projects/logo.png) and [Flow](archive/Projects/diagrams/flow.svg)\n"
+    );
+    let plan = load_note(&temp.path().join("archive/Projects/Plan.md")).unwrap();
+    assert_eq!(
+        plan.body,
+        "[Diagram](logo.png) and [Budget](Plan/budget.csv)\n"
+    );
+}
+
+#[test]
+fn asset_rename_rewrites_images_and_links_and_leaves_unrelated_destinations() {
+    let temp = TempDir::new("links-rewrite-asset-rename");
+    write_note(
+        &temp,
+        "X.md",
+        "![Diagram](X/diagrams/flow.svg) and [Same](./X/diagrams/flow.svg) and [Other](X/other.svg) and [Missing](X/missing.svg) and [Web](https://example.com/X/diagrams/flow.svg)\n\n```md\n![Diagram](X/diagrams/flow.svg)\n```\n",
+    );
+    temp.write("X/diagrams/flow.svg", "<svg/>");
+    temp.write("X/diagrams/flow-2.svg", "<svg/>");
+    temp.write("X/other.svg", "<svg/>");
+    let now = timestamp("2026-12-14T12:00:00+00:00");
+    let errors = rewrite_asset_links(
+        temp.path(),
+        Path::new("X/diagrams/flow.svg"),
+        Path::new("X/diagrams/flow-2.svg"),
+        now,
+    );
+    assert_eq!(errors, Vec::new());
+    let rewritten = load_note(&temp.path().join("X.md")).unwrap();
+    assert_eq!(
+        rewritten.body,
+        "![Diagram](X/diagrams/flow-2.svg) and [Same](X/diagrams/flow-2.svg) and [Other](X/other.svg) and [Missing](X/missing.svg) and [Web](https://example.com/X/diagrams/flow.svg)\n\n```md\n![Diagram](X/diagrams/flow.svg)\n```\n"
+    );
+    assert_eq!(rewritten.updated, now);
+}
+
+#[test]
+fn asset_rename_reports_failing_note_and_leaves_it_unchanged() {
+    let temp = TempDir::new("links-rewrite-asset-fail");
+    temp.write("X/old.svg", "<svg/>");
+    write_note(&temp, "ok.md", "[Old](X/old.svg)\n");
+    write_note(&temp, "locked/ref.md", "[Old](../X/old.svg)\n");
+    let locked = temp.path().join("locked");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+    let before = fs::read(temp.path().join("locked/ref.md")).unwrap();
+    let errors = rewrite_asset_links(
+        temp.path(),
+        Path::new("X/old.svg"),
+        Path::new("X/new.svg"),
+        timestamp("2026-12-14T12:00:00+00:00"),
+    );
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0].note_path, PathBuf::from("locked/ref.md"));
+    assert_eq!(fs::read(temp.path().join("locked/ref.md")).unwrap(), before);
+    assert_eq!(
+        load_note(&temp.path().join("ok.md")).unwrap().body,
+        "[Old](X/new.svg)\n"
+    );
+}
+
+#[test]
+fn rewrite_with_ignored_leaves_ignored_notes_untouched() {
+    let temp = TempDir::new("links-rewrite-ignored");
+    write_note(&temp, "work.md", "Root");
+    write_note(&temp, "home.md", "[Work](work.md)");
+    write_note(&temp, "Archive/ref.md", "[Work](../work.md)");
+    let ignored = [PathBuf::from("Archive")];
+    let before_page = fs::read(temp.path().join("Archive/ref.md")).unwrap();
+    let now = timestamp("2026-12-14T12:00:00+00:00");
+    let errors = rewrite_links_with_ignored(
+        temp.path(),
+        Path::new("work"),
+        Path::new("renamed"),
+        now,
+        &ignored,
+    );
+    assert_eq!(errors, Vec::new());
+    assert_eq!(
+        load_note(&temp.path().join("home.md")).unwrap().body,
+        "[Work](renamed.md)"
+    );
+    assert_eq!(
+        fs::read(temp.path().join("Archive/ref.md")).unwrap(),
+        before_page
+    );
+
+    temp.write("X/old.svg", "<svg/>");
+    write_note(&temp, "X.md", "[Old](X/old.svg)");
+    write_note(&temp, "Archive/asset.md", "[Old](../X/old.svg)");
+    let before_asset = fs::read(temp.path().join("Archive/asset.md")).unwrap();
+    let errors = rewrite_asset_links_with_ignored(
+        temp.path(),
+        Path::new("X/old.svg"),
+        Path::new("X/new.svg"),
+        now,
+        &ignored,
+    );
+    assert_eq!(errors, Vec::new());
+    assert_eq!(
+        load_note(&temp.path().join("X.md")).unwrap().body,
+        "[Old](X/new.svg)"
+    );
+    assert_eq!(
+        fs::read(temp.path().join("Archive/asset.md")).unwrap(),
+        before_asset
+    );
 }

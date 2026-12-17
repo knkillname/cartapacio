@@ -267,6 +267,9 @@ fn light_and_dark_palette_derivations_meet_contrast_targets() {
             palette.secondary_heading.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST
         );
         assert!(palette.link.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST);
+        assert!(palette.broken_link.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST);
+        assert_ne!(palette.broken_link, palette.link);
+        assert!(palette.broken_link_uses_distinct_underline());
         assert!(palette.rule.contrast_ratio(palette.background) >= LARGE_TEXT_MIN_CONTRAST);
         assert!(palette.task_checked.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST);
         assert!(
@@ -372,6 +375,11 @@ fn named_color_themes_meet_contrast_targets_with_distinct_surfaces() {
                     >= BODY_TEXT_MIN_CONTRAST
             );
             assert!(palette.link.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST);
+            assert!(
+                palette.broken_link.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST
+            );
+            assert_ne!(palette.broken_link, palette.link);
+            assert!(palette.broken_link_uses_distinct_underline());
             assert!(palette.rule.contrast_ratio(palette.background) >= LARGE_TEXT_MIN_CONTRAST);
             assert!(
                 palette.task_checked.contrast_ratio(palette.background) >= BODY_TEXT_MIN_CONTRAST
@@ -542,6 +550,9 @@ fn high_contrast_flattens_decorative_roles_but_keeps_non_color_cues() {
     assert_eq!(palette.heading, foreground);
     assert_eq!(palette.secondary_heading, foreground);
     assert_eq!(palette.link, foreground);
+    assert_eq!(palette.broken_link, foreground);
+    assert!(palette.link_uses_underline());
+    assert!(palette.broken_link_uses_distinct_underline());
     assert_eq!(palette.code_surface, background);
     assert_eq!(palette.code_block_surface, background);
     assert_eq!(palette.code_block_ink, foreground);
@@ -563,4 +574,14 @@ fn high_contrast_flattens_decorative_roles_but_keeps_non_color_cues() {
     assert!(palette.rule_uses_full_foreground());
     assert!(palette.link_uses_underline());
     assert!(palette.code_uses_monospace());
+}
+
+#[test]
+fn automatic_broken_link_stays_distinct_when_accent_matches_broken_anchor() {
+    let background = Rgb::WHITE;
+    let accent = Rgb::new(0xd5, 0x5e, 0x00);
+    let palette = ReadPalette::derive(Rgb::new(0x20, 0x20, 0x20), background, accent, false);
+    assert!(palette.broken_link.contrast_ratio(background) >= BODY_TEXT_MIN_CONTRAST);
+    assert!(palette.link.contrast_ratio(background) >= BODY_TEXT_MIN_CONTRAST);
+    assert_ne!(palette.broken_link, palette.link);
 }

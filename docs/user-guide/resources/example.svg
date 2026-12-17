@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="220" viewBox="0 0 640 220" role="img" aria-label="Cartapacio resources example diagram">
+  <rect width="640" height="220" rx="18" fill="#f6f8fa"/>
+  <rect x="28" y="32" width="180" height="156" rx="12" fill="#ffffff" stroke="#0969da" stroke-width="3"/>
+  <text x="118" y="100" text-anchor="middle" font-family="Noto Sans, Cantarell, Ubuntu Sans, sans-serif" font-size="22" font-weight="700" fill="#1f2328">Page.md</text>
+  <text x="118" y="132" text-anchor="middle" font-family="Noto Sans, Cantarell, Ubuntu Sans, sans-serif" font-size="15" fill="#57606a">bundle owner</text>
+  <path d="M 230 110 H 310" stroke="#0969da" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="310,98 332,110 310,122" fill="#0969da"/>
+  <rect x="352" y="32" width="260" height="156" rx="12" fill="#ffffff" stroke="#1f2328" stroke-width="2"/>
+  <text x="482" y="82" text-anchor="middle" font-family="Noto Sans, Cantarell, Ubuntu Sans, sans-serif" font-size="19" font-weight="700" fill="#1f2328">Page/ bundle</text>
+  <text x="482" y="116" text-anchor="middle" font-family="Noto Sans, Cantarell, Ubuntu Sans, sans-serif" font-size="15" fill="#57606a">images · documents · subpages</text>
+  <text x="482" y="148" text-anchor="middle" font-family="Noto Sans, Cantarell, Ubuntu Sans, sans-serif" font-size="15" fill="#57606a">owned by Page</text>
+</svg>

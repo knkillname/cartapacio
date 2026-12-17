@@ -1,5 +1,6 @@
 use super::connections::{coordinate_to_i32, is_context_menu_key};
 use super::manage::PAGE_CONTEXT_MENU_ITEMS;
+use super::pages::{draft_relative_path_is_safe, missing_link_draft_title, pending_draft_title};
 use super::plugins::tasks_explorer::{should_hide_tasks_view, tasks_toggle_available};
 use super::shell::prepare_sidebar_expansion;
 use super::sidebar::SidebarExpansion;
@@ -7,8 +8,8 @@ use super::{
     CONTENT_MAX_WIDTH, HeaderGroups, MAIN_MENU_ABOUT_ITEMS, MAIN_MENU_PREFERENCES_ITEMS,
     NOTE_MENU_ITEMS, SIDEBAR_COMPACT_MAX_SP, SidebarView, TOC_OVERLAY_MAX_SP, TOC_TOGGLE_TOOLTIP,
     TocPanelState, ViewMode, buffer_is_modified, build_shell_state, current_local_month,
-    main_menu_items, notebook_settings_action_enabled, page_menu_available, toc_panel_visible,
-    toc_toggle_available,
+    main_menu_items, notebook_settings_action_enabled, page_menu_available,
+    resources_toggle_available, toc_panel_visible, toc_toggle_available,
 };
 use cartapacio::capabilities::RequestedPreferences;
 use cartapacio::notebook::config::NotebookConfig;
@@ -36,6 +37,7 @@ fn read_view_uses_narrower_measure_and_generous_margins_than_edit_content() {
 fn view_mode_maps_to_page_stack_child() {
     assert_eq!(ViewMode::Read.stack_child(), "read");
     assert_eq!(ViewMode::Edit.stack_child(), "edit");
+    assert_eq!(ViewMode::Resources.stack_child(), "resources");
 }
 
 #[test]
@@ -50,6 +52,12 @@ fn page_menu_is_available_only_for_open_page_in_note_view() {
 fn toc_toggle_and_side_panel_follow_read_mode_entries_and_user_state() {
     assert!(toc_toggle_available(true, false, ViewMode::Read, true));
     assert!(!toc_toggle_available(true, false, ViewMode::Edit, true));
+    assert!(!toc_toggle_available(
+        true,
+        false,
+        ViewMode::Resources,
+        true
+    ));
     assert!(!toc_toggle_available(true, false, ViewMode::Read, false));
     assert!(!toc_toggle_available(true, true, ViewMode::Read, true));
     assert!(!toc_toggle_available(false, false, ViewMode::Read, true));
@@ -57,6 +65,21 @@ fn toc_toggle_and_side_panel_follow_read_mode_entries_and_user_state() {
     assert!(toc_panel_visible(true, true));
     assert!(!toc_panel_visible(true, false));
     assert!(!toc_panel_visible(false, true));
+}
+
+#[test]
+fn resources_toggle_visibility_matches_read_and_resources_modes() {
+    assert!(resources_toggle_available(true, false, ViewMode::Read));
+    assert!(resources_toggle_available(true, false, ViewMode::Resources));
+    assert!(!resources_toggle_available(true, false, ViewMode::Edit));
+    assert!(!resources_toggle_available(true, true, ViewMode::Read));
+    assert!(!resources_toggle_available(true, true, ViewMode::Resources));
+    assert!(!resources_toggle_available(false, false, ViewMode::Read));
+    assert!(!resources_toggle_available(
+        false,
+        false,
+        ViewMode::Resources
+    ));
 }
 
 #[test]
@@ -104,6 +127,14 @@ fn transient_toc_hiding_preserves_stored_visibility() {
     let hidden = TocPanelState::from_persisted(false);
     assert!(!toc_panel_visible(true, hidden.open));
     assert!(!hidden.open);
+
+    // Resources mode hides the toggle transiently while stored open stays true.
+    let resources_visible = toc_toggle_available(true, false, ViewMode::Resources, true);
+    assert!(!resources_visible);
+    assert!(!toc_panel_visible(resources_visible, visible.open));
+    assert!(visible.open);
+    let restored = toc_toggle_available(true, false, ViewMode::Read, true);
+    assert!(toc_panel_visible(restored, visible.open));
 }
 
 #[test]
@@ -357,4 +388,39 @@ fn tasks_explorer_plugin_gates_toggle_and_active_view() {
     assert!(!should_hide_tasks_view(true, true));
     assert!(!should_hide_tasks_view(false, false));
     assert!(!should_hide_tasks_view(false, true));
+}
+
+#[test]
+fn draft_titles_follow_directory_or_link_label_fallback_rules() {
+    assert_eq!(pending_draft_title(Path::new("Journal/2026/12")), "12");
+    assert_eq!(
+        missing_link_draft_title(Some("New idea"), Path::new("notes/new-idea.md")),
+        "New idea"
+    );
+    assert_eq!(
+        missing_link_draft_title(Some("   "), Path::new("notes/new-idea.md")),
+        "new-idea"
+    );
+    assert_eq!(
+        missing_link_draft_title(None, Path::new("new-idea.md")),
+        "new-idea"
+    );
+}
+
+#[test]
+fn source_less_draft_paths_are_validated_before_opening() {
+    assert!(draft_relative_path_is_safe(Path::new("new-idea.md")));
+    assert!(draft_relative_path_is_safe(Path::new(
+        "projects/new-idea.md"
+    )));
+    for invalid in [
+        Path::new("../outside.md"),
+        Path::new("/absolute/note.md"),
+        Path::new(".hidden/note.md"),
+        Path::new("notes/.hidden.md"),
+        Path::new("notes.txt"),
+        Path::new(""),
+    ] {
+        assert!(!draft_relative_path_is_safe(invalid), "{invalid:?}");
+    }
 }

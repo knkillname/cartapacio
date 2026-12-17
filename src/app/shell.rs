@@ -12,9 +12,12 @@ use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
-use cartapacio::document::note::{NoteError, save_new_note, save_note};
+use cartapacio::document::note::{NoteError, save_note};
 use cartapacio::notebook::settings::{NotebookSettings, PageTemplateResolution};
-use cartapacio::notebook::{Notebook, page_base_from_content, scan_notebook_with_ignored};
+use cartapacio::notebook::{
+    Notebook, materialize_draft_note, page_base_from_content, page_display_title,
+    scan_notebook_with_ignored,
+};
 use cartapacio::plugins::TASKS_EXPLORER_ID;
 use cartapacio::storage::state::AppState;
 
@@ -40,11 +43,14 @@ pub(super) fn prepare_sidebar_expansion(
 }
 
 impl ShellUi {
-    /// Saves the current buffer through the note module and updates the saved baseline.
+    /// Saves the current buffer explicitly through the note module and updates the saved baseline.
     ///
-    /// Implicit page drafts use [`save_new_note`] so their content file is
-    /// created on the first autosave or flush. Returns false only when writing
-    /// fails, showing the persistent save-failure banner.
+    /// Unmodified bodies and titles are skipped for both saved pages and
+    /// in-memory drafts so reverting edits or leaving an unedited draft writes
+    /// nothing. Drafts use [`materialize_draft_note`] to create missing parent
+    /// folders safely and write a marker-valid note without injecting a heading,
+    /// then reload the notebook and select the materialized page. Returns false
+    /// only when writing fails, showing the persistent save-failure banner.
     pub(super) fn perform_save(&self) -> bool {
         let (path, note, draft) = {
             let state = self.state.borrow();
@@ -54,27 +60,59 @@ impl ShellUi {
             return true;
         };
         let body = self.current_body();
-        if !draft && !buffer_is_modified(&body, &note.body) {
+        let body_changed = buffer_is_modified(&body, &note.body);
+        let entry_title = self.note_title_entry.text().trim().to_string();
+        let title_changed = draft && entry_title != note.title;
+        if !body_changed && !title_changed {
             return true;
         }
         let now = Local::now().fixed_offset();
         if draft {
-            match save_new_note(&path, &note.title, &body, now) {
+            let Some(root) = self.notebook_root() else {
+                self.record_save_message("cannot determine notebook root");
+                return false;
+            };
+            let Ok(relative) = path.strip_prefix(&root) else {
+                self.record_save_message("draft path is outside the notebook");
+                return false;
+            };
+            let hidden = self
+                .state
+                .borrow()
+                .notebook_settings
+                .hides_relative_path(relative);
+            if hidden {
+                self.record_save_message("draft path is inside an ignored folder");
+                return false;
+            }
+            match materialize_draft_note(&root, relative, &entry_title, &body, now) {
                 Ok(saved) => {
                     {
                         let mut state = self.state.borrow_mut();
-                        state.note = Some(saved);
+                        state.note = Some(saved.clone());
                         state.draft = false;
                         state.save_error = None;
                     }
                     self.hide_save_banner();
                     let _ = self.reload_notebook_from_disk();
+                    let base = page_base_from_content(relative);
+                    if let Some(base) = base.as_deref() {
+                        self.state
+                            .borrow_mut()
+                            .sidebar_expansion
+                            .reveal_ancestors(base);
+                    }
+                    self.set_title_widget(&saved.title, base.as_deref());
+                    let display =
+                        page_display_title(&saved.title, base.as_deref().unwrap_or(relative));
+                    self.window_title.set_subtitle(&display);
                     self.refresh_sidebar();
+                    self.refresh_empty_state();
                     self.sync_controls();
                     true
                 }
                 Err(error) => {
-                    self.record_save_error(&error);
+                    self.record_save_message(&error.to_string());
                     false
                 }
             }
@@ -102,9 +140,13 @@ impl ShellUi {
 
     /// Shows the persistent save-failure banner with the latest error detail.
     pub(super) fn record_save_error(&self, error: &NoteError) {
-        let message = error.to_string();
-        self.state.borrow_mut().save_error = Some(message.clone());
-        self.save_banner.set_tooltip_text(Some(&message));
+        self.record_save_message(&error.to_string());
+    }
+
+    /// Shows the persistent save-failure banner for a preformatted error message.
+    pub(super) fn record_save_message(&self, message: &str) {
+        self.state.borrow_mut().save_error = Some(message.to_owned());
+        self.save_banner.set_tooltip_text(Some(message));
         self.save_banner.set_revealed(true);
     }
 
@@ -195,6 +237,7 @@ impl ShellUi {
         let page_menu_visible = page_menu_available(has_note, showing_tasks);
         let mode_visible = has_note && !showing_tasks;
         let toc_toggle_visible = toc_toggle_available(has_note, showing_tasks, mode, toc_available);
+        let resources_visible = super::resources_toggle_available(has_note, showing_tasks, mode);
         let show_toc_panel = toc_panel_visible(toc_toggle_visible, toc_open);
         self.back_button.set_visible(show_history);
         self.forward_button.set_visible(show_history);
@@ -216,15 +259,21 @@ impl ShellUi {
         self.toc_action.set_enabled(toc_toggle_visible);
         self.set_toc_toggle_active(show_toc_panel);
         self.toc_split.set_show_sidebar(show_toc_panel);
+        self.resources_toggle.set_visible(resources_visible);
+        self.resources_toggle.set_sensitive(resources_visible);
+        self.set_resources_toggle_active(resources_visible && matches!(mode, ViewMode::Resources));
         let groups = HeaderGroups::empty()
             .maybe(HeaderGroups::NAVIGATION, show_history)
             .maybe(HeaderGroups::CREATION, has_notebook)
             .maybe(HeaderGroups::PAGE, page_menu_visible)
-            .maybe(HeaderGroups::VIEW, tasks_available || toc_toggle_visible)
+            .maybe(
+                HeaderGroups::VIEW,
+                tasks_available || toc_toggle_visible || resources_visible,
+            )
             .maybe(HeaderGroups::MODE, mode_visible);
         self.header_separators.sync_visibility(groups);
         match mode {
-            ViewMode::Read => {
+            ViewMode::Read | ViewMode::Resources => {
                 self.edit_button_content
                     .set_icon_name("document-edit-symbolic");
                 self.edit_button_content
@@ -339,8 +388,17 @@ impl ShellUi {
     }
 
     /// Toggles the Contents side panel from the keyboard action.
+    ///
+    /// In Resources and Edit modes or Tasks view, F9 is inert and never
+    /// changes the stored `toc_open` visibility.
     pub(super) fn toggle_toc(&self) {
-        let open = self.state.borrow().toc_state.open;
+        let open = {
+            let state = self.state.borrow();
+            if state.showing_tasks || state.view_mode != ViewMode::Read {
+                return;
+            }
+            state.toc_state.open
+        };
         self.set_toc_open(!open);
     }
 

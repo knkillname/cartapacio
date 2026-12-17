@@ -1,7 +1,8 @@
 ---
+mime: application/x-cartapacio-note
 title: Adding a Shell Plugin
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-17T06:03:08+00:00
+updated: 2026-12-17T12:00:00+00:00
 tags:
   - documentation
   - development

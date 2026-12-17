@@ -71,7 +71,7 @@ impl PageTemplateResolution {
 ///     std::process::id()
 /// ));
 /// std::fs::create_dir_all(&root).unwrap();
-/// std::fs::write(root.join("Template.md"), "---\ntitle: Template\n---\n## Notes\n").unwrap();
+/// std::fs::write(root.join("Template.md"), "---\nmime: application/x-cartapacio-note\ntitle: Template\n---\n## Notes\n").unwrap();
 /// let config = parse_config("[page]\ntemplate = \"Template.md\"\n").unwrap().config;
 /// assert_eq!(
 ///     load_configured_template(&root, &config),
@@ -275,7 +275,7 @@ impl NotebookSettings {
     /// std::fs::create_dir_all(&root).unwrap();
     /// std::fs::write(
     ///     root.join("Template.md"),
-    ///     "---\ntitle: Template\n---\n## Notes\n",
+    ///     "---\nmime: application/x-cartapacio-note\ntitle: Template\n---\n## Notes\n",
     /// )
     /// .unwrap();
     /// let config = parse_config("[page]\ntemplate = \"Template.md\"\n").unwrap().config;

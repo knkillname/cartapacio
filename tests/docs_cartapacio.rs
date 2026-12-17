@@ -265,6 +265,19 @@ fn feature_pages_include_live_examples() {
         "Tasks page must include both completed and pending task examples"
     );
 
+    let resources = parse_markdown(&docs_body(&root, "user-guide/resources.md"));
+    let resources_preview = render_document(&resources);
+    assert!(
+        resources_preview.elements().any(|element| {
+            matches!(
+                &element.kind,
+                PreviewElementKind::ImageAsset { destination, .. }
+                    if destination == "resources/example.svg"
+            )
+        }),
+        "Resources page must include a live inline image asset example"
+    );
+
     let code_page = parse_markdown(&docs_body(&root, "user-guide/reading-and-editing.md"));
     let code_preview = render_document(&code_page);
     let syntax_roles: Vec<_> = code_preview
