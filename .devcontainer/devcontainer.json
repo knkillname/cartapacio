@@ -11,7 +11,8 @@
 			"version": "latest",
 			"profile": "complete",
 			"components": "rust-analyzer,rust-src,rustfmt,clippy"
-		}
+		},
+		"ghcr.io/devcontainers/features/github-cli:1": {}
 	},
 	"remoteUser": "vscode",
 	// The docker-default AppArmor profile blocks calls to the host D-Bus session bus.
