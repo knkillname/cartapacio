@@ -41,8 +41,10 @@ use cartapacio::plugins::{JOURNAL_ID, ShellPluginSet};
 use cartapacio::storage::preferences::{AppPreferences, PreferencesStore};
 use cartapacio::storage::state::AppState;
 
+mod code_background;
 mod connections;
 mod dialogs;
+mod editor;
 mod manage;
 mod mnemonics;
 mod pages;
@@ -390,6 +392,7 @@ struct ShellUi {
     note_error_page: adw::StatusPage,
     editor_stack: gtk::Stack,
     editor_view: gtk::TextView,
+    editor_session: editor::EditorSession,
     read_view: gtk::TextView,
     read_surface: gtk::ScrolledWindow,
     read_layout: read_view::ReadLayout,
@@ -506,8 +509,7 @@ pub fn build_ui(app: &adw::Application) {
     let preliminary_settings =
         NotebookSettings::resolve(app_preferences.requested(), &NotebookConfig::default());
 
-    register_accels(app);
-    register_app_actions(app);
+    register_actions(app);
 
     let window = build_main_window(app, &loaded_state);
 
@@ -565,6 +567,7 @@ pub fn build_ui(app: &adw::Application) {
         note_error_page: content.note_error_page,
         editor_stack: content.editor_stack,
         editor_view: content.editor_view,
+        editor_session: editor::EditorSession::new(),
         read_view: content.read_view,
         read_surface: content.read_surface,
         read_layout: content.read_layout,
@@ -674,6 +677,12 @@ fn build_shell_state(
         toc_state: TocPanelState::from_persisted(loaded_state.toc_open),
         transient: TransientState::default(),
     }
+}
+
+/// Registers application actions and their keyboard accelerators.
+fn register_actions(app: &adw::Application) {
+    register_accels(app);
+    register_app_actions(app);
 }
 
 /// Registers standard application keyboard accelerators.

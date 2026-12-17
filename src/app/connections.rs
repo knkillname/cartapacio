@@ -140,9 +140,24 @@ pub(super) fn connect_editor_and_sidebar(ui: &Rc<ShellUi>) {
 
     connect_sidebar_context_menu(ui);
     connect_read_view_links(ui);
+    connect_editor_changes(ui);
     super::resources::connect_resources_ui(ui);
     connect_journal_ui(ui);
     connect_tasks_ui(ui);
+}
+
+/// Connects editor buffer restyling and capture-phase `Ctrl+Click` link activation.
+fn connect_editor_changes(ui: &Rc<ShellUi>) {
+    let ui_changed = Rc::clone(ui);
+    ui.editor_view
+        .buffer()
+        .connect_changed(move |_| ui_changed.schedule_editor_restyle());
+    let ui_activate = Rc::downgrade(ui);
+    super::editor::links::install(&ui.editor_view, &ui.editor_session, move |destination| {
+        if let Some(ui) = ui_activate.upgrade() {
+            ui.activate_link(destination, None);
+        }
+    });
 }
 
 /// Connects inline title commit, focus-loss commit, Escape restore, and error clearing.
@@ -274,58 +289,71 @@ pub(super) fn connect_close_request(window: &adw::ApplicationWindow, ui: &Rc<She
     });
 }
 
-/// Re-renders an active Read page when system style, contrast, fonts, text size,
-/// or scale change. Named color themes still consume font, contrast, and scale
-/// updates, while Automatic also follows system light/dark and accent changes.
+/// Refreshes Read and Edit presentation after a system style change.
+fn refresh_presentation(ui: &ShellUi) {
+    ui.rerender_read_if_active();
+    ui.refresh_editor_style_if_open();
+}
+
+/// Re-renders an active Read page and refreshes Edit-view source tags when
+/// system style, contrast, fonts, text size, or scale change. Named color
+/// themes still consume font, contrast, and scale updates, while Automatic
+/// also follows system light/dark and accent changes.
 pub(super) fn connect_presentation_changes(ui: &Rc<ShellUi>) {
     let style_manager = adw::StyleManager::default();
     let ui_dark = Rc::downgrade(ui);
     style_manager.connect_dark_notify(move |_| {
         if let Some(ui) = ui_dark.upgrade() {
-            ui.rerender_read_if_active();
+            refresh_presentation(&ui);
         }
     });
     let ui_contrast = Rc::downgrade(ui);
     style_manager.connect_high_contrast_notify(move |_| {
         if let Some(ui) = ui_contrast.upgrade() {
-            ui.rerender_read_if_active();
+            refresh_presentation(&ui);
         }
     });
     let ui_accent = Rc::downgrade(ui);
     style_manager.connect_accent_color_rgba_notify(move |_| {
         if let Some(ui) = ui_accent.upgrade() {
-            ui.rerender_read_if_active();
+            refresh_presentation(&ui);
         }
     });
     let ui_document_font = Rc::downgrade(ui);
     style_manager.connect_document_font_name_notify(move |_| {
         if let Some(ui) = ui_document_font.upgrade() {
-            ui.rerender_read_if_active();
+            refresh_presentation(&ui);
         }
     });
     let ui_monospace_font = Rc::downgrade(ui);
     style_manager.connect_monospace_font_name_notify(move |_| {
         if let Some(ui) = ui_monospace_font.upgrade() {
-            ui.rerender_read_if_active();
+            refresh_presentation(&ui);
         }
     });
     let ui_scale = Rc::downgrade(ui);
     ui.read_view.connect_scale_factor_notify(move |_| {
         if let Some(ui) = ui_scale.upgrade() {
-            ui.rerender_read_if_active();
+            refresh_presentation(&ui);
+        }
+    });
+    let ui_editor_scale = Rc::downgrade(ui);
+    ui.editor_view.connect_scale_factor_notify(move |_| {
+        if let Some(ui) = ui_editor_scale.upgrade() {
+            ui.refresh_editor_style_if_open();
         }
     });
     if let Some(settings) = gtk::Settings::default() {
         let ui_font = Rc::downgrade(ui);
         settings.connect_gtk_font_name_notify(move |_| {
             if let Some(ui) = ui_font.upgrade() {
-                ui.rerender_read_if_active();
+                refresh_presentation(&ui);
             }
         });
         let ui_dpi = Rc::downgrade(ui);
         settings.connect_gtk_xft_dpi_notify(move |_| {
             if let Some(ui) = ui_dpi.upgrade() {
-                ui.rerender_read_if_active();
+                refresh_presentation(&ui);
             }
         });
     }

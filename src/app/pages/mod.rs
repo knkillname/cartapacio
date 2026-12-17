@@ -25,7 +25,7 @@ use cartapacio::notebook::config::{
 use cartapacio::notebook::initial_page::{
     InitialPageNotice, InitialPageTarget, prepare_initial_page_with_config,
 };
-use cartapacio::notebook::links::{LinkAction, LinkPresentation, NavigationHistory, classify_link};
+use cartapacio::notebook::links::{LinkAction, NavigationHistory, classify_link};
 use cartapacio::notebook::{
     Notebook, PageChange, next_unnamed_base, page_base_from_content, page_display_title,
     remap_content_path, rename_page_with_ignored, scan_notebook_with_ignored, unnamed_page_number,
@@ -97,6 +97,22 @@ fn load_opened_notebook(path: &Path) -> Result<OpenedNotebook, ()> {
         config: loaded.config,
         diagnostics,
     })
+}
+
+/// Resolves a link destination into the shared preview presentation state.
+pub(super) fn link_state_for(
+    root: &Path,
+    relative: &Path,
+    ignored_folders: &[PathBuf],
+    destination: &str,
+) -> LinkState {
+    let resolution = classify_link(root, relative, destination, ignored_folders);
+    match resolution.presentation {
+        cartapacio::notebook::links::LinkPresentation::Available => LinkState::Available,
+        cartapacio::notebook::links::LinkPresentation::Broken(reason) => {
+            LinkState::broken(reason.message())
+        }
+    }
 }
 
 impl ShellUi {
@@ -505,6 +521,7 @@ impl ShellUi {
         self.state.borrow_mut().transient.loading_note = true;
         self.editor_view.buffer().set_text(text);
         self.state.borrow_mut().transient.loading_note = false;
+        self.schedule_editor_restyle();
     }
 
     /// Replaces the inline title field text without treating it as a user edit.
@@ -805,31 +822,11 @@ impl ShellUi {
         apply_surface_background(&self.read_view, &self.read_surface, &style, color_theme);
         let context = style.preview_context();
         let document = parse_markdown_with(&text, &features);
-        let (link_root, link_note, ignored_folders) = {
-            let state = self.state.borrow();
-            let root = state
-                .notebook
-                .as_ref()
-                .map(|notebook| notebook.root.clone());
-            let relative = state
-                .selected_note
-                .as_deref()
-                .and_then(|path| {
-                    root.as_deref()
-                        .and_then(|root| path.strip_prefix(root).ok())
-                })
-                .map(Path::to_path_buf);
-            let ignored = state.notebook_settings.ignored_folders().to_vec();
-            (root, relative, ignored)
-        };
+        let (link_root, link_note, ignored_folders) = self.link_resolution_context();
         let preview = match (link_root.as_deref(), link_note.as_deref()) {
             (Some(root), Some(relative)) => {
                 let resolver = |destination: &str| {
-                    let resolution = classify_link(root, relative, destination, &ignored_folders);
-                    match resolution.presentation {
-                        LinkPresentation::Available => LinkState::Available,
-                        LinkPresentation::Broken(reason) => LinkState::broken(reason.message()),
-                    }
+                    link_state_for(root, relative, &ignored_folders, destination)
                 };
                 render_document_with_links(&document, &features, &context, &resolver)
             }
@@ -924,6 +921,8 @@ impl ShellUi {
             self.render_read_view();
         } else if mode == ViewMode::Resources {
             self.refresh_resources_view();
+        } else {
+            self.schedule_editor_restyle();
         }
         self.state.borrow_mut().view_mode = mode;
         self.apply_view_mode_widgets(mode);

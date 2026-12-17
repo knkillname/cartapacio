@@ -15,6 +15,7 @@ use adw::prelude::*;
 
 use cartapacio::theme::READ_MEASURE_WIDTH;
 
+use super::code_background::new_code_background_view;
 use super::mnemonics::mnemonic_label;
 use super::plugins::journal::calendar::{JournalCalendarWidgets, build_journal_calendar};
 use super::plugins::tasks_explorer::build_tasks_page;
@@ -278,7 +279,7 @@ pub(super) fn build_content_stack() -> ContentWidgets {
 }
 
 fn build_editor_view() -> gtk::TextView {
-    let view = gtk::TextView::new();
+    let view = new_code_background_view();
     view.set_wrap_mode(gtk::WrapMode::WordChar);
     view.set_monospace(true);
     view.set_left_margin(12);
@@ -291,7 +292,7 @@ fn build_editor_view() -> gtk::TextView {
 }
 
 fn build_read_view() -> gtk::TextView {
-    let view = gtk::TextView::new();
+    let view = new_code_background_view();
     view.set_wrap_mode(gtk::WrapMode::WordChar);
     view.set_editable(false);
     view.set_cursor_visible(true);

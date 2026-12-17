@@ -89,6 +89,14 @@ fn link_label_at(iter: &gtk::TextIter, tag: &gtk::TextTag) -> String {
         .to_string()
 }
 
+/// Converts widget coordinates to the character offset under the pointer.
+pub fn char_offset_at_position(view: &gtk::TextView, x: f64, y: f64) -> Option<i32> {
+    let (buffer_x, buffer_y) =
+        view.window_to_buffer_coords(gtk::TextWindowType::Widget, coords(x), coords(y));
+    view.iter_at_location(buffer_x, buffer_y)
+        .map(|iter| iter.offset())
+}
+
 /// Hit-tests widget coordinates to find a link and its state under the pointer.
 pub fn link_at_position(view: &gtk::TextView, x: f64, y: f64) -> Option<LinkHit> {
     let (buffer_x, buffer_y) =

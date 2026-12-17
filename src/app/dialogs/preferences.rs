@@ -118,6 +118,7 @@ impl ShellUi {
             self.show_toast("Couldn’t save preferences");
         }
         self.rerender_read_if_active();
+        self.refresh_editor_style_if_open();
     }
 }
 

@@ -1,9 +1,10 @@
 //! Unit tests for GTK Read-view rendering, links, and images.
 
 use super::{
-    ImageContext, LinkHit, adjusted_headings, adjusted_headings_with_prefixes, baseline_rise_units,
-    content_width_for, display_dimensions, element_fallback_text, fit_image_display_size,
-    heading_offset, is_thematic_break_run, quote_depth, resolve_image_asset_path, tag_name,
+    ImageContext, LinkHit, RenderedItem, adjusted_headings, adjusted_headings_with_prefixes,
+    baseline_rise_units, code_block_ranges, content_width_for, display_dimensions,
+    element_fallback_text, fit_image_display_size, heading_offset, is_thematic_break_run,
+    quote_depth, resolve_image_asset_path, tag_name,
 };
 use cartapacio::document::markdown::parse_markdown;
 use cartapacio::document::preview::{
@@ -323,4 +324,53 @@ fn image_resolution_accepts_safe_supported_assets_and_rejects_unsafe_targets() {
     }
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&external);
+}
+
+#[test]
+fn code_block_ranges_span_blank_lines_and_split_syntax_runs() {
+    let code = "fn a() {}\n\nfn b() {}\n";
+    let code_len = code.chars().count();
+    let items = vec![
+        PreviewContent::Run(PreviewRun {
+            text: "Intro\n".to_owned(),
+            tags: Vec::new(),
+        }),
+        PreviewContent::Run(PreviewRun {
+            text: "fn a() {}\n\n".to_owned(),
+            tags: vec![
+                PreviewTag::CodeBlock,
+                PreviewTag::Syntax(cartapacio::theme::SyntaxRole::Keyword),
+            ],
+        }),
+        PreviewContent::Run(PreviewRun {
+            text: "fn b() {}\n".to_owned(),
+            tags: vec![PreviewTag::CodeBlock],
+        }),
+        PreviewContent::Run(PreviewRun {
+            text: "After\n".to_owned(),
+            tags: Vec::new(),
+        }),
+    ];
+    let rendered = vec![
+        RenderedItem {
+            length: 6,
+            prefix: 0,
+        },
+        RenderedItem {
+            length: 11,
+            prefix: 0,
+        },
+        RenderedItem {
+            length: i32::try_from(code_len - 11).expect("second code length"),
+            prefix: 0,
+        },
+        RenderedItem {
+            length: 6,
+            prefix: 0,
+        },
+    ];
+    let ranges = code_block_ranges(&items, &rendered);
+    assert_eq!(ranges.len(), 1);
+    assert_eq!(ranges[0].start, 6);
+    assert_eq!(ranges[0].end, 6 + code_len);
 }

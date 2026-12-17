@@ -25,6 +25,8 @@ use cartapacio::document::preview::{
 use cartapacio::document::svg::{RasterImage, rasterize_svg};
 use cartapacio::theme::{READ_HORIZONTAL_MARGIN, READ_MEASURE_WIDTH};
 
+use crate::app::code_background::{CodeBackgroundRange, set_code_block_backgrounds};
+
 use super::style::{RULE_CLASS, RULE_CONTRAST_CLASS, ReadViewStyle};
 
 mod image;
@@ -34,9 +36,9 @@ pub(super) use image::ImageContext;
 use image::build_image_asset_widget;
 #[cfg(test)]
 pub(super) use image::{fit_image_display_size, resolve_image_asset_path};
-#[cfg(test)]
-pub(super) use link::LinkHit;
-pub(super) use link::{link_at_iter, link_at_position, link_destination_at_position};
+pub(super) use link::{
+    LinkHit, char_offset_at_position, link_at_iter, link_at_position, link_destination_at_position,
+};
 
 /// Name of the shared body text tag applied across the Read buffer.
 const BODY_TAG_NAME: &str = "body";
@@ -215,10 +217,56 @@ pub(super) fn apply_preview(
     let start = buffer.start_iter();
     let end = buffer.end_iter();
     buffer.apply_tag(&body_tag, &start, &end);
+    let code_ranges = code_block_ranges(&document.items, &rendered_items);
+    let block_inset = f64::from(style.typography.block_inset());
+    set_code_block_backgrounds(
+        view,
+        code_ranges,
+        style.palette.code_block_surface,
+        block_inset,
+        block_inset,
+    );
     layout.sync_from_view(view);
     let actual_lengths: Vec<i32> = rendered_items.iter().map(|item| item.length).collect();
     let prefixes: Vec<i32> = rendered_items.iter().map(|item| item.prefix).collect();
     adjusted_headings_with_prefixes(document, &actual_lengths, &prefixes)
+}
+
+/// Computes continuous rendered-buffer ranges for code-block runs.
+fn code_block_ranges(
+    items: &[PreviewContent],
+    rendered_items: &[RenderedItem],
+) -> Vec<CodeBackgroundRange> {
+    let mut ranges: Vec<CodeBackgroundRange> = Vec::new();
+    let mut offset = 0_i32;
+    let mut in_code_block = false;
+    for (item, rendered) in items.iter().zip(rendered_items.iter()) {
+        if let PreviewContent::Run(run) = item
+            && is_code_block_run(run)
+        {
+            let start = offset.saturating_add(rendered.prefix);
+            let end = offset.saturating_add(rendered.length);
+            if end > start {
+                let start = usize::try_from(start).unwrap_or(0);
+                let end = usize::try_from(end).unwrap_or(0);
+                if in_code_block && let Some(last) = ranges.last_mut() {
+                    last.end = end;
+                } else {
+                    ranges.push(CodeBackgroundRange { start, end });
+                }
+            }
+            in_code_block = true;
+        } else {
+            in_code_block = false;
+        }
+        offset = offset.saturating_add(rendered.length);
+    }
+    ranges
+}
+
+/// Reports whether a preview run belongs to a code block.
+fn is_code_block_run(run: &PreviewRun) -> bool {
+    run.tags.contains(&PreviewTag::CodeBlock)
 }
 
 /// Inserts one text run, optional quote rule prefix, and its semantic tags.
