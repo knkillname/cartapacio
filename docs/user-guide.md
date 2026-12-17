@@ -1,7 +1,7 @@
 ---
 title: User Guide
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-16T05:13:09+00:00
+updated: 2026-12-17T06:03:08+00:00
 tags:
   - documentation
   - user-guide
@@ -17,7 +17,7 @@ Cartapacio opens a folder as a notebook of Markdown pages and keeps the applicat
 - [Tasks](user-guide/tasks.md) — find and complete pending task items across the notebook.
 - [Journal](user-guide/journal.md) — open today's entry or pick a date.
 - [Links](user-guide/links.md) — follow internal links and navigate history.
-- [Preferences, Capabilities, and Plugins](user-guide/preferences-and-plugins.md) — enable or disable optional features.
+- [Preferences, Capabilities, and Plugins](user-guide/preferences-and-plugins.md) — choose the Color Theme and configure optional features per notebook.
 - [Table of Contents](user-guide/table-of-contents.md) — navigate long pages with the right-hand Contents panel.
 - [LaTeX Math](user-guide/latex-math.md) — render inline and display formulas.
 - [Mermaid Diagrams](user-guide/mermaid-diagrams.md) — render fenced Mermaid diagrams.

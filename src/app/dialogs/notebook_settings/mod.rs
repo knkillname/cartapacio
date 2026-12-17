@@ -14,7 +14,6 @@ use libadwaita as adw;
 
 use cartapacio::notebook::config::{ConfigEdit, update_config};
 
-use crate::app::dialogs::preferences::feature_mnemonic;
 use crate::app::mnemonics::MnemonicAllocator;
 use crate::app::{ShellUi, ViewMode};
 
@@ -24,7 +23,9 @@ mod paths;
 #[cfg(test)]
 mod tests;
 
-use controls::{build_override_row, build_own_settings_group, refresh_ignored_group};
+use controls::{
+    build_override_row, build_own_settings_group, feature_mnemonic, refresh_ignored_group,
+};
 use model::{
     CAPABILITY_GROUP_TITLE, ConfigEditEffect, DIALOG_TITLE, IGNORED_GROUP_TITLE, OverrideKind,
     PAGE_TITLE, PLUGIN_GROUP_TITLE, can_open_notebook_settings, capability_row_states,

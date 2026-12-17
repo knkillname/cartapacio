@@ -10,7 +10,7 @@ use cartapacio::plugins::registry_descriptors as plugin_registry_descriptors;
 
 /// Dialog title used by the Notebook Settings window.
 pub(super) const DIALOG_TITLE: &str = "Notebook Settings";
-/// Preferences page title shown inside the dialog.
+/// Settings page title shown inside the dialog.
 pub(super) const PAGE_TITLE: &str = "Notebook";
 /// Title of the own-settings group.
 pub(super) const OWN_GROUP_TITLE: &str = "Notebook";

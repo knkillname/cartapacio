@@ -77,7 +77,7 @@ Read view MUST render the note body using strict CommonMark rules, excluding YAM
 - **THEN** Read view omits the front matter metadata and displays those words as plain text rather than links
 
 #### Scenario: Enabled capability extends Read view
-- **WHEN** an optional Read-view capability is enabled in Preferences and the page uses its supported syntax or triggers its embedded document contribution
+- **WHEN** an optional Read-view capability is enabled for the notebook in Notebook Settings and the page uses its supported syntax or triggers its embedded document contribution
 - **THEN** Read view includes that capability's declared embedded element inside the rendered Markdown document alongside the strict Markdown baseline
 
 #### Scenario: Edit view remains raw Markdown
@@ -196,6 +196,13 @@ Read view MUST render code spans and code blocks with the system monospace font 
 #### Scenario: Thematic break renders as a rule
 - **WHEN** a page contains a Markdown thematic break
 - **THEN** Read view displays a horizontal rule widget rather than repeated box-drawing characters, without changing document text offsets or heading navigation
+
+### Requirement: Read view scroll stability
+Clicking or focusing the Read view MUST NOT reset its scroll position to the top; the content stays at the scrolled position and standard pointer selection and keyboard scrolling continue to work.
+
+#### Scenario: First pointer click preserves scroll position
+- **WHEN** a long page is scrolled down in Read view and the user clicks within its content
+- **THEN** Read view keeps the current scroll position instead of jumping to the top and pointer text selection remains available
 
 ### Requirement: Accessible editor controls
 The title field and Read/Edit header controls MUST expose short accessible names and header-capitalized tooltips, and header bar controls MUST change appropriately between Read and Edit modes. The Read view MUST expose an accessible name identifying the page content.

@@ -101,15 +101,15 @@ Malformed, unreadable, or invalid YAML notes MUST be skipped when computing back
 - **THEN** the dialog skips that note without crashing or showing an error placeholder for the target page
 
 ### Requirement: Toggleable page information in Properties dialog
-The `page-information` capability MUST be registered enabled by default, appear in Preferences as `Page Information` with a description of the page properties information sections, and show the collapsible Page Information sections inside the Properties dialog only while enabled. The Read view MUST NOT render a Page Information panel, toggle, or page-extra boxes in or around the Markdown body.
+The `page-information` capability MUST be registered enabled by default, appear in Notebook Settings as an override row labeled `Page Information` with a description of the page properties information sections, and show the collapsible Page Information sections inside the Properties dialog only while enabled. The Read view MUST NOT render a Page Information panel, toggle, or page-extra boxes in or around the Markdown body.
 
 #### Scenario: Enabled sections appear in Properties dialog
 - **WHEN** the capability is enabled and the user opens Properties for a page
 - **THEN** the Properties dialog shows a collapsible `Page Information` group with the available page information subsections alongside the base tags and timestamp properties
 
 #### Scenario: Capability is enabled by default
-- **WHEN** no preferences file exists or preferences fall back to defaults
-- **THEN** the `page-information` capability resolves active and its Preferences switch is on
+- **WHEN** no notebook override exists and global defaults apply
+- **THEN** the `page-information` capability resolves active and its Notebook Settings row inherits it enabled
 
 #### Scenario: Disabled sections are absent
 - **WHEN** the capability is disabled and the user opens Properties for a page

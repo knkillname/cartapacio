@@ -1,7 +1,7 @@
 ---
 title: Cartapacio Documentation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-16T05:13:09+00:00
+updated: 2026-12-17T06:03:08+00:00
 tags:
   - documentation
   - index
@@ -32,5 +32,5 @@ This `docs/` folder is itself a Cartapacio notebook: open it in Cartapacio to br
 - **Pending tasks** — see every open `- [ ]` task across the notebook and mark it done from one place through the enabled-by-default Tasks Explorer plugin.
 - **Journal** — jump to today's entry or pick a date; entries are stored as normal pages under `Journal/YYYY/MM/`.
 - **Internal links** — follow relative `.md` links in the Read view, navigate back and forward, and keep link targets updated when pages are renamed or moved.
-- **Optional Markdown capabilities and shell plugins** — a right-hand table of contents side panel, LaTeX math, Mermaid diagrams, page information in Properties, and the Tasks Explorer are enabled by default and can be disabled independently from generated Preferences without changing note files.
+- **Optional Markdown capabilities and shell plugins** — a right-hand table of contents side panel, LaTeX math, Mermaid diagrams, page information in Properties, and the Tasks Explorer are enabled by default and can be overridden per notebook from generated Notebook Settings controls without changing note files.
 - **Native GNOME experience** — libadwaita styling, accessible controls, light/dark and high-contrast support, and host file-chooser integration.

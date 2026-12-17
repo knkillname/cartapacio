@@ -1,7 +1,7 @@
 ---
 title: Table of Contents
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-17T05:44:03+00:00
+updated: 2026-12-17T06:03:08+00:00
 tags:
   - documentation
   - user-guide
@@ -9,7 +9,7 @@ tags:
 
 # Table of Contents
 
-- **Table of Contents** is enabled by default and shows a collapsible **Contents** side panel on the right side of the Read view when the page has headings with extractable text and the capability is enabled. Disable it in **Preferences** to remove the panel and its header toggle.
+- **Table of Contents** is enabled by default and shows a collapsible **Contents** side panel on the right side of the Read view when the page has headings with extractable text and the capability is enabled. Disable it for the active notebook in **Notebook Settings** to remove the panel and its header toggle.
 - Toggle the header **Table of Contents** button or press `F9` to show or hide the panel; the header tooltip advertises `F9` while its accessible name stays `Table of Contents`. The panel visibility persists app-wide in `state.conf` as `toc_open` (defaulting to visible when missing or malformed) and is saved immediately on an explicit toggle, across every notebook. Toggling panel visibility never changes the `toc` capability preference in app preferences or notebook overrides.
 - Pages without headings, the disabled capability, Edit view, and the Tasks view only hide the panel and its toggle transiently; they never overwrite the stored `toc_open` value, so restoring the previous condition restores the visibility you chose. In those contexts `F9` has no effect. The Contents is not embedded in the Markdown body or rendered as a page extra above or below it.
 - Contents switches to an overlay at or below `900sp` while the left sidebar stays visible, so reading width remains comfortable at medium window sizes. The left sidebar keeps its own compact collapse at or below `720sp`. Above `900sp` both panes sit beside the Read content; between `721sp` and `900sp` the sidebar remains visible while Contents overlays the content; at `720sp` or below both panes behave as compact overlays.

@@ -1,7 +1,7 @@
 ---
 title: Notebooks
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-17T05:44:03+00:00
+updated: 2026-12-17T06:03:08+00:00
 tags:
   - documentation
   - user-guide
@@ -46,7 +46,7 @@ journal = false
 - **Ignored folders:** Each path in `ignored_folders` is a relative folder inside the notebook. The folder, its sibling page content file when present, and its entire subtree are excluded from page discovery, the sidebar, searches, task aggregation, destination pickers, and internal links; links to them report a missing target and the files remain untouched on disk. Unsafe, non-string, or conflicting entries are warned about and skipped.
 - **Journal folder:** `[journal] folder` chooses the relative folder for new journal entries while keeping the `YYYY/MM/YYYY-MM-DD.md` layout and creating missing folders. When absent or invalid it falls back to `Journal` with a warning.
 - **Page template:** `[page] template` names a relative readable Markdown page. Every newly created page—New Page, New Subpage, missing initial page, and journal creation—keeps its automatic level-one title heading and appends the template page's Markdown body after a blank line. Template front matter is not copied. If the template is missing, unreadable, or inside an ignored folder, the page is created with the heading only and a toast appears.
-- **Capability and plugin overrides:** `[capabilities]` and `[plugins]` set boolean overrides keyed by registered identifiers. An explicit notebook value wins for that notebook only; settings not named inherit the app-wide **Preferences** and follow changes to them immediately. Unknown identifiers are ignored, invalid non-boolean values warn and are ignored, and other valid settings still apply.
+- **Capability and plugin overrides:** `[capabilities]` and `[plugins]` set boolean overrides keyed by registered identifiers. An explicit notebook value wins for that notebook only; settings not named inherit the global defaults. Unknown identifiers are ignored, invalid non-boolean values warn and are ignored, and other valid settings still apply.
 
 Configuration is validated per key. Malformed TOML or an unreadable file produces a toast and uses defaults for every setting; in valid TOML an invalid value ignores only that setting. Errors never block opening the notebook, and Cartapacio never modifies the file merely by reading it.
 
@@ -56,7 +56,7 @@ With a notebook open, choose **Notebook Settings** from the main menu. The modal
 
 Every dialog change saves immediately to `cartapacio.toml` while preserving comments, formatting, unknown keys, and unrelated settings, then applies live to the open notebook: capability and plugin changes refresh the Read view and shell surfaces, disabling **Tasks Explorer** leaves the Tasks view, disabling **Journal** hides its menu items, shortcut, and sidebar calendar toggle and restores the page tree if the calendar was displayed, and ignored-folder changes rescan the sidebar and tasks and close the open page if it becomes ignored. Changing the journal folder refreshes calendar marks when visible. A failed write shows a toast and keeps the previous file and effective settings.
 
-Capability and plugin rows show the effective state, `Use Global Preference` appears only for an active notebook override, and activating it removes that override so the row inherits the app-wide preference again. The first change to an existing notebook without `cartapacio.toml` creates the file without overwriting existing manual configuration.
+Capability and plugin rows show the effective state, `Use Global Default` appears only for an active notebook override, and activating it removes that override so the row inherits the global default again. The first change to an existing notebook without `cartapacio.toml` creates the file without overwriting existing manual configuration.
 
 Creating a new notebook with **New Notebook…** writes a default `cartapacio.toml` with explicit `[journal] folder = "Journal"` and empty `ignored_folders`, plus commented examples for optional paths and inherited capability/plugin overrides; capability and plugin values are not pinned. Existing configuration is preserved, and a creation failure shows a toast without blocking the notebook.
 

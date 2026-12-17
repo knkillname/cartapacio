@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines Cartapacio's compile-time capability registry, generated preferences, persisted enablement state, and declarative Read-view extension contract for opt-in Markdown features.
+Defines Cartapacio's compile-time capability registry, generated Notebook Settings override controls, persisted enablement state, and declarative Read-view extension contract for opt-in Markdown features.
 
 ## Requirements
 
@@ -11,7 +11,7 @@ The core library MUST provide a static compile-time capability registry whose en
 
 #### Scenario: Capability is registered
 - **WHEN** a capability module is added to the static registry
-- **THEN** its descriptor is available to preference generation, feature resolution, Read-view rendering, side-panel rendering, and Properties dialog detail rendering without additional boilerplate
+- **THEN** its descriptor is available to Notebook Settings row generation, feature resolution, Read-view rendering, side-panel rendering, and Properties dialog detail rendering without additional boilerplate
 
 #### Scenario: Duplicate or invalid identifiers are rejected
 - **WHEN** the registry contains duplicate identifiers or identifiers that are not stable kebab-case slugs
@@ -21,31 +21,35 @@ The core library MUST provide a static compile-time capability registry whose en
 - **WHEN** files in the user configuration directory name unknown capability identifiers
 - **THEN** the application ignores those identifiers and only enables capabilities compiled into the registry
 
-### Requirement: Generated capability preferences
-The Preferences dialog MUST be generated from the capability registry, present an accessible switch row with the capability label and description for every registered capability, reflect the current app-wide enabled state, and apply changes immediately to the open Read view, its capability-provided side panel, and the next opened Properties dialog without restarting or modifying note files. A notebook override takes precedence over the app-wide preference in that notebook.
+### Requirement: Generated notebook capability overrides
+The Notebook Settings dialog MUST be generated from the capability registry with an accessible switch row for every registered capability showing its label, description, effective notebook state, and availability reason when unavailable. Toggling MUST write an explicit notebook override and apply immediately without restarting or modifying note files; `Use Global Default` removes an override. Preferences MUST NOT duplicate capability controls.
 
-#### Scenario: Toggle appears automatically
-- **WHEN** a capability is present in the registry
-- **THEN** the Preferences dialog shows a switch row for it labeled with the descriptor label and description
+#### Scenario: Override row appears automatically
+- **WHEN** a capability is present in the registry and a notebook is open
+- **THEN** Notebook Settings shows a switch row for it labeled with the descriptor label and description and showing its effective notebook state
 
 #### Scenario: Toggle updates Read view immediately
-- **WHEN** the user switches a non-overridden capability on or off while a page is open in Read view
+- **WHEN** the user switches a notebook capability on or off while a page is open in Read view
 - **THEN** the Read view re-renders with the new capability state and its side panel appears, disappears, or updates without restarting the application or changing the note file, and Properties reflects the new state
 
-#### Scenario: Notebook override keeps precedence over app preference
-- **WHEN** the active notebook overrides a capability and the user changes that capability in Preferences
-- **THEN** the open notebook keeps its notebook override state and the app-wide preference changes only for inherited notebooks
+#### Scenario: Preferences omits capability controls
+- **WHEN** the user opens Preferences
+- **THEN** no Markdown capability switch rows appear and the app-wide Color Theme remains available
+
+#### Scenario: Reset removes notebook override
+- **WHEN** the active notebook overrides a capability and the user activates `Use Global Default` in Notebook Settings
+- **THEN** the explicit override is removed and the row returns to the inherited global default state
 
 #### Scenario: Toggle is keyboard accessible
-- **WHEN** the user navigates the Preferences dialog with Tab, arrow keys, Space, and Esc
+- **WHEN** the user navigates the Notebook Settings dialog with Tab, arrow keys, Space, and Esc
 - **THEN** every capability switch is reachable, has a visible focus indicator and accessible label, and the dialog can be dismissed with Esc
 
 ### Requirement: Persisted capability preferences
-App-wide capability states MUST persist under `$XDG_CONFIG_HOME/cartapacio/preferences.conf`, falling back to `$HOME/.config/cartapacio/preferences.conf`, using versioned `key=value` content written atomically. Missing or invalid files MUST fall back to descriptor defaults and unknown identifiers MUST be ignored. App preferences MUST never be written inside notebooks; optional root `cartapacio.toml` overrides are allowed as described by notebook-configuration.
+App-wide capability defaults MUST persist under `$XDG_CONFIG_HOME/cartapacio/preferences.conf`, falling back to `$HOME/.config/cartapacio/preferences.conf`, using atomic versioned `key=value` content. Missing or invalid files MUST fall back to descriptor defaults and unknown identifiers MUST be ignored. Notebook capability controls write only root `cartapacio.toml` overrides and MUST NOT modify app preferences or note files.
 
-#### Scenario: Preference changes survive restart
-- **WHEN** the user enables a capability and later starts the application again
-- **THEN** the capability remains enabled as loaded from the preferences file
+#### Scenario: Stored preference changes survive restart
+- **WHEN** an existing preferences file enables or disables a capability and the application starts again
+- **THEN** the capability remains in that stored global default state unless overridden by the active notebook
 
 #### Scenario: Unknown or removed capability is ignored
 - **WHEN** the preferences file contains an identifier not present in the registry
@@ -55,9 +59,9 @@ App-wide capability states MUST persist under `$XDG_CONFIG_HOME/cartapacio/prefe
 - **WHEN** the preferences file is missing, unreadable, has an unsupported version, or contains malformed values
 - **THEN** the application uses descriptor defaults and does not fail to start
 
-#### Scenario: Preferences stay outside notebooks
-- **WHEN** the user toggles capabilities in Preferences while a notebook is open
-- **THEN** the app preferences file is updated outside the notebook and no file inside the notebook folder is created or modified
+#### Scenario: Notebook overrides stay inside notebooks
+- **WHEN** the user toggles a capability in Notebook Settings while a notebook is open
+- **THEN** the notebook's `cartapacio.toml` override is updated, the app preferences file outside the notebook is unchanged, and no note file is modified
 
 ### Requirement: Declarative capability contributions
 Capabilities MUST contribute only through UI-independent declarations—parser or model additions, embedded preview elements, structured side-panel content, or structured page-detail sections for the Properties dialog—rendered by generic front-end widgets. Core capability modules MUST NOT depend on GTK widgets.
@@ -90,11 +94,11 @@ When a capability is disabled, its syntax MUST remain ordinary Markdown or liter
 - **THEN** every note file remains byte-for-byte unchanged apart from any unrelated user edits saved through the normal editor flow
 
 ### Requirement: Capability availability is visible
-Each capability descriptor MUST report whether the capability is available in the running build. An unavailable capability MUST appear insensitive in Preferences with a short accessible reason while retaining its persisted requested state.
+Each capability descriptor MUST report whether the capability is available in the running build. An unavailable capability MUST appear insensitive in Notebook Settings with a short accessible reason while retaining its persisted state.
 
 #### Scenario: Unavailable capability shows reason
 - **WHEN** a registered capability reports itself unavailable
-- **THEN** its preference row is insensitive, displays the reason, and does not affect Read view rendering
+- **THEN** its Notebook Settings row is insensitive, displays the reason, and does not affect Read view rendering
 
 #### Scenario: Availability recovers without losing preference
 - **WHEN** a capability becomes available after being unavailable and restarting
@@ -105,4 +109,4 @@ Project documentation MUST explain how to add a capability by creating a UI-inde
 
 #### Scenario: Contributor finds the extension workflow
 - **WHEN** a contributor reads the project documentation for adding Markdown capabilities
-- **THEN** they find the registry location, descriptor and contribution contract, preference generation behavior, testing expectations, and the rule against GTK dependencies in core capability modules
+- **THEN** they find the registry location, descriptor and contribution contract, Notebook Settings row generation behavior, testing expectations, and the rule against GTK dependencies in core capability modules

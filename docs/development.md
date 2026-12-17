@@ -1,7 +1,7 @@
 ---
 title: Development
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-16T18:34:17+00:00
+updated: 2026-12-17T06:03:08+00:00
 tags:
   - documentation
   - development
@@ -17,7 +17,7 @@ UI-independent logic lives in `src/lib.rs` modules with unit tests; GTK UI code 
 
 - [Verification](development/verification.md) — the full strict verification suite and source-size lint.
 - [API Documentation](development/api-documentation.md) — rustdoc comments, doctests, and warning-free documentation builds.
-- [Manual UI Verification](development/manual-ui-verification.md) — host desktop checks for Preferences, Properties, and the Table of Contents side panel.
+- [Manual UI Verification](development/manual-ui-verification.md) — host desktop checks for Preferences, Notebook Settings, Properties, and the Table of Contents side panel.
 - [Adding a Markdown Capability](development/adding-a-markdown-capability.md) — extending the compile-time capability registry.
 - [Adding a Shell Plugin](development/adding-a-shell-plugin.md) — extending the compile-time shell plugin registry.
 - [OpenSpec Workflow](development/openspec-workflow.md) — proposals, specs, tasks, validation, and the documentation update rule.

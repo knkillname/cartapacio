@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use super::controls::claim_choose_mnemonic;
+use super::controls::{claim_choose_mnemonic, feature_subtitle};
 use super::model::{
     CAPABILITY_GROUP_TITLE, ConfigEditEffect, DIALOG_TITLE, IGNORED_GROUP_TITLE, OWN_GROUP_TITLE,
     OverrideRowState, PAGE_TITLE, PLUGIN_GROUP_TITLE, can_open_notebook_settings,
@@ -57,6 +57,18 @@ impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.path);
     }
+}
+
+#[test]
+fn feature_row_subtitles_include_descriptions_and_unavailable_reasons() {
+    assert_eq!(
+        feature_subtitle("Show backlinks in page properties", None),
+        "Show backlinks in page properties"
+    );
+    assert_eq!(
+        feature_subtitle("Typeset formulas", Some("Renderer missing")),
+        "Typeset formulas — Renderer missing"
+    );
 }
 
 #[test]

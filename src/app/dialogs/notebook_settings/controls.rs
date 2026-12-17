@@ -1,8 +1,8 @@
 //! Widget construction and callbacks for the Notebook Settings dialog.
 //!
 //! Own-setting rows use candidate pickers from [`super::paths`], and generated
-//! override rows reuse the shared switch-row helper from Preferences while
-//! adding notebook override write/reset behavior.
+//! override rows reuse the shared feature switch-row helper while adding
+//! notebook override write/reset behavior.
 
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
@@ -16,7 +16,6 @@ use libadwaita as adw;
 use cartapacio::notebook::config::{ConfigEdit, NotebookConfig};
 use cartapacio::notebook::settings::NotebookSettings;
 
-use crate::app::dialogs::preferences::build_feature_row;
 use crate::app::manage::ActionDialog;
 use crate::app::mnemonics::{MnemonicAllocator, configure_mnemonic_button, mnemonic_label};
 use crate::app::{ShellUi, set_accessible_label};
@@ -26,6 +25,49 @@ use super::paths::{
     ignored_folder_candidates, journal_folder_candidates, journal_subtitle,
     template_page_candidates, template_subtitle,
 };
+
+/// Returns the preferred access key for a registered capability or plugin row.
+pub(super) fn feature_mnemonic(id: &str) -> Option<char> {
+    match id {
+        "toc" => Some('T'),
+        "math" => Some('L'),
+        "mermaid" => Some('M'),
+        "page-information" => Some('I'),
+        "journal" => Some('J'),
+        "tasks-explorer" => Some('E'),
+        _ => None,
+    }
+}
+
+/// Builds one accessible switch row and wires its toggle callback.
+pub(super) fn build_feature_row(
+    label: &str,
+    mnemonic: Option<char>,
+    description: &str,
+    reason: Option<&str>,
+    requested: bool,
+    available: bool,
+    on_toggle: impl Fn(bool) + 'static,
+) -> adw::SwitchRow {
+    let row = adw::SwitchRow::builder()
+        .title(mnemonic_label(label, mnemonic))
+        .use_underline(true)
+        .subtitle(feature_subtitle(description, reason))
+        .active(requested)
+        .build();
+    row.set_sensitive(available);
+    set_accessible_label(&row, label);
+    row.connect_active_notify(move |row| on_toggle(row.is_active()));
+    row
+}
+
+/// Formats a feature row subtitle from its description and optional unavailable reason.
+pub(super) fn feature_subtitle(description: &str, reason: Option<&str>) -> String {
+    reason.map_or_else(
+        || description.to_owned(),
+        |reason| format!("{description} — {reason}"),
+    )
+}
 
 /// Allocates a unique access key for a chooser button label.
 pub(super) fn claim_choose_mnemonic(mnemonics: &mut MnemonicAllocator) -> Option<char> {
@@ -46,7 +88,7 @@ pub(super) fn build_override_row(
     let description = if state.overridden {
         format!("{} — Notebook override", state.description)
     } else {
-        format!("{} — Inherits Preferences", state.description)
+        format!("{} — Inherits Global Default", state.description)
     };
     let id_toggle = state.id.clone();
     let ui_toggle = Rc::clone(ui);
@@ -97,14 +139,15 @@ pub(super) fn build_override_row(
     *row_weak.borrow_mut() = Some(row.downgrade());
 
     let reset = gtk::Button::new();
-    let reset_accessible = format!("Use Global Preference for {}", state.label);
+    let reset_accessible = format!("Use Global Default for {}", state.label);
     configure_mnemonic_button(
         &reset,
-        "Use Global Preference",
-        mnemonics.claim("Use Global Preference", Some('U')),
+        "Use Global Default",
+        mnemonics.claim("Use Global Default", Some('U')),
         &reset_accessible,
     );
     reset.add_css_class("flat");
+    reset.set_valign(gtk::Align::Center);
     reset.set_visible(state.overridden);
     *reset_weak.borrow_mut() = Some(reset.downgrade());
     row.add_suffix(&reset);
@@ -152,6 +195,7 @@ fn build_button_row(
     set_accessible_label(&row, title);
     let button = gtk::Button::new();
     configure_mnemonic_button(&button, button_label, button_mnemonic, accessible_label);
+    button.set_valign(gtk::Align::Center);
     row.add_suffix(&button);
     row.set_activatable_widget(Some(&button));
     (row, button)
@@ -397,8 +441,10 @@ pub(super) fn refresh_ignored_group(
     ui: &Rc<ShellUi>,
     mnemonics: &MnemonicAllocator,
 ) {
-    while let Some(child) = group.first_child() {
-        group.remove(&child);
+    // AdwPreferencesGroup stores rows in an internal box, so `first_child()`
+    // would return that non-row widget and `remove()` would ignore it forever.
+    while let Some(row) = group.row(0) {
+        group.remove(&row);
     }
     let ignored = ui
         .state
@@ -418,6 +464,7 @@ pub(super) fn refresh_ignored_group(
         allocator.claim("Add…", Some('A')),
         "Add Ignored Folder",
     );
+    add_button.set_valign(gtk::Align::Center);
     add_row.add_suffix(&add_button);
     add_row.set_activatable_widget(Some(&add_button));
     let ui_add = Rc::clone(ui);
@@ -464,6 +511,7 @@ pub(super) fn refresh_ignored_group(
             allocator.claim("Remove", Some('R')),
             &format!("Remove {title} from Ignored Folders"),
         );
+        remove.set_valign(gtk::Align::Center);
         row.add_suffix(&remove);
         row.set_activatable_widget(Some(&remove));
         let group_weak = group.downgrade();

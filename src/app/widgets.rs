@@ -304,7 +304,10 @@ fn build_editor_stack(
     editor_scroll.set_hexpand(true);
     editor_scroll.set_child(Some(editor_view));
 
-    let read_clamp = adw::Clamp::new();
+    // ClampScrollable lets the ScrolledWindow use the TextView's own
+    // adjustments; a plain Clamp wraps the text in a giant viewport whose
+    // focus scrolling jumps to the top on the first content click.
+    let read_clamp = adw::ClampScrollable::new();
     read_clamp.set_maximum_size(READ_MEASURE_WIDTH);
     read_clamp.set_tightening_threshold(480);
     read_clamp.set_hexpand(true);

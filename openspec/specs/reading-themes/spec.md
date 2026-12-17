@@ -41,7 +41,11 @@ Preferences MUST provide one accessible Color Theme choice with `Automatic` (def
 
 #### Scenario: Single color theme control
 - **WHEN** the user opens Preferences
-- **THEN** the dialog exposes the color-theme choice and no separate application style selector
+- **THEN** the dialog exposes only the Appearance color-theme choice and no separate application style selector or Markdown capability and plugin groups
+
+#### Scenario: Selected theme value remains readable
+- **WHEN** the user opens Preferences with any color theme selected
+- **THEN** the Color Theme control displays the full selected theme name without truncation
 
 #### Scenario: Default selection is Automatic
 - **WHEN** the application starts without a saved color theme

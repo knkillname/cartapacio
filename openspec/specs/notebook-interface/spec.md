@@ -91,7 +91,7 @@ The application MUST place a primary menu button using the standard menu icon ab
 
 #### Scenario: Preferences dialog opens
 - **WHEN** the user activates `Preferences`
-- **THEN** a modal capability preferences dialog opens with focus in the dialog and can be dismissed with Esc
+- **THEN** a modal preferences dialog showing only the app-wide Color Theme opens with focus in the dialog and can be dismissed with Esc
 
 #### Scenario: About dialog opens
 - **WHEN** the user activates `About Cartapacio`

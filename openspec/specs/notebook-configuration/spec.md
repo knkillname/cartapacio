@@ -67,15 +67,15 @@ Configuration errors MUST be reported as a brief toast without modifying `cartap
 - **THEN** the setting is rejected with a brief toast and the namesake initial-page behavior is used
 
 ### Requirement: Notebook capability and plugin overrides
-`[capabilities]` and `[plugins]` tables MAY set boolean enabled states keyed by registered identifiers. For each known capability or plugin, an explicit notebook value MUST override the app-wide preference in that notebook; settings not named MUST inherit the app-wide preference. Unknown identifiers MUST be ignored and invalid values MUST be warned about and ignored.
+`[capabilities]` and `[plugins]` tables MAY set boolean enabled states keyed by registered identifiers. For each known capability or plugin, an explicit notebook value MUST override the global default in that notebook; settings not named MUST inherit the global default. Unknown identifiers MUST be ignored and invalid values MUST be warned about and ignored.
 
-#### Scenario: Notebook override wins over app preference
-- **WHEN** app-wide Mermaid is enabled and the active notebook sets `[capabilities] mermaid = false`
-- **THEN** the notebook treats Mermaid as disabled even though the app preference remains enabled
+#### Scenario: Notebook override wins over global default
+- **WHEN** global Mermaid is enabled and the active notebook sets `[capabilities] mermaid = false`
+- **THEN** the notebook treats Mermaid as disabled even though the global default remains enabled
 
-#### Scenario: Unspecified setting inherits app preference
-- **WHEN** the active notebook has no `mermaid` override and the app-wide preference changes
-- **THEN** the open notebook applies the changed app-wide capability state immediately
+#### Scenario: Unspecified setting inherits global default
+- **WHEN** the active notebook has no `mermaid` override and global Mermaid is enabled
+- **THEN** the open notebook applies the enabled global capability state
 
 #### Scenario: Unknown identifiers are ignored
 - **WHEN** `[capabilities]` or `[plugins]` names an identifier not present in the compiled registries
@@ -86,19 +86,23 @@ Configuration errors MUST be reported as a brief toast without modifying `cartap
 - **THEN** the Read view and shell surfaces update immediately without restarting or modifying page files
 
 ### Requirement: Notebook settings dialog
-A `Notebook Settings` dialog MUST open from the primary menu while a notebook is active and MUST be keyboard accessible and dismissible with Esc. It MUST present journal folder, page template, ignored folders, and generated capability and plugin controls. Capability and plugin rows MUST show effective state, write an explicit override on change, and offer `Use Global Preference` to remove the override.
+A `Notebook Settings` dialog MUST open from the primary menu while a notebook is active and MUST be keyboard accessible and dismissible with Esc. It MUST present journal folder, page template, ignored folders, and generated capability and plugin controls. Capability and plugin rows MUST show effective state, write an explicit override on change, and offer `Use Global Default` to remove the override.
 
 #### Scenario: Dialog opens from the primary menu
 - **WHEN** a notebook is open and the user activates `Notebook Settings`
 - **THEN** an accessible modal dialog opens with notebook settings and capability/plugin groups and can be dismissed with Esc
 
+#### Scenario: Action-row buttons keep compact geometry
+- **WHEN** the dialog shows rows with chooser, Add, Clear, Remove, or reset buttons
+- **THEN** those suffix buttons stay vertically centered within their rows instead of stretching to the full row height
+
 #### Scenario: Inherited setting can become an override
 - **WHEN** the notebook has no Mermaid override, app-wide Mermaid is enabled, and the user switches Mermaid off in the dialog
-- **THEN** the switch shows off immediately, an explicit `mermaid = false` override is written, and `Use Global Preference` becomes available for that row
+- **THEN** the switch shows off immediately, an explicit `mermaid = false` override is written, and `Use Global Default` becomes available for that row
 
-#### Scenario: Reset returns to app preference
-- **WHEN** the user activates `Use Global Preference` on an overridden capability or plugin row
-- **THEN** that override is removed from `cartapacio.toml`, the row shows the app-wide state, and changes to the app preference apply again
+#### Scenario: Reset returns to global default
+- **WHEN** the user activates `Use Global Default` on an overridden capability or plugin row
+- **THEN** that override is removed from `cartapacio.toml`, the row shows the global default state, and global default changes apply again
 
 #### Scenario: Options are chosen inside the notebook
 - **WHEN** the user edits the journal folder, page template, or ignored folders

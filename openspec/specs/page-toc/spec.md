@@ -7,22 +7,22 @@ Provides an opt-in, collapsible Read-view table of contents derived from documen
 ## Requirements
 
 ### Requirement: Toggleable table of contents
-The `toc` capability MUST be registered enabled by default, appear in Preferences as `Table of Contents`, and contribute a collapsible Contents side panel on the right side of the Read view only when enabled and the rendered document contains at least one heading with extractable text. The side panel MUST be controlled by a header toggle available only when the panel has entries, and MUST NOT be embedded in the Markdown body or rendered as a page extra above or below it.
+The `toc` capability MUST be registered enabled by default, appear as a `Table of Contents` row in Notebook Settings, and add a collapsible Contents side panel on the right of Read view only when enabled and the document has a heading with text. A header toggle available only when entries exist controls the panel; Contents MUST NOT be embedded in Markdown or shown as a page extra.
 
 #### Scenario: Enabled table of contents appears
 - **WHEN** the `toc` capability is enabled and the open page body contains headings
 - **THEN** Read view shows a Contents side panel on the right listing those headings and a checked header `Table of Contents` toggle while the Markdown body remains free of TOC widgets
 
 #### Scenario: Capability is enabled by default
-- **WHEN** no preferences file exists or preferences fall back to defaults
-- **THEN** the `toc` capability resolves active and its Preferences switch is on
+- **WHEN** no notebook override exists and global defaults apply
+- **THEN** the `toc` capability resolves active and its Notebook Settings row inherits it enabled
 
 #### Scenario: Page without headings omits section
 - **WHEN** the `toc` capability is enabled and the open page body contains no headings
 - **THEN** Read view shows no Contents side panel or empty toggle
 
 #### Scenario: Disabled table of contents is absent
-- **WHEN** the `toc` capability is disabled
+- **WHEN** the `toc` capability is disabled for the active notebook in Notebook Settings
 - **THEN** Read view shows no Contents side panel or header toggle regardless of page headings
 
 #### Scenario: Edit view hides table of contents

@@ -1,7 +1,7 @@
 ---
 title: Page Information
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-16T05:18:40+00:00
+updated: 2026-12-17T06:03:08+00:00
 tags:
   - documentation
   - user-guide
@@ -9,7 +9,7 @@ tags:
 
 # Page Information
 
-- **Page Information** is enabled by default and adds collapsible Page Information sections to the **Properties** dialog; disable it in **Preferences** to leave only the base Tags, Created, and Updated properties. Read view never renders a Page Information panel, toggle, or page-extra box before or after the Markdown body, and Edit view never shows it either.
+- **Page Information** is enabled by default and adds collapsible Page Information sections to the **Properties** dialog; disable it for the active notebook in **Notebook Settings** to leave only the base Tags, Created, and Updated properties. Read view never renders a Page Information panel, toggle, or page-extra box before or after the Markdown body, and Edit view never shows it either.
 - When enabled, Properties shows a collapsible `Page Information` group with `What Links Here`, `See Also`, `Related Pages`, and `Page Facts` in that order, plus concise accessible empty-state messages when a link or related-page section has no entries.
 - `What Links Here` lists distinct other pages with valid internal links resolving to the targeted page, sorted by display title; self-links, duplicate links, external links, broken links, and escaping links are ignored. `See Also` lists distinct outgoing internal targets in first-appearance order, ignoring external, broken, escaping, code-block, inline-code, and image destinations. Implicit directory pages are matched through their sibling `.md` path using the same link rules as normal navigation.
 - `Related Pages` lists distinct other pages sharing at least one string tag, ordered by shared-tag count then display title; pages with unexpected tag shapes are skipped. `Page Facts` shows the display title, notebook-relative path, tags (or a clear missing/unsupported indication), managed or fallback timestamps, heading count, and body word count.
