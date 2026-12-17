@@ -1,0 +1,1309 @@
+# Spanish translation for Cartapacio.
+# Copyright (C) 2026 Cartapacio Contributors
+# This file is distributed under the same license as the Cartapacio package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: cartapacio 0.3.0\n"
+"Report-Msgid-Bugs-To: https://github.com/knkillname/cartapacio/issues\n"
+"POT-Creation-Date: 2026-12-17 13:13-0600\n"
+"PO-Revision-Date: 2026-12-17 13:20-0600\n"
+"Last-Translator: Cartapacio Contributors\n"
+"Language-Team: Spanish\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/capabilities/toc/mod.rs:22 src/app/widgets.rs:193
+#: src/app/toc_panel.rs:55
+msgid "Table of Contents"
+msgstr "Índice"
+
+#: src/capabilities/toc/mod.rs:23
+msgid "Show a collapsible table of contents side panel beside the page"
+msgstr "Muestra un panel lateral plegable de índice junto a la página"
+
+#: src/capabilities/toc/mod.rs:45 src/app/toc_panel.rs:43
+msgid "Contents"
+msgstr "Contenido"
+
+#: src/capabilities/math/mod.rs:153
+msgid "LaTeX Math"
+msgstr "Matemáticas LaTeX"
+
+#: src/capabilities/math/mod.rs:154
+msgid "Render inline $...$ and display $$...$$ LaTeX formulas in Read view"
+msgstr ""
+"Renderiza fórmulas LaTeX en línea $...$ y en bloque $$...$$ en la vista de "
+"lectura"
+
+#: src/capabilities/math/mod.rs:198
+msgid "LaTeX formula: %1$s"
+msgstr "Fórmula LaTeX: %1$s"
+
+#: src/capabilities/math/mod.rs:212
+msgid "$$%1$s$$ — Formula could not be rendered"
+msgstr "$$%1$s$$ — No se pudo renderizar la fórmula"
+
+#: src/capabilities/math/mod.rs:214
+msgid "$%1$s$ — Formula could not be rendered"
+msgstr "$%1$s$ — No se pudo renderizar la fórmula"
+
+#: src/capabilities/mermaid/mod.rs:125
+msgid "Mermaid Diagrams"
+msgstr "Diagramas Mermaid"
+
+#: src/capabilities/mermaid/mod.rs:126
+msgid "Render fenced mermaid code blocks as diagrams in Read view"
+msgstr ""
+"Renderiza bloques de código mermaid delimitados como diagramas en la vista "
+"de lectura"
+
+#: src/capabilities/mermaid/mod.rs:170
+msgid "Mermaid diagram"
+msgstr "Diagrama Mermaid"
+
+#: src/capabilities/mermaid/mod.rs:172
+msgid "Mermaid diagram: %1$s"
+msgstr "Diagrama Mermaid: %1$s"
+
+#: src/capabilities/mermaid/mod.rs:187
+msgid ""
+"```mermaid\n"
+"%1$s\n"
+"```\n"
+"Diagram could not be rendered"
+msgstr ""
+"```mermaid\n"
+"%1$s\n"
+"```\n"
+"No se pudo renderizar el diagrama"
+
+#: src/capabilities/page_information/mod.rs:63
+#: src/capabilities/page_information/mod.rs:412
+msgid "Page Information"
+msgstr "Información de la página"
+
+#: src/capabilities/page_information/mod.rs:64
+msgid "Show backlinks, related pages, and page facts in page properties"
+msgstr ""
+"Muestra enlaces entrantes, páginas relacionadas y datos de la página en las "
+"propiedades"
+
+#: src/capabilities/page_information/mod.rs:253
+#: src/capabilities/page_information/mod.rs:275
+msgid "None"
+msgstr "Ninguno"
+
+#: src/capabilities/page_information/mod.rs:255
+msgid "Unsupported format"
+msgstr "Formato no compatible"
+
+#: src/capabilities/page_information/mod.rs:262 src/app/manage.rs:303
+msgid "Title"
+msgstr "Título"
+
+#: src/capabilities/page_information/mod.rs:263
+msgid "Path"
+msgstr "Ruta"
+
+#: src/capabilities/page_information/mod.rs:264
+#: src/app/dialogs/properties/mod.rs:46 src/app/dialogs/properties/mod.rs:280
+msgid "Tags"
+msgstr "Etiquetas"
+
+#: src/capabilities/page_information/mod.rs:265
+#: src/app/dialogs/properties/mod.rs:373
+msgid "Created"
+msgstr "Creado"
+
+#: src/capabilities/page_information/mod.rs:266
+#: src/app/dialogs/properties/mod.rs:374
+msgid "Updated"
+msgstr "Actualizado"
+
+#: src/capabilities/page_information/mod.rs:267
+msgid "Headings"
+msgstr "Encabezados"
+
+#: src/capabilities/page_information/mod.rs:268
+msgid "Words"
+msgstr "Palabras"
+
+#: src/capabilities/page_information/mod.rs:417
+msgid "What Links Here"
+msgstr "Enlaces entrantes"
+
+#: src/capabilities/page_information/mod.rs:419
+msgid "No pages link here yet"
+msgstr "Aún no hay páginas que enlacen aquí"
+
+#: src/capabilities/page_information/mod.rs:421
+msgid "See Also"
+msgstr "Véase también"
+
+#: src/capabilities/page_information/mod.rs:421
+msgid "No outgoing links yet"
+msgstr "Aún no hay enlaces salientes"
+
+#: src/capabilities/page_information/mod.rs:423
+msgid "Related Pages"
+msgstr "Páginas relacionadas"
+
+#: src/capabilities/page_information/mod.rs:425
+msgid "No related pages yet"
+msgstr "Aún no hay páginas relacionadas"
+
+#: src/capabilities/page_information/mod.rs:428
+msgid "Page Facts"
+msgstr "Datos de la página"
+
+#: src/plugins/journal/mod.rs:25
+msgid "Journal"
+msgstr "Diario"
+
+#: src/plugins/journal/mod.rs:26
+msgid "Open daily journal entries and show a calendar view in the sidebar"
+msgstr ""
+"Abre las entradas diarias del diario y muestra una vista de calendario en la "
+"barra lateral"
+
+#: src/plugins/tasks_explorer/mod.rs:20
+msgid "Tasks Explorer"
+msgstr "Explorador de tareas"
+
+#: src/plugins/tasks_explorer/mod.rs:21
+msgid "Show pending Markdown tasks from every page in the header bar"
+msgstr ""
+"Muestra las tareas pendientes de Markdown de todas las páginas en la barra "
+"de encabezado"
+
+#: src/notebook/config/mod.rs:242
+msgid ""
+"Notebook configuration: invalid `%1$s`: expected an array of relative folder "
+"paths"
+msgstr ""
+"Configuración del cuaderno: `%1$s` no es válido: se esperaba una lista de "
+"rutas de carpetas relativas"
+
+#: src/notebook/config/mod.rs:246
+msgid ""
+"Notebook configuration: invalid `%1$s` entry %2$d: expected a string folder "
+"path"
+msgstr ""
+"Configuración del cuaderno: `%1$s`, entrada %2$d: se esperaba una ruta de "
+"carpeta de texto"
+
+#: src/notebook/config/mod.rs:253
+msgid "Notebook configuration: invalid `%1$s`: expected a string path"
+msgstr ""
+"Configuración del cuaderno: `%1$s` no es válido: se esperaba una ruta de "
+"texto"
+
+#: src/notebook/config/mod.rs:257
+msgid "Notebook configuration: invalid `%1$s`: expected a string folder path"
+msgstr ""
+"Configuración del cuaderno: `%1$s` no es válido: se esperaba una ruta de "
+"carpeta de texto"
+
+#: src/notebook/config/mod.rs:261
+msgid ""
+"Notebook configuration: invalid `%1$s`: path is inside an ignored folder"
+msgstr ""
+"Configuración del cuaderno: `%1$s` no es válido: la ruta está dentro de una "
+"carpeta ignorada"
+
+#: src/notebook/config/mod.rs:265
+msgid ""
+"Notebook configuration: invalid `%1$s`: folder is inside an ignored folder"
+msgstr ""
+"Configuración del cuaderno: `%1$s` no es válido: la carpeta está dentro de "
+"una carpeta ignorada"
+
+#: src/notebook/config/mod.rs:270
+msgid "Notebook configuration: invalid `%1$s`: expected a table"
+msgstr "Configuración del cuaderno: `%1$s` no es válido: se esperaba una tabla"
+
+#: src/notebook/config/mod.rs:274
+msgid "Notebook configuration: invalid `%1$s`: expected a boolean"
+msgstr ""
+"Configuración del cuaderno: `%1$s` no es válido: se esperaba un valor "
+"booleano"
+
+#: src/notebook/config/mod.rs:289
+msgid "Notebook configuration: invalid `%1$s` entry %2$d: path cannot be empty"
+msgstr ""
+"Configuración del cuaderno: `%1$s`, entrada %2$d: la ruta no puede estar "
+"vacía"
+
+#: src/notebook/config/mod.rs:293
+msgid ""
+"Notebook configuration: invalid `%1$s` entry %2$d: path must be relative to "
+"the notebook root"
+msgstr ""
+"Configuración del cuaderno: `%1$s`, entrada %2$d: la ruta debe ser relativa "
+"a la raíz del cuaderno"
+
+#: src/notebook/config/mod.rs:297
+msgid ""
+"Notebook configuration: invalid `%1$s` entry %2$d: path cannot include "
+"hidden components"
+msgstr ""
+"Configuración del cuaderno: `%1$s`, entrada %2$d: la ruta no puede incluir "
+"componentes ocultos"
+
+#: src/notebook/config/mod.rs:301
+msgid ""
+"Notebook configuration: invalid `%1$s` entry %2$d: path must stay inside the "
+"notebook"
+msgstr ""
+"Configuración del cuaderno: `%1$s`, entrada %2$d: la ruta debe permanecer "
+"dentro del cuaderno"
+
+#: src/notebook/config/mod.rs:305
+msgid ""
+"Notebook configuration: invalid `%1$s` entry %2$d: path must point to a "
+"Markdown `.md` page"
+msgstr ""
+"Configuración del cuaderno: `%1$s`, entrada %2$d: la ruta debe apuntar a una "
+"página Markdown `.md`"
+
+#: src/notebook/config/mod.rs:309
+msgid "Notebook configuration: invalid `%1$s`: path cannot be empty"
+msgstr ""
+"Configuración del cuaderno: `%1$s` no es válido: la ruta no puede estar vacía"
+
+#: src/notebook/config/mod.rs:313
+msgid ""
+"Notebook configuration: invalid `%1$s`: path must be relative to the "
+"notebook root"
+msgstr ""
+"Configuración del cuaderno: `%1$s` no es válido: la ruta debe ser relativa a "
+"la raíz del cuaderno"
+
+#: src/notebook/config/mod.rs:317
+msgid ""
+"Notebook configuration: invalid `%1$s`: path cannot include hidden components"
+msgstr ""
+"Configuración del cuaderno: `%1$s` no es válido: la ruta no puede incluir "
+"componentes ocultos"
+
+#: src/notebook/config/mod.rs:321
+msgid ""
+"Notebook configuration: invalid `%1$s`: path must stay inside the notebook"
+msgstr ""
+"Configuración del cuaderno: `%1$s` no es válido: la ruta debe permanecer "
+"dentro del cuaderno"
+
+#: src/notebook/config/mod.rs:325
+msgid ""
+"Notebook configuration: invalid `%1$s`: path must point to a Markdown `.md` "
+"page"
+msgstr ""
+"Configuración del cuaderno: `%1$s` no es válido: la ruta debe apuntar a una "
+"página Markdown `.md`"
+
+#: src/notebook/initial_page.rs:212
+msgid "%1$s (and 1 more)"
+msgid_plural "%1$s (and %2$d more)"
+msgstr[0] "%1$s (y 1 más)"
+msgstr[1] "%1$s (y %2$d más)"
+
+#: src/notebook/links/classify.rs:65
+msgid "Open draft"
+msgstr "Abrir borrador"
+
+#: src/notebook/links/classify.rs:66 src/app/pages/mod.rs:373
+msgid "Link target not found"
+msgstr "No se encontró el destino del enlace"
+
+#: src/notebook/links/classify.rs:67
+msgid "Link target is in an ignored folder"
+msgstr "El destino del enlace está en una carpeta ignorada"
+
+#: src/notebook/links/classify.rs:68
+msgid "Link target escapes the notebook"
+msgstr "El destino del enlace sale del cuaderno"
+
+#: src/notebook/links/classify.rs:69
+msgid "Link target is unsafe"
+msgstr "El destino del enlace no es seguro"
+
+#: src/notebook/links/classify.rs:70
+msgid "Unsupported link"
+msgstr "Enlace no compatible"
+
+#: src/theme/themes.rs:120
+msgid "Automatic"
+msgstr "Automático"
+
+#: src/theme/themes.rs:121
+msgid "Monokai"
+msgstr "Monokai"
+
+#: src/theme/themes.rs:122
+msgid "Dracula"
+msgstr "Dracula"
+
+#: src/theme/themes.rs:123
+msgid "GitHub Light"
+msgstr "GitHub claro"
+
+#: src/theme/themes.rs:124
+msgid "GitHub Dark"
+msgstr "GitHub oscuro"
+
+#: src/theme/themes.rs:125
+msgid "IDLE New"
+msgstr "IDLE nuevo"
+
+#: src/theme/themes.rs:126
+msgid "IDLE Dark"
+msgstr "IDLE oscuro"
+
+#: src/theme/themes.rs:127
+msgid "Solarized Light"
+msgstr "Solarized claro"
+
+#: src/theme/themes.rs:128
+msgid "Solarized Dark"
+msgstr "Solarized oscuro"
+
+#: src/theme/themes.rs:129
+msgid "Gruvbox Light"
+msgstr "Gruvbox claro"
+
+#: src/theme/themes.rs:130
+msgid "Gruvbox Dark"
+msgstr "Gruvbox oscuro"
+
+#: src/theme/themes.rs:131
+msgid "One Light"
+msgstr "One claro"
+
+#: src/theme/themes.rs:132
+msgid "One Dark"
+msgstr "One oscuro"
+
+#: src/app/mod.rs:155
+msgid "Open Notebook"
+msgstr "Abrir cuaderno"
+
+#: src/app/mod.rs:156
+msgid "New Notebook"
+msgstr "Nuevo cuaderno"
+
+#: src/app/mod.rs:162 src/app/resources/mod.rs:652
+#: src/app/plugins/journal/mod.rs:239
+msgid "Open"
+msgstr "Abrir"
+
+#: src/app/mod.rs:163 src/app/dialogs/notebook_settings/controls.rs:215
+msgid "Select"
+msgstr "Seleccionar"
+
+#: src/app/mod.rs:170
+msgid "Table of Contents (F9)"
+msgstr "Índice (F9)"
+
+#: src/app/mod.rs:176
+msgid "_Move…"
+msgstr "_Mover…"
+
+#: src/app/mod.rs:177
+msgid "_Properties"
+msgstr "_Propiedades"
+
+#: src/app/mod.rs:178
+msgid "_Delete"
+msgstr "_Eliminar"
+
+#: src/app/mod.rs:179
+msgid "_New Subpage"
+msgstr "_Nueva subpágina"
+
+#: src/app/mod.rs:180
+msgid "_Rename…"
+msgstr "_Renombrar…"
+
+#: src/app/mod.rs:181
+msgid "_Open Notebook…"
+msgstr "_Abrir cuaderno…"
+
+#: src/app/mod.rs:182
+msgid "_New Notebook…"
+msgstr "_Nuevo cuaderno…"
+
+#: src/app/mod.rs:183
+msgid "_Today’s Journal"
+msgstr "Diario de _hoy"
+
+#: src/app/mod.rs:184
+msgid "_Journal for Date…"
+msgstr "Diario para una _fecha…"
+
+#: src/app/mod.rs:185
+msgid "Notebook _Settings"
+msgstr "_Configuración del cuaderno"
+
+#: src/app/mod.rs:186
+msgid "_Preferences"
+msgstr "_Preferencias"
+
+#: src/app/mod.rs:187
+msgid "_About Cartapacio"
+msgstr "Acerca _de Cartapacio"
+
+#: src/app/widgets.rs:80 src/app/widgets.rs:82
+msgid "Main Menu"
+msgstr "Menú principal"
+
+#: src/app/widgets.rs:124 src/app/widgets.rs:125
+msgid "Journal Calendar"
+msgstr "Calendario del diario"
+
+#: src/app/widgets.rs:137
+msgid "Notebooks"
+msgstr "Cuadernos"
+
+#: src/app/widgets.rs:147 src/app/shell.rs:299
+msgid "Edit"
+msgstr "Editar"
+
+#: src/app/widgets.rs:153 src/app/shell.rs:304
+msgid "Edit Markdown"
+msgstr "Editar Markdown"
+
+#: src/app/widgets.rs:154 src/app/shell.rs:305
+msgid "Edit Page"
+msgstr "Editar página"
+
+#: src/app/widgets.rs:159 src/app/widgets.rs:160 src/app/widgets.rs:514
+msgid "New Page"
+msgstr "Nueva página"
+
+#: src/app/widgets.rs:167 src/app/widgets.rs:169
+msgid "Page Menu"
+msgstr "Menú de página"
+
+#: src/app/widgets.rs:174 src/app/widgets.rs:175
+msgid "Back"
+msgstr "Atrás"
+
+#: src/app/widgets.rs:180 src/app/widgets.rs:181
+msgid "Forward"
+msgstr "Adelante"
+
+#: src/app/widgets.rs:186 src/app/widgets.rs:187
+msgid "Tasks"
+msgstr "Tareas"
+
+#: src/app/widgets.rs:198 src/app/widgets.rs:199 src/app/resources/mod.rs:80
+msgid "Resources"
+msgstr "Recursos"
+
+#: src/app/widgets.rs:307
+msgid "Page content"
+msgstr "Contenido de la página"
+
+#: src/app/widgets.rs:372 src/app/manage.rs:304 src/app/pages/mod.rs:574
+#: src/app/pages/mod.rs:582
+msgid "Page Title"
+msgstr "Título de la página"
+
+#: src/app/widgets.rs:378
+msgid "Page title"
+msgstr "Título de la página"
+
+#: src/app/widgets.rs:397
+msgid "Changes couldn’t be saved"
+msgstr "No se pudieron guardar los cambios"
+
+#: src/app/widgets.rs:398
+msgid "Retry"
+msgstr "Reintentar"
+
+#: src/app/widgets.rs:422 src/app/pages/mod.rs:530 src/app/pages/drafts.rs:68
+#: src/app/pages/drafts.rs:80
+msgid "Couldn’t open page"
+msgstr "No se pudo abrir la página"
+
+#: src/app/widgets.rs:484
+msgid "No Notebook Open"
+msgstr "No hay ningún cuaderno abierto"
+
+#: src/app/widgets.rs:486
+msgid ""
+"Open an existing notebook folder or create a new one to start writing pages"
+msgstr ""
+"Abre una carpeta de cuaderno existente o crea una nueva para empezar a "
+"escribir páginas"
+
+#: src/app/widgets.rs:495
+msgid "Open Notebook…"
+msgstr "Abrir cuaderno…"
+
+#: src/app/widgets.rs:496
+msgid "New Notebook…"
+msgstr "Nuevo cuaderno…"
+
+#: src/app/widgets.rs:512
+msgid "No Pages"
+msgstr "No hay páginas"
+
+#: src/app/widgets.rs:513
+msgid "Create a page to start writing in this notebook"
+msgstr "Crea una página para empezar a escribir en este cuaderno"
+
+#: src/app/widgets.rs:527
+msgid "Select a Page"
+msgstr "Selecciona una página"
+
+#: src/app/widgets.rs:528
+msgid "Choose a page from the sidebar"
+msgstr "Elige una página en la barra lateral"
+
+#: src/app/shell.rs:50
+msgid "Couldn’t read %1$s: %2$s"
+msgstr "No se pudo leer %1$s: %2$s"
+
+#: src/app/shell.rs:53
+msgid "Couldn’t save %1$s: %2$s"
+msgstr "No se pudo guardar %1$s: %2$s"
+
+#: src/app/shell.rs:55
+msgid "This page is not valid UTF-8"
+msgstr "Esta página no es UTF-8 válida"
+
+#: src/app/shell.rs:56
+msgid "Malformed page metadata: %1$s"
+msgstr "Metadatos de página con formato incorrecto: %1$s"
+
+#: src/app/shell.rs:57
+msgid "Page metadata must be a mapping"
+msgstr "Los metadatos de la página deben ser una asignación"
+
+#: src/app/shell.rs:58
+msgid "This file is not a Cartapacio page"
+msgstr "Este archivo no es una página de Cartapacio"
+
+#: src/app/shell.rs:59
+msgid "Invalid page field: %1$s"
+msgstr "Campo de página no válido: %1$s"
+
+#: src/app/shell.rs:61
+msgid "Invalid timestamp in %1$s: %2$s"
+msgstr "Marca de tiempo no válida en %1$s: %2$s"
+
+#: src/app/shell.rs:63
+msgid "Couldn’t save page metadata: %1$s"
+msgstr "No se pudieron guardar los metadatos de la página: %1$s"
+
+#: src/app/shell.rs:94 src/app/dialogs/properties/mod.rs:635
+msgid "Couldn’t determine the notebook folder"
+msgstr "No se pudo determinar la carpeta del cuaderno"
+
+#: src/app/shell.rs:98 src/app/dialogs/properties/mod.rs:640
+msgid "The draft path is outside the notebook"
+msgstr "La ruta del borrador está fuera del cuaderno"
+
+#: src/app/shell.rs:107 src/app/dialogs/properties/mod.rs:650
+msgid "The page is inside an ignored folder"
+msgstr "La página está dentro de una carpeta ignorada"
+
+#: src/app/shell.rs:308
+msgid "Done"
+msgstr "Listo"
+
+#: src/app/shell.rs:314
+msgid "Finish Editing"
+msgstr "Terminar edición"
+
+#: src/app/shell.rs:315
+msgid "Done Editing"
+msgstr "Finalizar edición"
+
+#: src/app/shell.rs:358 src/app/pages/mod.rs:58
+msgid "Page template unavailable; created page with heading only"
+msgstr ""
+"Plantilla de página no disponible; se creó la página solo con el encabezado"
+
+#: src/app/shell.rs:378
+msgid "Couldn’t refresh notebook"
+msgstr "No se pudo actualizar el cuaderno"
+
+#: src/app/shell.rs:500
+msgid "Cartapacio Contributors"
+msgstr "Colaboradores de Cartapacio"
+
+#: src/app/shell.rs:502
+msgid "A native GNOME notebook for Markdown pages"
+msgstr "Un cuaderno nativo de GNOME para páginas Markdown"
+
+#: src/app/manage.rs:67 src/app/resources/mod.rs:462
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: src/app/manage.rs:236 src/app/pages/mod.rs:60
+msgid "Couldn’t create page"
+msgstr "No se pudo crear la página"
+
+#: src/app/manage.rs:301
+msgid "Rename Page"
+msgstr "Renombrar página"
+
+#: src/app/manage.rs:302 src/app/resources/mod.rs:463
+msgid "Rename"
+msgstr "Renombrar"
+
+#: src/app/manage.rs:334 src/app/manage.rs:474 src/app/pages/mod.rs:720
+#: src/app/resources/mod.rs:562
+msgid "Couldn’t update links in %1$s"
+msgstr "No se pudieron actualizar los enlaces en %1$s"
+
+#: src/app/manage.rs:406
+msgid "Move Page"
+msgstr "Mover página"
+
+#: src/app/manage.rs:407
+msgid "Move"
+msgstr "Mover"
+
+#: src/app/manage.rs:416
+msgid "Notebook Root"
+msgstr "Raíz del cuaderno"
+
+#: src/app/manage.rs:448 src/app/manage.rs:453
+msgid "Choose a destination page"
+msgstr "Elige una página de destino"
+
+#: src/app/manage.rs:538
+msgid "Page deleted"
+msgstr "Página eliminada"
+
+#: src/app/manage.rs:539 src/app/resources/mod.rs:585
+msgid "Undo"
+msgstr "Deshacer"
+
+#: src/app/manage.rs:657
+msgid "Enter a title"
+msgstr "Introduce un título"
+
+#: src/app/manage.rs:658
+msgid "Enter a name"
+msgstr "Introduce un nombre"
+
+#: src/app/manage.rs:659
+msgid "A page with that name already exists"
+msgstr "Ya existe una página con ese nombre"
+
+#: src/app/manage.rs:660
+msgid "The selected page no longer exists"
+msgstr "La página seleccionada ya no existe"
+
+#: src/app/manage.rs:661
+msgid "The page is already at that location"
+msgstr "La página ya está en esa ubicación"
+
+#: src/app/manage.rs:663
+msgid "Cannot move a page into itself or its subpages"
+msgstr "No se puede mover una página dentro de sí misma o de sus subpáginas"
+
+#: src/app/manage.rs:666
+msgid "This page contains an entry that cannot be managed"
+msgstr "Esta página contiene una entrada que no se puede gestionar"
+
+#: src/app/manage.rs:668 src/app/manage.rs:698
+msgid "The page no longer exists"
+msgstr "La página ya no existe"
+
+#: src/app/manage.rs:670 src/app/manage.rs:671
+msgid "Couldn’t write the page: %1$s"
+msgstr "No se pudo escribir la página: %1$s"
+
+#: src/app/manage.rs:679
+msgid "A page name cannot contain hidden entries"
+msgstr "El nombre de una página no puede contener entradas ocultas"
+
+#: src/app/manage.rs:682
+msgid "A page path cannot contain symbolic links"
+msgstr "La ruta de una página no puede contener enlaces simbólicos"
+
+#: src/app/manage.rs:685
+msgid "Choose a relative page location"
+msgstr "Elige una ubicación relativa para la página"
+
+#: src/app/manage.rs:688
+msgid "A page must use the .md extension: %1$s"
+msgstr "Una página debe usar la extensión .md: %1$s"
+
+#: src/app/manage.rs:691
+msgid "That page or title cannot be used"
+msgstr "No se puede usar esa página o ese título"
+
+#: src/app/manage.rs:699
+msgid "This page cannot be deleted safely"
+msgstr "Esta página no se puede eliminar de forma segura"
+
+#: src/app/manage.rs:700
+msgid "Couldn’t delete page"
+msgstr "No se pudo eliminar la página"
+
+#: src/app/manage.rs:707
+msgid "A page already exists at that path"
+msgstr "Ya existe una página en esa ruta"
+
+#: src/app/manage.rs:708
+msgid "Couldn’t restore page"
+msgstr "No se pudo restaurar la página"
+
+#: src/app/sidebar.rs:211
+msgid "Collapse %1$s, expanded"
+msgstr "Contraer %1$s, expandido"
+
+#: src/app/sidebar.rs:213
+msgid "Expand %1$s, collapsed"
+msgstr "Expandir %1$s, contraído"
+
+#: src/app/toc_panel.rs:146
+msgid "%1$s (heading level %2$d)"
+msgstr "%1$s (nivel de encabezado %2$d)"
+
+#: src/app/pages/mod.rs:53
+msgid "Invalid notebook configuration; using defaults"
+msgstr ""
+"Configuración del cuaderno no válida; se usarán los valores predeterminados"
+
+#: src/app/pages/mod.rs:56
+msgid "Initial page not found; using defaults"
+msgstr ""
+"No se encontró la página inicial; se usarán los valores predeterminados"
+
+#: src/app/pages/mod.rs:68
+msgid "Couldn’t read notebook configuration %1$s: %2$s"
+msgstr "No se pudo leer la configuración del cuaderno %1$s: %2$s"
+
+#: src/app/pages/mod.rs:72
+msgid "Couldn’t write notebook configuration %1$s: %2$s"
+msgstr "No se pudo escribir la configuración del cuaderno %1$s: %2$s"
+
+#: src/app/pages/mod.rs:76
+msgid "Notebook configuration has invalid TOML: %1$s"
+msgstr "La configuración del cuaderno tiene TOML no válido: %1$s"
+
+#: src/app/pages/mod.rs:79
+msgid "Notebook configuration has an invalid value for `%1$s`"
+msgstr "La configuración del cuaderno tiene un valor no válido para `%1$s`"
+
+#: src/app/pages/mod.rs:157 src/app/pages/mod.rs:162 src/app/pages/mod.rs:175
+msgid "Couldn’t open notebook"
+msgstr "No se pudo abrir el cuaderno"
+
+#: src/app/pages/mod.rs:180
+msgid "Folder already contains pages"
+msgstr "La carpeta ya contiene páginas"
+
+#: src/app/pages/mod.rs:184
+msgid "Couldn’t create notebook configuration"
+msgstr "No se pudo crear la configuración del cuaderno"
+
+#: src/app/pages/mod.rs:193
+msgid "Couldn’t reopen notebook"
+msgstr "No se pudo volver a abrir el cuaderno"
+
+#: src/app/pages/mod.rs:356 src/app/resources/mod.rs:363
+msgid "Couldn’t open resource"
+msgstr "No se pudo abrir el recurso"
+
+#: src/app/pages/mod.rs:366
+msgid "Couldn’t open link"
+msgstr "No se pudo abrir el enlace"
+
+#: src/app/pages/mod.rs:441
+msgid "Couldn’t open previous page"
+msgstr "No se pudo abrir la página anterior"
+
+#: src/app/pages/mod.rs:442
+msgid "Couldn’t open next page"
+msgstr "No se pudo abrir la página siguiente"
+
+#: src/app/pages/mod.rs:506
+msgid "Couldn’t open %1$s: %2$s. Fix the file and try again"
+msgstr "No se pudo abrir %1$s: %2$s. Corrige el archivo e inténtalo de nuevo"
+
+#: src/app/pages/mod.rs:516 src/app/pages/drafts.rs:24
+#: src/app/pages/drafts.rs:37 src/document/note/mod.rs:394
+#: src/notebook/mod.rs:745 src/notebook/resources/mod.rs:396
+msgid "Untitled"
+msgstr "Sin título"
+
+#: src/app/resources/mod.rs:89 src/app/resources/mod.rs:90
+msgid "Grid View"
+msgstr "Vista de cuadrícula"
+
+#: src/app/resources/mod.rs:96 src/app/resources/mod.rs:97
+msgid "List View"
+msgstr "Vista de lista"
+
+#: src/app/resources/mod.rs:101 src/app/resources/mod.rs:189
+#: src/app/dialogs/notebook_settings/controls.rs:485
+msgid "Add…"
+msgstr "Añadir…"
+
+#: src/app/resources/mod.rs:102 src/app/resources/mod.rs:104
+#: src/app/resources/mod.rs:191 src/app/resources/mod.rs:195
+#: src/app/resources/mod.rs:371
+msgid "Add Resources"
+msgstr "Añadir recursos"
+
+#: src/app/resources/mod.rs:128
+msgid "Resources Grid"
+msgstr "Cuadrícula de recursos"
+
+#: src/app/resources/mod.rs:144
+msgid "Resources List"
+msgstr "Lista de recursos"
+
+#: src/app/resources/mod.rs:184
+msgid "No Resources"
+msgstr "No hay recursos"
+
+#: src/app/resources/mod.rs:186
+msgid "Add images or files to this page’s bundle to see them here"
+msgstr "Añade imágenes o archivos al paquete de esta página para verlos aquí"
+
+#: src/app/resources/mod.rs:397
+msgid "Couldn’t add resources"
+msgstr "No se pudieron añadir recursos"
+
+#: src/app/resources/mod.rs:456 src/app/resources/mod.rs:657
+msgid "Rename Resource"
+msgstr "Renombrar recurso"
+
+#: src/app/resources/mod.rs:480
+msgid "New resource name"
+msgstr "Nuevo nombre del recurso"
+
+#: src/app/resources/mod.rs:533
+msgid "The page is no longer open"
+msgstr "La página ya no está abierta"
+
+#: src/app/resources/mod.rs:584
+msgid "Resource deleted"
+msgstr "Recurso eliminado"
+
+#: src/app/resources/mod.rs:597
+msgid "Couldn’t restore resource"
+msgstr "No se pudo restaurar el recurso"
+
+#: src/app/resources/mod.rs:654 src/app/resources/view.rs:61
+#: src/app/resources/view.rs:94 src/app/dialogs/properties/mod.rs:899
+msgid "Open %1$s"
+msgstr "Abrir %1$s"
+
+#: src/app/resources/mod.rs:655
+msgid "Rename…"
+msgstr "Renombrar…"
+
+#: src/app/resources/mod.rs:658
+msgid "Delete"
+msgstr "Eliminar"
+
+#: src/app/resources/mod.rs:660
+msgid "Delete Resource"
+msgstr "Eliminar recurso"
+
+#: src/app/resources/mod.rs:699 src/app/resources/mod.rs:787
+msgid "A resource with that name already exists"
+msgstr "Ya existe un recurso con ese nombre"
+
+#: src/app/resources/mod.rs:700 src/app/resources/mod.rs:791
+msgid "The resource no longer exists"
+msgstr "El recurso ya no existe"
+
+#: src/app/resources/mod.rs:701
+msgid "The destination folder no longer exists"
+msgstr "La carpeta de destino ya no existe"
+
+#: src/app/resources/mod.rs:705 src/app/resources/mod.rs:706
+msgid "Couldn’t update resource: %1$s"
+msgstr "No se pudo actualizar el recurso: %1$s"
+
+#: src/app/resources/mod.rs:708 src/app/resources/mod.rs:741
+msgid "Enter a resource name"
+msgstr "Introduce un nombre para el recurso"
+
+#: src/app/resources/mod.rs:710
+msgid "The resource is already there"
+msgstr "El recurso ya está en esa ubicación"
+
+#: src/app/resources/mod.rs:711
+msgid "Cannot move a resource into itself"
+msgstr "No se puede mover un recurso dentro de sí mismo"
+
+#: src/app/resources/mod.rs:712
+msgid "This resource cannot be managed"
+msgstr "Este recurso no se puede gestionar"
+
+#: src/app/resources/mod.rs:731
+msgid "Invalid resource name: hidden entries are not allowed"
+msgstr "Nombre de recurso no válido: no se permiten entradas ocultas"
+
+#: src/app/resources/mod.rs:735
+msgid "Invalid resource name: symbolic links are not allowed"
+msgstr "Nombre de recurso no válido: no se permiten enlaces simbólicos"
+
+#: src/app/resources/mod.rs:747
+msgid "Invalid resource name: only regular files are allowed"
+msgstr "Nombre de recurso no válido: solo se permiten archivos normales"
+
+#: src/app/resources/mod.rs:749
+msgid "Invalid resource name: the file name is missing"
+msgstr "Nombre de recurso no válido: falta el nombre del archivo"
+
+#: src/app/resources/mod.rs:754
+msgid "The resource bundle is not a folder"
+msgstr "El paquete de recursos no es una carpeta"
+
+#: src/app/resources/mod.rs:755
+msgid "Invalid resource name"
+msgstr "Nombre de recurso no válido"
+
+#: src/app/resources/mod.rs:759
+msgid "Invalid name: hidden entries are not allowed"
+msgstr "Nombre no válido: no se permiten entradas ocultas"
+
+#: src/app/resources/mod.rs:763
+msgid "Invalid name: symbolic links are not allowed"
+msgstr "Nombre no válido: no se permiten enlaces simbólicos"
+
+#: src/app/resources/mod.rs:769
+msgid "Invalid name: only regular files are allowed"
+msgstr "Nombre no válido: solo se permiten archivos normales"
+
+#: src/app/resources/mod.rs:770
+msgid "Invalid name"
+msgstr "Nombre no válido"
+
+#: src/app/resources/mod.rs:792
+msgid "The destination folder does not exist"
+msgstr "La carpeta de destino no existe"
+
+#: src/app/resources/view.rs:28
+msgid "Image"
+msgstr "Imagen"
+
+#: src/app/resources/view.rs:30
+msgid "File"
+msgstr "Archivo"
+
+#: src/app/resources/view.rs:42
+msgid "%1$s · %2$s"
+msgstr "%1$s · %2$s"
+
+#: src/app/read_view/mod.rs:411
+msgid "Thematic break"
+msgstr "Separador temático"
+
+#: src/app/read_view/link.rs:24
+msgid "%1$s — broken link"
+msgstr "%1$s — enlace roto"
+
+#: src/app/read_view/link.rs:33
+msgid "Broken link to %1$s"
+msgstr "Enlace roto a %1$s"
+
+#: src/app/read_view/link.rs:35
+msgid "Link to %1$s"
+msgstr "Enlace a %1$s"
+
+#: src/app/plugins/journal/mod.rs:94
+msgid "Open a notebook first"
+msgstr "Abre primero un cuaderno"
+
+#: src/app/plugins/journal/mod.rs:238
+msgid "Journal for Date"
+msgstr "Diario para una fecha"
+
+#: src/app/plugins/journal/mod.rs:242
+msgid "Journal Date"
+msgstr "Fecha del diario"
+
+#: src/app/plugins/journal/mod.rs:253
+msgid "Choose a valid date"
+msgstr "Elige una fecha válida"
+
+#: src/app/plugins/journal/mod.rs:284 src/app/plugins/journal/mod.rs:318
+msgid "Couldn’t open journal"
+msgstr "No se pudo abrir el diario"
+
+#: src/app/plugins/journal/calendar.rs:54
+msgid "Previous Month"
+msgstr "Mes anterior"
+
+#: src/app/plugins/journal/calendar.rs:55
+msgid "Next Month"
+msgstr "Mes siguiente"
+
+#: src/app/plugins/journal/calendar.rs:124
+msgid "has entry"
+msgstr "tiene entrada"
+
+#: src/app/plugins/journal/calendar.rs:126
+msgid "no entry"
+msgstr "sin entrada"
+
+#: src/app/plugins/journal/calendar.rs:129
+msgid "%1$s %2$d, %3$d, %4$s"
+msgstr "%2$d de %1$s de %3$d, %4$s"
+
+#: src/app/plugins/tasks_explorer/mod.rs:59
+msgid "No Pending Tasks"
+msgstr "No hay tareas pendientes"
+
+#: src/app/plugins/tasks_explorer/mod.rs:60
+msgid "Add tasks to pages with - [ ]"
+msgstr "Añade tareas a las páginas con - [ ]"
+
+#: src/app/plugins/tasks_explorer/mod.rs:233
+msgid "Mark \"%1$s\" as done"
+msgstr "Marcar «%1$s» como completada"
+
+#: src/app/plugins/tasks_explorer/mod.rs:377
+msgid "Couldn’t read tasks from %1$s"
+msgstr "No se pudieron leer las tareas de %1$s"
+
+#: src/app/plugins/tasks_explorer/mod.rs:418
+msgid "Couldn’t complete task"
+msgstr "No se pudo completar la tarea"
+
+#: src/app/dialogs/preferences.rs:60
+msgid "Appearance"
+msgstr "Apariencia"
+
+#: src/app/dialogs/preferences.rs:62
+msgid ""
+"Use Automatic to follow system colors, or choose a color theme for the whole "
+"app and Read view"
+msgstr ""
+"Usa Automático para seguir los colores del sistema o elige un tema de color "
+"para toda la aplicación y la vista de lectura"
+
+#: src/app/dialogs/preferences.rs:67
+msgid "Color Theme"
+msgstr "Tema de color"
+
+#: src/app/dialogs/preferences.rs:72
+msgid "Named themes also set the application light or dark style"
+msgstr ""
+"Los temas con nombre también establecen el estilo claro u oscuro de la "
+"aplicación"
+
+#: src/app/dialogs/preferences.rs:95
+msgid "Preferences"
+msgstr "Preferencias"
+
+#: src/app/dialogs/preferences.rs:98
+msgid "General"
+msgstr "General"
+
+#: src/app/dialogs/preferences.rs:121
+msgid "Couldn’t save preferences"
+msgstr "No se pudieron guardar las preferencias"
+
+#: src/app/dialogs/notebook_settings/mod.rs:69
+msgid "Override app-wide Markdown capabilities for this notebook"
+msgstr "Sobrescribir las capacidades de Markdown globales para este cuaderno"
+
+#: src/app/dialogs/notebook_settings/mod.rs:85
+msgid "Override app-wide shell plugins for this notebook"
+msgstr ""
+"Sobrescribir los complementos globales de la aplicación para este cuaderno"
+
+#: src/app/dialogs/notebook_settings/mod.rs:97
+msgid "Folders hidden from the sidebar, searches, links, and tasks"
+msgstr ""
+"Carpetas ocultas de la barra lateral, las búsquedas, los enlaces y las tareas"
+
+#: src/app/dialogs/notebook_settings/mod.rs:126
+msgid "Couldn’t save notebook settings"
+msgstr "No se pudo guardar la configuración del cuaderno"
+
+#: src/app/dialogs/notebook_settings/model.rs:14
+msgid "Notebook Settings"
+msgstr "Configuración del cuaderno"
+
+#: src/app/dialogs/notebook_settings/model.rs:18
+#: src/app/dialogs/notebook_settings/model.rs:22
+msgid "Notebook"
+msgstr "Cuaderno"
+
+#: src/app/dialogs/notebook_settings/model.rs:26
+msgid "Ignored Folders"
+msgstr "Carpetas ignoradas"
+
+#: src/app/dialogs/notebook_settings/model.rs:30
+msgid "Capabilities"
+msgstr "Capacidades"
+
+#: src/app/dialogs/notebook_settings/model.rs:34
+msgid "Plugins"
+msgstr "Complementos"
+
+#: src/app/dialogs/notebook_settings/controls.rs:71
+msgid "%1$s — %2$s"
+msgstr "%1$s — %2$s"
+
+#: src/app/dialogs/notebook_settings/controls.rs:77
+#: src/app/dialogs/notebook_settings/controls.rs:283
+#: src/app/dialogs/notebook_settings/controls.rs:360
+msgid "Choose…"
+msgstr "Elegir…"
+
+#: src/app/dialogs/notebook_settings/controls.rs:92
+msgid "%1$s — Notebook override"
+msgstr "%1$s — Configurado en este cuaderno"
+
+#: src/app/dialogs/notebook_settings/controls.rs:94
+msgid "%1$s — Inherits Global Default"
+msgstr "%1$s — Hereda el valor predeterminado global"
+
+#: src/app/dialogs/notebook_settings/controls.rs:145
+msgid "Use Global Default for %1$s"
+msgstr "Usar el valor predeterminado global para %1$s"
+
+#: src/app/dialogs/notebook_settings/controls.rs:146
+msgid "Use Global Default"
+msgstr "Usar valor predeterminado global"
+
+#: src/app/dialogs/notebook_settings/controls.rs:254
+#: src/app/dialogs/notebook_settings/controls.rs:259
+msgid "Choose a path"
+msgstr "Elige una ruta"
+
+#: src/app/dialogs/notebook_settings/controls.rs:282
+#: src/app/dialogs/notebook_settings/controls.rs:311
+#: src/app/dialogs/notebook_settings/controls.rs:433
+msgid "Journal Folder"
+msgstr "Carpeta del diario"
+
+#: src/app/dialogs/notebook_settings/controls.rs:290
+msgid "Choose Journal Folder"
+msgstr "Elegir carpeta del diario"
+
+#: src/app/dialogs/notebook_settings/controls.rs:304
+msgid "No folders available"
+msgstr "No hay carpetas disponibles"
+
+#: src/app/dialogs/notebook_settings/controls.rs:359
+#: src/app/dialogs/notebook_settings/controls.rs:403
+#: src/app/dialogs/notebook_settings/controls.rs:444
+msgid "Page Template"
+msgstr "Plantilla de página"
+
+#: src/app/dialogs/notebook_settings/controls.rs:367
+msgid "Choose Page Template"
+msgstr "Elegir plantilla de página"
+
+#: src/app/dialogs/notebook_settings/controls.rs:370
+#: src/app/dialogs/notebook_settings/controls.rs:446
+msgid "Clear"
+msgstr "Borrar"
+
+#: src/app/dialogs/notebook_settings/controls.rs:375
+msgid "Clear Page Template"
+msgstr "Borrar plantilla de página"
+
+#: src/app/dialogs/notebook_settings/controls.rs:395
+msgid "No readable pages available"
+msgstr "No hay páginas legibles disponibles"
+
+#: src/app/dialogs/notebook_settings/controls.rs:431
+msgid "Own settings saved in this notebook’s cartapacio.toml"
+msgstr ""
+"Ajustes propios guardados en el archivo cartapacio.toml de este cuaderno"
+
+#: src/app/dialogs/notebook_settings/controls.rs:478
+#: src/app/dialogs/notebook_settings/controls.rs:490
+msgid "Add Ignored Folder"
+msgstr "Añadir carpeta ignorada"
+
+#: src/app/dialogs/notebook_settings/controls.rs:480
+msgid "Hide an existing folder and its subtree without deleting files"
+msgstr "Oculta una carpeta existente y su subárbol sin eliminar archivos"
+
+#: src/app/dialogs/notebook_settings/controls.rs:512
+msgid "No folders available to ignore"
+msgstr "No hay carpetas disponibles para ignorar"
+
+#: src/app/dialogs/notebook_settings/controls.rs:520
+msgid "Ignored Folder"
+msgstr "Carpeta ignorada"
+
+#: src/app/dialogs/notebook_settings/controls.rs:538
+msgid "Remove"
+msgstr "Quitar"
+
+#: src/app/dialogs/notebook_settings/controls.rs:543
+msgid "Remove %1$s from Ignored Folders"
+msgstr "Quitar %1$s de las carpetas ignoradas"
+
+#: src/app/dialogs/notebook_settings/paths.rs:114
+msgid "%1$s (default)"
+msgstr "%1$s (predeterminada)"
+
+#: src/app/dialogs/notebook_settings/paths.rs:121
+msgid "None (heading only)"
+msgstr "Ninguna (solo encabezado)"
+
+#: src/app/dialogs/properties/mod.rs:45 src/app/dialogs/properties/mod.rs:353
+msgid "Close"
+msgstr "Cerrar"
+
+#: src/app/dialogs/properties/mod.rs:139
+msgid "Remove tag %1$s"
+msgstr "Quitar etiqueta %1$s"
+
+#: src/app/dialogs/properties/mod.rs:291 src/app/dialogs/properties/mod.rs:294
+msgid "Add tag"
+msgstr "Añadir etiqueta"
+
+#: src/app/dialogs/properties/mod.rs:298 src/app/dialogs/properties/mod.rs:625
+msgid "This page’s tags use an unsupported format and are kept unchanged"
+msgstr ""
+"Las etiquetas de esta página usan un formato no compatible y se mantienen "
+"sin cambios"
+
+#: src/app/dialogs/properties/mod.rs:314
+msgid "Tags cannot be edited"
+msgstr "No se pueden editar las etiquetas"
+
+#: src/app/dialogs/properties/mod.rs:362 src/app/dialogs/properties/mod.rs:513
+msgid "Properties"
+msgstr "Propiedades"
+
+#: src/app/dialogs/properties/mod.rs:465
+msgid "Couldn’t open page properties"
+msgstr "No se pudieron abrir las propiedades de la página"
+
+#: src/app/dialogs/properties/mod.rs:900
+msgid "Open %1$s from %2$s"
+msgstr "Abrir %1$s desde %2$s"
+
+#: src/notebook/mod.rs:746
+msgid "Unnamed Page %1$d"
+msgstr "Página sin nombre %1$d"
+
+#: packaging/io.github.cartapacio.Cartapacio.desktop.in:4
+msgid "Cartapacio"
+msgstr "Cartapacio"
+
+#: packaging/io.github.cartapacio.Cartapacio.desktop.in:5
+msgid "Calm, local-first Markdown notebook"
+msgstr "Cuaderno Markdown local y tranquilo"
+
+#: packaging/io.github.cartapacio.Cartapacio.desktop.in:10
+msgid "notes;markdown;notebook;journal;"
+msgstr "notas;markdown;cuaderno;diario;"

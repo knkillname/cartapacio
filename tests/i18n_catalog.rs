@@ -122,6 +122,132 @@ fn catalog_loads_translated_messages_in_isolated_process() {
 }
 
 #[test]
+fn spanish_catalog_is_complete_and_loads_in_isolated_process() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let catalog = root.join("po/es/LC_MESSAGES/cartapacio.po");
+    let template = root.join("po/cartapacio.pot");
+    let comparison = Command::new("msgcmp")
+        .args(["--no-fuzzy-matching", "--use-untranslated"])
+        .arg(&catalog)
+        .arg(&template)
+        .output()
+        .expect("msgcmp is available in the development environment");
+    assert!(
+        comparison.status.success(),
+        "Spanish catalog must translate every template message:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&comparison.stdout),
+        String::from_utf8_lossy(&comparison.stderr)
+    );
+
+    let fixture = Fixture::new();
+    let locale_dir = fixture.root.join("locale");
+    let compiled = Command::new("bash")
+        .arg(root.join("scripts/i18n.sh"))
+        .args(["compile"])
+        .arg(&locale_dir)
+        .current_dir(root)
+        .output()
+        .expect("run catalog compilation");
+    assert!(
+        compiled.status.success(),
+        "catalog compilation failed:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&compiled.stdout),
+        String::from_utf8_lossy(&compiled.stderr)
+    );
+
+    let desktop = fixture.root.join("cartapacio.desktop");
+    let generated = Command::new("bash")
+        .arg(root.join("scripts/i18n.sh"))
+        .args(["desktop"])
+        .arg(&desktop)
+        .current_dir(root)
+        .output()
+        .expect("generate localized desktop entry");
+    assert!(
+        generated.status.success(),
+        "desktop generation failed:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&generated.stdout),
+        String::from_utf8_lossy(&generated.stderr)
+    );
+    let desktop_contents = fs::read_to_string(&desktop).expect("read generated desktop entry");
+    assert!(desktop_contents.contains("Name[es]=Cartapacio"));
+    assert!(desktop_contents.contains("Comment[es]=Cuaderno Markdown local y tranquilo"));
+    assert!(desktop_contents.contains("Keywords[es]=notas;markdown;cuaderno;diario;"));
+    assert!(desktop_contents.contains("Exec=cartapacio"));
+
+    let executable = std::env::current_exe().expect("current test binary");
+    let output = Command::new(executable)
+        .args([
+            "--exact",
+            "spanish_catalog_child_process",
+            "--nocapture",
+            "--test-threads=1",
+        ])
+        .env("CARTAPACIO_LOCALEDIR", &locale_dir)
+        .env("CARTAPACIO_SPANISH_CHILD", "1")
+        .env("LANGUAGE", "es")
+        .env("LANG", "es_ES.UTF-8")
+        .env_remove("LC_ALL")
+        .env_remove("LC_MESSAGES")
+        .env("GSK_RENDERER", "cairo")
+        .output()
+        .expect("spawn Spanish catalog child test");
+    assert!(
+        output.status.success(),
+        "child failed:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn spanish_catalog_child_process() {
+    if std::env::var_os("CARTAPACIO_SPANISH_CHILD").is_none() {
+        return;
+    }
+    gtk4::init().expect("GTK init sets the process locale from the environment");
+    i18n::init();
+    assert_eq!(t("Edit"), "Editar");
+    assert_eq!(t("Table of Contents"), "Índice");
+    assert_eq!(t("Untitled"), "Sin título");
+    assert_eq!(
+        tf("Open %1$s from %2$s", &[&"home.md", &"Propiedades"]),
+        "Abrir home.md desde Propiedades"
+    );
+    assert_eq!(
+        tf(
+            "%1$s %2$d, %3$d, %4$s",
+            &[&"diciembre", &17, &2026, &"tiene entrada"],
+        ),
+        "17 de diciembre de 2026, tiene entrada"
+    );
+    assert_eq!(
+        tnf(
+            "%1$s (and 1 more)",
+            "%1$s (and %2$d more)",
+            2,
+            &[&"aviso", &2],
+        ),
+        "aviso (y 2 más)"
+    );
+    let descriptor = descriptor_for("toc").expect("toc descriptor");
+    assert_eq!(descriptor.label, "Índice");
+    assert_eq!(
+        page_display_title("", Path::new("unnamed-page-2")),
+        "Página sin nombre 2"
+    );
+    let diagnostic = ConfigDiagnostic {
+        key: "initial_page".to_owned(),
+        problem: ConfigProblem::ExpectedStringPath,
+    };
+    assert_eq!(
+        diagnostic.message(),
+        "Configuración del cuaderno: `initial_page` no es válido: se esperaba una ruta de texto"
+    );
+    assert_eq!(t("Couldn’t open page"), "No se pudo abrir la página");
+}
+
+#[test]
 fn catalog_child_process() {
     if std::env::var_os("CARTAPACIO_CATALOG_CHILD").is_none() {
         return;

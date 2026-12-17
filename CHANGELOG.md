@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Unicode mnemonic allocation, and localized desktop metadata. Compiled `.mo`
   catalogs are generated only during development or release packaging and
   installed with releases; no compiled binaries are stored in the repository.
+- Added a complete Spanish (`es`) translation catalog for interface text,
+  diagnostics, accessibility labels, and desktop metadata.
 
 ### Changed
 

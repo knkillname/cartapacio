@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Internationalization
 created: 2026-12-17T12:00:00+00:00
-updated: 2026-12-17T19:15:00+00:00
+updated: 2026-12-17T19:35:00+00:00
 tags:
   - documentation
   - development
@@ -24,6 +24,8 @@ Only text translation sources are versioned in the repository:
 - `packaging/io.github.cartapacio.Cartapacio.desktop.in` is the desktop-entry template.
 
 Compiled `.mo` catalogs and generated `.desktop` entries are never committed. They are generated only in ignored build output (`target/`) or release staging directories. `.gitignore` ignores `*.mo`, and `scripts/i18n.sh check` rejects tracked compiled catalogs or generated desktop entries.
+
+The repository currently includes a complete Spanish (`es`) catalog at `po/es/LC_MESSAGES/cartapacio.po`, listed in `po/LINGUAS`.
 
 ## Writing translatable strings
 
@@ -57,6 +59,6 @@ scripts/i18n.sh desktop target/cartapacio.desktop
 2. Validate the catalog with `scripts/i18n.sh check`, then compile and run locally with `scripts/i18n.sh compile` (or set `CARTAPACIO_LOCALEDIR`).
 3. Commit only the `.po` source and `po/LINGUAS` change; leave generated `.mo` files and desktop entries untracked.
 
-Release workflows validate catalogs, compile `.po` sources into the archive's `share/locale/<locale>/LC_MESSAGES/cartapacio.mo` paths, and generate the localized desktop entry with `msgfmt --desktop`. The development container includes GNU gettext (`xgettext`, `msgfmt`, and `msgmerge`). Automated tests exercise catalog loading, extraction, validation, compilation, desktop generation, and local installer installation/update flows.
+Release workflows validate catalogs, compile `.po` sources into the archive's `share/locale/<locale>/LC_MESSAGES/cartapacio.mo` paths, and generate the localized desktop entry with `msgfmt --desktop`. The development container includes GNU gettext (`xgettext`, `msgfmt`, and `msgmerge`). Automated tests exercise catalog loading, completeness of the Spanish catalog, extraction, validation, compilation, desktop generation, and local installer installation/update flows.
 
 Back to [Development](../development.md) or [Cartapacio Documentation](../home.md).
