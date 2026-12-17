@@ -272,6 +272,7 @@ fn display_title_and_unnamed_allocator_follow_contract() {
         page_display_title("", Path::new("unnamed-page-0")),
         "unnamed-page-0"
     );
+    assert_eq!(page_display_title("", Path::new("")), "Untitled");
 
     let temp = TempDir::new("pages-unnamed-allocate");
     let root_base = Path::new("");

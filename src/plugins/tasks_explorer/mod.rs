@@ -4,6 +4,7 @@
 //! bar when the plugin is enabled. The UI integration lives in the front end
 //! and queries activation through [`crate::plugins::ShellPluginSet`].
 
+use crate::i18n::t;
 use crate::plugins::{ShellPlugin, ShellPluginDescriptor};
 
 /// Stable identifier of the pending-tasks explorer shell plugin.
@@ -16,8 +17,8 @@ impl ShellPlugin for TasksExplorerPlugin {
     fn descriptor(&self) -> ShellPluginDescriptor {
         ShellPluginDescriptor::new(
             TASKS_EXPLORER_ID,
-            "Tasks Explorer",
-            "Show pending Markdown tasks from every page in the header bar",
+            t("Tasks Explorer"),
+            t("Show pending Markdown tasks from every page in the header bar"),
             true,
         )
     }

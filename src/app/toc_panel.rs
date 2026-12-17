@@ -12,6 +12,7 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use cartapacio::capabilities::{SidePanel, SidePanelAction, SidePanelEntry};
+use cartapacio::i18n::{t, tf};
 
 use super::set_accessible_label;
 
@@ -39,7 +40,7 @@ pub(super) fn build_toc_panel() -> TocPanel {
     container.set_vexpand(true);
 
     let title = gtk::Label::builder()
-        .label("Contents")
+        .label(t("Contents"))
         .xalign(0.0)
         .wrap(true)
         .hexpand(true)
@@ -51,7 +52,7 @@ pub(super) fn build_toc_panel() -> TocPanel {
     list.set_selection_mode(gtk::SelectionMode::None);
     list.set_hexpand(true);
     list.set_vexpand(true);
-    set_accessible_label(&list, "Table of Contents");
+    set_accessible_label(&list, &t("Table of Contents"));
 
     container.append(&title);
     container.append(&list);
@@ -142,7 +143,7 @@ const fn toc_indent(level: u8) -> i32 {
 
 /// Builds a descriptive accessible name for a contents entry.
 fn entry_accessible_name(entry: &SidePanelEntry) -> String {
-    format!("{} (heading level {})", entry.label, entry.level)
+    tf("%1$s (heading level %2$d)", &[&entry.label, &entry.level])
 }
 
 #[cfg(test)]

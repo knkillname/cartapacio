@@ -18,14 +18,15 @@ use cartapacio::capabilities::PageContext;
 use cartapacio::document::markdown::parse_markdown_with;
 use cartapacio::document::note::{Note, load_note};
 use cartapacio::document::preview::{AvailableLinks, LinkState, render_document_with_links};
+use cartapacio::i18n::{t, tf};
 use cartapacio::notebook::config::{
-    CONFIG_FILE_NAME, ConfigDiagnostic, NotebookConfig, NotebookConfigLoad, create_default_config,
-    load_config,
+    ConfigDiagnostic, NotebookConfig, NotebookConfigError, NotebookConfigLoad,
+    create_default_config, load_config,
 };
 use cartapacio::notebook::initial_page::{
     InitialPageNotice, InitialPageTarget, prepare_initial_page_with_config,
 };
-use cartapacio::notebook::links::{LinkAction, NavigationHistory, classify_link};
+use cartapacio::notebook::links::{BrokenLinkReason, LinkAction, NavigationHistory, classify_link};
 use cartapacio::notebook::{
     Notebook, PageChange, next_unnamed_base, page_base_from_content, page_display_title,
     remap_content_path, rename_page_with_ignored, scan_notebook_with_ignored, unnamed_page_number,
@@ -49,18 +50,35 @@ pub(super) use drafts::{draft_relative_path_is_safe, missing_link_draft_title};
 fn initial_page_notice_message(notice: &InitialPageNotice) -> String {
     match notice {
         InitialPageNotice::InvalidConfiguration => {
-            "Invalid notebook configuration; using defaults".to_owned()
+            t("Invalid notebook configuration; using defaults")
         }
-        InitialPageNotice::ConfigurationWarning(warning) => {
-            format!("Notebook configuration: {warning}")
-        }
-        InitialPageNotice::ConfiguredPageUnavailable => {
-            "Initial page not found; using defaults".to_owned()
-        }
+        InitialPageNotice::ConfigurationWarning(warning) => warning.clone(),
+        InitialPageNotice::ConfiguredPageUnavailable => t("Initial page not found; using defaults"),
         InitialPageNotice::TemplateUnavailable => {
-            "Page template unavailable; created page with heading only".to_owned()
+            t("Page template unavailable; created page with heading only")
         }
-        InitialPageNotice::CreateFailed => "Couldn’t create page".to_owned(),
+        InitialPageNotice::CreateFailed => t("Couldn’t create page"),
+    }
+}
+
+/// Maps a fatal configuration load failure to a complete localized message.
+pub(super) fn config_error_message(error: &NotebookConfigError) -> String {
+    match error {
+        NotebookConfigError::Read { path, source } => tf(
+            "Couldn’t read notebook configuration %1$s: %2$s",
+            &[&path.display(), source],
+        ),
+        NotebookConfigError::Write { path, source } => tf(
+            "Couldn’t write notebook configuration %1$s: %2$s",
+            &[&path.display(), source],
+        ),
+        NotebookConfigError::Parse { source } => {
+            tf("Notebook configuration has invalid TOML: %1$s", &[source])
+        }
+        NotebookConfigError::InvalidValue { key, .. } => tf(
+            "Notebook configuration has an invalid value for `%1$s`",
+            &[&key],
+        ),
     }
 }
 
@@ -70,32 +88,28 @@ struct OpenedNotebook {
     notebook: Notebook,
     /// Validated configuration values used for the scan and effective settings.
     config: NotebookConfig,
-    /// Per-key diagnostics plus a fatal read/parse warning converted to one toast.
+    /// Per-key diagnostics for valid-TOML settings that were ignored.
     diagnostics: Vec<ConfigDiagnostic>,
+    /// Complete localized warning for a fatal read or parse failure.
+    config_error: Option<String>,
 }
 
 /// Loads configuration once, scans with its ignored folders, and collects diagnostics.
 fn load_opened_notebook(path: &Path) -> Result<OpenedNotebook, ()> {
-    let (loaded, fatal_diagnostic) = match load_config(path) {
+    let (loaded, config_error) = match load_config(path) {
         Ok(loaded) => (loaded, None),
         Err(error) => (
             NotebookConfigLoad::default(),
-            Some(ConfigDiagnostic {
-                key: CONFIG_FILE_NAME.to_owned(),
-                reason: error.to_string(),
-            }),
+            Some(config_error_message(&error)),
         ),
     };
     let notebook =
         scan_notebook_with_ignored(path, loaded.config.ignored_folders()).map_err(|_| ())?;
-    let mut diagnostics = loaded.diagnostics;
-    if let Some(diagnostic) = fatal_diagnostic {
-        diagnostics.insert(0, diagnostic);
-    }
     Ok(OpenedNotebook {
         notebook,
         config: loaded.config,
-        diagnostics,
+        diagnostics: loaded.diagnostics,
+        config_error,
     })
 }
 
@@ -140,12 +154,12 @@ impl ShellUi {
                     if let Some(path) = file.path() {
                         ui.open_selected_folder(&path, purpose);
                     } else {
-                        ui.show_toast("Couldn’t open notebook");
+                        ui.show_toast(&t("Couldn’t open notebook"));
                     }
                 }
                 Err(error) => {
                     if !error.matches(gtk::DialogError::Dismissed) {
-                        ui.show_toast("Couldn’t open notebook");
+                        ui.show_toast(&t("Couldn’t open notebook"));
                     }
                 }
             },
@@ -158,16 +172,16 @@ impl ShellUi {
     /// visible pages; opening an existing notebook accepts any scanned tree.
     pub(super) fn open_selected_folder(&self, path: &Path, purpose: FolderPurpose) {
         let Ok(opened) = load_opened_notebook(path) else {
-            self.show_toast("Couldn’t open notebook");
+            self.show_toast(&t("Couldn’t open notebook"));
             return;
         };
         if purpose == FolderPurpose::New {
             if opened.notebook.has_pages() {
-                self.show_toast("Folder already contains pages");
+                self.show_toast(&t("Folder already contains pages"));
                 return;
             }
             if create_default_config(&opened.notebook.root).is_err() {
-                self.show_toast("Couldn’t create notebook configuration");
+                self.show_toast(&t("Couldn’t create notebook configuration"));
             }
         }
         self.apply_notebook(opened);
@@ -176,7 +190,7 @@ impl ShellUi {
     pub(super) fn restore_last_notebook(&self, path: &Path) {
         match load_opened_notebook(path) {
             Ok(opened) => self.apply_notebook(opened),
-            Err(()) => self.show_toast("Couldn’t reopen notebook"),
+            Err(()) => self.show_toast(&t("Couldn’t reopen notebook")),
         }
     }
 
@@ -186,6 +200,7 @@ impl ShellUi {
             notebook,
             config,
             diagnostics,
+            config_error,
         } = opened;
         let subtitle = notebook
             .root
@@ -217,13 +232,18 @@ impl ShellUi {
         self.apply_view_mode_widgets(ViewMode::Read);
         self.refresh_empty_state();
         self.refresh_sidebar();
-        self.open_initial_page(&subtitle, &diagnostics);
+        self.open_initial_page(&subtitle, &diagnostics, config_error.as_deref());
         self.sync_controls();
         self.save_state();
     }
 
     /// Opens the initial page selected by the notebook configuration or namesake flow.
-    fn open_initial_page(&self, notebook_name: &str, diagnostics: &[ConfigDiagnostic]) {
+    fn open_initial_page(
+        &self,
+        notebook_name: &str,
+        diagnostics: &[ConfigDiagnostic],
+        config_error: Option<&str>,
+    ) {
         let (notebook, config) = {
             let state = self.state.borrow();
             let Some(notebook) = state.notebook.clone() else {
@@ -238,6 +258,9 @@ impl ShellUi {
             &config,
             diagnostics,
         );
+        if let Some(message) = config_error {
+            self.show_toast(message);
+        }
         for notice in &plan.notices {
             self.show_toast(&initial_page_notice_message(notice));
         }
@@ -330,7 +353,7 @@ impl ShellUi {
                 let parent = ui.window.clone();
                 launcher.launch(Some(&parent), None::<&gio::Cancellable>, move |result| {
                     if result.is_err() {
-                        ui.show_toast("Couldn’t open resource");
+                        ui.show_toast(&t("Couldn’t open resource"));
                     }
                 });
             }
@@ -340,15 +363,15 @@ impl ShellUi {
                 let parent = ui.window.clone();
                 launcher.launch(Some(&parent), None::<&gio::Cancellable>, move |result| {
                     if result.is_err() {
-                        ui.show_toast("Couldn’t open link");
+                        ui.show_toast(&t("Couldn’t open link"));
                     }
                 });
             }
             LinkAction::ShowError => {
                 let message = resolution
                     .broken_reason()
-                    .map_or("Link target not found", |reason| reason.message());
-                self.show_toast(message);
+                    .map_or_else(|| t("Link target not found"), BrokenLinkReason::message);
+                self.show_toast(&message);
             }
         }
     }
@@ -415,10 +438,10 @@ impl ShellUi {
         };
         if !self.page_target_exists(&target) {
             let message = match direction {
-                HistoryDirection::Back => "Couldn’t open previous page",
-                HistoryDirection::Forward => "Couldn’t open next page",
+                HistoryDirection::Back => t("Couldn’t open previous page"),
+                HistoryDirection::Forward => t("Couldn’t open next page"),
             };
-            self.show_toast(message);
+            self.show_toast(&message);
             return;
         }
         {
@@ -479,8 +502,9 @@ impl ShellUi {
                     self.clear_title_widgets();
                     self.hide_save_banner();
                     let display = self.display_note_path(path);
-                    self.note_error_page.set_description(Some(&format!(
-                        "{display} couldn’t be opened: {error}. Fix the file and try again"
+                    self.note_error_page.set_description(Some(&tf(
+                        "Couldn’t open %1$s: %2$s. Fix the file and try again",
+                        &[&display, &super::shell::note_error_message(&error)],
                     )));
                     self.window_title.set_subtitle(&display);
                     self.content_stack.set_visible_child_name("note-error");
@@ -489,7 +513,7 @@ impl ShellUi {
         } else if implicit_exists {
             let title = base
                 .as_deref()
-                .map_or_else(|| "Untitled".to_owned(), pending_draft_title);
+                .map_or_else(|| t("Untitled"), pending_draft_title);
             let draft = Note::draft(&title, "", Local::now().fixed_offset());
             self.set_editor_text("");
             self.read_view.buffer().set_text("");
@@ -503,7 +527,7 @@ impl ShellUi {
                 self.state.borrow_mut().history.push(path.to_path_buf());
             }
         } else {
-            self.show_toast("Couldn’t open page");
+            self.show_toast(&t("Couldn’t open page"));
             return;
         }
         if let Some(base) = base.as_deref() {
@@ -547,7 +571,7 @@ impl ShellUi {
         self.state.borrow_mut().transient.title.updating = true;
         self.note_title_entry.set_text("");
         self.note_title_entry
-            .set_placeholder_text(Some("Page Title"));
+            .set_placeholder_text(Some(&t("Page Title")));
         self.state.borrow_mut().transient.title.updating = false;
         self.title_error_label.set_visible(false);
     }
@@ -555,7 +579,7 @@ impl ShellUi {
     /// Computes the placeholder title for the current or prospective page base.
     pub(super) fn title_placeholder(&self, base: Option<&Path>) -> String {
         let Some(base) = base else {
-            return "Page Title".to_owned();
+            return t("Page Title");
         };
         let is_unnamed_base = base
             .file_name()
@@ -692,9 +716,9 @@ impl ShellUi {
                     self.title_error_label.set_visible(false);
                     self.finish_inline_page_change(&change);
                     for error in &change.rewrite_errors {
-                        self.show_toast(&format!(
-                            "Couldn’t update links in {}",
-                            error.note_path.display()
+                        self.show_toast(&tf(
+                            "Couldn’t update links in %1$s",
+                            &[&error.note_path.display()],
                         ));
                     }
                     true

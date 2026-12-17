@@ -19,13 +19,15 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use cartapacio::document::note::load_note;
+use cartapacio::i18n::{t, tf};
 use cartapacio::notebook::links::LinkRewriteError;
 use cartapacio::notebook::resources::{
     DeletedResource, add_resources, delete_resource, list_resources, rename_resource_with_ignored,
     restore_deleted_resource,
 };
 use cartapacio::notebook::{
-    NoteManagementError, Page, page_base_from_content, page_content_path, page_display_title,
+    NoteManagementError, Page, PathProblem, page_base_from_content, page_content_path,
+    page_display_title,
 };
 
 use super::{ShellUi, SyncingToggle, ViewMode, set_accessible_label};
@@ -75,7 +77,7 @@ pub(super) fn build_resources_page() -> ResourceExplorer {
     header.set_margin_top(12);
     header.set_margin_bottom(8);
     let title = gtk::Label::builder()
-        .label("Resources")
+        .label(t("Resources"))
         .xalign(0.0)
         .hexpand(true)
         .build();
@@ -84,22 +86,22 @@ pub(super) fn build_resources_page() -> ResourceExplorer {
 
     let grid_toggle = gtk::ToggleButton::new();
     grid_toggle.set_icon_name("view-grid-symbolic");
-    grid_toggle.set_tooltip_text(Some("Grid View"));
-    set_accessible_label(&grid_toggle, "Grid View");
+    grid_toggle.set_tooltip_text(Some(&t("Grid View")));
+    set_accessible_label(&grid_toggle, &t("Grid View"));
     grid_toggle.set_active(true);
     header.append(&grid_toggle);
 
     let list_toggle = gtk::ToggleButton::new();
     list_toggle.set_icon_name("view-list-symbolic");
-    list_toggle.set_tooltip_text(Some("List View"));
-    set_accessible_label(&list_toggle, "List View");
+    list_toggle.set_tooltip_text(Some(&t("List View")));
+    set_accessible_label(&list_toggle, &t("List View"));
     header.append(&list_toggle);
 
     let add_button = gtk::Button::builder()
-        .label("Add…")
-        .tooltip_text("Add Resources")
+        .label(t("Add…"))
+        .tooltip_text(t("Add Resources"))
         .build();
-    set_accessible_label(&add_button, "Add Resources");
+    set_accessible_label(&add_button, &t("Add Resources"));
     header.append(&add_button);
     root.append(&header);
 
@@ -123,7 +125,7 @@ pub(super) fn build_resources_page() -> ResourceExplorer {
     grid.set_margin_bottom(12);
     grid.set_valign(gtk::Align::Start);
     grid.set_hexpand(true);
-    set_accessible_label(&grid, "Resources Grid");
+    set_accessible_label(&grid, &t("Resources Grid"));
 
     let grid_scroll = gtk::ScrolledWindow::new();
     grid_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
@@ -139,7 +141,7 @@ pub(super) fn build_resources_page() -> ResourceExplorer {
     list.set_margin_end(18);
     list.set_margin_top(6);
     list.set_margin_bottom(18);
-    set_accessible_label(&list, "Resources List");
+    set_accessible_label(&list, &t("Resources List"));
 
     let list_scroll = gtk::ScrolledWindow::new();
     list_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
@@ -179,18 +181,18 @@ pub(super) fn build_resources_page() -> ResourceExplorer {
 fn build_resource_empty_page() -> (adw::StatusPage, gtk::Button) {
     let empty = adw::StatusPage::new();
     empty.set_icon_name(Some("folder-symbolic"));
-    empty.set_title("No Resources");
-    empty.set_description(Some(
+    empty.set_title(&t("No Resources"));
+    empty.set_description(Some(&t(
         "Add images or files to this page’s bundle to see them here",
-    ));
+    )));
     let empty_add_button = gtk::Button::builder()
-        .label("Add…")
+        .label(t("Add…"))
         .halign(gtk::Align::Center)
-        .tooltip_text("Add Resources")
+        .tooltip_text(t("Add Resources"))
         .build();
     empty_add_button.add_css_class("pill");
     empty_add_button.add_css_class("suggested-action");
-    set_accessible_label(&empty_add_button, "Add Resources");
+    set_accessible_label(&empty_add_button, &t("Add Resources"));
     empty.set_child(Some(&empty_add_button));
     (empty, empty_add_button)
 }
@@ -358,7 +360,7 @@ impl ShellUi {
         let parent = ui.window.clone();
         launcher.launch(Some(&parent), None::<&gio::Cancellable>, move |result| {
             if result.is_err() {
-                ui.show_toast("Couldn’t open resource");
+                ui.show_toast(&t("Couldn’t open resource"));
             }
         });
     }
@@ -366,7 +368,7 @@ impl ShellUi {
     /// Opens a multi-file chooser and copies selected files into the current bundle.
     pub(super) fn request_add_resources(self: &Rc<Self>) {
         let dialog = gtk::FileDialog::builder()
-            .title("Add Resources")
+            .title(t("Add Resources"))
             .modal(true)
             .build();
         let ui = Rc::clone(self);
@@ -392,7 +394,7 @@ impl ShellUi {
                 }
                 Err(error) => {
                     if !error.matches(gtk::DialogError::Dismissed) {
-                        ui.show_toast("Couldn’t add resources");
+                        ui.show_toast(&t("Couldn’t add resources"));
                     }
                 }
             },
@@ -451,14 +453,14 @@ impl ShellUi {
     /// Shows the inline-error rename dialog for one resource.
     pub(super) fn request_rename_resource(self: &Rc<Self>, relative: &Path) {
         let dialog = adw::Dialog::builder()
-            .title("Rename Resource")
+            .title(t("Rename Resource"))
             .content_width(380)
             .build();
         let header = adw::HeaderBar::new();
         header.set_show_start_title_buttons(false);
         header.set_show_end_title_buttons(false);
-        let cancel = gtk::Button::with_label("Cancel");
-        let rename = gtk::Button::with_label("Rename");
+        let cancel = gtk::Button::with_label(&t("Cancel"));
+        let rename = gtk::Button::with_label(&t("Rename"));
         rename.add_css_class("suggested-action");
         header.pack_start(&cancel);
         header.pack_end(&rename);
@@ -475,7 +477,7 @@ impl ShellUi {
                 .map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
         );
         entry.set_hexpand(true);
-        set_accessible_label(&entry, "New resource name");
+        set_accessible_label(&entry, &t("New resource name"));
         let error_label = gtk::Label::builder()
             .xalign(0.0)
             .wrap(true)
@@ -528,7 +530,7 @@ impl ShellUi {
     /// Validates and applies one resource rename, returning inline error text.
     fn apply_resource_rename(&self, relative: &Path, new_name: &str) -> Result<(), String> {
         let Some((root, page_base)) = self.resource_root_and_base() else {
-            return Err("The page is no longer open".to_owned());
+            return Err(t("The page is no longer open"));
         };
         let now = Local::now().fixed_offset();
         let ignored = self
@@ -556,9 +558,9 @@ impl ShellUi {
 
     /// Reports a single link-rewrite failure after a resource rename.
     fn report_rewrite_error(&self, error: &LinkRewriteError) {
-        self.show_toast(&format!(
-            "Couldn’t update links in {}",
-            error.note_path.display()
+        self.show_toast(&tf(
+            "Couldn’t update links in %1$s",
+            &[&error.note_path.display()],
         ));
     }
 
@@ -579,8 +581,8 @@ impl ShellUi {
 
     /// Shows the `Resource deleted` toast with a one-shot Undo restore action.
     fn show_deleted_resource_toast(self: &Rc<Self>, root: PathBuf, deleted: DeletedResource) {
-        let toast = adw::Toast::new("Resource deleted");
-        toast.set_button_label(Some("Undo"));
+        let toast = adw::Toast::new(&t("Resource deleted"));
+        toast.set_button_label(Some(&t("Undo")));
         let ui = Rc::clone(self);
         let restored = Rc::new(Cell::new(false));
         toast.connect_button_clicked(move |_| {
@@ -592,7 +594,7 @@ impl ShellUi {
                     ui.refresh_resources_view();
                 }
                 Err(_) => {
-                    ui.show_toast("Couldn’t restore resource");
+                    ui.show_toast(&t("Couldn’t restore resource"));
                 }
             }
         });
@@ -647,15 +649,15 @@ fn show_resource_context_menu(anchor: &gtk::Widget, relative: &Path, ui: &Weak<S
     menu.set_margin_top(6);
     menu.set_margin_bottom(6);
 
-    let open = gtk::Button::with_label("Open");
+    let open = gtk::Button::with_label(&t("Open"));
     open.add_css_class("flat");
-    set_accessible_label(&open, &format!("Open {}", relative.display()));
-    let rename = gtk::Button::with_label("Rename…");
+    set_accessible_label(&open, &tf("Open %1$s", &[&relative.display()]));
+    let rename = gtk::Button::with_label(&t("Rename…"));
     rename.add_css_class("flat");
-    set_accessible_label(&rename, "Rename Resource");
-    let delete = gtk::Button::with_label("Delete");
+    set_accessible_label(&rename, &t("Rename Resource"));
+    let delete = gtk::Button::with_label(&t("Delete"));
     delete.add_css_class("flat");
-    set_accessible_label(&delete, "Delete Resource");
+    set_accessible_label(&delete, &t("Delete Resource"));
     menu.append(&open);
     menu.append(&rename);
     menu.append(&delete);
@@ -694,22 +696,78 @@ fn show_resource_context_menu(anchor: &gtk::Widget, relative: &Path, ui: &Weak<S
 /// Returns concise user-facing text for failed resource operations.
 fn resource_error_message(error: &NoteManagementError) -> String {
     match error {
-        NoteManagementError::AlreadyExists => "A resource with that name already exists".to_owned(),
-        NoteManagementError::NotFound { .. } => "The resource no longer exists".to_owned(),
-        NoteManagementError::SectionNotFound { .. } => {
-            "The destination folder no longer exists".to_owned()
+        NoteManagementError::AlreadyExists => t("A resource with that name already exists"),
+        NoteManagementError::NotFound { .. } => t("The resource no longer exists"),
+        NoteManagementError::SectionNotFound { .. } => t("The destination folder no longer exists"),
+        NoteManagementError::InvalidPath { problem } => {
+            resource_path_problem_message(problem, ResourcePathMessageForm::Toast)
         }
-        NoteManagementError::InvalidPath { reason } => format!("Invalid resource name: {reason}"),
-        NoteManagementError::Io { source, .. } => format!("Couldn’t update resource: {source}"),
-        NoteManagementError::Note(error) => format!("Couldn’t update resource: {error}"),
+        NoteManagementError::Io { source, .. } => tf("Couldn’t update resource: %1$s", &[&source]),
+        NoteManagementError::Note(error) => tf("Couldn’t update resource: %1$s", &[&error]),
         NoteManagementError::EmptyTitle | NoteManagementError::EmptyName => {
-            "Enter a resource name".to_owned()
+            t("Enter a resource name")
         }
-        NoteManagementError::SameLocation => "The resource is already there".to_owned(),
-        NoteManagementError::MoveIntoDescendant => "Cannot move a resource into itself".to_owned(),
-        NoteManagementError::UnsupportedEntry { .. } => {
-            "This resource cannot be managed".to_owned()
+        NoteManagementError::SameLocation => t("The resource is already there"),
+        NoteManagementError::MoveIntoDescendant => t("Cannot move a resource into itself"),
+        NoteManagementError::UnsupportedEntry { .. } => t("This resource cannot be managed"),
+    }
+}
+
+/// Presentation style for localized resource path-problem messages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ResourcePathMessageForm {
+    /// Toast shown after a failed resource operation.
+    Toast,
+    /// Inline validation text shown in the rename dialog.
+    Validation,
+}
+
+/// Maps typed path problems to complete localized resource messages.
+fn resource_path_problem_message(problem: &PathProblem, form: ResourcePathMessageForm) -> String {
+    match (form, problem) {
+        (
+            ResourcePathMessageForm::Toast,
+            PathProblem::Hidden(_) | PathProblem::HiddenResource(_),
+        ) => t("Invalid resource name: hidden entries are not allowed"),
+        (
+            ResourcePathMessageForm::Toast,
+            PathProblem::Symlink(_) | PathProblem::PageBundleSymlink(_),
+        ) => t("Invalid resource name: symbolic links are not allowed"),
+        (
+            ResourcePathMessageForm::Toast | ResourcePathMessageForm::Validation,
+            PathProblem::ResourcePathEmpty
+            | PathProblem::ResourceNameEmpty
+            | PathProblem::EmptyPage,
+        ) => t("Enter a resource name"),
+        (
+            ResourcePathMessageForm::Toast,
+            PathProblem::ResourceNotRegularFile(_)
+            | PathProblem::ResourceSourceNotRegularFile(_)
+            | PathProblem::PageContentNotRegularFile(_),
+        ) => t("Invalid resource name: only regular files are allowed"),
+        (ResourcePathMessageForm::Toast, PathProblem::ResourceSourceMissingFileName(_)) => {
+            t("Invalid resource name: the file name is missing")
         }
+        (
+            ResourcePathMessageForm::Toast,
+            PathProblem::PageBundleNotDirectory(_) | PathProblem::NotRealFolder(_),
+        ) => t("The resource bundle is not a folder"),
+        (ResourcePathMessageForm::Toast, _) => t("Invalid resource name"),
+        (
+            ResourcePathMessageForm::Validation,
+            PathProblem::Hidden(_) | PathProblem::HiddenResource(_),
+        ) => t("Invalid name: hidden entries are not allowed"),
+        (
+            ResourcePathMessageForm::Validation,
+            PathProblem::Symlink(_) | PathProblem::PageBundleSymlink(_),
+        ) => t("Invalid name: symbolic links are not allowed"),
+        (
+            ResourcePathMessageForm::Validation,
+            PathProblem::ResourceNotRegularFile(_)
+            | PathProblem::ResourceSourceNotRegularFile(_)
+            | PathProblem::PageContentNotRegularFile(_),
+        ) => t("Invalid name: only regular files are allowed"),
+        (ResourcePathMessageForm::Validation, _) => t("Invalid name"),
     }
 }
 
@@ -726,12 +784,12 @@ const fn resource_rename_failure_uses_toast(error: &NoteManagementError) -> bool
 /// Returns inline validation text for the rename dialog.
 fn resource_inline_error(error: &NoteManagementError) -> String {
     match error {
-        NoteManagementError::AlreadyExists => "A resource with that name already exists".to_owned(),
-        NoteManagementError::InvalidPath { reason } => format!("Invalid name: {reason}"),
-        NoteManagementError::NotFound { .. } => "The resource no longer exists".to_owned(),
-        NoteManagementError::SectionNotFound { .. } => {
-            "The destination folder does not exist".to_owned()
+        NoteManagementError::AlreadyExists => t("A resource with that name already exists"),
+        NoteManagementError::InvalidPath { problem } => {
+            resource_path_problem_message(problem, ResourcePathMessageForm::Validation)
         }
+        NoteManagementError::NotFound { .. } => t("The resource no longer exists"),
+        NoteManagementError::SectionNotFound { .. } => t("The destination folder does not exist"),
         other => resource_error_message(other),
     }
 }

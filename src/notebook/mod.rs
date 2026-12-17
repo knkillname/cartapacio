@@ -16,6 +16,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::document::note::{HeaderInspection, NoteError, inspect_note_file_header, load_note};
+use crate::i18n::{t, tf};
 use crate::notebook::links::LinkRewriteError;
 
 use self::config::folder_path_is_ignored;
@@ -128,14 +129,158 @@ pub struct DeletedPage {
     pub files: Vec<DeletedFile>,
 }
 
+/// Structured reason a notebook path was rejected before a mutation.
+///
+/// Presentation code maps these variants to complete localized messages instead
+/// of concatenating English reason fragments in the domain.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PathProblem {
+    /// The path was absolute instead of notebook-relative.
+    Absolute(PathBuf),
+    /// A path component was hidden.
+    Hidden(PathBuf),
+    /// A path contained a non-normal component such as `..`.
+    InvalidComponent(PathBuf),
+    /// A page base path was empty.
+    EmptyPage,
+    /// A note path had no final file name.
+    NoteMissingFileName(PathBuf),
+    /// A note path did not use the `.md` extension.
+    NotMarkdown(PathBuf),
+    /// A path component was a symlink.
+    Symlink(PathBuf),
+    /// A parent page's sibling note was not marker-valid.
+    ParentNotNote(PathBuf),
+    /// A parent page's sibling note was not a readable note file.
+    ParentInvalid(PathBuf),
+    /// A journal path existed but was not a marker-valid note.
+    JournalNotNote(PathBuf),
+    /// A journal path existed but was not a regular file.
+    JournalNotRegularFile(PathBuf),
+    /// A folder path did not resolve to a real directory.
+    NotRealFolder(PathBuf),
+    /// A page path had no final page name.
+    MissingPageName(PathBuf),
+    /// A page folder path was not a directory.
+    PageFolderNotDirectory(PathBuf),
+    /// A parent folder path was not a real directory.
+    ParentNotRealFolder(PathBuf),
+    /// A page bundle directory was a symlink.
+    PageBundleSymlink(PathBuf),
+    /// A page bundle path was not a directory.
+    PageBundleNotDirectory(PathBuf),
+    /// A page content path was not a regular file.
+    PageContentNotRegularFile(PathBuf),
+    /// A destination folder was not a real directory.
+    DestinationNotRealFolder(PathBuf),
+    /// A selected resource source was not a regular file.
+    ResourceSourceNotRegularFile(PathBuf),
+    /// A selected resource source had no file name.
+    ResourceSourceMissingFileName(PathBuf),
+    /// A resource source had a hidden name.
+    HiddenResource(PathBuf),
+    /// A resource bundle path was empty.
+    ResourcePathEmpty,
+    /// A resource path was not a regular file.
+    ResourceNotRegularFile(PathBuf),
+    /// A resource rename target was empty.
+    ResourceNameEmpty,
+}
+
+impl fmt::Display for PathProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Absolute(path) => write!(f, "path must be relative: {}", path.display()),
+            Self::Hidden(path) => write!(f, "hidden path is not allowed: {}", path.display()),
+            Self::InvalidComponent(path) => {
+                write!(f, "invalid path component: {}", path.display())
+            }
+            Self::EmptyPage => write!(f, "page path cannot be empty"),
+            Self::NoteMissingFileName(path) => {
+                write!(f, "note path has no file name: {}", path.display())
+            }
+            Self::NotMarkdown(path) => {
+                write!(f, "note must be a .md file: {}", path.display())
+            }
+            Self::Symlink(path) => write!(f, "symlink is not allowed: {}", path.display()),
+            Self::ParentNotNote(path) => {
+                write!(
+                    f,
+                    "parent page content is not a Cartapacio note: {}",
+                    path.display()
+                )
+            }
+            Self::ParentInvalid(path) => {
+                write!(f, "parent page content is invalid: {}", path.display())
+            }
+            Self::JournalNotNote(path) => {
+                write!(
+                    f,
+                    "journal path is not a Cartapacio note: {}",
+                    path.display()
+                )
+            }
+            Self::JournalNotRegularFile(path) => {
+                write!(f, "journal path is not a regular file: {}", path.display())
+            }
+            Self::NotRealFolder(path) => {
+                write!(f, "path is not a real folder: {}", path.display())
+            }
+            Self::MissingPageName(path) => {
+                write!(f, "missing page name: {}", path.display())
+            }
+            Self::PageFolderNotDirectory(path) => {
+                write!(f, "page folder is not a directory: {}", path.display())
+            }
+            Self::ParentNotRealFolder(path) => {
+                write!(f, "parent path is not a real folder: {}", path.display())
+            }
+            Self::PageBundleSymlink(path) => {
+                write!(f, "page bundle is a symlink: {}", path.display())
+            }
+            Self::PageBundleNotDirectory(path) => {
+                write!(f, "page bundle is not a directory: {}", path.display())
+            }
+            Self::PageContentNotRegularFile(path) => {
+                write!(f, "page content is not a regular file: {}", path.display())
+            }
+            Self::DestinationNotRealFolder(path) => {
+                write!(f, "destination is not a real folder: {}", path.display())
+            }
+            Self::ResourceSourceNotRegularFile(path) => {
+                write!(
+                    f,
+                    "resource source is not a regular file: {}",
+                    path.display()
+                )
+            }
+            Self::ResourceSourceMissingFileName(path) => {
+                write!(f, "resource source has no file name: {}", path.display())
+            }
+            Self::HiddenResource(path) => {
+                write!(
+                    f,
+                    "hidden resource names are not allowed: {}",
+                    path.display()
+                )
+            }
+            Self::ResourcePathEmpty => write!(f, "resource path cannot be empty"),
+            Self::ResourceNotRegularFile(path) => {
+                write!(f, "resource is not a regular file: {}", path.display())
+            }
+            Self::ResourceNameEmpty => write!(f, "resource name cannot be empty"),
+        }
+    }
+}
+
 /// Errors returned by notebook page and folder management operations.
 #[derive(Debug, thiserror::Error)]
 pub enum NoteManagementError {
     /// A path is syntactically invalid, hidden, a symlink, or escapes the root.
-    #[error("invalid path: {reason}")]
+    #[error("invalid path: {problem}")]
     InvalidPath {
-        /// Human-readable explanation of why the path was rejected.
-        reason: String,
+        /// Structured reason why the path was rejected.
+        problem: PathProblem,
     },
     /// A page, note, or folder already exists at the target path.
     #[error("a page with that name already exists")]
@@ -595,11 +740,10 @@ pub fn page_display_title(title: &str, base_path: &Path) -> String {
     if !title.trim().is_empty() {
         return title.to_owned();
     }
-    let name = base_path.file_name().map_or_else(
-        || "Untitled".to_owned(),
-        |name| name.to_string_lossy().into_owned(),
-    );
-    unnamed_page_number(&name).map_or(name, |number| format!("Unnamed Page {number}"))
+    let name = base_path
+        .file_name()
+        .map_or_else(|| t("Untitled"), |name| name.to_string_lossy().into_owned());
+    unnamed_page_number(&name).map_or(name, |number| tf("Unnamed Page %1$d", &[&number]))
 }
 
 /// Parses a canonical `unnamed-page-N` page base name into its positive number.

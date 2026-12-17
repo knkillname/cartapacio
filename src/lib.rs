@@ -34,6 +34,8 @@
 //!     rewrites internal links after page subtree moves.
 //!   - [`notebook::tasks`] extracts Markdown task list items, collects pending
 //!     tasks, and marks them complete.
+//! - [`i18n`] provides gettext-based localization helpers and locale catalog
+//!   resolution shared by GTK-free core modules and the GTK front end.
 //! - [`capabilities`] registers compile-time opt-in Markdown capabilities and
 //!   resolves active preferences into feature sets, preview contributions,
 //!   side-panel content, and Properties page-detail sections.
@@ -52,6 +54,7 @@
 
 pub mod capabilities;
 pub mod document;
+pub mod i18n;
 pub mod notebook;
 pub mod plugins;
 pub mod storage;

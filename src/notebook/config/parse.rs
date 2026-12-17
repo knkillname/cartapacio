@@ -13,7 +13,8 @@ use super::paths::{
     content_path_is_ignored, folder_path_is_ignored, normalize_folder_path, normalize_markdown_path,
 };
 use super::{
-    ConfigDiagnostic, NotebookConfig, NotebookConfigError, NotebookConfigLoad, config_path,
+    ConfigDiagnostic, ConfigProblem, NotebookConfig, NotebookConfigError, NotebookConfigLoad,
+    config_path,
 };
 
 /// Loads optional configuration from a notebook root.
@@ -113,7 +114,7 @@ fn parse_ignored_folders(
     let toml::Value::Array(entries) = value else {
         diagnostics.push(ConfigDiagnostic::new(
             "ignored_folders",
-            "expected an array of relative folder paths",
+            ConfigProblem::ExpectedFolderArray,
         ));
         return Vec::new();
     };
@@ -127,14 +128,14 @@ fn parse_ignored_folders(
                         folders.push(path);
                     }
                 }
-                Err(reason) => diagnostics.push(ConfigDiagnostic::new(
+                Err(problem) => diagnostics.push(ConfigDiagnostic::new(
                     "ignored_folders",
-                    format!("entry {position}: {reason}"),
+                    ConfigProblem::FolderEntryInvalidPath { position, problem },
                 )),
             },
             _ => diagnostics.push(ConfigDiagnostic::new(
                 "ignored_folders",
-                format!("entry {position}: expected a string folder path"),
+                ConfigProblem::FolderEntryNotString { position },
             )),
         }
     }
@@ -151,7 +152,7 @@ fn parse_initial_page(
     let toml::Value::String(raw) = value else {
         diagnostics.push(ConfigDiagnostic::new(
             "initial_page",
-            "expected a string path",
+            ConfigProblem::ExpectedStringPath,
         ));
         return None;
     };
@@ -159,13 +160,16 @@ fn parse_initial_page(
         Ok(path) if content_path_is_ignored(&path, ignored_folders) => {
             diagnostics.push(ConfigDiagnostic::new(
                 "initial_page",
-                "path is inside an ignored folder",
+                ConfigProblem::PathInsideIgnoredFolder,
             ));
             None
         }
         Ok(path) => Some(path),
-        Err(reason) => {
-            diagnostics.push(ConfigDiagnostic::new("initial_page", reason));
+        Err(problem) => {
+            diagnostics.push(ConfigDiagnostic::new(
+                "initial_page",
+                ConfigProblem::InvalidPath { problem },
+            ));
             None
         }
     }
@@ -181,7 +185,10 @@ fn parse_journal_folder(
         None => return None,
         Some(toml::Value::Table(section)) => section,
         Some(_) => {
-            diagnostics.push(ConfigDiagnostic::new("journal", "expected a table"));
+            diagnostics.push(ConfigDiagnostic::new(
+                "journal",
+                ConfigProblem::ExpectedTable,
+            ));
             return None;
         }
     };
@@ -189,7 +196,7 @@ fn parse_journal_folder(
     let toml::Value::String(raw) = value else {
         diagnostics.push(ConfigDiagnostic::new(
             "journal.folder",
-            "expected a string folder path",
+            ConfigProblem::ExpectedStringFolderPath,
         ));
         return None;
     };
@@ -197,13 +204,16 @@ fn parse_journal_folder(
         Ok(path) if folder_path_is_ignored(&path, ignored_folders) => {
             diagnostics.push(ConfigDiagnostic::new(
                 "journal.folder",
-                "folder is inside an ignored folder",
+                ConfigProblem::FolderInsideIgnoredFolder,
             ));
             None
         }
         Ok(path) => Some(path),
-        Err(reason) => {
-            diagnostics.push(ConfigDiagnostic::new("journal.folder", reason));
+        Err(problem) => {
+            diagnostics.push(ConfigDiagnostic::new(
+                "journal.folder",
+                ConfigProblem::InvalidPath { problem },
+            ));
             None
         }
     }
@@ -219,7 +229,7 @@ fn parse_page_template(
         None => return None,
         Some(toml::Value::Table(section)) => section,
         Some(_) => {
-            diagnostics.push(ConfigDiagnostic::new("page", "expected a table"));
+            diagnostics.push(ConfigDiagnostic::new("page", ConfigProblem::ExpectedTable));
             return None;
         }
     };
@@ -227,7 +237,7 @@ fn parse_page_template(
     let toml::Value::String(raw) = value else {
         diagnostics.push(ConfigDiagnostic::new(
             "page.template",
-            "expected a string path",
+            ConfigProblem::ExpectedStringPath,
         ));
         return None;
     };
@@ -235,13 +245,16 @@ fn parse_page_template(
         Ok(path) if content_path_is_ignored(&path, ignored_folders) => {
             diagnostics.push(ConfigDiagnostic::new(
                 "page.template",
-                "path is inside an ignored folder",
+                ConfigProblem::PathInsideIgnoredFolder,
             ));
             None
         }
         Ok(path) => Some(path),
-        Err(reason) => {
-            diagnostics.push(ConfigDiagnostic::new("page.template", reason));
+        Err(problem) => {
+            diagnostics.push(ConfigDiagnostic::new(
+                "page.template",
+                ConfigProblem::InvalidPath { problem },
+            ));
             None
         }
     }
@@ -257,7 +270,7 @@ fn parse_overrides(
         return BTreeMap::new();
     };
     let toml::Value::Table(table) = value else {
-        diagnostics.push(ConfigDiagnostic::new(section, "expected a table"));
+        diagnostics.push(ConfigDiagnostic::new(section, ConfigProblem::ExpectedTable));
         return BTreeMap::new();
     };
     let mut overrides = BTreeMap::new();
@@ -268,7 +281,7 @@ fn parse_overrides(
             }
             _ => diagnostics.push(ConfigDiagnostic::new(
                 format!("{section}.{id}"),
-                "expected a boolean",
+                ConfigProblem::ExpectedBoolean,
             )),
         }
     }

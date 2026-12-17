@@ -13,14 +13,17 @@ use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
+use cartapacio::i18n::{t, tf};
 use cartapacio::notebook::config::{ConfigEdit, NotebookConfig};
 use cartapacio::notebook::settings::NotebookSettings;
 
 use crate::app::manage::ActionDialog;
-use crate::app::mnemonics::{MnemonicAllocator, configure_mnemonic_button, mnemonic_label};
+use crate::app::mnemonics::{
+    MnemonicAllocator, configure_mnemonic_button, mnemonic_label, plain_label,
+};
 use crate::app::{ShellUi, set_accessible_label};
 
-use super::model::{OWN_GROUP_TITLE, OverrideKind, OverrideRowState};
+use super::model::{OverrideKind, OverrideRowState, own_group_title};
 use super::paths::{
     ignored_folder_candidates, journal_folder_candidates, journal_subtitle,
     template_page_candidates, template_subtitle,
@@ -56,7 +59,7 @@ pub(super) fn build_feature_row(
         .active(requested)
         .build();
     row.set_sensitive(available);
-    set_accessible_label(&row, label);
+    set_accessible_label(&row, &plain_label(label));
     row.connect_active_notify(move |row| on_toggle(row.is_active()));
     row
 }
@@ -65,13 +68,13 @@ pub(super) fn build_feature_row(
 pub(super) fn feature_subtitle(description: &str, reason: Option<&str>) -> String {
     reason.map_or_else(
         || description.to_owned(),
-        |reason| format!("{description} — {reason}"),
+        |reason| tf("%1$s — %2$s", &[&description, &reason]),
     )
 }
 
 /// Allocates a unique access key for a chooser button label.
 pub(super) fn claim_choose_mnemonic(mnemonics: &mut MnemonicAllocator) -> Option<char> {
-    mnemonics.claim("Choose…", Some('h'))
+    mnemonics.claim(&t("Choose…"), Some('h'))
 }
 
 /// Builds one generated override row with a reset action shown while overridden.
@@ -86,9 +89,9 @@ pub(super) fn build_override_row(
     let row_weak: Rc<RefCell<Option<glib::WeakRef<adw::SwitchRow>>>> = Rc::new(RefCell::new(None));
     let reset_weak: Rc<RefCell<Option<glib::WeakRef<gtk::Button>>>> = Rc::new(RefCell::new(None));
     let description = if state.overridden {
-        format!("{} — Notebook override", state.description)
+        tf("%1$s — Notebook override", &[&state.description])
     } else {
-        format!("{} — Inherits Global Default", state.description)
+        tf("%1$s — Inherits Global Default", &[&state.description])
     };
     let id_toggle = state.id.clone();
     let ui_toggle = Rc::clone(ui);
@@ -139,11 +142,12 @@ pub(super) fn build_override_row(
     *row_weak.borrow_mut() = Some(row.downgrade());
 
     let reset = gtk::Button::new();
-    let reset_accessible = format!("Use Global Default for {}", state.label);
+    let reset_accessible = tf("Use Global Default for %1$s", &[&plain_label(&state.label)]);
+    let reset_label = t("Use Global Default");
     configure_mnemonic_button(
         &reset,
-        "Use Global Default",
-        mnemonics.claim("Use Global Default", Some('U')),
+        &reset_label,
+        mnemonics.claim(&reset_label, Some('U')),
         &reset_accessible,
     );
     reset.add_css_class("flat");
@@ -192,7 +196,7 @@ fn build_button_row(
         .use_underline(true)
         .subtitle(subtitle)
         .build();
-    set_accessible_label(&row, title);
+    set_accessible_label(&row, &plain_label(title));
     let button = gtk::Button::new();
     configure_mnemonic_button(&button, button_label, button_mnemonic, accessible_label);
     button.set_valign(gtk::Align::Center);
@@ -208,7 +212,7 @@ fn show_choice_dialog(
     candidates: Vec<PathBuf>,
     on_choose: impl Fn(&Rc<ShellUi>, &Path) + 'static,
 ) {
-    let action = Rc::new(ActionDialog::new(heading, "Select"));
+    let action = Rc::new(ActionDialog::new(heading, &t("Select")));
     let list = gtk::ListBox::new();
     list.add_css_class("boxed-list");
     list.set_selection_mode(gtk::SelectionMode::Single);
@@ -247,12 +251,12 @@ fn show_choice_dialog(
     let list_click = list.clone();
     action.confirm.connect_clicked(move |_| {
         let Some(row) = list_click.selected_row() else {
-            action_click.set_error("Choose a path");
+            action_click.set_error(&t("Choose a path"));
             return;
         };
         let index = usize::try_from(row.index()).ok();
         let Some(candidate) = index.and_then(|index| candidates.get(index).cloned()) else {
-            action_click.set_error("Choose a path");
+            action_click.set_error(&t("Choose a path"));
             return;
         };
         action_click.dialog.close();
@@ -275,13 +279,15 @@ fn build_journal_row(
     mnemonic: Option<char>,
     choose_mnemonic: Option<char>,
 ) -> (adw::ActionRow, gtk::Button) {
+    let journal_label = t("Journal Folder");
+    let choose_label = t("Choose…");
     let (journal_row, journal_choose) = build_button_row(
-        "Journal Folder",
+        &journal_label,
         mnemonic,
         &journal_subtitle(config, settings),
-        "Choose…",
+        &choose_label,
         choose_mnemonic,
-        "Choose Journal Folder",
+        &t("Choose Journal Folder"),
     );
     let ui_journal = Rc::clone(ui);
     let journal_row_weak = journal_row.downgrade();
@@ -295,23 +301,28 @@ fn build_journal_row(
         };
         let candidates = journal_folder_candidates(&notebook, &settings);
         if candidates.is_empty() {
-            ui_journal.show_toast("No folders available");
+            ui_journal.show_toast(&t("No folders available"));
             return;
         }
         let ui_choice = Rc::clone(&ui_journal);
         let row_weak_choice = journal_row_weak.clone();
-        show_choice_dialog(&ui_choice, "Journal Folder", candidates, move |ui, path| {
-            let edit = ConfigEdit::SetJournalFolder(Some(path.to_string_lossy().into_owned()));
-            if ui.apply_notebook_config_edit(&edit)
-                && let Some(row) = row_weak_choice.upgrade()
-            {
-                let subtitle = {
-                    let state = ui.state.borrow();
-                    journal_subtitle(&state.notebook_config, &state.notebook_settings)
-                };
-                row.set_subtitle(&subtitle);
-            }
-        });
+        show_choice_dialog(
+            &ui_choice,
+            &t("Journal Folder"),
+            candidates,
+            move |ui, path| {
+                let edit = ConfigEdit::SetJournalFolder(Some(path.to_string_lossy().into_owned()));
+                if ui.apply_notebook_config_edit(&edit)
+                    && let Some(row) = row_weak_choice.upgrade()
+                {
+                    let subtitle = {
+                        let state = ui.state.borrow();
+                        journal_subtitle(&state.notebook_config, &state.notebook_settings)
+                    };
+                    row.set_subtitle(&subtitle);
+                }
+            },
+        );
     });
     (journal_row, journal_choose)
 }
@@ -345,20 +356,23 @@ fn build_template_row(
     choose_mnemonic: Option<char>,
     clear_mnemonic: Option<char>,
 ) -> adw::ActionRow {
+    let template_label = t("Page Template");
+    let choose_label = t("Choose…");
     let (template_row, template_choose) = build_button_row(
-        "Page Template",
+        &template_label,
         mnemonic,
         &template_subtitle(config),
-        "Choose…",
+        &choose_label,
         choose_mnemonic,
-        "Choose Page Template",
+        &t("Choose Page Template"),
     );
     let clear_template = gtk::Button::new();
+    let clear_label = t("Clear");
     configure_mnemonic_button(
         &clear_template,
-        "Clear",
+        &clear_label,
         clear_mnemonic,
-        "Clear Page Template",
+        &t("Clear Page Template"),
     );
     clear_template.set_sensitive(config.page_template().is_some());
     clear_template.set_valign(gtk::Align::Center);
@@ -378,18 +392,23 @@ fn build_template_row(
         };
         let candidates = template_page_candidates(&notebook, &settings);
         if candidates.is_empty() {
-            ui_template.show_toast("No readable pages available");
+            ui_template.show_toast(&t("No readable pages available"));
             return;
         }
         let ui_choice = Rc::clone(&ui_template);
         let row_weak_choice = template_row_weak_choose.clone();
         let clear_weak_choice = clear_weak_choose.clone();
-        show_choice_dialog(&ui_choice, "Page Template", candidates, move |ui, path| {
-            let edit = ConfigEdit::SetPageTemplate(Some(path.to_string_lossy().into_owned()));
-            if ui.apply_notebook_config_edit(&edit) {
-                refresh_template_controls(&row_weak_choice, &clear_weak_choice, ui);
-            }
-        });
+        show_choice_dialog(
+            &ui_choice,
+            &t("Page Template"),
+            candidates,
+            move |ui, path| {
+                let edit = ConfigEdit::SetPageTemplate(Some(path.to_string_lossy().into_owned()));
+                if ui.apply_notebook_config_edit(&edit) {
+                    refresh_template_controls(&row_weak_choice, &clear_weak_choice, ui);
+                }
+            },
+        );
     });
     let ui_clear = Rc::clone(ui);
     clear_template.connect_clicked(move |_| {
@@ -408,10 +427,11 @@ pub(super) fn build_own_settings_group(
     mnemonics: &mut MnemonicAllocator,
 ) -> (adw::PreferencesGroup, gtk::Button) {
     let own_group = adw::PreferencesGroup::builder()
-        .title(OWN_GROUP_TITLE)
-        .description("Own settings saved in this notebook’s cartapacio.toml")
+        .title(own_group_title())
+        .description(t("Own settings saved in this notebook’s cartapacio.toml"))
         .build();
-    let journal_mnemonic = mnemonics.claim("Journal Folder", Some('F'));
+    let journal_label = t("Journal Folder");
+    let journal_mnemonic = mnemonics.claim(&journal_label, Some('F'));
     let journal_choose_mnemonic = claim_choose_mnemonic(mnemonics);
     let (journal_row, journal_choose) = build_journal_row(
         ui,
@@ -421,8 +441,10 @@ pub(super) fn build_own_settings_group(
         journal_choose_mnemonic,
     );
     own_group.add(&journal_row);
-    let template_mnemonic = mnemonics.claim("Page Template", Some('P'));
-    let clear_mnemonic = mnemonics.claim("Clear", Some('C'));
+    let template_label = t("Page Template");
+    let template_mnemonic = mnemonics.claim(&template_label, Some('P'));
+    let clear_label = t("Clear");
+    let clear_mnemonic = mnemonics.claim(&clear_label, Some('C'));
     let template_choose_mnemonic = claim_choose_mnemonic(mnemonics);
     let template_row = build_template_row(
         ui,
@@ -453,16 +475,19 @@ pub(super) fn refresh_ignored_group(
         .ignored_folders()
         .to_vec();
     let add_row = adw::ActionRow::builder()
-        .title("Add Ignored Folder")
-        .subtitle("Hide an existing folder and its subtree without deleting files")
+        .title(t("Add Ignored Folder"))
+        .subtitle(t(
+            "Hide an existing folder and its subtree without deleting files",
+        ))
         .build();
     let mut allocator = mnemonics.clone();
     let add_button = gtk::Button::new();
+    let add_label = t("Add…");
     configure_mnemonic_button(
         &add_button,
-        "Add…",
-        allocator.claim("Add…", Some('A')),
-        "Add Ignored Folder",
+        &add_label,
+        allocator.claim(&add_label, Some('A')),
+        &t("Add Ignored Folder"),
     );
     add_button.set_valign(gtk::Align::Center);
     add_row.add_suffix(&add_button);
@@ -484,20 +509,25 @@ pub(super) fn refresh_ignored_group(
         };
         let candidates = ignored_folder_candidates(&notebook, &config, &settings);
         if candidates.is_empty() {
-            ui_add.show_toast("No folders available to ignore");
+            ui_add.show_toast(&t("No folders available to ignore"));
             return;
         }
         let ui_choice = Rc::clone(&ui_add);
         let group_weak_choice = group_weak.clone();
         let base_choice = base_add.clone();
-        show_choice_dialog(&ui_choice, "Ignored Folder", candidates, move |ui, path| {
-            let edit = ConfigEdit::AddIgnoredFolder(path.to_string_lossy().into_owned());
-            if ui.apply_notebook_config_edit(&edit)
-                && let Some(group) = group_weak_choice.upgrade()
-            {
-                refresh_ignored_group(&group, ui, &base_choice);
-            }
-        });
+        show_choice_dialog(
+            &ui_choice,
+            &t("Ignored Folder"),
+            candidates,
+            move |ui, path| {
+                let edit = ConfigEdit::AddIgnoredFolder(path.to_string_lossy().into_owned());
+                if ui.apply_notebook_config_edit(&edit)
+                    && let Some(group) = group_weak_choice.upgrade()
+                {
+                    refresh_ignored_group(&group, ui, &base_choice);
+                }
+            },
+        );
     });
     group.add(&add_row);
 
@@ -505,11 +535,12 @@ pub(super) fn refresh_ignored_group(
         let title = folder.display().to_string();
         let row = adw::ActionRow::builder().title(&title).build();
         let remove = gtk::Button::new();
+        let remove_label = t("Remove");
         configure_mnemonic_button(
             &remove,
-            "Remove",
-            allocator.claim("Remove", Some('R')),
-            &format!("Remove {title} from Ignored Folders"),
+            &remove_label,
+            allocator.claim(&remove_label, Some('R')),
+            &tf("Remove %1$s from Ignored Folders", &[&title]),
         );
         remove.set_valign(gtk::Align::Center);
         row.add_suffix(&remove);

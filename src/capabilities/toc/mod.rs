@@ -4,6 +4,8 @@
 //! parsed document headings. Entries reference heading ordinals so duplicate
 //! headings remain distinct without slug collisions.
 
+use crate::i18n::t;
+
 use crate::capabilities::{
     Capability, CapabilityDescriptor, PageContext, SidePanel, SidePanelAction, SidePanelEntry,
 };
@@ -17,8 +19,8 @@ impl Capability for TocCapability {
     fn descriptor(&self) -> CapabilityDescriptor {
         CapabilityDescriptor::new(
             "toc",
-            "Table of Contents",
-            "Show a collapsible table of contents side panel beside the page",
+            t("Table of Contents"),
+            t("Show a collapsible table of contents side panel beside the page"),
             true,
         )
     }
@@ -40,7 +42,7 @@ impl Capability for TocCapability {
         }
         Some(SidePanel {
             id: "toc".to_owned(),
-            title: "Contents".to_owned(),
+            title: t("Contents"),
             entries,
         })
     }

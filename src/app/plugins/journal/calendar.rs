@@ -12,25 +12,10 @@ use chrono::{Datelike, NaiveDate};
 use gtk::prelude::*;
 use gtk4 as gtk;
 
+use cartapacio::i18n::{t, tf};
 use cartapacio::plugins::journal::calendar::{entry_days, month_grid};
 
 use crate::app::{ShellUi, set_accessible_label};
-
-const MONTH_NAMES: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-const WEEKDAY_NAMES: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /// Header controls and day grid for the sidebar journal calendar.
 pub(in crate::app) struct JournalCalendarWidgets {
@@ -66,8 +51,8 @@ pub(in crate::app) fn build_journal_calendar() -> JournalCalendarWidgets {
     root.set_hexpand(true);
 
     let header = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-    let previous = calendar_nav_button("go-previous-symbolic", "Previous Month");
-    let next = calendar_nav_button("go-next-symbolic", "Next Month");
+    let previous = calendar_nav_button("go-previous-symbolic", &t("Previous Month"));
+    let next = calendar_nav_button("go-next-symbolic", &t("Next Month"));
     let month_title = gtk::Label::builder().xalign(0.5).hexpand(true).build();
     month_title.add_css_class("heading");
     header.append(&previous);
@@ -101,29 +86,53 @@ fn calendar_nav_button(icon: &str, label: &str) -> gtk::Button {
     button
 }
 
-/// Returns the display heading for a month and year.
+/// Builds a local `GLib` date-time for a calendar day and time.
+fn local_date_time(year: i32, month: u32, day: u32) -> Option<gtk::glib::DateTime> {
+    let month = i32::try_from(month).ok()?;
+    let day = i32::try_from(day).ok()?;
+    gtk::glib::DateTime::new(&gtk::glib::TimeZone::local(), year, month, day, 12, 0, 0.0).ok()
+}
+
+/// Formats a localized month name for a 1-based month number.
+fn month_name(month: u32) -> String {
+    local_date_time(2024, month, 1)
+        .and_then(|date| date.format("%B").ok())
+        .map_or_else(String::new, |value| value.to_string())
+}
+
+/// Returns localized short weekday names in Monday-start order.
+fn weekday_names() -> Vec<String> {
+    (0..7)
+        .map(|offset| {
+            local_date_time(2024, 1, offset + 1)
+                .and_then(|date| date.format("%a").ok())
+                .map_or_else(String::new, |value| value.to_string())
+        })
+        .collect()
+}
+
+/// Returns the display heading for a month and year using locale-aware formatting.
 pub(in crate::app) fn month_heading(year: i32, month: u32) -> String {
-    format!("{} {year}", month_name(month))
+    local_date_time(year, month, 1)
+        .and_then(|date| date.format("%B %Y").ok())
+        .map_or_else(|| year.to_string(), |value| value.to_string())
 }
 
-/// Returns the localized English month name for a 1-based month number.
-fn month_name(month: u32) -> &'static str {
-    month
-        .checked_sub(1)
-        .and_then(|index| usize::try_from(index).ok())
-        .and_then(|index| MONTH_NAMES.get(index))
-        .copied()
-        .unwrap_or("")
-}
-
-/// Returns the accessible name for a calendar day including entry status.
+/// Returns the accessible name for a calendar day including localized status.
 pub(in crate::app) fn day_accessible_name(date: NaiveDate, has_entry: bool) -> String {
-    let status = if has_entry { "has entry" } else { "no entry" };
-    format!(
-        "{} {}, {}, {status}",
-        month_name(date.month()),
-        date.day(),
-        date.year()
+    let status = if has_entry {
+        t("has entry")
+    } else {
+        t("no entry")
+    };
+    tf(
+        "%1$s %2$d, %3$d, %4$s",
+        &[
+            &month_name(date.month()),
+            &date.day(),
+            &date.year(),
+            &status,
+        ],
     )
 }
 
@@ -168,7 +177,7 @@ fn render_journal_calendar(
         .month_title
         .set_label(&month_heading(month.year(), month.month()));
 
-    for (column, weekday) in WEEKDAY_NAMES.iter().enumerate() {
+    for (column, weekday) in weekday_names().iter().enumerate() {
         let label = gtk::Label::new(Some(weekday));
         label.add_css_class("caption");
         label.add_css_class("dim-label");

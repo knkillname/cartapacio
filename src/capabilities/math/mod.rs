@@ -18,6 +18,7 @@ use crate::document::markdown::Inline;
 use crate::document::preview::{
     PreviewContext, PreviewElement, PreviewElementDisplay, PreviewElementKind, SvgElement,
 };
+use crate::i18n::{t, tf};
 use crate::theme::ReadTypography;
 
 use self::renderer::{MathError, MathRenderer, MathSvg, RatexMathRenderer};
@@ -149,8 +150,8 @@ impl Capability for MathCapability {
     fn descriptor(&self) -> CapabilityDescriptor {
         CapabilityDescriptor::new(
             "math",
-            "LaTeX Math",
-            "Render inline $...$ and display $$...$$ LaTeX formulas in Read view",
+            t("LaTeX Math"),
+            t("Render inline $...$ and display $$...$$ LaTeX formulas in Read view"),
             true,
         )
     }
@@ -194,7 +195,7 @@ fn math_preview_element(tex: &str, display: bool, context: &PreviewContext) -> P
     };
     PreviewElement {
         capability_id: "math".to_owned(),
-        accessible_source: format!("LaTeX formula: {tex}"),
+        accessible_source: tf("LaTeX formula: %1$s", &[&tex]),
         fallback_text: formula_fallback_text(tex, display),
         display: if display {
             PreviewElementDisplay::BlockCentered
@@ -208,9 +209,9 @@ fn math_preview_element(tex: &str, display: bool, context: &PreviewContext) -> P
 /// Formats the literal source and concise notice shown when rendering fails.
 fn formula_fallback_text(tex: &str, display: bool) -> String {
     if display {
-        format!("$${tex}$$ — Formula could not be rendered")
+        tf("$$%1$s$$ — Formula could not be rendered", &[&tex])
     } else {
-        format!("${tex}$ — Formula could not be rendered")
+        tf("$%1$s$ — Formula could not be rendered", &[&tex])
     }
 }
 

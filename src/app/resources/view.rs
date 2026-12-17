@@ -9,6 +9,7 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use cartapacio::document::svg::rasterize_svg;
+use cartapacio::i18n::{t, tf};
 use cartapacio::notebook::resources::is_supported_image;
 
 use crate::app::ShellUi;
@@ -22,37 +23,25 @@ const GRID_THUMBNAIL_SIZE: i32 = 96;
 const LIST_THUMBNAIL_SIZE: i32 = 40;
 
 /// Returns the display kind label for one resource asset.
-pub(super) fn resource_kind(relative: &Path) -> &'static str {
+pub(super) fn resource_kind(relative: &Path) -> String {
     if is_supported_image(relative) {
-        "Image"
+        t("Image")
     } else {
-        "File"
+        t("File")
     }
 }
 
-/// Formats a byte count into a compact human-readable size string.
-#[allow(clippy::cast_precision_loss)]
+/// Formats a byte count with locale-aware `GLib` size units.
 pub(super) fn format_size(bytes: u64) -> String {
-    const UNITS: [&str; 4] = ["B", "KB", "MB", "GB"];
-    if bytes < 1024 {
-        return format!("{bytes} B");
-    }
-    let mut value = bytes as f64;
-    let mut unit = 0_usize;
-    while value >= 1024.0 && unit + 1 < UNITS.len() {
-        value /= 1024.0;
-        unit += 1;
-    }
-    if value >= 10.0 {
-        format!("{value:.0} {}", UNITS[unit])
-    } else {
-        format!("{value:.1} {}", UNITS[unit])
-    }
+    gtk::glib::format_size(bytes).to_string()
 }
 
 /// Builds the secondary list-row summary combining kind and formatted size.
 pub(super) fn resource_summary(relative: &Path, size_bytes: u64) -> String {
-    format!("{} · {}", resource_kind(relative), format_size(size_bytes))
+    tf(
+        "%1$s · %2$s",
+        &[&resource_kind(relative), &format_size(size_bytes)],
+    )
 }
 
 /// Builds one grid tile with thumbnail or symbolic icon and wrapped path label.
@@ -69,7 +58,7 @@ pub(super) fn build_grid_tile(
     tile.set_margin_top(6);
     tile.set_margin_bottom(6);
     tile.set_tooltip_text(Some(&relative.display().to_string()));
-    let accessible = format!("Open {}", relative.display());
+    let accessible = tf("Open %1$s", &[&relative.display()]);
     set_accessible_label(&tile, &accessible);
 
     let thumbnail = build_thumbnail(&full, relative, GRID_THUMBNAIL_SIZE);
@@ -102,7 +91,7 @@ pub(super) fn build_list_row(
     let row = gtk::ListBoxRow::new();
     row.set_activatable(true);
     row.set_selectable(true);
-    let accessible = format!("Open {}", relative.display());
+    let accessible = tf("Open %1$s", &[&relative.display()]);
     set_accessible_label(&row, &accessible);
 
     let container = gtk::Box::new(gtk::Orientation::Horizontal, 12);

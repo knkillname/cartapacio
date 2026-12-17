@@ -12,7 +12,7 @@ The project documentation is itself a Cartapacio notebook under [`docs/`](docs/h
 - [Installation](docs/installation.md) — release installation, installer options, runtime dependencies, updates, release publishing, and building from source.
 - [User Guide](docs/user-guide.md) — notebooks, reading and editing, page management, tasks, journal, links, preferences, capabilities, and plugins.
 - [Note Format](docs/note-format.md) — YAML front matter, managed fields, tags, and Markdown rules.
-- [Development](docs/development.md) — repository layout, [verification](docs/development/verification.md), [API documentation](docs/development/api-documentation.md), [manual UI verification](docs/development/manual-ui-verification.md), and [OpenSpec workflow](docs/development/openspec-workflow.md).
+- [Development](docs/development.md) — repository layout, [verification](docs/development/verification.md), [API documentation](docs/development/api-documentation.md), [manual UI verification](docs/development/manual-ui-verification.md), [internationalization](docs/development/internationalization.md), and [OpenSpec workflow](docs/development/openspec-workflow.md).
 - [Collaborating](docs/collaborating.md) — contribution guidelines and license information.
 
 ## 🚀 Quick Start

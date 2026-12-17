@@ -1,20 +1,27 @@
 use super::connections::{coordinate_to_i32, is_context_menu_key};
-use super::manage::PAGE_CONTEXT_MENU_ITEMS;
-use super::pages::{draft_relative_path_is_safe, missing_link_draft_title, pending_draft_title};
+use super::manage::{PAGE_CONTEXT_MENU_ITEMS, inline_message};
+use super::pages::{
+    config_error_message, draft_relative_path_is_safe, missing_link_draft_title,
+    pending_draft_title,
+};
 use super::plugins::tasks_explorer::{should_hide_tasks_view, tasks_toggle_available};
+use super::shell::note_error_message;
 use super::shell::prepare_sidebar_expansion;
 use super::sidebar::SidebarExpansion;
 use super::{
     CONTENT_MAX_WIDTH, HeaderGroups, MAIN_MENU_ABOUT_ITEMS, MAIN_MENU_PREFERENCES_ITEMS,
-    NOTE_MENU_ITEMS, SIDEBAR_COMPACT_MAX_SP, SidebarView, TOC_OVERLAY_MAX_SP, TOC_TOGGLE_TOOLTIP,
-    TocPanelState, ViewMode, buffer_is_modified, build_shell_state, current_local_month,
-    main_menu_items, notebook_settings_action_enabled, page_menu_available,
-    resources_toggle_available, toc_panel_visible, toc_toggle_available,
+    NOTE_MENU_ITEMS, SIDEBAR_COMPACT_MAX_SP, SidebarView, TOC_OVERLAY_MAX_SP, TocPanelState,
+    ViewMode, buffer_is_modified, build_shell_state, current_local_month, main_menu_items,
+    notebook_settings_action_enabled, page_menu_available, resources_toggle_available,
+    toc_panel_visible, toc_toggle_available, toc_toggle_tooltip,
 };
+use std::io;
+
 use cartapacio::capabilities::RequestedPreferences;
-use cartapacio::notebook::config::NotebookConfig;
+use cartapacio::document::note::NoteError;
+use cartapacio::notebook::config::{NotebookConfig, NotebookConfigError};
 use cartapacio::notebook::settings::NotebookSettings;
-use cartapacio::notebook::{Notebook, Page};
+use cartapacio::notebook::{NoteManagementError, Notebook, Page, PathProblem};
 use cartapacio::storage::preferences::{AppPreferences, PreferencesStore};
 use cartapacio::storage::state::AppState;
 use cartapacio::theme::{
@@ -139,8 +146,8 @@ fn transient_toc_hiding_preserves_stored_visibility() {
 
 #[test]
 fn toc_toggle_tooltip_advertises_f9_without_changing_accessible_name() {
-    assert_eq!(TOC_TOGGLE_TOOLTIP, "Table of Contents (F9)");
-    assert!(TOC_TOGGLE_TOOLTIP.contains("F9"));
+    assert_eq!(toc_toggle_tooltip(), "Table of Contents (F9)");
+    assert!(toc_toggle_tooltip().contains("F9"));
 }
 
 #[test]
@@ -423,4 +430,67 @@ fn source_less_draft_paths_are_validated_before_opening() {
     ] {
         assert!(!draft_relative_path_is_safe(invalid), "{invalid:?}");
     }
+}
+
+#[test]
+fn fatal_configuration_errors_map_to_complete_messages_without_raw_domain_reasons() {
+    let read = NotebookConfigError::Read {
+        path: PathBuf::from("/notebook/cartapacio.toml"),
+        source: io::Error::other("permission denied"),
+    };
+    assert_eq!(
+        config_error_message(&read),
+        "Couldn’t read notebook configuration /notebook/cartapacio.toml: permission denied"
+    );
+    let invalid = NotebookConfigError::InvalidValue {
+        key: "initial_page".to_owned(),
+        reason: "raw internal parser reason".to_owned(),
+    };
+    let message = config_error_message(&invalid);
+    assert_eq!(
+        message,
+        "Notebook configuration has an invalid value for `initial_page`"
+    );
+    assert!(!message.contains("raw internal parser reason"));
+}
+
+#[test]
+fn page_inline_errors_map_typed_path_problems_and_io_failures_to_complete_messages() {
+    let hidden = NoteManagementError::InvalidPath {
+        problem: PathProblem::Hidden(PathBuf::from(".draft")),
+    };
+    assert_eq!(
+        inline_message(&hidden),
+        "A page name cannot contain hidden entries"
+    );
+    let symlink = NoteManagementError::InvalidPath {
+        problem: PathProblem::Symlink(PathBuf::from("link/page.md")),
+    };
+    assert_eq!(
+        inline_message(&symlink),
+        "A page path cannot contain symbolic links"
+    );
+    let not_markdown = NoteManagementError::InvalidPath {
+        problem: PathProblem::NotMarkdown(PathBuf::from("page.txt")),
+    };
+    assert_eq!(
+        inline_message(&not_markdown),
+        "A page must use the .md extension: page.txt"
+    );
+    let io_error = NoteManagementError::Io {
+        path: PathBuf::from("page.md"),
+        source: io::Error::other("disk full"),
+    };
+    assert_eq!(
+        inline_message(&io_error),
+        "Couldn’t write the page: disk full"
+    );
+    let note_write = NoteError::Write {
+        path: PathBuf::from("page.md"),
+        source: io::Error::other("disk full"),
+    };
+    assert_eq!(
+        note_error_message(&note_write),
+        "Couldn’t save page.md: disk full"
+    );
 }

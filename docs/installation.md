@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Installation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-17T12:00:00+00:00
+updated: 2026-12-17T12:05:00+00:00
 tags:
   - documentation
   - installation
@@ -26,9 +26,9 @@ Or with `curl`:
 curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
 ```
 
-The installer detects `x86_64` or `aarch64`, installs missing GTK 4/libadwaita runtime packages when needed, downloads the matching `cartapacio-linux-<arch>.tar.gz` archive and its SHA-256 checksum from the latest GitHub release, verifies the archive, and installs the binary under `~/.local/bin` plus the desktop launcher and icon in the user's XDG data directories. It adds `~/.local/bin` to your shell configuration when needed.
+The installer detects `x86_64` or `aarch64`, installs missing GTK 4/libadwaita runtime packages when needed, downloads the matching `cartapacio-linux-<arch>.tar.gz` archive and its SHA-256 checksum from the latest GitHub release, verifies the archive, and installs the binary under `~/.local/bin`, the generated localized desktop launcher and icon in the user's XDG data directories, and any compiled translation catalogs under `~/.local/share/locale/<locale>/LC_MESSAGES/cartapacio.mo`. It adds `~/.local/bin` to your shell configuration when needed.
 
-Running the same install command again updates or reinstalls an existing Cartapacio installation in place, even when the requested version is already installed, so it can repair a damaged or incomplete installation. The binary, desktop launcher, and icon are replaced atomically while your notebooks, preferences, saved state, and shell configuration stay untouched; a failed dependency check, download, or checksum verification leaves the existing installation unchanged.
+Running the same install command again updates or reinstalls an existing Cartapacio installation in place, even when the requested version is already installed, so it can repair a damaged or incomplete installation. The binary, desktop launcher, icon, and compiled translation catalogs are replaced atomically while your notebooks, preferences, saved state, and shell configuration stay untouched; a failed dependency check, download, or checksum verification leaves the existing installation unchanged.
 
 Pass installer options after `bash -s --`:
 
@@ -58,7 +58,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-The `.github/workflows/release.yml` workflow builds Ubuntu 26.04 release binaries for `x86_64` and `aarch64`, packages them with checksums, and creates the GitHub Release. See [CHANGELOG.md](https://github.com/knkillname/cartapacio/blob/main/CHANGELOG.md) for the release history.
+The `.github/workflows/release.yml` workflow builds Ubuntu 26.04 release binaries for `x86_64` and `aarch64`, validates translation catalogs, generates the localized desktop entry from `packaging/io.github.cartapacio.Cartapacio.desktop.in`, compiles `.po` sources into staged `.mo` catalogs, packages everything with checksums, and creates the GitHub Release. Only `.pot`/`.po` text sources are stored in the repository; compiled catalogs are generated during release packaging. See [CHANGELOG.md](https://github.com/knkillname/cartapacio/blob/main/CHANGELOG.md) for the release history.
 
 ## Prerequisites for running from source
 

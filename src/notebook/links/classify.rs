@@ -11,6 +11,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::document::note::{HeaderInspection, inspect_note_file_header};
+use crate::i18n::t;
 use crate::notebook::config::{content_path_is_ignored, folder_path_is_ignored};
 use crate::notebook::{page_base_from_content, page_content_path};
 
@@ -59,14 +60,14 @@ impl BrokenLinkReason {
     /// );
     /// ```
     #[must_use]
-    pub const fn message(self) -> &'static str {
+    pub fn message(self) -> String {
         match self {
-            Self::PendingPage | Self::MissingPage => "Open draft",
-            Self::MissingAsset => "Link target not found",
-            Self::Ignored => "Link target is in an ignored folder",
-            Self::Escaping => "Link target escapes the notebook",
-            Self::Symlink => "Link target is unsafe",
-            Self::Unsupported => "Unsupported link",
+            Self::PendingPage | Self::MissingPage => t("Open draft"),
+            Self::MissingAsset => t("Link target not found"),
+            Self::Ignored => t("Link target is in an ignored folder"),
+            Self::Escaping => t("Link target escapes the notebook"),
+            Self::Symlink => t("Link target is unsafe"),
+            Self::Unsupported => t("Unsupported link"),
         }
     }
 }

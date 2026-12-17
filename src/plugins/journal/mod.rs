@@ -9,6 +9,7 @@ pub mod calendar;
 #[cfg(test)]
 mod tests;
 
+use crate::i18n::t;
 use crate::plugins::{ShellPlugin, ShellPluginDescriptor};
 
 /// Stable identifier of the journal shell plugin.
@@ -21,8 +22,8 @@ impl ShellPlugin for JournalPlugin {
     fn descriptor(&self) -> ShellPluginDescriptor {
         ShellPluginDescriptor::new(
             JOURNAL_ID,
-            "Journal",
-            "Open daily journal entries and show a calendar view in the sidebar",
+            t("Journal"),
+            t("Open daily journal entries and show a calendar view in the sidebar"),
             true,
         )
     }

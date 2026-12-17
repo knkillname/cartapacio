@@ -23,6 +23,7 @@ use cartapacio::document::preview::{
     PreviewHeading, PreviewRun, PreviewTag, SvgElement,
 };
 use cartapacio::document::svg::{RasterImage, rasterize_svg};
+use cartapacio::i18n::t;
 use cartapacio::theme::{READ_HORIZONTAL_MARGIN, READ_MEASURE_WIDTH};
 
 use crate::app::code_background::{CodeBackgroundRange, set_code_block_backgrounds};
@@ -407,7 +408,7 @@ fn build_rule_widget(style: &ReadViewStyle, layout: &ReadLayout) -> gtk::Widget 
     container.set_margin_bottom(spacing);
     container.set_focusable(false);
     container.set_accessible_role(gtk::AccessibleRole::Separator);
-    container.update_property(&[gtk::accessible::Property::Label("Thematic break")]);
+    container.update_property(&[gtk::accessible::Property::Label(&t("Thematic break"))]);
     container.append(&rule);
     layout.register(&rule);
     container.upcast()

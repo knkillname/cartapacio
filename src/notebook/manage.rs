@@ -22,9 +22,9 @@ use super::paths::{
     validate_page_relative, validate_relative_path,
 };
 use super::{
-    DeletedFile, DeletedPage, NoteManagementError, PageChange, join_relative, next_unnamed_base,
-    page_base_from_content, page_content_path, page_display_title, page_is_within, slugify_title,
-    split_name_segments,
+    DeletedFile, DeletedPage, NoteManagementError, PageChange, PathProblem, join_relative,
+    next_unnamed_base, page_base_from_content, page_content_path, page_display_title,
+    page_is_within, slugify_title, split_name_segments,
 };
 
 /// Creates a new page content file in the notebook root or inside a parent page.
@@ -164,7 +164,7 @@ pub fn create_folder(
             Ok(_) => {
                 cleanup_created_dirs(&created_dirs);
                 return Err(NoteManagementError::InvalidPath {
-                    reason: format!("path is not a real folder: {}", relative.display()),
+                    problem: PathProblem::NotRealFolder(relative.clone()),
                 });
             }
             Err(source) if source.kind() == io::ErrorKind::NotFound => {
@@ -324,7 +324,7 @@ pub fn move_page_with_ignored(
     let file_name = page_base
         .file_name()
         .ok_or_else(|| NoteManagementError::InvalidPath {
-            reason: format!("missing page name: {}", page_base.display()),
+            problem: PathProblem::MissingPageName(page_base.to_path_buf()),
         })?;
     let new_base = join_relative(destination_parent, file_name);
     if new_base == page_base {
@@ -376,7 +376,7 @@ pub fn delete_page(root: &Path, page_base: &Path) -> Result<DeletedPage, NoteMan
     let folder_exists = match fs::symlink_metadata(&folder_full) {
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
             return Err(NoteManagementError::InvalidPath {
-                reason: format!("page folder is not a directory: {}", page_base.display()),
+                problem: PathProblem::PageFolderNotDirectory(page_base.to_path_buf()),
             });
         }
         Ok(_) => {
@@ -526,7 +526,7 @@ pub fn materialize_note_file(
         .collect();
     let Some((file_name, parent_components)) = components.split_last() else {
         return Err(NoteManagementError::InvalidPath {
-            reason: format!("note path has no file name: {}", relative_content.display()),
+            problem: PathProblem::NoteMissingFileName(relative_content.to_path_buf()),
         });
     };
     let mut current = root.clone();
@@ -538,10 +538,7 @@ pub fn materialize_note_file(
             Ok(_) => {
                 cleanup_created_dirs(&created_dirs);
                 return Err(NoteManagementError::InvalidPath {
-                    reason: format!(
-                        "parent path is not a real folder: {}",
-                        relative_content.display()
-                    ),
+                    problem: PathProblem::ParentNotRealFolder(relative_content.to_path_buf()),
                 });
             }
             Err(source) if source.kind() == io::ErrorKind::NotFound => {
@@ -565,7 +562,7 @@ pub fn materialize_note_file(
             match fs::symlink_metadata(&bundle) {
                 Ok(metadata) if metadata.file_type().is_symlink() => {
                     return Err(NoteManagementError::InvalidPath {
-                        reason: format!("page bundle is a symlink: {}", base.display()),
+                        problem: PathProblem::PageBundleSymlink(base),
                     });
                 }
                 Ok(metadata) if metadata.is_dir() => {}
@@ -628,7 +625,7 @@ pub fn create_note_at_path_with_template(
         .collect();
     let Some((file_name, parent_components)) = components.split_last() else {
         return Err(NoteManagementError::InvalidPath {
-            reason: format!("note path has no file name: {}", relative_path.display()),
+            problem: PathProblem::NoteMissingFileName(relative_path.to_path_buf()),
         });
     };
 
@@ -641,10 +638,7 @@ pub fn create_note_at_path_with_template(
             Ok(_) => {
                 cleanup_created_dirs(&created_dirs);
                 return Err(NoteManagementError::InvalidPath {
-                    reason: format!(
-                        "parent path is not a real folder: {}",
-                        relative_path.display()
-                    ),
+                    problem: PathProblem::ParentNotRealFolder(relative_path.to_path_buf()),
                 });
             }
             Err(source) if source.kind() == io::ErrorKind::NotFound => {
@@ -733,7 +727,7 @@ fn page_items(
     let folder = match fs::symlink_metadata(&folder_full) {
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
             return Err(NoteManagementError::InvalidPath {
-                reason: format!("page folder is not a directory: {}", page_base.display()),
+                problem: PathProblem::PageFolderNotDirectory(page_base.to_path_buf()),
             });
         }
         Ok(_) => Some(folder_full),
@@ -761,10 +755,7 @@ fn page_content_file(
     match fs::symlink_metadata(&content_full) {
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
             Err(NoteManagementError::InvalidPath {
-                reason: format!(
-                    "page content is not a regular file: {}",
-                    page_base.display()
-                ),
+                problem: PathProblem::PageContentNotRegularFile(page_base.to_path_buf()),
             })
         }
         Ok(_) => match inspect_note_file_header(&content_full) {
@@ -885,10 +876,7 @@ fn ensure_page_folder(
     match fs::symlink_metadata(&folder) {
         Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => Ok(None),
         Ok(_) => Err(NoteManagementError::InvalidPath {
-            reason: format!(
-                "destination is not a real folder: {}",
-                destination_parent.display()
-            ),
+            problem: PathProblem::DestinationNotRealFolder(destination_parent.to_path_buf()),
         }),
         Err(source) if source.kind() == io::ErrorKind::NotFound => {
             fs::create_dir(&folder).map_err(|source| io_error(&folder, source))?;

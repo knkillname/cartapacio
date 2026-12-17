@@ -18,6 +18,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use chrono::{DateTime, FixedOffset, Local};
 use serde_yaml_ng::{Mapping, Value};
 
+use crate::i18n::t;
+
 /// Exact YAML `mime` marker required in every Cartapacio note header.
 pub const NOTE_MIME: &str = "application/x-cartapacio-note";
 
@@ -389,7 +391,7 @@ pub fn load_note(path: &Path) -> Result<Note, NoteError> {
     })?;
     let created = metadata.created().unwrap_or(modified);
     let fallback_title = path.file_stem().map_or_else(
-        || "Untitled".to_owned(),
+        || t("Untitled"),
         |stem| {
             let stem = stem.to_string_lossy();
             if crate::notebook::unnamed_page_number(&stem).is_some() {

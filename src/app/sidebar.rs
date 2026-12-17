@@ -15,6 +15,7 @@ use libadwaita as adw;
 
 use adw::prelude::*;
 
+use cartapacio::i18n::tf;
 use cartapacio::notebook::{Notebook, Page, current_page_title, page_content_path};
 
 use super::set_accessible_label;
@@ -207,9 +208,9 @@ const fn disclosure_icon_name(expanded: bool) -> &'static str {
 /// Returns the accessible name and tooltip for a page branch disclosure control.
 fn disclosure_accessible_name(title: &str, expanded: bool) -> String {
     if expanded {
-        format!("Collapse {title}, expanded")
+        tf("Collapse %1$s, expanded", &[&title])
     } else {
-        format!("Expand {title}, collapsed")
+        tf("Expand %1$s, collapsed", &[&title])
     }
 }
 

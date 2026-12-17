@@ -12,6 +12,7 @@ use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
+use cartapacio::i18n::t;
 use cartapacio::notebook::config::{ConfigEdit, update_config};
 
 use crate::app::mnemonics::MnemonicAllocator;
@@ -27,9 +28,9 @@ use controls::{
     build_override_row, build_own_settings_group, feature_mnemonic, refresh_ignored_group,
 };
 use model::{
-    CAPABILITY_GROUP_TITLE, ConfigEditEffect, DIALOG_TITLE, IGNORED_GROUP_TITLE, OverrideKind,
-    PAGE_TITLE, PLUGIN_GROUP_TITLE, can_open_notebook_settings, capability_row_states,
-    config_edit_effect, plugin_row_states,
+    ConfigEditEffect, OverrideKind, can_open_notebook_settings, capability_group_title,
+    capability_row_states, config_edit_effect, dialog_title, ignored_group_title, page_title,
+    plugin_group_title, plugin_row_states,
 };
 
 impl ShellUi {
@@ -47,10 +48,10 @@ impl ShellUi {
     /// Builds and presents the modal Notebook Settings dialog.
     pub(in crate::app) fn show_notebook_settings(self: &Rc<Self>) {
         let dialog = adw::PreferencesDialog::builder()
-            .title(DIALOG_TITLE)
+            .title(dialog_title())
             .content_width(480)
             .build();
-        let page = adw::PreferencesPage::builder().title(PAGE_TITLE).build();
+        let page = adw::PreferencesPage::builder().title(page_title()).build();
         let (config, settings) = {
             let state = self.state.borrow();
             (
@@ -63,8 +64,10 @@ impl ShellUi {
             build_own_settings_group(self, &config, &settings, &mut mnemonics);
 
         let capability_group = adw::PreferencesGroup::builder()
-            .title(CAPABILITY_GROUP_TITLE)
-            .description("Override app-wide Markdown capabilities for this notebook")
+            .title(capability_group_title())
+            .description(t(
+                "Override app-wide Markdown capabilities for this notebook",
+            ))
             .build();
         for state in capability_row_states(&settings) {
             let mnemonic = mnemonics.claim(&state.label, feature_mnemonic(&state.id));
@@ -78,8 +81,8 @@ impl ShellUi {
             capability_group.add(&row);
         }
         let plugin_group = adw::PreferencesGroup::builder()
-            .title(PLUGIN_GROUP_TITLE)
-            .description("Override app-wide shell plugins for this notebook")
+            .title(plugin_group_title())
+            .description(t("Override app-wide shell plugins for this notebook"))
             .build();
         for state in plugin_row_states(&settings) {
             let mnemonic = mnemonics.claim(&state.label, feature_mnemonic(&state.id));
@@ -89,8 +92,10 @@ impl ShellUi {
         }
 
         let ignored_group = adw::PreferencesGroup::builder()
-            .title(IGNORED_GROUP_TITLE)
-            .description("Folders hidden from the sidebar, searches, links, and tasks")
+            .title(ignored_group_title())
+            .description(t(
+                "Folders hidden from the sidebar, searches, links, and tasks",
+            ))
             .build();
         refresh_ignored_group(&ignored_group, self, &mnemonics);
 
@@ -118,7 +123,7 @@ impl ShellUi {
             self.apply_config_change_to_shell(edit);
             true
         } else {
-            self.show_toast("Couldn’t save notebook settings");
+            self.show_toast(&t("Couldn’t save notebook settings"));
             false
         }
     }

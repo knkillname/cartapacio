@@ -16,7 +16,7 @@ use chrono::{DateTime, Datelike, FixedOffset, NaiveDate};
 
 use crate::document::note::load_note;
 use crate::notebook::config::DEFAULT_JOURNAL_FOLDER;
-use crate::notebook::{NoteManagementError, create_note_at_path_with_template};
+use crate::notebook::{NoteManagementError, PathProblem, create_note_at_path_with_template};
 
 /// Result of opening a dated journal note.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -114,10 +114,7 @@ pub fn open_journal_note_with(
     match fs::symlink_metadata(&full_path) {
         Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
             load_note(&full_path).map_err(|_| NoteManagementError::InvalidPath {
-                reason: format!(
-                    "journal path is not a Cartapacio note: {}",
-                    relative_path.display()
-                ),
+                problem: PathProblem::JournalNotNote(relative_path.clone()),
             })?;
             Ok(JournalOpen {
                 relative_path,
@@ -125,10 +122,7 @@ pub fn open_journal_note_with(
             })
         }
         Ok(_) => Err(NoteManagementError::InvalidPath {
-            reason: format!(
-                "journal path is not a regular file: {}",
-                relative_path.display()
-            ),
+            problem: PathProblem::JournalNotRegularFile(relative_path),
         }),
         Err(source)
             if matches!(

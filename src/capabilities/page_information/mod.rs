@@ -9,12 +9,15 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use chrono::DateTime;
+
 use crate::capabilities::{
     Capability, CapabilityDescriptor, PageContext, PageDetail, PageDetailAction, PageDetailEntry,
     PageDetailSection,
 };
 use crate::document::markdown::{Block, Document, Inline, collect_headings, parse_markdown};
 use crate::document::note::{Note, load_note};
+use crate::i18n::{format_timestamp, t};
 use crate::notebook::links::{LinkAction, classify_link};
 use crate::notebook::{Notebook, page_base_from_content, page_display_title, scan_notebook};
 
@@ -57,8 +60,8 @@ impl Capability for PageInformationCapability {
     fn descriptor(&self) -> CapabilityDescriptor {
         CapabilityDescriptor::new(
             "page-information",
-            "Page Information",
-            "Show backlinks, related pages, and page facts in page properties",
+            t("Page Information"),
+            t("Show backlinks, related pages, and page facts in page properties"),
             true,
         )
     }
@@ -247,31 +250,31 @@ fn compute_page_facts(context: &PageContext<'_>, note: &Note) -> Vec<PageFact> {
         .relative_path
         .map_or_else(String::new, |path| path.display().to_string());
     let tags = match note.tags() {
-        Some(tags) if tags.is_empty() => "None".to_owned(),
+        Some(tags) if tags.is_empty() => t("None"),
         Some(tags) => tags.join(", "),
-        None => "Unsupported format".to_owned(),
+        None => t("Unsupported format"),
     };
-    let created = note
-        .metadata
-        .get("created")
-        .and_then(|value| value.as_str())
-        .map_or_else(|| "None".to_owned(), str::to_owned);
-    let updated = note
-        .metadata
-        .get("updated")
-        .and_then(|value| value.as_str())
-        .map_or_else(|| "None".to_owned(), str::to_owned);
+    let created = formatted_metadata_timestamp(note, "created");
+    let updated = formatted_metadata_timestamp(note, "updated");
     let heading_count = collect_headings(context.document).len();
     let word_count = note.body.split_whitespace().count();
     vec![
-        fact("Title", title),
-        fact("Path", path),
-        fact("Tags", tags),
-        fact("Created", created),
-        fact("Updated", updated),
-        fact("Headings", heading_count.to_string()),
-        fact("Words", word_count.to_string()),
+        fact(&t("Title"), title),
+        fact(&t("Path"), path),
+        fact(&t("Tags"), tags),
+        fact(&t("Created"), created),
+        fact(&t("Updated"), updated),
+        fact(&t("Headings"), heading_count.to_string()),
+        fact(&t("Words"), word_count.to_string()),
     ]
+}
+
+/// Formats a managed metadata timestamp for localized display.
+fn formatted_metadata_timestamp(note: &Note, key: &str) -> String {
+    let Some(value) = note.metadata.get(key).and_then(|value| value.as_str()) else {
+        return t("None");
+    };
+    DateTime::parse_from_rfc3339(value).map_or_else(|_| value.to_owned(), format_timestamp)
 }
 
 /// Builds one fact row.
@@ -406,19 +409,23 @@ fn page_detail_from_information(info: &PageInformation) -> PageDetail {
     };
     PageDetail {
         id: "page-information".to_owned(),
-        title: "Page Information".to_owned(),
+        title: t("Page Information"),
         collapsible: true,
         expanded: true,
         sections: vec![
             link_section(
-                "What Links Here",
+                &t("What Links Here"),
                 &info.what_links_here,
-                "No pages link here yet",
+                &t("No pages link here yet"),
             ),
-            link_section("See Also", &info.see_also, "No outgoing links yet"),
-            link_section("Related Pages", &info.related_pages, "No related pages yet"),
+            link_section(&t("See Also"), &info.see_also, &t("No outgoing links yet")),
+            link_section(
+                &t("Related Pages"),
+                &info.related_pages,
+                &t("No related pages yet"),
+            ),
             PageDetailSection {
-                title: Some("Page Facts".to_owned()),
+                title: Some(t("Page Facts")),
                 entries: info
                     .page_facts
                     .iter()

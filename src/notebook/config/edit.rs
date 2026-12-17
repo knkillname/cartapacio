@@ -155,7 +155,7 @@ fn apply_edit(document: &mut DocumentMut, edit: &ConfigEdit) -> Result<bool, Not
     match edit {
         ConfigEdit::SetInitialPage(Some(raw)) => {
             let path = normalize_markdown_path(raw)
-                .map_err(|reason| invalid_value("initial_page", reason))?;
+                .map_err(|problem| invalid_value("initial_page", problem.technical_reason()))?;
             let config = parse_config(&document.to_string())?.config;
             if content_path_is_ignored(&path, config.ignored_folders()) {
                 return Err(invalid_value(
@@ -173,17 +173,17 @@ fn apply_edit(document: &mut DocumentMut, edit: &ConfigEdit) -> Result<bool, Not
         ConfigEdit::SetInitialPage(None) => Ok(remove_key(document.as_table_mut(), "initial_page")),
         ConfigEdit::AddIgnoredFolder(raw) => {
             let path = normalize_folder_path(raw)
-                .map_err(|reason| invalid_value("ignored_folders", reason))?;
+                .map_err(|problem| invalid_value("ignored_folders", problem.technical_reason()))?;
             Ok(add_ignored_folder(document, &path))
         }
         ConfigEdit::RemoveIgnoredFolder(raw) => {
             let path = normalize_folder_path(raw)
-                .map_err(|reason| invalid_value("ignored_folders", reason))?;
+                .map_err(|problem| invalid_value("ignored_folders", problem.technical_reason()))?;
             Ok(remove_ignored_folder(document, &path))
         }
         ConfigEdit::SetJournalFolder(Some(raw)) => {
             let path = normalize_folder_path(raw)
-                .map_err(|reason| invalid_value("journal.folder", reason))?;
+                .map_err(|problem| invalid_value("journal.folder", problem.technical_reason()))?;
             let config = parse_config(&document.to_string())?.config;
             if folder_path_is_ignored(&path, config.ignored_folders()) {
                 return Err(invalid_value(
@@ -206,7 +206,7 @@ fn apply_edit(document: &mut DocumentMut, edit: &ConfigEdit) -> Result<bool, Not
         }
         ConfigEdit::SetPageTemplate(Some(raw)) => {
             let path = normalize_markdown_path(raw)
-                .map_err(|reason| invalid_value("page.template", reason))?;
+                .map_err(|problem| invalid_value("page.template", problem.technical_reason()))?;
             let config = parse_config(&document.to_string())?.config;
             if content_path_is_ignored(&path, config.ignored_folders()) {
                 return Err(invalid_value(

@@ -4,22 +4,35 @@
 //! registered capability or plugin and map row actions to configuration edits.
 
 use cartapacio::capabilities::registry_descriptors;
+use cartapacio::i18n::t;
 use cartapacio::notebook::config::ConfigEdit;
 use cartapacio::notebook::settings::NotebookSettings;
 use cartapacio::plugins::registry_descriptors as plugin_registry_descriptors;
 
 /// Dialog title used by the Notebook Settings window.
-pub(super) const DIALOG_TITLE: &str = "Notebook Settings";
+pub(super) fn dialog_title() -> String {
+    t("Notebook Settings")
+}
 /// Settings page title shown inside the dialog.
-pub(super) const PAGE_TITLE: &str = "Notebook";
+pub(super) fn page_title() -> String {
+    t("Notebook")
+}
 /// Title of the own-settings group.
-pub(super) const OWN_GROUP_TITLE: &str = "Notebook";
+pub(super) fn own_group_title() -> String {
+    t("Notebook")
+}
 /// Title of the ignored-folders group.
-pub(super) const IGNORED_GROUP_TITLE: &str = "Ignored Folders";
+pub(super) fn ignored_group_title() -> String {
+    t("Ignored Folders")
+}
 /// Title of the generated capability group.
-pub(super) const CAPABILITY_GROUP_TITLE: &str = "Capabilities";
+pub(super) fn capability_group_title() -> String {
+    t("Capabilities")
+}
 /// Title of the generated plugin group.
-pub(super) const PLUGIN_GROUP_TITLE: &str = "Plugins";
+pub(super) fn plugin_group_title() -> String {
+    t("Plugins")
+}
 
 /// Live shell effect triggered after one configuration edit is saved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

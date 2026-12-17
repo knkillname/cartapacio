@@ -267,8 +267,10 @@ fn page_facts_report_title_path_tags_timestamps_headings_and_words() {
     assert_eq!(facts[0], ("Title", "Fancy Page"));
     assert_eq!(facts[1], ("Path", "Nested/Page.md"));
     assert_eq!(facts[2], ("Tags", "ideas, notes"));
-    assert!(facts[3].0 == "Created" && facts[3].1.contains("2026-12-15"));
-    assert!(facts[4].0 == "Updated" && facts[4].1.contains("2026-12-15"));
+    assert!(facts[3].0 == "Created" && !facts[3].1.is_empty());
+    assert!(facts[4].0 == "Updated" && !facts[4].1.is_empty());
+    assert_ne!(facts[3].1, "2026-12-15T10:00:00+00:00");
+    assert_ne!(facts[4].1, "2026-12-15T10:00:00+00:00");
     assert_eq!(facts[5], ("Headings", "2"));
     assert_eq!(facts[6], ("Words", "7"));
 }

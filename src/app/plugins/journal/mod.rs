@@ -17,6 +17,7 @@ use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
+use cartapacio::i18n::t;
 use cartapacio::notebook::journal::{journal_relative_path_in, open_journal_note_with};
 use cartapacio::plugins::JOURNAL_ID;
 
@@ -90,7 +91,7 @@ impl ShellUi {
         }
         if self.state.borrow().notebook.is_none() {
             if notify_missing_notebook {
-                self.show_toast("Open a notebook first");
+                self.show_toast(&t("Open a notebook first"));
             }
             return false;
         }
@@ -234,9 +235,11 @@ impl ShellUi {
         if !self.journal_plugin_enabled() {
             return;
         }
-        let action = Rc::new(ActionDialog::new("Journal for Date", "Open"));
+        let journal_title = t("Journal for Date");
+        let open_label = t("Open");
+        let action = Rc::new(ActionDialog::new(&journal_title, &open_label));
         let calendar = gtk::Calendar::new();
-        set_accessible_label(&calendar, "Journal Date");
+        set_accessible_label(&calendar, &t("Journal Date"));
         if let Ok(today) = glib::DateTime::now_local() {
             calendar.set_date(&today);
         }
@@ -247,7 +250,7 @@ impl ShellUi {
         let calendar_click = calendar.clone();
         action.confirm.connect_clicked(move |_| {
             let Some(date) = calendar_date(&calendar_click) else {
-                action_click.set_error("Choose a valid date");
+                action_click.set_error(&t("Choose a valid date"));
                 return;
             };
             action_click.dialog.close();
@@ -278,7 +281,7 @@ impl ShellUi {
             return;
         }
         let Some(root) = self.notebook_root() else {
-            self.show_toast("Couldn’t open journal");
+            self.show_toast(&t("Couldn’t open journal"));
             return;
         };
         let folder = self
@@ -312,7 +315,7 @@ impl ShellUi {
                 };
                 let _ = self.open_relative_note_with_mode(&journal.relative_path, mode);
             }
-            Err(_) => self.show_toast("Couldn’t open journal"),
+            Err(_) => self.show_toast(&t("Couldn’t open journal")),
         }
     }
 }

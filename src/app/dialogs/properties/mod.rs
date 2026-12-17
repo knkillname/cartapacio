@@ -6,7 +6,6 @@
 //! unknown metadata and refusing to overwrite unexpected `tags` shapes.
 
 use std::cell::RefCell;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -21,9 +20,12 @@ use cartapacio::capabilities::{
 };
 use cartapacio::document::markdown::parse_markdown;
 use cartapacio::document::note::{Note, NoteError, load_note, save_note};
-use cartapacio::notebook::{materialize_note_file, page_content_path};
+use cartapacio::i18n::{format_timestamp, t, tf};
+use cartapacio::notebook::{NoteManagementError, materialize_note_file, page_content_path};
 
-use crate::app::mnemonics::{MnemonicAllocator, mnemonic_button, mnemonic_label};
+use crate::app::manage::inline_message;
+use crate::app::mnemonics::{MnemonicAllocator, mnemonic_button, mnemonic_label, plain_label};
+use crate::app::shell::note_error_message;
 use crate::app::{ShellUi, ViewMode, is_real_directory, is_regular_file, set_accessible_label};
 
 /// Builds the in-memory draft note shown for a pending directory page.
@@ -40,8 +42,8 @@ const TAGS_MNEMONIC: char = 'T';
 /// Returns the base allocator with fixed dialog controls reserved.
 fn properties_mnemonic_base() -> MnemonicAllocator {
     let mut mnemonics = MnemonicAllocator::new();
-    mnemonics.claim("Close", Some(CLOSE_MNEMONIC));
-    mnemonics.claim("Tags", Some(TAGS_MNEMONIC));
+    mnemonics.claim(&t("Close"), Some(CLOSE_MNEMONIC));
+    mnemonics.claim(&t("Tags"), Some(TAGS_MNEMONIC));
     mnemonics
 }
 
@@ -134,7 +136,7 @@ impl PropertiesUi {
             let remove = gtk::Button::from_icon_name("window-close-symbolic");
             remove.add_css_class("flat");
             remove.set_valign(gtk::Align::Center);
-            let remove_label = format!("Remove tag {tag}");
+            let remove_label = tf("Remove tag %1$s", &[&tag]);
             remove.set_tooltip_text(Some(&remove_label));
             set_accessible_label(&remove, &remove_label);
             chip.append(&label);
@@ -195,13 +197,16 @@ impl PropertiesUi {
                     self.tag_entry.set_text("");
                 }
                 self.error_label.set_visible(false);
-                self.created_row.set_subtitle(&saved.created.to_rfc3339());
-                self.updated_row.set_subtitle(&saved.updated.to_rfc3339());
+                self.created_row
+                    .set_subtitle(&format_timestamp(saved.created));
+                self.updated_row
+                    .set_subtitle(&format_timestamp(saved.updated));
                 self.rebuild();
                 self.refresh_details();
             }
             Err(error) => {
-                self.error_label.set_label(&error.to_string());
+                self.error_label
+                    .set_label(&properties_save_error_message(&error));
                 self.error_label.set_visible(true);
             }
         }
@@ -272,7 +277,8 @@ fn build_tags_row(note: &Note) -> (TagsRowWidgets, bool) {
     content.set_margin_end(12);
     content.set_margin_top(12);
     content.set_margin_bottom(12);
-    let label = gtk::Label::with_mnemonic(&mnemonic_label("Tags", Some(TAGS_MNEMONIC)));
+    let tags_label = t("Tags");
+    let label = gtk::Label::with_mnemonic(&mnemonic_label(&tags_label, Some(TAGS_MNEMONIC)));
     label.set_xalign(0.0);
     label.add_css_class("heading");
     let flow = gtk::FlowBox::new();
@@ -282,13 +288,15 @@ fn build_tags_row(note: &Note) -> (TagsRowWidgets, bool) {
     flow.set_max_children_per_line(6);
     flow.set_homogeneous(false);
     let entry = gtk::Entry::builder()
-        .placeholder_text("Add tag")
+        .placeholder_text(t("Add tag"))
         .hexpand(true)
         .build();
-    set_accessible_label(&entry, "Add tag");
+    set_accessible_label(&entry, &t("Add tag"));
     label.set_mnemonic_widget(Some(&entry));
     let unsupported = gtk::Label::builder()
-        .label("This page’s tags use an unsupported format and are kept unchanged")
+        .label(t(
+            "This page’s tags use an unsupported format and are kept unchanged",
+        ))
         .xalign(0.0)
         .wrap(true)
         .visible(false)
@@ -303,7 +311,7 @@ fn build_tags_row(note: &Note) -> (TagsRowWidgets, bool) {
     let editable = note.tags().is_some();
     if !editable {
         entry.set_sensitive(false);
-        entry.set_placeholder_text(Some("Tags cannot be edited"));
+        entry.set_placeholder_text(Some(&t("Tags cannot be edited")));
         unsupported.set_visible(true);
     }
     (TagsRowWidgets { row, flow, entry }, editable)
@@ -342,7 +350,7 @@ fn build_properties_chrome(dialog: &adw::Dialog, target: &PropertiesTarget) -> P
     let header = adw::HeaderBar::new();
     header.set_show_start_title_buttons(false);
     header.set_show_end_title_buttons(false);
-    let close = mnemonic_button("Close", Some(CLOSE_MNEMONIC));
+    let close = mnemonic_button(&t("Close"), Some(CLOSE_MNEMONIC));
     header.pack_end(&close);
 
     let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
@@ -351,7 +359,7 @@ fn build_properties_chrome(dialog: &adw::Dialog, target: &PropertiesTarget) -> P
     content.set_margin_top(12);
     content.set_margin_bottom(18);
     let heading = gtk::Label::builder()
-        .label("Properties")
+        .label(t("Properties"))
         .xalign(0.0)
         .wrap(true)
         .build();
@@ -362,8 +370,8 @@ fn build_properties_chrome(dialog: &adw::Dialog, target: &PropertiesTarget) -> P
     list.add_css_class("boxed-list");
     list.set_selection_mode(gtk::SelectionMode::None);
     let (tags_row, editable_tags) = build_tags_row(&target.note);
-    let created_row = build_timestamp_row("Created", &target.note.created.to_rfc3339());
-    let updated_row = build_timestamp_row("Updated", &target.note.updated.to_rfc3339());
+    let created_row = build_timestamp_row(&t("Created"), &format_timestamp(target.note.created));
+    let updated_row = build_timestamp_row(&t("Updated"), &format_timestamp(target.note.updated));
     list.append(&tags_row.row);
     list.append(&created_row);
     list.append(&updated_row);
@@ -454,7 +462,7 @@ impl ShellUi {
     fn open_properties_for_page(self: &Rc<Self>, page_base: &Path, focus: PropertiesFocus) {
         match self.properties_target(page_base) {
             Some(target) => self.show_properties_dialog(target, focus),
-            None => self.show_toast("Couldn’t open page properties"),
+            None => self.show_toast(&t("Couldn’t open page properties")),
         }
     }
 
@@ -502,7 +510,7 @@ impl ShellUi {
     /// Builds and presents the modal properties dialog for a target page.
     fn show_properties_dialog(self: &Rc<Self>, target: PropertiesTarget, focus: PropertiesFocus) {
         let dialog = adw::Dialog::builder()
-            .title("Properties")
+            .title(t("Properties"))
             .content_width(420)
             .build();
         let chrome = build_properties_chrome(&dialog, &target);
@@ -610,13 +618,12 @@ impl ShellUi {
         &self,
         target: &PropertiesTarget,
         tags: &[String],
-    ) -> Result<Note, NoteError> {
+    ) -> Result<Note, PropertiesSaveError> {
         let mut note = target.note.clone();
         if !note.set_tags(tags) {
-            return Err(NoteError::Write {
-                path: target.content_path.clone(),
-                source: io::Error::other("tags use an unsupported format"),
-            });
+            return Err(PropertiesSaveError::Message(t(
+                "This page’s tags use an unsupported format and are kept unchanged",
+            )));
         }
         let now = Local::now().fixed_offset();
         let was_draft = target.draft;
@@ -624,16 +631,14 @@ impl ShellUi {
             let mut new_note = Note::new(&note.title, &note.body, now);
             new_note.metadata = note.metadata.clone();
             let Some(root) = self.notebook_root() else {
-                return Err(NoteError::Write {
-                    path: target.content_path.clone(),
-                    source: io::Error::other("notebook root unavailable"),
-                });
+                return Err(PropertiesSaveError::Message(t(
+                    "Couldn’t determine the notebook folder",
+                )));
             };
             let Ok(relative) = target.content_path.strip_prefix(&root) else {
-                return Err(NoteError::Write {
-                    path: target.content_path.clone(),
-                    source: io::Error::other("draft path is outside the notebook"),
-                });
+                return Err(PropertiesSaveError::Message(t(
+                    "The draft path is outside the notebook",
+                )));
             };
             if self
                 .state
@@ -641,20 +646,17 @@ impl ShellUi {
                 .notebook_settings
                 .hides_relative_path(relative)
             {
-                return Err(NoteError::Write {
-                    path: target.content_path.clone(),
-                    source: io::Error::other("draft path is inside an ignored folder"),
-                });
+                return Err(PropertiesSaveError::Message(t(
+                    "The page is inside an ignored folder",
+                )));
             }
-            materialize_note_file(&root, relative, &new_note).map_err(|error| {
-                NoteError::Write {
-                    path: target.content_path.clone(),
-                    source: io::Error::other(error.to_string()),
-                }
-            })?;
+            materialize_note_file(&root, relative, &new_note)
+                .map_err(PropertiesSaveError::Management)?;
             Ok(new_note)
         } else {
-            save_note(&target.content_path, &mut note, now).map(|()| note)
+            save_note(&target.content_path, &mut note, now)
+                .map(|()| note)
+                .map_err(PropertiesSaveError::Note)
         };
         match result {
             Ok(saved) => {
@@ -679,11 +681,33 @@ impl ShellUi {
             }
             Err(error) => {
                 if target.is_open {
-                    self.record_save_error(&error);
+                    match &error {
+                        PropertiesSaveError::Note(note_error) => self.record_save_error(note_error),
+                        _ => self.record_save_message(&properties_save_error_message(&error)),
+                    }
                 }
                 Err(error)
             }
         }
+    }
+}
+
+/// Save failure shown by the Properties dialog and persistent save banner.
+enum PropertiesSaveError {
+    /// Note codec or filesystem failure from saving a materialized note.
+    Note(NoteError),
+    /// Notebook management failure while materializing a draft page.
+    Management(NoteManagementError),
+    /// Complete localized validation or precondition failure.
+    Message(String),
+}
+
+/// Maps one Properties save failure to a complete localized message.
+fn properties_save_error_message(error: &PropertiesSaveError) -> String {
+    match error {
+        PropertiesSaveError::Note(note_error) => note_error_message(note_error),
+        PropertiesSaveError::Management(management_error) => inline_message(management_error),
+        PropertiesSaveError::Message(message) => message.clone(),
     }
 }
 
@@ -720,7 +744,7 @@ fn build_detail(
         .enable_expansion(detail.collapsible)
         .expanded(detail.expanded || !detail.collapsible)
         .build();
-    set_accessible_label(&expander, &detail.title);
+    set_accessible_label(&expander, &plain_label(&detail.title));
 
     for section in &detail.sections {
         append_section(&expander, section, on_action, mnemonics);
@@ -872,110 +896,12 @@ const fn entry_indent(level: u8) -> i32 {
 fn entry_accessible_name(entry: &PageDetailEntry, section_title: Option<&str>) -> String {
     match &entry.action {
         PageDetailAction::OpenPage { .. } => section_title.map_or_else(
-            || format!("Open {}", entry.label),
-            |section| format!("Open {} from {section}", entry.label),
+            || tf("Open %1$s", &[&entry.label]),
+            |section| tf("Open %1$s from %2$s", &[&entry.label, &section]),
         ),
         PageDetailAction::None => entry.label.clone(),
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{
-        PropertiesDismissal, PropertiesFocus, entry_accessible_name, entry_indent,
-        properties_dismissal, properties_draft_note, properties_mnemonic_base,
-    };
-    use cartapacio::capabilities::{PageDetailAction, PageDetailEntry};
-    use chrono::DateTime;
-    use std::path::PathBuf;
-
-    #[test]
-    fn pending_properties_draft_uses_directory_title_and_empty_tags_without_writing() {
-        let now = DateTime::parse_from_rfc3339("2026-12-15T10:00:00+00:00").unwrap();
-        let note = properties_draft_note(std::path::Path::new("Journal/2026/12"), now);
-        assert_eq!(note.title, "12");
-        assert_eq!(note.body, "");
-        assert_eq!(note.tags(), Some(Vec::new()));
-        assert_eq!(
-            note.metadata.get("mime"),
-            Some(&serde_yaml_ng::Value::from("application/x-cartapacio-note"))
-        );
-    }
-
-    #[test]
-    fn pending_navigation_skips_focus_restore_and_clears_target() {
-        let mut pending = Some(PathBuf::from("/notebook/Notes.md"));
-        assert_eq!(
-            properties_dismissal(&mut pending, PropertiesFocus::OpenPage),
-            PropertiesDismissal::Navigate(PathBuf::from("/notebook/Notes.md"))
-        );
-        assert_eq!(pending, None);
-    }
-
-    #[test]
-    fn closing_without_navigation_restores_original_focus() {
-        let mut pending = None;
-        let focus = PropertiesFocus::Sidebar(PathBuf::from("Notes"));
-        assert_eq!(
-            properties_dismissal(&mut pending, focus.clone()),
-            PropertiesDismissal::RestoreFocus(focus)
-        );
-        assert_eq!(pending, None);
-    }
-
-    #[test]
-    fn level_indentation_is_distinct_and_compact() {
-        assert_eq!(entry_indent(0), 0);
-        assert_eq!(entry_indent(1), 0);
-        assert_eq!(entry_indent(2), 16);
-        assert_eq!(entry_indent(6), 80);
-    }
-
-    #[test]
-    fn accessible_names_include_sections_for_navigation_entries() {
-        let page = PageDetailEntry {
-            label: "Notes".to_owned(),
-            detail: None,
-            level: 0,
-            action: PageDetailAction::OpenPage {
-                relative_path: PathBuf::from("Notes.md"),
-            },
-        };
-        assert_eq!(
-            entry_accessible_name(&page, Some("See Also")),
-            "Open Notes from See Also"
-        );
-        assert_eq!(entry_accessible_name(&page, None), "Open Notes");
-        let fact = PageDetailEntry {
-            label: "Words".to_owned(),
-            detail: Some("42".to_owned()),
-            level: 0,
-            action: PageDetailAction::None,
-        };
-        assert_eq!(entry_accessible_name(&fact, Some("Page Facts")), "Words");
-    }
-
-    #[test]
-    fn detail_access_keys_avoid_fixed_dialog_keys_and_stay_unique() {
-        let mut mnemonics = properties_mnemonic_base();
-        let mut used = vec!['c', 't'];
-        for label in [
-            "What Links Here",
-            "See Also",
-            "Related Pages",
-            "Page Facts",
-            "Notes",
-            "Projects",
-        ] {
-            let mnemonic = mnemonics
-                .claim(label, None)
-                .unwrap_or_else(|| panic!("no access key for `{label}`"));
-            let key = mnemonic.to_ascii_lowercase();
-            assert!(
-                used.iter().all(|&existing| existing != key),
-                "access key `{mnemonic}` for `{label}` collides with fixed dialog keys"
-            );
-            used.push(key);
-        }
-    }
-}
+mod tests;

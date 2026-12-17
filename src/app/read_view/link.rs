@@ -1,5 +1,6 @@
 //! Read-view link hit-testing, labels, and accessible descriptions.
 
+use cartapacio::i18n::tf;
 use gtk4 as gtk;
 use libadwaita as adw;
 
@@ -20,7 +21,7 @@ impl LinkHit {
     /// Returns the hover tooltip text identifying destination and broken state.
     pub fn tooltip_text(&self) -> String {
         if self.broken {
-            format!("{} — broken link", self.destination)
+            tf("%1$s — broken link", &[&self.destination])
         } else {
             self.destination.clone()
         }
@@ -29,9 +30,9 @@ impl LinkHit {
     /// Returns the accessible description identifying destination and state.
     pub fn accessible_description(&self) -> String {
         if self.broken {
-            format!("Broken link to {}", self.destination)
+            tf("Broken link to %1$s", &[&self.destination])
         } else {
-            format!("Link to {}", self.destination)
+            tf("Link to %1$s", &[&self.destination])
         }
     }
 }

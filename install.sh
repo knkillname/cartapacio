@@ -207,11 +207,15 @@ TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/cartapacio-install.XXXXXX")
 TEMP_BINARY=""
 TEMP_DESKTOP=""
 TEMP_ICON=""
+TEMP_LOCALE=""
+TEMP_MO=""
 cleanup() {
   rm -rf "$TMP_DIR"
   [ -z "$TEMP_BINARY" ] || rm -f "$TEMP_BINARY"
   [ -z "$TEMP_DESKTOP" ] || rm -f "$TEMP_DESKTOP"
   [ -z "$TEMP_ICON" ] || rm -f "$TEMP_ICON"
+  [ -z "$TEMP_MO" ] || rm -f "$TEMP_MO"
+  [ -z "$TEMP_LOCALE" ] || rm -rf "$TEMP_LOCALE"
 }
 trap cleanup EXIT
 
@@ -266,6 +270,19 @@ fi
 
 mkdir -p "$BIN_DIR" "$APPLICATIONS_DIR" "$ICON_DIR"
 
+TEMP_LOCALE=""
+if [ -d "${SOURCE_DIR}/share/locale" ]; then
+  TEMP_LOCALE="${PREFIX}/share/.cartapacio-locale.$$"
+  rm -rf "$TEMP_LOCALE"
+  mkdir -p "$TEMP_LOCALE"
+  while IFS= read -r -d '' mo_file; do
+    relative_mo=${mo_file#"${SOURCE_DIR}/share/locale/"}
+    locale_name=${relative_mo%%/LC_MESSAGES/*}
+    mkdir -p "${TEMP_LOCALE}/${locale_name}/LC_MESSAGES"
+    install -m 0644 "$mo_file" "${TEMP_LOCALE}/${locale_name}/LC_MESSAGES/cartapacio.mo"
+  done < <(find "${SOURCE_DIR}/share/locale" -type f -name cartapacio.mo -print0 2>/dev/null)
+fi
+
 TEMP_BINARY="${BIN_DIR}/.cartapacio.$$"
 install -m 0755 "${SOURCE_DIR}/cartapacio" "$TEMP_BINARY"
 mv -f "$TEMP_BINARY" "$BINARY_PATH"
@@ -292,6 +309,28 @@ TEMP_ICON="${ICON_DIR}/.${ICON_NAME}.$$"
 install -m 0644 "${SOURCE_DIR}/${ICON_NAME}" "$TEMP_ICON"
 mv -f "$TEMP_ICON" "$ICON_PATH"
 TEMP_ICON=""
+
+if [ -n "$TEMP_LOCALE" ]; then
+  if [ -d "${PREFIX}/share/locale" ]; then
+    while IFS= read -r -d '' existing_mo; do
+      relative_existing=${existing_mo#"${PREFIX}/share/locale/"}
+      if [ ! -f "${TEMP_LOCALE}/${relative_existing}" ]; then
+        rm -f "$existing_mo"
+      fi
+    done < <(find "${PREFIX}/share/locale" -type f -name cartapacio.mo -print0 2>/dev/null)
+  fi
+  while IFS= read -r -d '' mo_file; do
+    relative_mo=${mo_file#"${TEMP_LOCALE}/"}
+    destination_mo="${PREFIX}/share/locale/${relative_mo}"
+    mkdir -p "$(dirname "$destination_mo")"
+    TEMP_MO="${destination_mo}.$$"
+    install -m 0644 "$mo_file" "$TEMP_MO"
+    mv -f "$TEMP_MO" "$destination_mo"
+    TEMP_MO=""
+  done < <(find "$TEMP_LOCALE" -type f -name cartapacio.mo -print0 2>/dev/null)
+  rm -rf "$TEMP_LOCALE"
+  TEMP_LOCALE=""
+fi
 
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "$APPLICATIONS_DIR" >/dev/null 2>&1 || true

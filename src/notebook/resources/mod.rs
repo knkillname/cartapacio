@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use chrono::{DateTime, FixedOffset};
 
 use crate::document::note::{HeaderInspection, inspect_note_file_header};
+use crate::i18n::t;
 use crate::notebook::config::{content_path_is_ignored, folder_path_is_ignored};
 use crate::notebook::links::{LinkRewriteError, rewrite_asset_links_with_ignored};
 use crate::notebook::paths::{
@@ -23,7 +24,8 @@ use crate::notebook::paths::{
     validate_page_relative, validate_relative_path,
 };
 use crate::notebook::{
-    NoteManagementError, Page, join_relative, materialize_draft_note, page_content_path,
+    NoteManagementError, Page, PathProblem, join_relative, materialize_draft_note,
+    page_content_path,
 };
 
 #[cfg(test)]
@@ -95,7 +97,7 @@ pub fn list_resources(
     };
     if metadata.file_type().is_symlink() {
         return Err(NoteManagementError::InvalidPath {
-            reason: format!("page bundle is a symlink: {}", page.base_path.display()),
+            problem: PathProblem::PageBundleSymlink(page.base_path.clone()),
         });
     }
     if !metadata.is_dir() {
@@ -362,10 +364,7 @@ pub fn ensure_page_materialized(
     match fs::symlink_metadata(&content_full) {
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
             return Err(NoteManagementError::InvalidPath {
-                reason: format!(
-                    "page content is not a regular file: {}",
-                    page_base.display()
-                ),
+                problem: PathProblem::PageContentNotRegularFile(page_base.to_path_buf()),
             });
         }
         Ok(_) => {
@@ -389,13 +388,12 @@ pub fn ensure_page_materialized(
     };
     if metadata.file_type().is_symlink() || !metadata.is_dir() {
         return Err(NoteManagementError::InvalidPath {
-            reason: format!("page bundle is not a directory: {}", page_base.display()),
+            problem: PathProblem::PageBundleNotDirectory(page_base.to_path_buf()),
         });
     }
-    let title = page_base.file_name().map_or_else(
-        || "Untitled".to_owned(),
-        |name| name.to_string_lossy().into_owned(),
-    );
+    let title = page_base
+        .file_name()
+        .map_or_else(|| t("Untitled"), |name| name.to_string_lossy().into_owned());
     materialize_draft_note(&root, &page_content_path(page_base), &title, "", now)?;
     Ok(true)
 }
@@ -455,23 +453,17 @@ pub fn add_resources(
         let metadata = fs::symlink_metadata(source).map_err(|error| io_error(source, error))?;
         if metadata.file_type().is_symlink() || !metadata.is_file() {
             return Err(NoteManagementError::InvalidPath {
-                reason: format!(
-                    "resource source is not a regular file: {}",
-                    source.display()
-                ),
+                problem: PathProblem::ResourceSourceNotRegularFile(source.clone()),
             });
         }
         let name = source
             .file_name()
             .ok_or_else(|| NoteManagementError::InvalidPath {
-                reason: format!("resource source has no file name: {}", source.display()),
+                problem: PathProblem::ResourceSourceMissingFileName(source.clone()),
             })?;
         if name.to_string_lossy().starts_with('.') {
             return Err(NoteManagementError::InvalidPath {
-                reason: format!(
-                    "hidden resource names are not allowed: {}",
-                    source.display()
-                ),
+                problem: PathProblem::HiddenResource(source.clone()),
             });
         }
     }
@@ -566,7 +558,7 @@ pub fn rename_resource_with_ignored(
     validate_relative_path(old_relative)?;
     if old_relative.as_os_str().is_empty() {
         return Err(NoteManagementError::InvalidPath {
-            reason: "resource path cannot be empty".to_owned(),
+            problem: PathProblem::ResourcePathEmpty,
         });
     }
     let old_bundle_relative = old_relative.to_path_buf();
@@ -576,10 +568,7 @@ pub fn rename_resource_with_ignored(
     let old_metadata = match fs::symlink_metadata(&old_full) {
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
             return Err(NoteManagementError::InvalidPath {
-                reason: format!(
-                    "resource is not a regular file: {}",
-                    old_bundle_relative.display()
-                ),
+                problem: PathProblem::ResourceNotRegularFile(old_bundle_relative),
             });
         }
         Ok(metadata) => metadata,
@@ -648,7 +637,7 @@ pub fn delete_resource(
     validate_relative_path(relative)?;
     if relative.as_os_str().is_empty() {
         return Err(NoteManagementError::InvalidPath {
-            reason: "resource path cannot be empty".to_owned(),
+            problem: PathProblem::ResourcePathEmpty,
         });
     }
     let notebook_relative = page_base.join(relative);
@@ -657,7 +646,7 @@ pub fn delete_resource(
     match fs::symlink_metadata(&full) {
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
             return Err(NoteManagementError::InvalidPath {
-                reason: format!("resource is not a regular file: {}", relative.display()),
+                problem: PathProblem::ResourceNotRegularFile(relative.to_path_buf()),
             });
         }
         Ok(_) => {}
@@ -715,7 +704,7 @@ fn ensure_bundle_directory(
     match fs::symlink_metadata(&bundle) {
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
             Err(NoteManagementError::InvalidPath {
-                reason: format!("page bundle is not a directory: {}", page_base.display()),
+                problem: PathProblem::PageBundleNotDirectory(page_base.to_path_buf()),
             })
         }
         Ok(_) => Ok((bundle, false)),
@@ -735,7 +724,7 @@ fn resolve_rename_target(
     let trimmed = new_name.trim();
     if trimmed.is_empty() {
         return Err(NoteManagementError::InvalidPath {
-            reason: "resource name cannot be empty".to_owned(),
+            problem: PathProblem::ResourceNameEmpty,
         });
     }
     let candidate = Path::new(trimmed);
@@ -746,7 +735,7 @@ fn resolve_rename_target(
         .count();
     if component_count == 0 {
         return Err(NoteManagementError::InvalidPath {
-            reason: "resource name cannot be empty".to_owned(),
+            problem: PathProblem::ResourceNameEmpty,
         });
     }
     if component_count == 1 {

@@ -32,6 +32,7 @@ use libadwaita as adw;
 use cartapacio::capabilities::FeatureSet;
 use cartapacio::document::note::Note;
 use cartapacio::document::preview::PreviewHeading;
+use cartapacio::i18n::t;
 use cartapacio::notebook::Notebook;
 use cartapacio::notebook::config::NotebookConfig;
 use cartapacio::notebook::links::NavigationHistory;
@@ -76,7 +77,6 @@ const APP_ID: &str = "io.github.cartapacio.Cartapacio";
 const CONTENT_MAX_WIDTH: i32 = 720;
 const SIDEBAR_COMPACT_MAX_SP: u32 = 720;
 const TOC_OVERLAY_MAX_SP: u32 = 900;
-const TOC_TOGGLE_TOOLTIP: &str = "Table of Contents (F9)";
 const MIN_SIDEBAR_WIDTH: f64 = 200.0;
 const MAX_SIDEBAR_WIDTH: f64 = 300.0;
 const ILLUSTRATION_BYTES: &[u8] = include_bytes!("../../assets/notebook-illustration.svg");
@@ -150,18 +150,42 @@ enum FolderPurpose {
 }
 
 impl FolderPurpose {
-    const fn dialog_title(self) -> &'static str {
+    fn dialog_title(self) -> String {
         match self {
-            Self::Open => "Open Notebook",
-            Self::New => "New Notebook",
+            Self::Open => t("Open Notebook"),
+            Self::New => t("New Notebook"),
         }
     }
 
-    const fn accept_label(self) -> &'static str {
+    fn accept_label(self) -> String {
         match self {
-            Self::Open => "Open",
-            Self::New => "Select",
+            Self::Open => t("Open"),
+            Self::New => t("Select"),
         }
+    }
+}
+
+/// Returns the localized tooltip for the table-of-contents toggle.
+fn toc_toggle_tooltip() -> String {
+    t("Table of Contents (F9)")
+}
+
+/// Returns the localized label for one static menu msgid.
+fn menu_label(label: &'static str) -> String {
+    match label {
+        "_Move…" => t("_Move…"),
+        "_Properties" => t("_Properties"),
+        "_Delete" => t("_Delete"),
+        "_New Subpage" => t("_New Subpage"),
+        "_Rename…" => t("_Rename…"),
+        "_Open Notebook…" => t("_Open Notebook…"),
+        "_New Notebook…" => t("_New Notebook…"),
+        "_Today’s Journal" => t("_Today’s Journal"),
+        "_Journal for Date…" => t("_Journal for Date…"),
+        "Notebook _Settings" => t("Notebook _Settings"),
+        "_Preferences" => t("_Preferences"),
+        "_About Cartapacio" => t("_About Cartapacio"),
+        other => other.to_owned(),
     }
 }
 

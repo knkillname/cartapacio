@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use chrono::{DateTime, FixedOffset};
 
 use crate::document::note::load_note;
+use crate::i18n::tnf;
 use crate::notebook::config::{ConfigDiagnostic, NotebookConfig, load_config};
 use crate::notebook::settings::{PageTemplateResolution, load_configured_template};
 use crate::notebook::{
@@ -206,10 +207,12 @@ fn configuration_warning(diagnostics: &[ConfigDiagnostic]) -> Option<String> {
     if diagnostics.len() == 1 {
         Some(first.message())
     } else {
-        Some(format!(
-            "{} (+{} more)",
-            first.message(),
-            diagnostics.len() - 1
+        let remaining = diagnostics.len() - 1;
+        Some(tnf(
+            "%1$s (and 1 more)",
+            "%1$s (and %2$d more)",
+            remaining as u64,
+            &[&first.message(), &remaining],
         ))
     }
 }
@@ -248,8 +251,11 @@ mod tests {
 
     use chrono::{DateTime, FixedOffset};
 
-    use super::{InitialPageNotice, InitialPageTarget, prepare_initial_page};
+    use super::{
+        InitialPageNotice, InitialPageTarget, configuration_warning, prepare_initial_page,
+    };
     use crate::document::note::load_note;
+    use crate::notebook::config::{ConfigDiagnostic, ConfigProblem};
     use crate::notebook::{Notebook, scan_notebook, scan_notebook_with_ignored};
     use crate::test_support::TempDir;
 
@@ -563,6 +569,34 @@ mod tests {
         );
         let note = load_note(&root.join("notes.md")).expect("created note loads");
         assert_eq!(note.body, "# Notes\n");
+    }
+
+    #[test]
+    fn configuration_warning_uses_plural_form_for_multiple_diagnostics() {
+        let one = [ConfigDiagnostic {
+            key: "initial_page".to_owned(),
+            problem: ConfigProblem::ExpectedStringPath,
+        }];
+        assert_eq!(
+            configuration_warning(&one),
+            Some(
+                "Notebook configuration: invalid `initial_page`: expected a string path".to_owned()
+            )
+        );
+        let two = [
+            ConfigDiagnostic {
+                key: "initial_page".to_owned(),
+                problem: ConfigProblem::ExpectedStringPath,
+            },
+            ConfigDiagnostic {
+                key: "journal".to_owned(),
+                problem: ConfigProblem::ExpectedTable,
+            },
+        ];
+        let warning = configuration_warning(&two).expect("multiple diagnostics warn");
+        assert!(warning.starts_with(
+            "Notebook configuration: invalid `initial_page`: expected a string path (and 1 more)"
+        ));
     }
 
     #[test]

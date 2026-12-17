@@ -13,9 +13,10 @@ use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
+use cartapacio::i18n::t;
 use cartapacio::theme::{COLOR_THEMES, ColorTheme};
 
-use crate::app::mnemonics::{MnemonicAllocator, mnemonic_label};
+use crate::app::mnemonics::{MnemonicAllocator, mnemonic_label, plain_label};
 use crate::app::style::apply_color_theme;
 use crate::app::{ShellUi, set_accessible_label};
 
@@ -24,10 +25,11 @@ fn build_choice_row(
     title: &str,
     mnemonic: Option<char>,
     subtitle: &str,
-    labels: &[&str],
+    labels: &[String],
     selected: u32,
 ) -> adw::ComboRow {
-    let model = gtk::StringList::new(labels);
+    let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+    let model = gtk::StringList::new(&label_refs);
     let row = adw::ComboRow::builder()
         .title(mnemonic_label(title, mnemonic))
         .use_underline(true)
@@ -35,7 +37,7 @@ fn build_choice_row(
         .model(&model)
         .selected(selected)
         .build();
-    set_accessible_label(&row, title);
+    set_accessible_label(&row, &plain_label(title));
     row
 }
 
@@ -55,18 +57,19 @@ impl ShellUi {
         mnemonics: &mut MnemonicAllocator,
     ) -> (adw::PreferencesGroup, gtk::Widget) {
         let group = adw::PreferencesGroup::builder()
-            .title("Appearance")
-            .description(
+            .title(t("Appearance"))
+            .description(t(
                 "Use Automatic to follow system colors, or choose a color theme for the whole app and Read view",
-            )
+            ))
             .build();
-        let labels: Vec<&str> = COLOR_THEMES.iter().map(|item| item.label()).collect();
+        let labels: Vec<String> = COLOR_THEMES.iter().map(|item| item.label()).collect();
         let current = self.state.borrow().preferences.color_theme();
-        let mnemonic = mnemonics.claim("Color Theme", Some('C'));
+        let color_theme_label = t("Color Theme");
+        let mnemonic = mnemonics.claim(&color_theme_label, Some('C'));
         let row = build_choice_row(
-            "Color Theme",
+            &color_theme_label,
             mnemonic,
-            "Named themes also set the application light or dark style",
+            &t("Named themes also set the application light or dark style"),
             &labels,
             selected_index(&COLOR_THEMES, current),
         );
@@ -89,10 +92,10 @@ impl ShellUi {
     /// Builds and presents the modal preferences dialog.
     pub(in crate::app) fn show_preferences(self: &Rc<Self>) {
         let dialog = adw::PreferencesDialog::builder()
-            .title("Preferences")
+            .title(t("Preferences"))
             .content_width(560)
             .build();
-        let page = adw::PreferencesPage::builder().title("General").build();
+        let page = adw::PreferencesPage::builder().title(t("General")).build();
         let mut mnemonics = MnemonicAllocator::new();
         let (color_theme_group, first_focus) = self.build_color_theme_group(&mut mnemonics);
         page.add(&color_theme_group);
@@ -115,7 +118,7 @@ impl ShellUi {
         };
         apply_color_theme(theme);
         if store.save_app(&preferences).is_err() {
-            self.show_toast("Couldn’t save preferences");
+            self.show_toast(&t("Couldn’t save preferences"));
         }
         self.rerender_read_if_active();
         self.refresh_editor_style_if_open();

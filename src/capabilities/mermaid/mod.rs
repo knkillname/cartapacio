@@ -15,6 +15,7 @@ use crate::document::markdown::Block;
 use crate::document::preview::{
     PreviewContext, PreviewElement, PreviewElementDisplay, PreviewElementKind, SvgElement,
 };
+use crate::i18n::{t, tf};
 
 use self::renderer::{
     DiagramSvg, MermaidError, MermaidPalette, MermaidRenderer, PureRustMermaidRenderer,
@@ -121,8 +122,8 @@ impl Capability for MermaidCapability {
     fn descriptor(&self) -> CapabilityDescriptor {
         CapabilityDescriptor::new(
             "mermaid",
-            "Mermaid Diagrams",
-            "Render fenced mermaid code blocks as diagrams in Read view",
+            t("Mermaid Diagrams"),
+            t("Render fenced mermaid code blocks as diagrams in Read view"),
             true,
         )
     }
@@ -166,9 +167,9 @@ fn mermaid_preview_element(source: &str, context: &PreviewContext) -> PreviewEle
     };
     let diagram_kind = diagram_type(source);
     let label = if diagram_kind.is_empty() {
-        "Mermaid diagram".to_owned()
+        t("Mermaid diagram")
     } else {
-        format!("Mermaid diagram: {diagram_kind}")
+        tf("Mermaid diagram: %1$s", &[&diagram_kind])
     };
     PreviewElement {
         capability_id: "mermaid".to_owned(),
@@ -182,7 +183,10 @@ fn mermaid_preview_element(source: &str, context: &PreviewContext) -> PreviewEle
 /// Formats the original fenced block plus a concise non-fatal notice.
 fn mermaid_fallback_text(source: &str) -> String {
     let body = source.strip_suffix('\n').unwrap_or(source);
-    format!("```mermaid\n{body}\n```\nDiagram could not be rendered")
+    tf(
+        "```mermaid\n%1$s\n```\nDiagram could not be rendered",
+        &[&body],
+    )
 }
 
 #[cfg(test)]

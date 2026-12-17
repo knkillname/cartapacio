@@ -16,6 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libegl1 \
     libgl1-mesa-dri \
     ca-certificates \
+    gettext \
     curl \
     tar \
     && rm -rf /var/lib/apt/lists/*

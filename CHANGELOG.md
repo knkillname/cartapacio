@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added gettext-based internationalization with source-only `.pot`/`.po`
+  catalogs, runtime locale helpers, locale-aware date and file-size formatting,
+  Unicode mnemonic allocation, and localized desktop metadata. Compiled `.mo`
+  catalogs are generated only during development or release packaging and
+  installed with releases; no compiled binaries are stored in the repository.
+
+### Changed
+
+- Converted UI strings, accessible names, tooltips, toasts, capability/plugin
+  descriptors, configuration diagnostics, and domain error presentation to
+  complete translatable messages, and replaced notebook `InvalidPath` reason
+  strings with typed path problems and typed configuration problems.
+- Added automated integration tests for catalog tooling, localized desktop
+  generation, and release installer install/update/reinstall flows, and made
+  Properties and Page Information timestamps locale-aware.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added

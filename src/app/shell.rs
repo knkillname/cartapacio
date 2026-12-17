@@ -13,6 +13,7 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use cartapacio::document::note::{NoteError, save_note};
+use cartapacio::i18n::{t, tf};
 use cartapacio::notebook::settings::{NotebookSettings, PageTemplateResolution};
 use cartapacio::notebook::{
     Notebook, materialize_draft_note, page_base_from_content, page_display_title,
@@ -42,6 +43,27 @@ pub(super) fn prepare_sidebar_expansion(
     expansion.clone()
 }
 
+/// Maps a note error to a complete localized save-failure message.
+pub(super) fn note_error_message(error: &NoteError) -> String {
+    match error {
+        NoteError::Read { path, source } => {
+            tf("Couldn’t read %1$s: %2$s", &[&path.display(), source])
+        }
+        NoteError::Write { path, source } => {
+            tf("Couldn’t save %1$s: %2$s", &[&path.display(), source])
+        }
+        NoteError::InvalidUtf8(_) => t("This page is not valid UTF-8"),
+        NoteError::InvalidFrontMatter { source } => tf("Malformed page metadata: %1$s", &[source]),
+        NoteError::FrontMatterNotMapping => t("Page metadata must be a mapping"),
+        NoteError::NotNote => t("This file is not a Cartapacio page"),
+        NoteError::InvalidManagedField { field } => tf("Invalid page field: %1$s", &[field]),
+        NoteError::InvalidTimestamp { field, value } => {
+            tf("Invalid timestamp in %1$s: %2$s", &[field, value])
+        }
+        NoteError::Serialize { source } => tf("Couldn’t save page metadata: %1$s", &[source]),
+    }
+}
+
 impl ShellUi {
     /// Saves the current buffer explicitly through the note module and updates the saved baseline.
     ///
@@ -69,11 +91,11 @@ impl ShellUi {
         let now = Local::now().fixed_offset();
         if draft {
             let Some(root) = self.notebook_root() else {
-                self.record_save_message("cannot determine notebook root");
+                self.record_save_message(&t("Couldn’t determine the notebook folder"));
                 return false;
             };
             let Ok(relative) = path.strip_prefix(&root) else {
-                self.record_save_message("draft path is outside the notebook");
+                self.record_save_message(&t("The draft path is outside the notebook"));
                 return false;
             };
             let hidden = self
@@ -82,7 +104,7 @@ impl ShellUi {
                 .notebook_settings
                 .hides_relative_path(relative);
             if hidden {
-                self.record_save_message("draft path is inside an ignored folder");
+                self.record_save_message(&t("The page is inside an ignored folder"));
                 return false;
             }
             match materialize_draft_note(&root, relative, &entry_title, &body, now) {
@@ -112,7 +134,7 @@ impl ShellUi {
                     true
                 }
                 Err(error) => {
-                    self.record_save_message(&error.to_string());
+                    self.record_save_message(&super::manage::inline_message(&error));
                     false
                 }
             }
@@ -140,7 +162,7 @@ impl ShellUi {
 
     /// Shows the persistent save-failure banner with the latest error detail.
     pub(super) fn record_save_error(&self, error: &NoteError) {
-        self.record_save_message(&error.to_string());
+        self.record_save_message(&note_error_message(error));
     }
 
     /// Shows the persistent save-failure banner for a preformatted error message.
@@ -274,20 +296,23 @@ impl ShellUi {
         self.header_separators.sync_visibility(groups);
         match mode {
             ViewMode::Read | ViewMode::Resources => {
+                let edit_label = t("Edit");
                 self.edit_button_content
                     .set_icon_name("document-edit-symbolic");
                 self.edit_button_content
-                    .set_label(&mnemonic_label("Edit", Some('E')));
-                self.edit_button.set_tooltip_text(Some("Edit Markdown"));
-                set_accessible_label(&self.edit_button, "Edit Page");
+                    .set_label(&mnemonic_label(&edit_label, Some('E')));
+                self.edit_button.set_tooltip_text(Some(&t("Edit Markdown")));
+                set_accessible_label(&self.edit_button, &t("Edit Page"));
             }
             ViewMode::Edit => {
+                let done_label = t("Done");
                 self.edit_button_content
                     .set_icon_name("object-select-symbolic");
                 self.edit_button_content
-                    .set_label(&mnemonic_label("Done", Some('D')));
-                self.edit_button.set_tooltip_text(Some("Finish Editing"));
-                set_accessible_label(&self.edit_button, "Done Editing");
+                    .set_label(&mnemonic_label(&done_label, Some('D')));
+                self.edit_button
+                    .set_tooltip_text(Some(&t("Finish Editing")));
+                set_accessible_label(&self.edit_button, &t("Done Editing"));
             }
         }
         self.sync_sidebar_view();
@@ -329,7 +354,9 @@ impl ShellUi {
             PageTemplateResolution::NotConfigured => None,
             PageTemplateResolution::Body(body) => Some(body),
             PageTemplateResolution::Unavailable { .. } => {
-                self.show_toast("Page template unavailable; created page with heading only");
+                self.show_toast(&t(
+                    "Page template unavailable; created page with heading only",
+                ));
                 None
             }
         }
@@ -348,7 +375,7 @@ impl ShellUi {
             .to_vec();
         scan_notebook_with_ignored(&root, &ignored).map_or_else(
             |_| {
-                self.show_toast("Couldn’t refresh notebook");
+                self.show_toast(&t("Couldn’t refresh notebook"));
                 false
             },
             |notebook| {
@@ -470,9 +497,9 @@ impl ShellUi {
         let about = adw::AboutDialog::builder()
             .application_name("Cartapacio")
             .application_icon(APP_ID)
-            .developer_name("Cartapacio Contributors")
+            .developer_name(t("Cartapacio Contributors"))
             .version(env!("CARGO_PKG_VERSION"))
-            .comments("A native GNOME notebook for Markdown pages")
+            .comments(t("A native GNOME notebook for Markdown pages"))
             .build();
         about.present(Some(&self.window));
     }

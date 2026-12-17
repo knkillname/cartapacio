@@ -10,7 +10,7 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::document::note::{HeaderInspection, inspect_note_file_header};
 
-use super::{NoteManagementError, page_content_path};
+use super::{NoteManagementError, PathProblem, page_content_path};
 
 /// Canonicalizes the notebook root so later containment checks compare absolute paths.
 pub(super) fn canonical_root(root: &Path) -> Result<PathBuf, NoteManagementError> {
@@ -21,7 +21,7 @@ pub(super) fn canonical_root(root: &Path) -> Result<PathBuf, NoteManagementError
 pub(super) fn validate_relative_path(relative: &Path) -> Result<(), NoteManagementError> {
     if relative.is_absolute() {
         return Err(NoteManagementError::InvalidPath {
-            reason: format!("path must be relative: {}", relative.display()),
+            problem: PathProblem::Absolute(relative.to_path_buf()),
         });
     }
     for component in relative.components() {
@@ -29,7 +29,7 @@ pub(super) fn validate_relative_path(relative: &Path) -> Result<(), NoteManageme
             Component::Normal(name) => {
                 if name.to_string_lossy().starts_with('.') {
                     return Err(NoteManagementError::InvalidPath {
-                        reason: format!("hidden path is not allowed: {}", relative.display()),
+                        problem: PathProblem::Hidden(relative.to_path_buf()),
                     });
                 }
             }
@@ -38,7 +38,7 @@ pub(super) fn validate_relative_path(relative: &Path) -> Result<(), NoteManageme
             | Component::CurDir
             | Component::ParentDir => {
                 return Err(NoteManagementError::InvalidPath {
-                    reason: format!("invalid path component: {}", relative.display()),
+                    problem: PathProblem::InvalidComponent(relative.to_path_buf()),
                 });
             }
         }
@@ -50,7 +50,7 @@ pub(super) fn validate_relative_path(relative: &Path) -> Result<(), NoteManageme
 pub(super) fn validate_page_relative(page_base: &Path) -> Result<(), NoteManagementError> {
     if page_base.as_os_str().is_empty() {
         return Err(NoteManagementError::InvalidPath {
-            reason: "page path cannot be empty".to_owned(),
+            problem: PathProblem::EmptyPage,
         });
     }
     validate_relative_path(page_base)
@@ -61,12 +61,12 @@ pub(super) fn validate_note_relative(note_path: &Path) -> Result<(), NoteManagem
     validate_relative_path(note_path)?;
     let Some(file_name) = note_path.file_name() else {
         return Err(NoteManagementError::InvalidPath {
-            reason: "note path has no file name".to_owned(),
+            problem: PathProblem::NoteMissingFileName(note_path.to_path_buf()),
         });
     };
     if Path::new(file_name).extension() != Some(OsStr::new("md")) {
         return Err(NoteManagementError::InvalidPath {
-            reason: format!("note must be a .md file: {}", note_path.display()),
+            problem: PathProblem::NotMarkdown(note_path.to_path_buf()),
         });
     }
     Ok(())
@@ -86,7 +86,7 @@ pub(super) fn validate_existing_components(
         match fs::symlink_metadata(&current) {
             Ok(metadata) if metadata.file_type().is_symlink() => {
                 return Err(NoteManagementError::InvalidPath {
-                    reason: format!("symlink is not allowed: {}", relative.display()),
+                    problem: PathProblem::Symlink(relative.to_path_buf()),
                 });
             }
             Ok(_) => {}
@@ -123,7 +123,7 @@ pub(super) fn resolve_parent_page_folder(
         match fs::symlink_metadata(&current) {
             Ok(metadata) if metadata.file_type().is_symlink() => {
                 return Err(NoteManagementError::InvalidPath {
-                    reason: format!("symlink is not allowed: {}", parent_base.display()),
+                    problem: PathProblem::Symlink(parent_base.to_path_buf()),
                 });
             }
             Ok(metadata) if metadata.is_dir() => {}
@@ -173,15 +173,12 @@ fn validate_parent_content(
                 Ok(folder)
             } else {
                 Err(NoteManagementError::InvalidPath {
-                    reason: format!(
-                        "parent page content is not a Cartapacio note: {}",
-                        parent_base.display()
-                    ),
+                    problem: PathProblem::ParentNotNote(parent_base.to_path_buf()),
                 })
             }
         }
         Ok(_) => Err(NoteManagementError::InvalidPath {
-            reason: format!("parent page content is invalid: {}", parent_base.display()),
+            problem: PathProblem::ParentInvalid(parent_base.to_path_buf()),
         }),
         Err(source) if source.kind() == io::ErrorKind::NotFound => {
             Err(NoteManagementError::SectionNotFound {
@@ -218,7 +215,7 @@ pub(super) fn resolve_existing_folder(
         })?;
         if metadata.file_type().is_symlink() {
             return Err(NoteManagementError::InvalidPath {
-                reason: format!("symlink is not allowed: {}", relative.display()),
+                problem: PathProblem::Symlink(relative.to_path_buf()),
             });
         }
         if !metadata.is_dir() {
@@ -246,5 +243,113 @@ pub(super) fn ensure_target_free(target: &Path) -> Result<(), NoteManagementErro
         Ok(_) => Err(NoteManagementError::AlreadyExists),
         Err(source) if source.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(source) => Err(io_error(target, source)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        validate_existing_components, validate_note_relative, validate_page_relative,
+        validate_relative_path,
+    };
+    use crate::notebook::{NoteManagementError, PathProblem};
+    use crate::test_support::TempDir;
+    use std::path::{Path, PathBuf};
+
+    fn problem(result: Result<(), NoteManagementError>) -> PathProblem {
+        match result.expect_err("path is rejected") {
+            NoteManagementError::InvalidPath { problem } => problem,
+            other => panic!("expected invalid path, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn validation_reports_typed_path_problems() {
+        assert_eq!(
+            problem(validate_relative_path(Path::new("/abs"))),
+            PathProblem::Absolute(PathBuf::from("/abs"))
+        );
+        assert_eq!(
+            problem(validate_relative_path(Path::new(".hidden"))),
+            PathProblem::Hidden(PathBuf::from(".hidden"))
+        );
+        assert_eq!(
+            problem(validate_relative_path(Path::new("../escape"))),
+            PathProblem::InvalidComponent(PathBuf::from("../escape"))
+        );
+        assert_eq!(
+            problem(validate_page_relative(Path::new(""))),
+            PathProblem::EmptyPage
+        );
+        assert_eq!(
+            problem(validate_note_relative(Path::new(""))),
+            PathProblem::NoteMissingFileName(PathBuf::new())
+        );
+        assert_eq!(
+            problem(validate_note_relative(Path::new("note.txt"))),
+            PathProblem::NotMarkdown(PathBuf::from("note.txt"))
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn validation_reports_symlink_problems() {
+        let temp = TempDir::new("path-problem-symlink");
+        let root = temp.path();
+        std::fs::create_dir_all(root.join("real")).expect("create real dir");
+        std::os::unix::fs::symlink(root.join("real"), root.join("link")).expect("create symlink");
+        assert_eq!(
+            problem(validate_existing_components(
+                root,
+                Path::new("link/file.md")
+            )),
+            PathProblem::Symlink(PathBuf::from("link/file.md"))
+        );
+    }
+
+    #[test]
+    fn path_problem_display_is_stable_technical_text() {
+        assert_eq!(
+            PathProblem::EmptyPage.to_string(),
+            "page path cannot be empty"
+        );
+        assert_eq!(
+            PathProblem::Hidden(PathBuf::from(".a")).to_string(),
+            "hidden path is not allowed: .a"
+        );
+    }
+    #[test]
+    fn every_path_problem_variant_has_technical_display_text() {
+        let path = PathBuf::from("entry.md");
+        let variants = [
+            PathProblem::Absolute(path.clone()),
+            PathProblem::Hidden(path.clone()),
+            PathProblem::InvalidComponent(path.clone()),
+            PathProblem::EmptyPage,
+            PathProblem::NoteMissingFileName(path.clone()),
+            PathProblem::NotMarkdown(path.clone()),
+            PathProblem::Symlink(path.clone()),
+            PathProblem::ParentNotNote(path.clone()),
+            PathProblem::ParentInvalid(path.clone()),
+            PathProblem::JournalNotNote(path.clone()),
+            PathProblem::JournalNotRegularFile(path.clone()),
+            PathProblem::NotRealFolder(path.clone()),
+            PathProblem::MissingPageName(path.clone()),
+            PathProblem::PageFolderNotDirectory(path.clone()),
+            PathProblem::ParentNotRealFolder(path.clone()),
+            PathProblem::PageBundleSymlink(path.clone()),
+            PathProblem::PageBundleNotDirectory(path.clone()),
+            PathProblem::PageContentNotRegularFile(path.clone()),
+            PathProblem::DestinationNotRealFolder(path.clone()),
+            PathProblem::ResourceSourceNotRegularFile(path.clone()),
+            PathProblem::ResourceSourceMissingFileName(path.clone()),
+            PathProblem::HiddenResource(path.clone()),
+            PathProblem::ResourcePathEmpty,
+            PathProblem::ResourceNotRegularFile(path),
+            PathProblem::ResourceNameEmpty,
+        ];
+        for problem in variants {
+            assert_ne!(problem.to_string(), "");
+        }
     }
 }

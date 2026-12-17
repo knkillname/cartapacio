@@ -34,9 +34,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
-            libgtk-4-dev libadwaita-1-dev libglib2.0-dev
+            libgtk-4-dev libadwaita-1-dev libglib2.0-dev gettext
 
       - uses: dtolnay/rust-toolchain@stable
+
+      - name: Validate translation catalogs
+        run: scripts/i18n.sh check
 
       - name: Build release binary
         run: cargo build --release
@@ -50,7 +53,8 @@ jobs:
           package="cartapacio-${version}-linux-${ARCH}"
           mkdir -p "dist/${package}"
           install -m 0755 target/release/cartapacio "dist/${package}/cartapacio"
-          install -m 0644 packaging/io.github.cartapacio.Cartapacio.desktop "dist/${package}/"
+          scripts/i18n.sh desktop "dist/${package}/io.github.cartapacio.Cartapacio.desktop"
+          scripts/i18n.sh compile "dist/${package}/share/locale"
           install -m 0644 assets/app-icon.svg "dist/${package}/io.github.cartapacio.Cartapacio.svg"
           install -m 0644 LICENSE "dist/${package}/LICENSE"
           tar -C dist -czf "dist/cartapacio-linux-${ARCH}.tar.gz" "${package}"

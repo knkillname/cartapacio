@@ -25,17 +25,24 @@ impl MnemonicAllocator {
         Self::default()
     }
 
-    /// Reserves a unique ASCII mnemonic present in `label`, preferring `preferred`.
+    /// Reserves a unique mnemonic from `label`, preferring a translator marker then `preferred`.
     pub(super) fn claim(&mut self, label: &str, preferred: Option<char>) -> Option<char> {
+        let (plain, explicit) = split_marker(label);
         let mut candidates = Vec::new();
+        if let Some(explicit) = explicit {
+            candidates.push(explicit);
+        }
         if let Some(preferred) = preferred
-            && let Some(character) = matching_character(label, preferred)
+            && let Some(character) = matching_character(&plain, preferred)
         {
             candidates.push(character);
         }
-        append_candidates(&mut candidates, label);
+        append_candidates(&mut candidates, &plain);
         for character in candidates {
-            let key = character.to_ascii_lowercase();
+            if !character.is_alphabetic() {
+                continue;
+            }
+            let key = lowercase_key(character);
             if self.used.insert(key) {
                 return Some(character);
             }
@@ -44,32 +51,77 @@ impl MnemonicAllocator {
     }
 }
 
-/// Returns the label character matching `preferred` ignoring ASCII case.
+/// Returns the plain label without a mnemonic marker plus any explicit marker character.
+fn split_marker(label: &str) -> (String, Option<char>) {
+    let mut plain = String::with_capacity(label.len());
+    let mut explicit = None;
+    let mut characters = label.chars().peekable();
+    while let Some(character) = characters.next() {
+        if character == '_' {
+            match characters.peek().copied() {
+                Some('_') => {
+                    characters.next();
+                    plain.push('_');
+                    continue;
+                }
+                Some(next) if explicit.is_none() && next.is_alphabetic() => {
+                    characters.next();
+                    explicit = Some(next);
+                    plain.push(next);
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        plain.push(character);
+    }
+    (plain, explicit)
+}
+
+/// Returns a label without its mnemonic marker for accessible names.
+pub(super) fn plain_label(label: &str) -> String {
+    split_marker(label).0
+}
+
+/// Returns a canonical case key for Latin and non-Latin letters.
+fn lowercase_key(character: char) -> char {
+    character.to_lowercase().next().unwrap_or(character)
+}
+
+/// Reports whether two characters match ignoring Unicode case.
+fn same_letter(left: char, right: char) -> bool {
+    lowercase_key(left) == lowercase_key(right)
+}
+
+/// Returns the label character matching `preferred` ignoring Unicode case.
 fn matching_character(label: &str, preferred: char) -> Option<char> {
     preferred
-        .is_ascii_alphabetic()
+        .is_alphabetic()
         .then(|| {
             label
                 .chars()
-                .find(|character| character.eq_ignore_ascii_case(&preferred))
+                .find(|character| same_letter(*character, preferred))
         })
         .flatten()
 }
 
 /// Appends label letters in HIG preference order without case duplicates.
 fn append_candidates(candidates: &mut Vec<char>, label: &str) {
-    let mut seen: BTreeSet<char> = candidates.iter().map(char::to_ascii_lowercase).collect();
+    let mut seen: BTreeSet<char> = candidates.iter().map(|c| lowercase_key(*c)).collect();
     let mut consonants = Vec::new();
     let mut vowels = Vec::new();
     let mut thin = Vec::new();
-    for character in label.chars().filter(char::is_ascii_alphabetic) {
-        if !seen.insert(character.to_ascii_lowercase()) {
+    for character in label.chars().filter(|character| character.is_alphabetic()) {
+        let lower = lowercase_key(character);
+        if !seen.insert(lower) {
             continue;
         }
-        let lower = character.to_ascii_lowercase();
         if matches!(lower, 'i' | 'l' | 'g' | 'y') {
             thin.push(character);
-        } else if matches!(lower, 'a' | 'e' | 'o' | 'u') {
+        } else if matches!(
+            lower,
+            'a' | 'e' | 'i' | 'o' | 'u' | 'á' | 'é' | 'í' | 'ó' | 'ú' | 'à' | 'è' | 'ì' | 'ò' | 'ù'
+        ) {
             vowels.push(character);
         } else {
             consonants.push(character);
@@ -82,19 +134,20 @@ fn append_candidates(candidates: &mut Vec<char>, label: &str) {
 
 /// Inserts the GTK mnemonic marker `_` before the chosen label character.
 pub(super) fn mnemonic_label(label: &str, mnemonic: Option<char>) -> String {
-    let Some(mnemonic) = mnemonic else {
+    let (plain, explicit) = split_marker(label);
+    let Some(chosen) = explicit.or(mnemonic) else {
         return label.to_owned();
     };
-    let Some((index, _)) = label
+    let Some((index, _)) = plain
         .char_indices()
-        .find(|(_, character)| character.eq_ignore_ascii_case(&mnemonic))
+        .find(|(_, character)| same_letter(*character, chosen))
     else {
         return label.to_owned();
     };
-    let mut marked = String::with_capacity(label.len() + 1);
-    marked.push_str(&label[..index]);
+    let mut marked = String::with_capacity(plain.len() + 1);
+    marked.push_str(&plain[..index]);
     marked.push('_');
-    marked.push_str(&label[index..]);
+    marked.push_str(&plain[index..]);
     marked
 }
 
@@ -113,13 +166,13 @@ pub(super) fn configure_mnemonic_button(
 /// Builds a labelled button with an underlined mnemonic and plain accessible name.
 pub(super) fn mnemonic_button(label: &str, mnemonic: Option<char>) -> gtk::Button {
     let button = gtk::Button::new();
-    configure_mnemonic_button(&button, label, mnemonic, label);
+    configure_mnemonic_button(&button, label, mnemonic, &plain_label(label));
     button
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{MnemonicAllocator, mnemonic_label};
+    use super::{MnemonicAllocator, mnemonic_label, plain_label};
 
     #[test]
     fn cloned_allocator_preserves_reserved_keys_for_rebuilt_rows() {
@@ -177,5 +230,24 @@ mod tests {
             assert_eq!(marked.replace('_', ""), label);
             assert!(!label.contains('_'));
         }
+    }
+
+    #[test]
+    fn allocator_supports_unicode_letters_translator_markers_and_empty_candidates() {
+        let mut allocator = MnemonicAllocator::new();
+        assert_eq!(allocator.claim("Configuración", Some('ó')), Some('ó'));
+        assert_eq!(allocator.claim("Настройки", None), Some('Н'));
+        assert_eq!(allocator.claim("Ta_gs", Some('x')), Some('g'));
+        assert_eq!(allocator.claim("1234", None), None);
+    }
+
+    #[test]
+    fn mnemonic_and_plain_labels_handle_explicit_and_non_latin_markers() {
+        assert_eq!(mnemonic_label("Ta_gs", Some('g')), "Ta_gs");
+        assert_eq!(mnemonic_label("Etiquetas", Some('E')), "_Etiquetas");
+        assert_eq!(mnemonic_label("Настройки", Some('Н')), "_Настройки");
+        assert_eq!(mnemonic_label("1234", None), "1234");
+        assert_eq!(plain_label("Ta_gs"), "Tags");
+        assert_eq!(plain_label("__literal"), "_literal");
     }
 }

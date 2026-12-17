@@ -7,6 +7,7 @@ license = "MIT"
 [dependencies]
 gtk4 = { version = "0.11", features = ["v4_22"] }
 libadwaita = { version = "0.9", features = ["v1_9", "gtk_v4_22"] }
+glib = "0.22"
 pulldown-cmark = "0.13"
 serde = "1"
 serde_yaml_ng = "0.10"
@@ -14,6 +15,7 @@ toml = "1"
 toml_edit = "0.25"
 chrono = "0.4"
 thiserror = "2"
+gettext-rs = "0.9"
 ratex-parser = { version = "0.1", default-features = false }
 ratex-layout = { version = "0.1", default-features = false }
 ratex-svg = { version = "0.1", default-features = false, features = ["embed-fonts"] }

@@ -3,6 +3,9 @@
 debug
 target
 
+# Compiled gettext catalogs are generated from source .po files
+*.mo
+
 # Lock files are generated automatically during builds and are not versioned
 Cargo.lock
 **/devcontainer-lock.json

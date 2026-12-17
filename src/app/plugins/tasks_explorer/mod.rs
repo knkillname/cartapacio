@@ -17,6 +17,7 @@ use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
+use cartapacio::i18n::{t, tf};
 use cartapacio::notebook::Notebook;
 use cartapacio::notebook::tasks::{PendingTask, collect_pending_tasks, complete_task};
 use cartapacio::plugins::TASKS_EXPLORER_ID;
@@ -55,8 +56,8 @@ pub(in crate::app) fn build_tasks_page() -> TasksWidgets {
 
     let empty_page = adw::StatusPage::new();
     empty_page.set_icon_name(Some("checkbox-symbolic"));
-    empty_page.set_title("No Pending Tasks");
-    empty_page.set_description(Some("Add tasks to pages with - [ ]"));
+    empty_page.set_title(&t("No Pending Tasks"));
+    empty_page.set_description(Some(&t("Add tasks to pages with - [ ]")));
 
     let list_view = gtk::ListView::new(
         None::<gtk::SingleSelection>,
@@ -229,7 +230,7 @@ fn bind_task_row(list_item: &gtk::ListItem, cells: &TaskRowCells) {
         *cell.borrow_mut() = None;
     }
     checkbox.set_active(false);
-    let accessible = format!("Mark \"{}\" as done", task.text);
+    let accessible = tf("Mark \"%1$s\" as done", &[&task.text]);
     checkbox.update_property(&[gtk::accessible::Property::Label(&accessible)]);
     task_label.set_label(&task.text);
     note_label.set_label(&task.note_title);
@@ -373,7 +374,7 @@ impl ShellUi {
         let page = if empty { "empty" } else { "list" };
         self.tasks_stack.set_visible_child_name(page);
         if let Some(skipped) = collection.skipped_notes.first() {
-            self.show_toast(&format!("Couldn’t read tasks from {}", skipped.display()));
+            self.show_toast(&tf("Couldn’t read tasks from %1$s", &[&skipped.display()]));
         }
     }
 
@@ -414,7 +415,7 @@ impl ShellUi {
         )
         .is_ok();
         if !completed {
-            self.show_toast("Couldn’t complete task");
+            self.show_toast(&t("Couldn’t complete task"));
         }
         self.schedule_tasks_refresh();
         completed

@@ -4,9 +4,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::controls::{claim_choose_mnemonic, feature_subtitle};
 use super::model::{
-    CAPABILITY_GROUP_TITLE, ConfigEditEffect, DIALOG_TITLE, IGNORED_GROUP_TITLE, OWN_GROUP_TITLE,
-    OverrideRowState, PAGE_TITLE, PLUGIN_GROUP_TITLE, can_open_notebook_settings,
-    capability_row_states, config_edit_effect, plugin_row_states,
+    ConfigEditEffect, OverrideRowState, can_open_notebook_settings, capability_group_title,
+    capability_row_states, config_edit_effect, dialog_title, ignored_group_title, own_group_title,
+    page_title, plugin_group_title, plugin_row_states,
 };
 use super::paths::{
     ignored_folder_candidates, journal_folder_candidates, template_page_candidates,
@@ -90,14 +90,14 @@ fn chooser_buttons_allocate_unique_access_keys_and_keep_plain_accessible_labels(
 
 #[test]
 fn notebook_settings_dialog_metadata_and_open_guard_cover_groups_and_menu_state() {
-    assert_eq!(DIALOG_TITLE, "Notebook Settings");
-    assert_eq!(PAGE_TITLE, "Notebook");
+    assert_eq!(dialog_title(), "Notebook Settings");
+    assert_eq!(page_title(), "Notebook");
     assert_eq!(
         [
-            OWN_GROUP_TITLE,
-            IGNORED_GROUP_TITLE,
-            CAPABILITY_GROUP_TITLE,
-            PLUGIN_GROUP_TITLE,
+            own_group_title(),
+            ignored_group_title(),
+            capability_group_title(),
+            plugin_group_title(),
         ],
         ["Notebook", "Ignored Folders", "Capabilities", "Plugins"]
     );

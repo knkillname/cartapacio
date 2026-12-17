@@ -13,6 +13,7 @@ use libadwaita as adw;
 
 use adw::prelude::*;
 
+use cartapacio::i18n::t;
 use cartapacio::theme::READ_MEASURE_WIDTH;
 
 use super::code_background::new_code_background_view;
@@ -24,15 +25,18 @@ use super::style::apply_read_view_defaults;
 use super::toc_panel::{TocPanel, build_toc_panel};
 use super::{
     CONTENT_MAX_WIDTH, ContentWidgets, HeaderActions, HeaderSeparators, ILLUSTRATION_BYTES,
-    MAIN_MENU_ABOUT_ITEMS, MAIN_MENU_PREFERENCES_ITEMS, NOTE_MENU_ITEMS, TOC_TOGGLE_TOOLTIP,
-    action_button, main_menu_items, set_accessible_label,
+    MAIN_MENU_ABOUT_ITEMS, MAIN_MENU_PREFERENCES_ITEMS, NOTE_MENU_ITEMS, action_button,
+    main_menu_items, menu_label, set_accessible_label, toc_toggle_tooltip,
 };
 
 /// Builds the shared Rename/Move/Delete menu for the header bar or a context popover.
 fn build_note_menu(action_prefix: &str) -> gio::Menu {
     let menu = gio::Menu::new();
     for (label, action) in NOTE_MENU_ITEMS {
-        menu.append(Some(label), Some(&format!("{action_prefix}{action}")));
+        menu.append(
+            Some(&menu_label(label)),
+            Some(&format!("{action_prefix}{action}")),
+        );
     }
     menu
 }
@@ -46,9 +50,9 @@ pub(super) fn build_sidebar_list() -> gtk::ListBox {
 }
 
 /// Appends label/action pairs to a menu section in defined order.
-fn append_menu_items(menu: &gio::Menu, items: &[(&str, &str)]) {
+fn append_menu_items(menu: &gio::Menu, items: &[(&'static str, &'static str)]) {
     for (label, action) in items {
-        menu.append(Some(label), Some(action));
+        menu.append(Some(&menu_label(label)), Some(action));
     }
 }
 
@@ -73,9 +77,9 @@ pub(super) fn build_main_menu_button(journal_enabled: bool) -> gtk::MenuButton {
         .icon_name("open-menu-symbolic")
         .menu_model(&menu)
         .primary(true)
-        .tooltip_text("Main Menu")
+        .tooltip_text(t("Main Menu"))
         .build();
-    set_accessible_label(&button, "Main Menu");
+    set_accessible_label(&button, &t("Main Menu"));
     button
 }
 
@@ -117,8 +121,8 @@ pub(super) fn build_sidebar_page(
 
     let journal_toggle = gtk::ToggleButton::new();
     journal_toggle.set_icon_name("x-office-calendar-symbolic");
-    journal_toggle.set_tooltip_text(Some("Journal Calendar"));
-    set_accessible_label(&journal_toggle, "Journal Calendar");
+    journal_toggle.set_tooltip_text(Some(&t("Journal Calendar")));
+    set_accessible_label(&journal_toggle, &t("Journal Calendar"));
     journal_toggle.set_visible(false);
 
     let header = adw::HeaderBar::new();
@@ -130,7 +134,7 @@ pub(super) fn build_sidebar_page(
     toolbar.set_content(Some(&stack));
 
     SidebarWidgets {
-        page: adw::NavigationPage::new(&toolbar, "Notebooks"),
+        page: adw::NavigationPage::new(&toolbar, &t("Notebooks")),
         stack,
         journal_toggle,
         calendar,
@@ -140,59 +144,59 @@ pub(super) fn build_sidebar_page(
 pub(super) fn build_header_actions() -> HeaderActions {
     let edit_content = adw::ButtonContent::builder()
         .icon_name("document-edit-symbolic")
-        .label(mnemonic_label("Edit", Some('E')))
+        .label(mnemonic_label(&t("Edit"), Some('E')))
         .use_underline(true)
         .build();
     let edit_button = gtk::Button::new();
     edit_button.set_child(Some(&edit_content));
     edit_button.set_action_name(Some("win.edit-page"));
-    edit_button.set_tooltip_text(Some("Edit Markdown"));
-    set_accessible_label(&edit_button, "Edit Page");
+    edit_button.set_tooltip_text(Some(&t("Edit Markdown")));
+    set_accessible_label(&edit_button, &t("Edit Page"));
     edit_button.set_visible(false);
 
     let new_note_button = gtk::Button::from_icon_name("document-new-symbolic");
     new_note_button.set_action_name(Some("win.new-note"));
-    new_note_button.set_tooltip_text(Some("New Page"));
-    set_accessible_label(&new_note_button, "New Page");
+    new_note_button.set_tooltip_text(Some(&t("New Page")));
+    set_accessible_label(&new_note_button, &t("New Page"));
     new_note_button.set_visible(false);
 
     let note_menu = build_note_menu("win.");
     let note_menu_button = gtk::MenuButton::builder()
         .icon_name("open-menu-symbolic")
         .menu_model(&note_menu)
-        .tooltip_text("Page Menu")
+        .tooltip_text(t("Page Menu"))
         .build();
-    set_accessible_label(&note_menu_button, "Page Menu");
+    set_accessible_label(&note_menu_button, &t("Page Menu"));
     note_menu_button.set_visible(false);
 
     let back_button = gtk::Button::from_icon_name("go-previous-symbolic");
     back_button.set_action_name(Some("win.go-back"));
-    back_button.set_tooltip_text(Some("Back"));
-    set_accessible_label(&back_button, "Back");
+    back_button.set_tooltip_text(Some(&t("Back")));
+    set_accessible_label(&back_button, &t("Back"));
     back_button.set_visible(false);
 
     let forward_button = gtk::Button::from_icon_name("go-next-symbolic");
     forward_button.set_action_name(Some("win.go-forward"));
-    forward_button.set_tooltip_text(Some("Forward"));
-    set_accessible_label(&forward_button, "Forward");
+    forward_button.set_tooltip_text(Some(&t("Forward")));
+    set_accessible_label(&forward_button, &t("Forward"));
     forward_button.set_visible(false);
 
     let tasks_toggle = gtk::ToggleButton::new();
     tasks_toggle.set_icon_name("checkbox-checked-symbolic");
-    tasks_toggle.set_tooltip_text(Some("Tasks"));
-    set_accessible_label(&tasks_toggle, "Tasks");
+    tasks_toggle.set_tooltip_text(Some(&t("Tasks")));
+    set_accessible_label(&tasks_toggle, &t("Tasks"));
     tasks_toggle.set_visible(false);
 
     let toc_toggle = gtk::ToggleButton::new();
     toc_toggle.set_icon_name("view-list-symbolic");
-    toc_toggle.set_tooltip_text(Some(TOC_TOGGLE_TOOLTIP));
-    set_accessible_label(&toc_toggle, "Table of Contents");
+    toc_toggle.set_tooltip_text(Some(&toc_toggle_tooltip()));
+    set_accessible_label(&toc_toggle, &t("Table of Contents"));
     toc_toggle.set_visible(false);
 
     let resources_toggle = gtk::ToggleButton::new();
     resources_toggle.set_icon_name("folder-symbolic");
-    resources_toggle.set_tooltip_text(Some("Resources"));
-    set_accessible_label(&resources_toggle, "Resources");
+    resources_toggle.set_tooltip_text(Some(&t("Resources")));
+    set_accessible_label(&resources_toggle, &t("Resources"));
     resources_toggle.set_visible(false);
 
     HeaderActions {
@@ -300,7 +304,7 @@ fn build_read_view() -> gtk::TextView {
     view.set_hexpand(true);
     view.set_vexpand(true);
     view.set_can_focus(true);
-    set_accessible_label(&view, "Page content");
+    set_accessible_label(&view, &t("Page content"));
     view
 }
 
@@ -365,13 +369,13 @@ fn build_editor_stack(
 fn build_note_title_entry() -> gtk::Entry {
     let entry = gtk::Entry::new();
     entry.set_hexpand(true);
-    entry.set_placeholder_text(Some("Page Title"));
+    entry.set_placeholder_text(Some(&t("Page Title")));
     entry.add_css_class("title-2");
     entry.set_margin_start(12);
     entry.set_margin_end(12);
     entry.set_margin_top(18);
     entry.set_margin_bottom(6);
-    set_accessible_label(&entry, "Page title");
+    set_accessible_label(&entry, &t("Page title"));
     entry
 }
 
@@ -390,8 +394,8 @@ fn build_title_error_label() -> gtk::Label {
 }
 
 fn build_save_banner() -> adw::Banner {
-    let banner = adw::Banner::new("Changes couldn’t be saved");
-    banner.set_button_label(Some("Retry"));
+    let banner = adw::Banner::new(&t("Changes couldn’t be saved"));
+    banner.set_button_label(Some(&t("Retry")));
     banner.set_revealed(false);
     banner
 }
@@ -415,7 +419,7 @@ fn build_note_page(
 fn build_note_error_page() -> adw::StatusPage {
     let page = adw::StatusPage::new();
     page.set_icon_name(Some("dialog-error-symbolic"));
-    page.set_title("Couldn’t open page");
+    page.set_title(&t("Couldn’t open page"));
     page
 }
 
@@ -477,10 +481,10 @@ pub(super) fn build_content_page(
 
 fn build_no_notebook_page() -> adw::StatusPage {
     let page = adw::StatusPage::new();
-    page.set_title("No Notebook Open");
-    page.set_description(Some(
+    page.set_title(&t("No Notebook Open"));
+    page.set_description(Some(&t(
         "Open an existing notebook folder or create a new one to start writing pages",
-    ));
+    )));
 
     if let Some(texture) = load_illustration() {
         page.set_paintable(Some(&texture));
@@ -488,8 +492,10 @@ fn build_no_notebook_page() -> adw::StatusPage {
         page.set_icon_name(Some("folder-symbolic"));
     }
 
-    let open_button = action_button("Open Notebook…", Some('O'), "win.open-notebook", true);
-    let new_button = action_button("New Notebook…", Some('N'), "win.new-notebook", false);
+    let open_label = t("Open Notebook…");
+    let new_label = t("New Notebook…");
+    let open_button = action_button(&open_label, Some('O'), "win.open-notebook", true);
+    let new_button = action_button(&new_label, Some('N'), "win.new-notebook", false);
 
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     actions.set_halign(gtk::Align::Center);
@@ -503,9 +509,10 @@ fn build_no_notebook_page() -> adw::StatusPage {
 fn build_empty_notebook_page() -> adw::StatusPage {
     let page = adw::StatusPage::new();
     page.set_icon_name(Some("folder-symbolic"));
-    page.set_title("No Pages");
-    page.set_description(Some("Create a page to start writing in this notebook"));
-    let new_button = action_button("New Page", Some('P'), "win.new-note", true);
+    page.set_title(&t("No Pages"));
+    page.set_description(Some(&t("Create a page to start writing in this notebook")));
+    let new_label = t("New Page");
+    let new_button = action_button(&new_label, Some('P'), "win.new-note", true);
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     actions.set_halign(gtk::Align::Center);
     actions.set_margin_top(12);
@@ -517,8 +524,8 @@ fn build_empty_notebook_page() -> adw::StatusPage {
 fn build_selection_page() -> adw::StatusPage {
     let page = adw::StatusPage::new();
     page.set_icon_name(Some("text-x-generic-symbolic"));
-    page.set_title("Select a Page");
-    page.set_description(Some("Choose a page from the sidebar"));
+    page.set_title(&t("Select a Page"));
+    page.set_description(Some(&t("Choose a page from the sidebar")));
     page
 }
 

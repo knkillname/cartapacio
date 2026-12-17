@@ -10,6 +10,8 @@ use cartapacio::notebook::config::NotebookConfig;
 use cartapacio::notebook::settings::NotebookSettings;
 use cartapacio::notebook::{Notebook, Page, page_base_from_content};
 
+use cartapacio::i18n::{t, tf};
+
 use crate::app::{is_real_directory, is_regular_file};
 
 /// Flattens pages depth-first for candidate pickers.
@@ -109,14 +111,14 @@ pub(super) fn journal_subtitle(config: &NotebookConfig, settings: &NotebookSetti
     if config.journal_folder().is_some() {
         settings.journal_folder().display().to_string()
     } else {
-        format!("{} (default)", settings.journal_folder().display())
+        tf("%1$s (default)", &[&settings.journal_folder().display()])
     }
 }
 
 /// Returns the subtitle describing the configured page template.
 pub(super) fn template_subtitle(config: &NotebookConfig) -> String {
     config.page_template().map_or_else(
-        || "None (heading only)".to_owned(),
+        || t("None (heading only)"),
         |path| path.display().to_string(),
     )
 }

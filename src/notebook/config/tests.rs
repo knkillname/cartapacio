@@ -3,8 +3,9 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use super::{
-    CONFIG_FILE_NAME, ConfigDiagnostic, ConfigEdit, NotebookConfig, NotebookConfigError,
-    config_path, create_default_config, load_config, parse_config, update_config,
+    CONFIG_FILE_NAME, ConfigDiagnostic, ConfigEdit, ConfigPathProblem, ConfigProblem,
+    NotebookConfig, NotebookConfigError, config_path, create_default_config, load_config,
+    parse_config, update_config,
 };
 use crate::notebook::links::{LinkError, LinkTarget, resolve_link_with_ignored};
 use crate::notebook::{scan_notebook, scan_notebook_with_ignored};
@@ -87,8 +88,15 @@ math = false
         loaded.diagnostics[0],
         ConfigDiagnostic {
             key: "ignored_folders".to_owned(),
-            reason: "entry 2: path must be relative to the notebook root".to_owned(),
+            problem: ConfigProblem::FolderEntryInvalidPath {
+                position: 2,
+                problem: ConfigPathProblem::Absolute,
+            },
         }
+    );
+    assert_eq!(
+        loaded.diagnostics[0].message(),
+        "Notebook configuration: invalid `ignored_folders` entry 2: path must be relative to the notebook root"
     );
 }
 

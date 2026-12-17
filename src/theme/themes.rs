@@ -8,6 +8,8 @@
 //! contrast-checked against its active page or code surface by palette
 //! derivation, and high-contrast mode overrides named themes completely.
 
+use crate::i18n::t;
+
 use super::color::Rgb;
 use super::palette::SyntaxPalette;
 
@@ -113,21 +115,21 @@ impl ColorTheme {
 
     /// Returns the user-facing label shown in Preferences.
     #[must_use]
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            Self::Automatic => "Automatic",
-            Self::Monokai => "Monokai",
-            Self::Dracula => "Dracula",
-            Self::GitHubLight => "GitHub Light",
-            Self::GitHubDark => "GitHub Dark",
-            Self::IdleNew => "IDLE New",
-            Self::IdleDark => "IDLE Dark",
-            Self::SolarizedLight => "Solarized Light",
-            Self::SolarizedDark => "Solarized Dark",
-            Self::GruvboxLight => "Gruvbox Light",
-            Self::GruvboxDark => "Gruvbox Dark",
-            Self::OneLight => "One Light",
-            Self::OneDark => "One Dark",
+            Self::Automatic => t("Automatic"),
+            Self::Monokai => t("Monokai"),
+            Self::Dracula => t("Dracula"),
+            Self::GitHubLight => t("GitHub Light"),
+            Self::GitHubDark => t("GitHub Dark"),
+            Self::IdleNew => t("IDLE New"),
+            Self::IdleDark => t("IDLE Dark"),
+            Self::SolarizedLight => t("Solarized Light"),
+            Self::SolarizedDark => t("Solarized Dark"),
+            Self::GruvboxLight => t("Gruvbox Light"),
+            Self::GruvboxDark => t("Gruvbox Dark"),
+            Self::OneLight => t("One Light"),
+            Self::OneDark => t("One Dark"),
         }
     }
 

@@ -6,8 +6,10 @@
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 
+use super::ConfigPathProblem;
+
 /// Normalizes a relative Markdown page path, appending `.md` when omitted.
-pub(super) fn normalize_markdown_path(value: &str) -> Result<PathBuf, String> {
+pub(super) fn normalize_markdown_path(value: &str) -> Result<PathBuf, ConfigPathProblem> {
     let mut path = normalize_relative_path(value)?;
     match path.extension() {
         None => {
@@ -15,44 +17,44 @@ pub(super) fn normalize_markdown_path(value: &str) -> Result<PathBuf, String> {
         }
         Some(extension) if extension == OsStr::new("md") => {}
         Some(_) => {
-            return Err("path must point to a Markdown `.md` page".to_owned());
+            return Err(ConfigPathProblem::NotMarkdown);
         }
     }
     Ok(path)
 }
 
 /// Normalizes a relative folder path inside the notebook.
-pub(super) fn normalize_folder_path(value: &str) -> Result<PathBuf, String> {
+pub(super) fn normalize_folder_path(value: &str) -> Result<PathBuf, ConfigPathProblem> {
     normalize_relative_path(value)
 }
 
 /// Normalizes a safe relative path with no hidden, root, or parent components.
-fn normalize_relative_path(value: &str) -> Result<PathBuf, String> {
+fn normalize_relative_path(value: &str) -> Result<PathBuf, ConfigPathProblem> {
     let trimmed = value.trim();
     if trimmed.is_empty() {
-        return Err("path cannot be empty".to_owned());
+        return Err(ConfigPathProblem::Empty);
     }
     let path = Path::new(trimmed);
     if path.is_absolute() {
-        return Err("path must be relative to the notebook root".to_owned());
+        return Err(ConfigPathProblem::Absolute);
     }
     let mut relative = PathBuf::new();
     for component in path.components() {
         match component {
             Component::Normal(part) => {
                 if part.to_string_lossy().starts_with('.') {
-                    return Err("path cannot include hidden components".to_owned());
+                    return Err(ConfigPathProblem::HiddenComponent);
                 }
                 relative.push(part);
             }
             Component::CurDir => {}
             Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                return Err("path must stay inside the notebook".to_owned());
+                return Err(ConfigPathProblem::OutsideRoot);
             }
         }
     }
     if relative.as_os_str().is_empty() {
-        return Err("path cannot be empty".to_owned());
+        return Err(ConfigPathProblem::Empty);
     }
     Ok(relative)
 }

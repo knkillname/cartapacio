@@ -13,6 +13,8 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use crate::i18n::tf;
+
 mod edit;
 mod parse;
 mod paths;
@@ -139,25 +141,90 @@ impl NotebookConfig {
     }
 }
 
+/// Why a configuration path could not be normalized.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfigPathProblem {
+    /// The path was empty after trimming.
+    Empty,
+    /// The path was absolute instead of notebook-relative.
+    Absolute,
+    /// The path contained a hidden component.
+    HiddenComponent,
+    /// The path escaped or contained an unsupported component.
+    OutsideRoot,
+    /// A page path did not use the Markdown `.md` extension.
+    NotMarkdown,
+}
+
+impl ConfigPathProblem {
+    /// Returns the technical English explanation used in domain errors.
+    #[must_use]
+    pub const fn technical_reason(self) -> &'static str {
+        match self {
+            Self::Empty => "path cannot be empty",
+            Self::Absolute => "path must be relative to the notebook root",
+            Self::HiddenComponent => "path cannot include hidden components",
+            Self::OutsideRoot => "path must stay inside the notebook",
+            Self::NotMarkdown => "path must point to a Markdown `.md` page",
+        }
+    }
+}
+
+/// Structured reason why one configuration setting was ignored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConfigProblem {
+    /// A folder-list setting was not an array.
+    ExpectedFolderArray,
+    /// A folder-list entry was not a string.
+    FolderEntryNotString {
+        /// One-based position of the invalid entry.
+        position: usize,
+    },
+    /// A folder-list entry was not a valid relative folder path.
+    FolderEntryInvalidPath {
+        /// One-based position of the invalid entry.
+        position: usize,
+        /// Specific path validation failure.
+        problem: ConfigPathProblem,
+    },
+    /// A path setting was not a string.
+    ExpectedStringPath,
+    /// A folder path setting was not a string.
+    ExpectedStringFolderPath,
+    /// A configured path lies inside an ignored folder.
+    PathInsideIgnoredFolder,
+    /// A configured folder lies inside an ignored folder.
+    FolderInsideIgnoredFolder,
+    /// A configured path was not a valid relative path.
+    InvalidPath {
+        /// Specific path validation failure.
+        problem: ConfigPathProblem,
+    },
+    /// A configuration section was not a table.
+    ExpectedTable,
+    /// A capability or plugin override was not a boolean.
+    ExpectedBoolean,
+}
+
 /// One non-fatal configuration problem tied to a specific setting.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfigDiagnostic {
     /// Setting key or section path such as `initial_page` or `journal.folder`.
     pub key: String,
-    /// Human-readable explanation of why the setting was ignored.
-    pub reason: String,
+    /// Structured explanation of why the setting was ignored.
+    pub problem: ConfigProblem,
 }
 
 impl ConfigDiagnostic {
     /// Creates a diagnostic for one configuration key.
-    fn new(key: impl Into<String>, reason: impl Into<String>) -> Self {
+    fn new(key: impl Into<String>, problem: ConfigProblem) -> Self {
         Self {
             key: key.into(),
-            reason: reason.into(),
+            problem,
         }
     }
 
-    /// Returns a concise user-facing message for this diagnostic.
+    /// Returns a complete user-facing message for this diagnostic.
     ///
     /// # Examples
     ///
@@ -169,13 +236,101 @@ impl ConfigDiagnostic {
     /// ```
     #[must_use]
     pub fn message(&self) -> String {
-        format!("invalid `{}`: {}", self.key, self.reason)
+        let key = self.key.as_str();
+        match &self.problem {
+            ConfigProblem::ExpectedFolderArray => tf(
+                "Notebook configuration: invalid `%1$s`: expected an array of relative folder paths",
+                &[&key],
+            ),
+            ConfigProblem::FolderEntryNotString { position } => tf(
+                "Notebook configuration: invalid `%1$s` entry %2$d: expected a string folder path",
+                &[&key, position],
+            ),
+            ConfigProblem::FolderEntryInvalidPath { position, problem } => {
+                invalid_path_diagnostic(key, Some(*position), *problem)
+            }
+            ConfigProblem::ExpectedStringPath => tf(
+                "Notebook configuration: invalid `%1$s`: expected a string path",
+                &[&key],
+            ),
+            ConfigProblem::ExpectedStringFolderPath => tf(
+                "Notebook configuration: invalid `%1$s`: expected a string folder path",
+                &[&key],
+            ),
+            ConfigProblem::PathInsideIgnoredFolder => tf(
+                "Notebook configuration: invalid `%1$s`: path is inside an ignored folder",
+                &[&key],
+            ),
+            ConfigProblem::FolderInsideIgnoredFolder => tf(
+                "Notebook configuration: invalid `%1$s`: folder is inside an ignored folder",
+                &[&key],
+            ),
+            ConfigProblem::InvalidPath { problem } => invalid_path_diagnostic(key, None, *problem),
+            ConfigProblem::ExpectedTable => tf(
+                "Notebook configuration: invalid `%1$s`: expected a table",
+                &[&key],
+            ),
+            ConfigProblem::ExpectedBoolean => tf(
+                "Notebook configuration: invalid `%1$s`: expected a boolean",
+                &[&key],
+            ),
+        }
+    }
+}
+
+/// Builds a complete diagnostic message for an invalid relative path.
+fn invalid_path_diagnostic(
+    key: &str,
+    position: Option<usize>,
+    problem: ConfigPathProblem,
+) -> String {
+    match (position, problem) {
+        (Some(position), ConfigPathProblem::Empty) => tf(
+            "Notebook configuration: invalid `%1$s` entry %2$d: path cannot be empty",
+            &[&key, &position],
+        ),
+        (Some(position), ConfigPathProblem::Absolute) => tf(
+            "Notebook configuration: invalid `%1$s` entry %2$d: path must be relative to the notebook root",
+            &[&key, &position],
+        ),
+        (Some(position), ConfigPathProblem::HiddenComponent) => tf(
+            "Notebook configuration: invalid `%1$s` entry %2$d: path cannot include hidden components",
+            &[&key, &position],
+        ),
+        (Some(position), ConfigPathProblem::OutsideRoot) => tf(
+            "Notebook configuration: invalid `%1$s` entry %2$d: path must stay inside the notebook",
+            &[&key, &position],
+        ),
+        (Some(position), ConfigPathProblem::NotMarkdown) => tf(
+            "Notebook configuration: invalid `%1$s` entry %2$d: path must point to a Markdown `.md` page",
+            &[&key, &position],
+        ),
+        (None, ConfigPathProblem::Empty) => tf(
+            "Notebook configuration: invalid `%1$s`: path cannot be empty",
+            &[&key],
+        ),
+        (None, ConfigPathProblem::Absolute) => tf(
+            "Notebook configuration: invalid `%1$s`: path must be relative to the notebook root",
+            &[&key],
+        ),
+        (None, ConfigPathProblem::HiddenComponent) => tf(
+            "Notebook configuration: invalid `%1$s`: path cannot include hidden components",
+            &[&key],
+        ),
+        (None, ConfigPathProblem::OutsideRoot) => tf(
+            "Notebook configuration: invalid `%1$s`: path must stay inside the notebook",
+            &[&key],
+        ),
+        (None, ConfigPathProblem::NotMarkdown) => tf(
+            "Notebook configuration: invalid `%1$s`: path must point to a Markdown `.md` page",
+            &[&key],
+        ),
     }
 }
 
 impl fmt::Display for ConfigDiagnostic {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "invalid `{}`: {}", self.key, self.reason)
+        formatter.write_str(&self.message())
     }
 }
 

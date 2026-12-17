@@ -18,14 +18,16 @@ use gtk::glib;
 use gtk4 as gtk;
 use libadwaita as adw;
 
+use cartapacio::i18n::{t, tf};
 use cartapacio::notebook::{
-    DeletedPage, NoteManagementError, Page, PageChange, create_untitled_note_with_template,
-    current_page_title, delete_page, move_page_with_ignored, page_base_from_content,
-    page_is_within, remap_content_path, rename_page_with_ignored, restore_deleted_page,
+    DeletedPage, NoteManagementError, Page, PageChange, PathProblem,
+    create_untitled_note_with_template, current_page_title, delete_page, move_page_with_ignored,
+    page_base_from_content, page_is_within, remap_content_path, rename_page_with_ignored,
+    restore_deleted_page,
 };
 
-use super::mnemonics::{MnemonicAllocator, mnemonic_button, mnemonic_label};
-use super::{ShellUi, ViewMode, set_accessible_label};
+use super::mnemonics::{MnemonicAllocator, mnemonic_button, mnemonic_label, plain_label};
+use super::{ShellUi, ViewMode, menu_label, set_accessible_label};
 
 /// Unified page context-menu labels and per-popover action names.
 pub(super) const PAGE_CONTEXT_MENU_ITEMS: [(&str, &str); 5] = [
@@ -62,7 +64,8 @@ impl ActionDialog {
         header.set_show_start_title_buttons(false);
         header.set_show_end_title_buttons(false);
         let mut mnemonics = MnemonicAllocator::new();
-        let cancel = mnemonic_button("Cancel", mnemonics.claim("Cancel", Some('C')));
+        let cancel_label = t("Cancel");
+        let cancel = mnemonic_button(&cancel_label, mnemonics.claim(&cancel_label, Some('C')));
         let preferred = affirmative.chars().next();
         let confirm = mnemonic_button(affirmative, mnemonics.claim(affirmative, preferred));
         confirm.add_css_class("suggested-action");
@@ -159,7 +162,7 @@ fn add_name_entry(
     if !initial.is_empty() {
         entry.set_text(initial);
     }
-    set_accessible_label(&entry, label_text);
+    set_accessible_label(&entry, &plain_label(label_text));
     label.set_mnemonic_widget(Some(&entry));
     dialog.add_body(&label);
     dialog.add_body(&entry);
@@ -230,14 +233,14 @@ impl ShellUi {
                     self.focus_title_entry();
                 }
             }
-            Err(_) => self.show_toast("Couldn’t create page"),
+            Err(_) => self.show_toast(&t("Couldn’t create page")),
         }
     }
 
     pub(super) fn show_page_context_menu(self: &Rc<Self>, row: &gtk::ListBoxRow, page_base: &Path) {
         let menu = gio::Menu::new();
         for (label, action) in PAGE_CONTEXT_MENU_ITEMS {
-            menu.append(Some(label), Some(&format!("page.{action}")));
+            menu.append(Some(&menu_label(label)), Some(&format!("page.{action}")));
         }
         let popover = gtk::PopoverMenu::from_model(Some(&menu));
         popover.set_has_arrow(false);
@@ -295,8 +298,12 @@ impl ShellUi {
         };
         let current_title = current_page_title(&root, page_base);
 
-        let action = Rc::new(ActionDialog::new("Rename Page", "Rename"));
-        let entry = add_name_entry(&action, &current_title, "Title", "Page Title");
+        let rename_title = t("Rename Page");
+        let rename_confirm = t("Rename");
+        let name_label = t("Title");
+        let name_placeholder = t("Page Title");
+        let action = Rc::new(ActionDialog::new(&rename_title, &rename_confirm));
+        let entry = add_name_entry(&action, &current_title, &name_label, &name_placeholder);
 
         wire_title_entry(&action, &entry);
 
@@ -323,9 +330,9 @@ impl ShellUi {
                     action_click.dialog.close();
                     ui.finish_page_change(&change);
                     for error in &change.rewrite_errors {
-                        ui.show_toast(&format!(
-                            "Couldn’t update links in {}",
-                            error.note_path.display()
+                        ui.show_toast(&tf(
+                            "Couldn’t update links in %1$s",
+                            &[&error.note_path.display()],
                         ));
                     }
                 }
@@ -396,7 +403,9 @@ impl ShellUi {
             .parent()
             .map_or_else(PathBuf::new, Path::to_path_buf);
 
-        let action = Rc::new(ActionDialog::new("Move Page", "Move"));
+        let move_title = t("Move Page");
+        let move_confirm = t("Move");
+        let action = Rc::new(ActionDialog::new(&move_title, &move_confirm));
 
         let list = gtk::ListBox::new();
         list.add_css_class("boxed-list");
@@ -404,7 +413,7 @@ impl ShellUi {
         list.set_activate_on_single_click(false);
 
         let mut destinations = Vec::new();
-        add_destination_row(&list, "Notebook Root", 0, true);
+        add_destination_row(&list, &t("Notebook Root"), 0, true);
         destinations.push(PathBuf::new());
         for page in &notebook.pages {
             add_page_rows(&list, &root, page, 1, &mut destinations);
@@ -436,12 +445,12 @@ impl ShellUi {
         let target_base = page_base.to_path_buf();
         action.confirm.connect_clicked(move |_| {
             let Some(row) = list_click.selected_row() else {
-                action_click.set_error("Choose a destination page");
+                action_click.set_error(&t("Choose a destination page"));
                 return;
             };
             let index = usize::try_from(row.index()).ok();
             let Some(destination) = index.and_then(|index| destinations.get(index).cloned()) else {
-                action_click.set_error("Choose a destination page");
+                action_click.set_error(&t("Choose a destination page"));
                 return;
             };
             let ignored = ui
@@ -461,9 +470,9 @@ impl ShellUi {
                     action_click.dialog.close();
                     ui.finish_page_change(&change);
                     for error in &change.rewrite_errors {
-                        ui.show_toast(&format!(
-                            "Couldn’t update links in {}",
-                            error.note_path.display()
+                        ui.show_toast(&tf(
+                            "Couldn’t update links in %1$s",
+                            &[&error.note_path.display()],
                         ));
                     }
                 }
@@ -516,7 +525,7 @@ impl ShellUi {
             }
             Err(error) => {
                 self.refresh_after_disk_change();
-                self.show_toast(toast_message(&error));
+                self.show_toast(&toast_message(&error));
             }
         }
     }
@@ -526,8 +535,8 @@ impl ShellUi {
     /// The undo button takes the snapshot so repeated activation cannot restore
     /// twice, and dismissal drops the snapshot to release the deleted bytes.
     fn show_undo_toast(self: &Rc<Self>, deleted: DeletedPage) {
-        let toast = adw::Toast::new("Page deleted");
-        toast.set_button_label(Some("Undo"));
+        let toast = adw::Toast::new(&t("Page deleted"));
+        toast.set_button_label(Some(&t("Undo")));
         let snapshot = Rc::new(RefCell::new(Some(deleted)));
 
         let ui_undo = Rc::clone(self);
@@ -554,7 +563,7 @@ impl ShellUi {
             Ok(_) => self.refresh_after_disk_change(),
             Err(error) => {
                 self.refresh_after_disk_change();
-                self.show_toast(restore_error_message(&error));
+                self.show_toast(&restore_error_message(&error));
             }
         }
     }
@@ -645,39 +654,57 @@ fn add_destination_row(list: &gtk::ListBox, label: &str, depth: usize, is_root: 
 /// Maps page management errors to inline dialog validation messages.
 pub(super) fn inline_message(error: &NoteManagementError) -> String {
     match error {
-        NoteManagementError::EmptyTitle => "Enter a title".to_owned(),
-        NoteManagementError::EmptyName => "Enter a name".to_owned(),
-        NoteManagementError::AlreadyExists => "A page with that name already exists".to_owned(),
-        NoteManagementError::SectionNotFound { .. } => {
-            "The selected page no longer exists".to_owned()
-        }
-        NoteManagementError::SameLocation => "The page is already at that location".to_owned(),
+        NoteManagementError::EmptyTitle => t("Enter a title"),
+        NoteManagementError::EmptyName => t("Enter a name"),
+        NoteManagementError::AlreadyExists => t("A page with that name already exists"),
+        NoteManagementError::SectionNotFound { .. } => t("The selected page no longer exists"),
+        NoteManagementError::SameLocation => t("The page is already at that location"),
         NoteManagementError::MoveIntoDescendant => {
-            "Cannot move a page into itself or its subpages".to_owned()
+            t("Cannot move a page into itself or its subpages")
         }
         NoteManagementError::UnsupportedEntry { .. } => {
-            "This page contains an entry that cannot be managed".to_owned()
+            t("This page contains an entry that cannot be managed")
         }
-        NoteManagementError::NotFound { .. } => "The page no longer exists".to_owned(),
-        NoteManagementError::InvalidPath { .. } => "That page or title cannot be used".to_owned(),
-        NoteManagementError::Io { source, .. } => format!("Couldn’t write the page: {source}"),
-        NoteManagementError::Note(error) => format!("Couldn’t write the page: {error}"),
+        NoteManagementError::NotFound { .. } => t("The page no longer exists"),
+        NoteManagementError::InvalidPath { problem } => page_path_problem_message(problem),
+        NoteManagementError::Io { source, .. } => tf("Couldn’t write the page: %1$s", &[source]),
+        NoteManagementError::Note(error) => tf("Couldn’t write the page: %1$s", &[error]),
+    }
+}
+
+/// Maps typed path problems to complete localized page validation messages.
+fn page_path_problem_message(problem: &PathProblem) -> String {
+    match problem {
+        PathProblem::Hidden(_) | PathProblem::HiddenResource(_) => {
+            t("A page name cannot contain hidden entries")
+        }
+        PathProblem::Symlink(_) | PathProblem::PageBundleSymlink(_) => {
+            t("A page path cannot contain symbolic links")
+        }
+        PathProblem::Absolute(_) | PathProblem::InvalidComponent(_) => {
+            t("Choose a relative page location")
+        }
+        PathProblem::NotMarkdown(path) => tf(
+            "A page must use the .md extension: %1$s",
+            &[&path.display()],
+        ),
+        _ => t("That page or title cannot be used"),
     }
 }
 
 /// Selects a short toast message for page deletion failures.
-const fn toast_message(error: &NoteManagementError) -> &'static str {
+fn toast_message(error: &NoteManagementError) -> String {
     match error {
-        NoteManagementError::NotFound { .. } => "The page no longer exists",
-        NoteManagementError::UnsupportedEntry { .. } => "This page cannot be deleted safely",
-        _ => "Couldn’t delete page",
+        NoteManagementError::NotFound { .. } => t("The page no longer exists"),
+        NoteManagementError::UnsupportedEntry { .. } => t("This page cannot be deleted safely"),
+        _ => t("Couldn’t delete page"),
     }
 }
 
 /// Selects a short toast message for undo restoration failures.
-const fn restore_error_message(error: &NoteManagementError) -> &'static str {
+fn restore_error_message(error: &NoteManagementError) -> String {
     match error {
-        NoteManagementError::AlreadyExists => "A page already exists at that path",
-        _ => "Couldn’t restore page",
+        NoteManagementError::AlreadyExists => t("A page already exists at that path"),
+        _ => t("Couldn’t restore page"),
     }
 }
