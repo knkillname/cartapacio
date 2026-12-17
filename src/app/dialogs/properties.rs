@@ -23,7 +23,21 @@ use cartapacio::document::markdown::parse_markdown;
 use cartapacio::document::note::{Note, NoteError, load_note, save_new_note_file, save_note};
 use cartapacio::notebook::{page_content_path, page_display_title};
 
+use crate::app::mnemonics::{MnemonicAllocator, mnemonic_button, mnemonic_label};
 use crate::app::{ShellUi, ViewMode, is_real_directory, is_regular_file, set_accessible_label};
+
+/// Access key for the dialog header Close button.
+const CLOSE_MNEMONIC: char = 'C';
+/// Access key for the Tags field label.
+const TAGS_MNEMONIC: char = 'T';
+
+/// Returns the base allocator with fixed dialog controls reserved.
+fn properties_mnemonic_base() -> MnemonicAllocator {
+    let mut mnemonics = MnemonicAllocator::new();
+    mnemonics.claim("Close", Some(CLOSE_MNEMONIC));
+    mnemonics.claim("Tags", Some(TAGS_MNEMONIC));
+    mnemonics
+}
 
 /// Callback invoked when an actionable page-detail entry is activated.
 type ActionCallback = Rc<dyn Fn(PageDetailAction)>;
@@ -94,6 +108,8 @@ struct PropertiesUi {
     updated_row: adw::ActionRow,
     /// Authoritative tag list displayed by the current dialog.
     tags: Rc<RefCell<Vec<String>>>,
+    /// Base access-key allocator reserved by the dialog's fixed controls.
+    mnemonics: MnemonicAllocator,
     /// Target page and current loaded state for persistence.
     target: RefCell<PropertiesTarget>,
 }
@@ -210,7 +226,13 @@ impl PropertiesUi {
         let on_action: ActionCallback = Rc::new(move |action| {
             context_details.activate_detail(&action);
         });
-        render_page_details(&self.details_container, &details, &on_action);
+        let mut mnemonics = self.mnemonics.clone();
+        render_page_details(
+            &self.details_container,
+            &details,
+            &on_action,
+            &mut mnemonics,
+        );
     }
 
     /// Closes the dialog with a pending page navigation target when an entry is activated.
@@ -244,7 +266,8 @@ fn build_tags_row(note: &Note) -> (TagsRowWidgets, bool) {
     content.set_margin_end(12);
     content.set_margin_top(12);
     content.set_margin_bottom(12);
-    let label = gtk::Label::builder().label("Tags").xalign(0.0).build();
+    let label = gtk::Label::with_mnemonic(&mnemonic_label("Tags", Some(TAGS_MNEMONIC)));
+    label.set_xalign(0.0);
     label.add_css_class("heading");
     let flow = gtk::FlowBox::new();
     flow.set_selection_mode(gtk::SelectionMode::None);
@@ -257,8 +280,9 @@ fn build_tags_row(note: &Note) -> (TagsRowWidgets, bool) {
         .hexpand(true)
         .build();
     set_accessible_label(&entry, "Add tag");
+    label.set_mnemonic_widget(Some(&entry));
     let unsupported = gtk::Label::builder()
-        .label("This page's tags use an unsupported format and are kept unchanged")
+        .label("This page’s tags use an unsupported format and are kept unchanged")
         .xalign(0.0)
         .wrap(true)
         .visible(false)
@@ -312,7 +336,7 @@ fn build_properties_chrome(dialog: &adw::Dialog, target: &PropertiesTarget) -> P
     let header = adw::HeaderBar::new();
     header.set_show_start_title_buttons(false);
     header.set_show_end_title_buttons(false);
-    let close = gtk::Button::with_label("Close");
+    let close = mnemonic_button("Close", Some(CLOSE_MNEMONIC));
     header.pack_end(&close);
 
     let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
@@ -424,7 +448,7 @@ impl ShellUi {
     fn open_properties_for_page(self: &Rc<Self>, page_base: &Path, focus: PropertiesFocus) {
         match self.properties_target(page_base) {
             Some(target) => self.show_properties_dialog(target, focus),
-            None => self.show_toast("Couldn't open page properties"),
+            None => self.show_toast("Couldn’t open page properties"),
         }
     }
 
@@ -501,6 +525,7 @@ impl ShellUi {
             created_row,
             updated_row,
             tags: Rc::new(RefCell::new(initial_tags)),
+            mnemonics: properties_mnemonic_base(),
             target: RefCell::new(target),
         });
         properties.rebuild();
@@ -629,31 +654,42 @@ impl ShellUi {
 }
 
 /// Replaces a details container with generic capability page-detail sections.
-fn render_page_details(container: &gtk::Box, details: &[PageDetail], on_action: &ActionCallback) {
+fn render_page_details(
+    container: &gtk::Box,
+    details: &[PageDetail],
+    on_action: &ActionCallback,
+    mnemonics: &mut MnemonicAllocator,
+) {
     while let Some(child) = container.first_child() {
         container.remove(&child);
     }
     for detail in details {
-        container.append(&build_detail(detail, on_action));
+        container.append(&build_detail(detail, on_action, mnemonics));
     }
     container.set_visible(!details.is_empty());
 }
 
 /// Builds one collapsible page-detail panel using a boxed list and expander row.
-fn build_detail(detail: &PageDetail, on_action: &ActionCallback) -> gtk::Widget {
+fn build_detail(
+    detail: &PageDetail,
+    on_action: &ActionCallback,
+    mnemonics: &mut MnemonicAllocator,
+) -> gtk::Widget {
     let list = gtk::ListBox::new();
     list.add_css_class("boxed-list");
     list.set_selection_mode(gtk::SelectionMode::None);
 
+    let mnemonic = mnemonics.claim(&detail.title, None);
     let expander = adw::ExpanderRow::builder()
-        .title(detail.title.clone())
+        .title(mnemonic_label(&detail.title, mnemonic))
+        .use_underline(true)
         .enable_expansion(detail.collapsible)
         .expanded(detail.expanded || !detail.collapsible)
         .build();
     set_accessible_label(&expander, &detail.title);
 
     for section in &detail.sections {
-        append_section(&expander, section, on_action);
+        append_section(&expander, section, on_action, mnemonics);
     }
     list.append(&expander);
     list.upcast()
@@ -664,6 +700,7 @@ fn append_section(
     expander: &adw::ExpanderRow,
     section: &PageDetailSection,
     on_action: &ActionCallback,
+    mnemonics: &mut MnemonicAllocator,
 ) {
     if let Some(title) = &section.title {
         expander.add_row(&section_heading_row(title));
@@ -680,11 +717,13 @@ fn append_section(
                 expander.add_row(&fact_row(entry));
             }
             action @ PageDetailAction::OpenPage { .. } => {
+                let mnemonic = mnemonics.claim(&entry.label, None);
                 expander.add_row(&action_row(
                     entry,
                     section.title.as_deref(),
                     action.clone(),
                     on_action,
+                    mnemonic,
                 ));
             }
         }
@@ -747,6 +786,7 @@ fn action_row(
     section_title: Option<&str>,
     action: PageDetailAction,
     on_action: &ActionCallback,
+    mnemonic: Option<char>,
 ) -> gtk::ListBoxRow {
     let button = gtk::Button::new();
     button.add_css_class("flat");
@@ -758,12 +798,11 @@ fn action_row(
     content.set_margin_top(3);
     content.set_margin_bottom(3);
 
-    let label = gtk::Label::builder()
-        .label(&entry.label)
-        .xalign(0.0)
-        .wrap(true)
-        .hexpand(true)
-        .build();
+    let label = gtk::Label::with_mnemonic(&mnemonic_label(&entry.label, mnemonic));
+    label.set_xalign(0.0);
+    label.set_wrap(true);
+    label.set_hexpand(true);
+    label.set_mnemonic_widget(Some(&button));
     content.append(&label);
     if let Some(detail) = &entry.detail {
         let detail_label = gtk::Label::new(Some(detail));
@@ -810,7 +849,7 @@ fn entry_accessible_name(entry: &PageDetailEntry, section_title: Option<&str>) -
 mod tests {
     use super::{
         PropertiesDismissal, PropertiesFocus, entry_accessible_name, entry_indent,
-        properties_dismissal,
+        properties_dismissal, properties_mnemonic_base,
     };
     use cartapacio::capabilities::{PageDetailAction, PageDetailEntry};
     use std::path::PathBuf;
@@ -866,5 +905,29 @@ mod tests {
             action: PageDetailAction::None,
         };
         assert_eq!(entry_accessible_name(&fact, Some("Page Facts")), "Words");
+    }
+
+    #[test]
+    fn detail_access_keys_avoid_fixed_dialog_keys_and_stay_unique() {
+        let mut mnemonics = properties_mnemonic_base();
+        let mut used = vec!['c', 't'];
+        for label in [
+            "What Links Here",
+            "See Also",
+            "Related Pages",
+            "Page Facts",
+            "Notes",
+            "Projects",
+        ] {
+            let mnemonic = mnemonics
+                .claim(label, None)
+                .unwrap_or_else(|| panic!("no access key for `{label}`"));
+            let key = mnemonic.to_ascii_lowercase();
+            assert!(
+                used.iter().all(|&existing| existing != key),
+                "access key `{mnemonic}` for `{label}` collides with fixed dialog keys"
+            );
+            used.push(key);
+        }
     }
 }

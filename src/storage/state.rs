@@ -1,4 +1,4 @@
-//! Persistence of window geometry and last-opened notebook state.
+//! Persistence of window geometry, last-opened notebook, and contents panel state.
 //!
 //! State lives under `$XDG_STATE_HOME/cartapacio/state.conf` (falling back to
 //! `$HOME/.local/state/cartapacio/state.conf`), never inside a notebook.
@@ -28,6 +28,8 @@ pub struct AppState {
     pub window_height: i32,
     /// Whether the window was maximized when state was saved.
     pub maximized: bool,
+    /// Whether the right-hand Contents side panel was expanded when state was saved.
+    pub toc_open: bool,
 }
 
 impl Default for AppState {
@@ -37,6 +39,7 @@ impl Default for AppState {
             window_width: DEFAULT_WIDTH,
             window_height: DEFAULT_HEIGHT,
             maximized: false,
+            toc_open: true,
         }
     }
 }
@@ -128,8 +131,8 @@ impl AppState {
             .as_deref()
             .map_or_else(String::new, encode_path);
         format!(
-            "version=1\nlast_notebook={last_notebook}\nwidth={}\nheight={}\nmaximized={}\n",
-            self.window_width, self.window_height, self.maximized
+            "version=1\nlast_notebook={last_notebook}\nwidth={}\nheight={}\nmaximized={}\ntoc_open={}\n",
+            self.window_width, self.window_height, self.maximized, self.toc_open
         )
     }
 
@@ -158,6 +161,13 @@ impl AppState {
                 "height" => state.window_height = parse_dimension(value)?,
                 "maximized" => {
                     state.maximized = match value {
+                        "true" => true,
+                        "false" => false,
+                        _ => return None,
+                    };
+                }
+                "toc_open" => {
+                    state.toc_open = match value {
                         "true" => true,
                         "false" => false,
                         _ => return None,
@@ -243,6 +253,7 @@ mod tests {
         assert_eq!(state.window_width, DEFAULT_WIDTH);
         assert_eq!(state.window_height, DEFAULT_HEIGHT);
         assert!(!state.maximized);
+        assert!(state.toc_open);
     }
 
     #[test]
@@ -254,9 +265,56 @@ mod tests {
             window_width: 1280,
             window_height: 800,
             maximized: true,
+            toc_open: false,
         };
         state.save(&path).expect("save succeeds");
+        let serialized = std::fs::read_to_string(&path).expect("read saved state");
+        assert!(serialized.contains("toc_open=false\n"));
         assert_eq!(AppState::load(&path), state);
+    }
+
+    #[test]
+    fn explicit_hidden_toc_round_trips_through_file() {
+        let temp = TempDir::new("state-toc-hidden");
+        let path = temp.path().join("state.conf");
+        let state = AppState {
+            toc_open: false,
+            ..AppState::default()
+        };
+        state.save(&path).expect("save succeeds");
+        assert!(!AppState::load(&path).toc_open);
+    }
+
+    #[test]
+    fn existing_state_without_toc_open_loads_panel_visible() {
+        let temp = TempDir::new("state-legacy");
+        let path = temp.path().join("state.conf");
+        std::fs::write(
+            &path,
+            "version=1\nlast_notebook=/home/user/notebook\nwidth=1200\nheight=760\nmaximized=false\n",
+        )
+        .unwrap();
+        let state = AppState::load(&path);
+        assert_eq!(
+            state.last_notebook,
+            Some(PathBuf::from("/home/user/notebook"))
+        );
+        assert_eq!(state.window_width, 1200);
+        assert_eq!(state.window_height, 760);
+        assert!(!state.maximized);
+        assert!(state.toc_open);
+    }
+
+    #[test]
+    fn malformed_toc_open_falls_back_to_defaults() {
+        let temp = TempDir::new("state-bad-toc");
+        let path = temp.path().join("state.conf");
+        std::fs::write(
+            &path,
+            "version=1\nlast_notebook=/home/user/notebook\nwidth=1200\nheight=760\nmaximized=false\ntoc_open=maybe\n",
+        )
+        .unwrap();
+        assert_eq!(AppState::load(&path), AppState::default());
     }
 
     #[test]

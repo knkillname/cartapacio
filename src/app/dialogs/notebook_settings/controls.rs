@@ -18,6 +18,7 @@ use cartapacio::notebook::settings::NotebookSettings;
 
 use crate::app::dialogs::preferences::build_feature_row;
 use crate::app::manage::ActionDialog;
+use crate::app::mnemonics::{MnemonicAllocator, configure_mnemonic_button, mnemonic_label};
 use crate::app::{ShellUi, set_accessible_label};
 
 use super::model::{OWN_GROUP_TITLE, OverrideKind, OverrideRowState};
@@ -26,11 +27,18 @@ use super::paths::{
     template_page_candidates, template_subtitle,
 };
 
+/// Allocates a unique access key for a chooser button label.
+pub(super) fn claim_choose_mnemonic(mnemonics: &mut MnemonicAllocator) -> Option<char> {
+    mnemonics.claim("Choose…", Some('h'))
+}
+
 /// Builds one generated override row with a reset action shown while overridden.
 pub(super) fn build_override_row(
     ui: &Rc<ShellUi>,
     state: OverrideRowState,
     kind: OverrideKind,
+    mnemonic: Option<char>,
+    mnemonics: &mut MnemonicAllocator,
 ) -> adw::SwitchRow {
     let reverting = Rc::new(Cell::new(false));
     let row_weak: Rc<RefCell<Option<glib::WeakRef<adw::SwitchRow>>>> = Rc::new(RefCell::new(None));
@@ -47,6 +55,7 @@ pub(super) fn build_override_row(
     let reverting_toggle = Rc::clone(&reverting);
     let row = build_feature_row(
         &state.label,
+        mnemonic,
         &description,
         state.reason.as_deref(),
         state.effective,
@@ -87,12 +96,15 @@ pub(super) fn build_override_row(
     );
     *row_weak.borrow_mut() = Some(row.downgrade());
 
-    let reset = gtk::Button::with_label("Use Global Preference");
-    reset.add_css_class("flat");
-    set_accessible_label(
+    let reset = gtk::Button::new();
+    let reset_accessible = format!("Use Global Preference for {}", state.label);
+    configure_mnemonic_button(
         &reset,
-        &format!("Use Global Preference for {}", state.label),
+        "Use Global Preference",
+        mnemonics.claim("Use Global Preference", Some('U')),
+        &reset_accessible,
     );
+    reset.add_css_class("flat");
     reset.set_visible(state.overridden);
     *reset_weak.borrow_mut() = Some(reset.downgrade());
     row.add_suffix(&reset);
@@ -126,16 +138,20 @@ pub(super) fn build_override_row(
 /// Builds an action row with a trailing button and accessible label.
 fn build_button_row(
     title: &str,
+    title_mnemonic: Option<char>,
     subtitle: &str,
     button_label: &str,
+    button_mnemonic: Option<char>,
     accessible_label: &str,
 ) -> (adw::ActionRow, gtk::Button) {
     let row = adw::ActionRow::builder()
-        .title(title)
+        .title(mnemonic_label(title, title_mnemonic))
+        .use_underline(true)
         .subtitle(subtitle)
         .build();
-    let button = gtk::Button::with_label(button_label);
-    set_accessible_label(&button, accessible_label);
+    set_accessible_label(&row, title);
+    let button = gtk::Button::new();
+    configure_mnemonic_button(&button, button_label, button_mnemonic, accessible_label);
     row.add_suffix(&button);
     row.set_activatable_widget(Some(&button));
     (row, button)
@@ -212,11 +228,15 @@ fn build_journal_row(
     ui: &Rc<ShellUi>,
     config: &NotebookConfig,
     settings: &NotebookSettings,
+    mnemonic: Option<char>,
+    choose_mnemonic: Option<char>,
 ) -> (adw::ActionRow, gtk::Button) {
     let (journal_row, journal_choose) = build_button_row(
         "Journal Folder",
+        mnemonic,
         &journal_subtitle(config, settings),
         "Choose…",
+        choose_mnemonic,
         "Choose Journal Folder",
     );
     let ui_journal = Rc::clone(ui);
@@ -274,15 +294,28 @@ fn refresh_template_controls(
 }
 
 /// Builds the page-template action row with choose and clear callbacks.
-fn build_template_row(ui: &Rc<ShellUi>, config: &NotebookConfig) -> adw::ActionRow {
+fn build_template_row(
+    ui: &Rc<ShellUi>,
+    config: &NotebookConfig,
+    mnemonic: Option<char>,
+    choose_mnemonic: Option<char>,
+    clear_mnemonic: Option<char>,
+) -> adw::ActionRow {
     let (template_row, template_choose) = build_button_row(
         "Page Template",
+        mnemonic,
         &template_subtitle(config),
         "Choose…",
+        choose_mnemonic,
         "Choose Page Template",
     );
-    let clear_template = gtk::Button::with_label("Clear");
-    set_accessible_label(&clear_template, "Clear Page Template");
+    let clear_template = gtk::Button::new();
+    configure_mnemonic_button(
+        &clear_template,
+        "Clear",
+        clear_mnemonic,
+        "Clear Page Template",
+    );
     clear_template.set_sensitive(config.page_template().is_some());
     clear_template.set_valign(gtk::Align::Center);
     template_row.add_suffix(&clear_template);
@@ -328,20 +361,42 @@ pub(super) fn build_own_settings_group(
     ui: &Rc<ShellUi>,
     config: &NotebookConfig,
     settings: &NotebookSettings,
+    mnemonics: &mut MnemonicAllocator,
 ) -> (adw::PreferencesGroup, gtk::Button) {
     let own_group = adw::PreferencesGroup::builder()
         .title(OWN_GROUP_TITLE)
-        .description("Own settings saved in this notebook's cartapacio.toml")
+        .description("Own settings saved in this notebook’s cartapacio.toml")
         .build();
-    let (journal_row, journal_choose) = build_journal_row(ui, config, settings);
+    let journal_mnemonic = mnemonics.claim("Journal Folder", Some('F'));
+    let journal_choose_mnemonic = claim_choose_mnemonic(mnemonics);
+    let (journal_row, journal_choose) = build_journal_row(
+        ui,
+        config,
+        settings,
+        journal_mnemonic,
+        journal_choose_mnemonic,
+    );
     own_group.add(&journal_row);
-    let template_row = build_template_row(ui, config);
+    let template_mnemonic = mnemonics.claim("Page Template", Some('P'));
+    let clear_mnemonic = mnemonics.claim("Clear", Some('C'));
+    let template_choose_mnemonic = claim_choose_mnemonic(mnemonics);
+    let template_row = build_template_row(
+        ui,
+        config,
+        template_mnemonic,
+        template_choose_mnemonic,
+        clear_mnemonic,
+    );
     own_group.add(&template_row);
     (own_group, journal_choose)
 }
 
 /// Rebuilds ignored-folder rows from the active effective settings.
-pub(super) fn refresh_ignored_group(group: &adw::PreferencesGroup, ui: &Rc<ShellUi>) {
+pub(super) fn refresh_ignored_group(
+    group: &adw::PreferencesGroup,
+    ui: &Rc<ShellUi>,
+    mnemonics: &MnemonicAllocator,
+) {
     while let Some(child) = group.first_child() {
         group.remove(&child);
     }
@@ -355,12 +410,19 @@ pub(super) fn refresh_ignored_group(group: &adw::PreferencesGroup, ui: &Rc<Shell
         .title("Add Ignored Folder")
         .subtitle("Hide an existing folder and its subtree without deleting files")
         .build();
-    let add_button = gtk::Button::with_label("Add…");
-    set_accessible_label(&add_button, "Add Ignored Folder");
+    let mut allocator = mnemonics.clone();
+    let add_button = gtk::Button::new();
+    configure_mnemonic_button(
+        &add_button,
+        "Add…",
+        allocator.claim("Add…", Some('A')),
+        "Add Ignored Folder",
+    );
     add_row.add_suffix(&add_button);
     add_row.set_activatable_widget(Some(&add_button));
     let ui_add = Rc::clone(ui);
     let group_weak = group.downgrade();
+    let base_add = mnemonics.clone();
     add_button.connect_clicked(move |_| {
         let (notebook, config, settings) = {
             let state = ui_add.state.borrow();
@@ -380,12 +442,13 @@ pub(super) fn refresh_ignored_group(group: &adw::PreferencesGroup, ui: &Rc<Shell
         }
         let ui_choice = Rc::clone(&ui_add);
         let group_weak_choice = group_weak.clone();
+        let base_choice = base_add.clone();
         show_choice_dialog(&ui_choice, "Ignored Folder", candidates, move |ui, path| {
             let edit = ConfigEdit::AddIgnoredFolder(path.to_string_lossy().into_owned());
             if ui.apply_notebook_config_edit(&edit)
                 && let Some(group) = group_weak_choice.upgrade()
             {
-                refresh_ignored_group(&group, ui);
+                refresh_ignored_group(&group, ui, &base_choice);
             }
         });
     });
@@ -394,18 +457,24 @@ pub(super) fn refresh_ignored_group(group: &adw::PreferencesGroup, ui: &Rc<Shell
     for folder in ignored {
         let title = folder.display().to_string();
         let row = adw::ActionRow::builder().title(&title).build();
-        let remove = gtk::Button::with_label("Remove");
-        set_accessible_label(&remove, &format!("Remove {title} from Ignored Folders"));
+        let remove = gtk::Button::new();
+        configure_mnemonic_button(
+            &remove,
+            "Remove",
+            allocator.claim("Remove", Some('R')),
+            &format!("Remove {title} from Ignored Folders"),
+        );
         row.add_suffix(&remove);
         row.set_activatable_widget(Some(&remove));
         let group_weak = group.downgrade();
         let ui_remove = Rc::clone(ui);
+        let base_remove = mnemonics.clone();
         remove.connect_clicked(move |_| {
             let edit = ConfigEdit::RemoveIgnoredFolder(folder.to_string_lossy().into_owned());
             if ui_remove.apply_notebook_config_edit(&edit)
                 && let Some(group) = group_weak.upgrade()
             {
-                refresh_ignored_group(&group, &ui_remove);
+                refresh_ignored_group(&group, &ui_remove, &base_remove);
             }
         });
         group.add(&row);

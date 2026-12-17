@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use super::controls::claim_choose_mnemonic;
 use super::model::{
     CAPABILITY_GROUP_TITLE, ConfigEditEffect, DIALOG_TITLE, IGNORED_GROUP_TITLE, OWN_GROUP_TITLE,
     OverrideRowState, PAGE_TITLE, PLUGIN_GROUP_TITLE, can_open_notebook_settings,
@@ -15,6 +16,8 @@ use cartapacio::notebook::config::{ConfigEdit, parse_config, update_config};
 use cartapacio::notebook::settings::NotebookSettings;
 use cartapacio::notebook::{scan_notebook, scan_notebook_with_ignored};
 use cartapacio::plugins::{JOURNAL_ID, TASKS_EXPLORER_ID};
+
+use crate::app::mnemonics::{MnemonicAllocator, mnemonic_label};
 
 struct TempDir {
     path: PathBuf,
@@ -54,6 +57,27 @@ impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.path);
     }
+}
+
+#[test]
+fn chooser_buttons_allocate_unique_access_keys_and_keep_plain_accessible_labels() {
+    let mut mnemonics = MnemonicAllocator::new();
+    assert_eq!(mnemonics.claim("Journal Folder", Some('F')), Some('F'));
+    assert_eq!(claim_choose_mnemonic(&mut mnemonics), Some('h'));
+    assert_eq!(mnemonics.claim("Page Template", Some('P')), Some('P'));
+    assert_eq!(mnemonics.claim("Clear", Some('C')), Some('C'));
+    assert_eq!(claim_choose_mnemonic(&mut mnemonics), Some('s'));
+
+    assert_eq!(mnemonic_label("Choose…", Some('h')), "C_hoose…");
+    assert_eq!(mnemonic_label("Choose…", Some('s')), "Choo_se…");
+    assert_eq!(
+        mnemonic_label("Choose…", Some('h')).replace('_', ""),
+        "Choose…"
+    );
+    assert_eq!(
+        mnemonic_label("Choose…", Some('s')).replace('_', ""),
+        "Choose…"
+    );
 }
 
 #[test]

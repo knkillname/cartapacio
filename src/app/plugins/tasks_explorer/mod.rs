@@ -363,7 +363,7 @@ impl ShellUi {
         let page = if empty { "empty" } else { "list" };
         self.tasks_stack.set_visible_child_name(page);
         if let Some(skipped) = collection.skipped_notes.first() {
-            self.show_toast(&format!("Couldn't read tasks from {}", skipped.display()));
+            self.show_toast(&format!("Couldn’t read tasks from {}", skipped.display()));
         }
     }
 
@@ -404,7 +404,7 @@ impl ShellUi {
         )
         .is_ok();
         if !completed {
-            self.show_toast("Couldn't complete task");
+            self.show_toast("Couldn’t complete task");
         }
         self.schedule_tasks_refresh();
         completed

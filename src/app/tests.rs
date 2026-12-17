@@ -1,13 +1,21 @@
 use super::connections::{coordinate_to_i32, is_context_menu_key};
+use super::manage::PAGE_CONTEXT_MENU_ITEMS;
 use super::plugins::tasks_explorer::{should_hide_tasks_view, tasks_toggle_available};
 use super::shell::prepare_sidebar_expansion;
 use super::sidebar::SidebarExpansion;
 use super::{
-    CONTENT_MAX_WIDTH, MAIN_MENU_ABOUT_ITEMS, MAIN_MENU_PREFERENCES_ITEMS, NOTE_MENU_ITEMS,
-    SidebarView, ViewMode, buffer_is_modified, current_local_month, main_menu_items,
-    notebook_settings_action_enabled, page_menu_available, toc_panel_visible, toc_toggle_available,
+    CONTENT_MAX_WIDTH, HeaderGroups, MAIN_MENU_ABOUT_ITEMS, MAIN_MENU_PREFERENCES_ITEMS,
+    NOTE_MENU_ITEMS, SIDEBAR_COMPACT_MAX_SP, SidebarView, TOC_OVERLAY_MAX_SP, TOC_TOGGLE_TOOLTIP,
+    TocPanelState, ViewMode, buffer_is_modified, build_shell_state, current_local_month,
+    main_menu_items, notebook_settings_action_enabled, page_menu_available, toc_panel_visible,
+    toc_toggle_available,
 };
+use cartapacio::capabilities::RequestedPreferences;
+use cartapacio::notebook::config::NotebookConfig;
+use cartapacio::notebook::settings::NotebookSettings;
 use cartapacio::notebook::{Notebook, Page};
+use cartapacio::storage::preferences::{AppPreferences, PreferencesStore};
+use cartapacio::storage::state::AppState;
 use cartapacio::theme::{
     READ_HORIZONTAL_MARGIN, READ_MEASURE_WIDTH, READ_VERTICAL_MARGIN, ReadTypography,
 };
@@ -52,6 +60,105 @@ fn toc_toggle_and_side_panel_follow_read_mode_entries_and_user_state() {
 }
 
 #[test]
+fn persisted_toc_visibility_restores_initial_panel_state() {
+    let settings =
+        NotebookSettings::resolve(&RequestedPreferences::default(), &NotebookConfig::default());
+    let hidden = build_shell_state(
+        None,
+        &AppState {
+            toc_open: false,
+            ..AppState::default()
+        },
+        PreferencesStore::with_path(None),
+        AppPreferences::default(),
+        settings.clone(),
+    );
+    assert_eq!(
+        hidden.toc_state,
+        TocPanelState {
+            available: false,
+            open: false,
+        }
+    );
+    let visible = build_shell_state(
+        None,
+        &AppState::default(),
+        PreferencesStore::with_path(None),
+        AppPreferences::default(),
+        settings,
+    );
+    assert_eq!(
+        visible.toc_state,
+        TocPanelState {
+            available: false,
+            open: true,
+        }
+    );
+}
+
+#[test]
+fn transient_toc_hiding_preserves_stored_visibility() {
+    let visible = TocPanelState::from_persisted(true);
+    assert!(!toc_panel_visible(false, visible.open));
+    assert!(visible.open);
+    let hidden = TocPanelState::from_persisted(false);
+    assert!(!toc_panel_visible(true, hidden.open));
+    assert!(!hidden.open);
+}
+
+#[test]
+fn toc_toggle_tooltip_advertises_f9_without_changing_accessible_name() {
+    assert_eq!(TOC_TOGGLE_TOOLTIP, "Table of Contents (F9)");
+    assert!(TOC_TOGGLE_TOOLTIP.contains("F9"));
+}
+
+#[test]
+fn adaptive_breakpoints_overlay_contents_before_sidebar_collapses() {
+    assert_eq!(SIDEBAR_COMPACT_MAX_SP, 720);
+    assert_eq!(TOC_OVERLAY_MAX_SP, 900);
+    const { assert!(TOC_OVERLAY_MAX_SP > SIDEBAR_COMPACT_MAX_SP) };
+}
+
+#[test]
+fn header_separators_only_show_between_visible_adjacent_groups() {
+    let placeholder = HeaderGroups::empty();
+    assert!(!placeholder.between(HeaderGroups::NAVIGATION, HeaderGroups::CREATION));
+    assert!(!placeholder.between(HeaderGroups::CREATION, HeaderGroups::PAGE));
+    assert!(!placeholder.between(HeaderGroups::PAGE, HeaderGroups::VIEW));
+    assert!(!placeholder.between(HeaderGroups::VIEW, HeaderGroups::MODE));
+
+    let full = HeaderGroups::empty()
+        .maybe(HeaderGroups::NAVIGATION, true)
+        .maybe(HeaderGroups::CREATION, true)
+        .maybe(HeaderGroups::PAGE, true)
+        .maybe(HeaderGroups::VIEW, true)
+        .maybe(HeaderGroups::MODE, true);
+    assert!(full.between(HeaderGroups::NAVIGATION, HeaderGroups::CREATION));
+    assert!(full.between(HeaderGroups::CREATION, HeaderGroups::PAGE));
+    assert!(full.between(HeaderGroups::PAGE, HeaderGroups::VIEW));
+    assert!(full.between(HeaderGroups::VIEW, HeaderGroups::MODE));
+
+    let no_history = HeaderGroups::empty()
+        .maybe(HeaderGroups::CREATION, true)
+        .maybe(HeaderGroups::PAGE, true)
+        .maybe(HeaderGroups::VIEW, true)
+        .maybe(HeaderGroups::MODE, true);
+    assert!(!no_history.between(HeaderGroups::NAVIGATION, HeaderGroups::CREATION));
+    assert!(no_history.between(HeaderGroups::CREATION, HeaderGroups::PAGE));
+    assert!(no_history.between(HeaderGroups::PAGE, HeaderGroups::VIEW));
+    assert!(no_history.between(HeaderGroups::VIEW, HeaderGroups::MODE));
+
+    let tasks_view = HeaderGroups::empty()
+        .maybe(HeaderGroups::NAVIGATION, true)
+        .maybe(HeaderGroups::CREATION, true)
+        .maybe(HeaderGroups::VIEW, true);
+    assert!(tasks_view.between(HeaderGroups::NAVIGATION, HeaderGroups::CREATION));
+    assert!(!tasks_view.between(HeaderGroups::CREATION, HeaderGroups::PAGE));
+    assert!(!tasks_view.between(HeaderGroups::PAGE, HeaderGroups::VIEW));
+    assert!(!tasks_view.between(HeaderGroups::VIEW, HeaderGroups::MODE));
+}
+
+#[test]
 fn buffer_dirty_state_compares_against_loaded_baseline() {
     assert!(!buffer_is_modified("Body\n", "Body\n"));
     assert!(buffer_is_modified("Body", "Body\n"));
@@ -79,9 +186,9 @@ fn main_menu_items_keep_required_order_and_actions() {
         vec![
             ("_Open Notebook…", "win.open-notebook"),
             ("_New Notebook…", "win.new-notebook"),
-            ("_Today's Journal", "win.today-journal"),
+            ("_Today’s Journal", "win.today-journal"),
             ("_Journal for Date…", "win.journal-date"),
-            ("_Notebook Settings…", "win.notebook-settings"),
+            ("Notebook _Settings", "win.notebook-settings"),
         ]
     );
     assert_eq!(
@@ -89,7 +196,7 @@ fn main_menu_items_keep_required_order_and_actions() {
         vec![
             ("_Open Notebook…", "win.open-notebook"),
             ("_New Notebook…", "win.new-notebook"),
-            ("_Notebook Settings…", "win.notebook-settings"),
+            ("Notebook _Settings", "win.notebook-settings"),
         ]
     );
     assert_eq!(
@@ -97,6 +204,49 @@ fn main_menu_items_keep_required_order_and_actions() {
         [("_Preferences", "win.preferences")]
     );
     assert_eq!(MAIN_MENU_ABOUT_ITEMS, [("_About Cartapacio", "win.about")]);
+}
+
+/// Returns the first character marked with an underscore mnemonic prefix.
+fn mnemonic_of(label: &str) -> Option<char> {
+    let mut characters = label.chars();
+    while let Some(character) = characters.next() {
+        if character == '_' {
+            return characters.next();
+        }
+    }
+    None
+}
+
+/// Asserts every label has a unique access key within one menu.
+fn assert_unique_menu_mnemonics(items: &[(&str, &str)]) {
+    let mut mnemonics: Vec<char> = Vec::new();
+    for (label, _) in items {
+        let mnemonic =
+            mnemonic_of(label).unwrap_or_else(|| panic!("menu item `{label}` has no access key"));
+        assert!(
+            !mnemonics
+                .iter()
+                .any(|&existing| existing.eq_ignore_ascii_case(&mnemonic)),
+            "menu item `{label}` repeats access key `{mnemonic}`"
+        );
+        mnemonics.push(mnemonic);
+    }
+}
+
+#[test]
+fn menus_expose_unique_access_keys_and_required_labels() {
+    let mut main_menu = main_menu_items(true);
+    main_menu.extend(MAIN_MENU_PREFERENCES_ITEMS);
+    main_menu.extend(MAIN_MENU_ABOUT_ITEMS);
+    assert_unique_menu_mnemonics(&main_menu);
+    assert_unique_menu_mnemonics(&NOTE_MENU_ITEMS);
+    assert_unique_menu_mnemonics(&PAGE_CONTEXT_MENU_ITEMS);
+    assert_eq!(mnemonic_of("Notebook _Settings"), Some('S'));
+    assert!(
+        main_menu
+            .iter()
+            .any(|(label, _)| label == &"_Today’s Journal")
+    );
 }
 
 #[test]

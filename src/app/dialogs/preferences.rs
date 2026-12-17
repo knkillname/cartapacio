@@ -19,12 +19,27 @@ use cartapacio::plugins::{
 };
 use cartapacio::theme::{COLOR_THEMES, ColorTheme};
 
+use crate::app::mnemonics::{MnemonicAllocator, mnemonic_label};
 use crate::app::style::apply_color_theme;
 use crate::app::{ShellUi, set_accessible_label};
+
+/// Returns the preferred access key for a registered capability or plugin row.
+pub(in crate::app) fn feature_mnemonic(id: &str) -> Option<char> {
+    match id {
+        "toc" => Some('T'),
+        "math" => Some('L'),
+        "mermaid" => Some('M'),
+        "page-information" => Some('I'),
+        "journal" => Some('J'),
+        "tasks-explorer" => Some('E'),
+        _ => None,
+    }
+}
 
 /// Builds one accessible switch row and wires its toggle callback.
 pub(in crate::app) fn build_feature_row(
     label: &str,
+    mnemonic: Option<char>,
     description: &str,
     reason: Option<&str>,
     requested: bool,
@@ -32,7 +47,8 @@ pub(in crate::app) fn build_feature_row(
     on_toggle: impl Fn(bool) + 'static,
 ) -> adw::SwitchRow {
     let row = adw::SwitchRow::builder()
-        .title(label)
+        .title(mnemonic_label(label, mnemonic))
+        .use_underline(true)
         .subtitle(feature_subtitle(description, reason))
         .active(requested)
         .build();
@@ -51,10 +67,17 @@ pub(in crate::app) fn feature_subtitle(description: &str, reason: Option<&str>) 
 }
 
 /// Builds one accessible combo row with stable option labels and initial selection.
-fn build_choice_row(title: &str, subtitle: &str, labels: &[&str], selected: u32) -> adw::ComboRow {
+fn build_choice_row(
+    title: &str,
+    mnemonic: Option<char>,
+    subtitle: &str,
+    labels: &[&str],
+    selected: u32,
+) -> adw::ComboRow {
     let model = gtk::StringList::new(labels);
     let row = adw::ComboRow::builder()
-        .title(title)
+        .title(mnemonic_label(title, mnemonic))
+        .use_underline(true)
         .subtitle(subtitle)
         .model(&model)
         .selected(selected)
@@ -74,7 +97,10 @@ fn selected_index<T: PartialEq + Copy>(options: &[T], value: T) -> u32 {
 
 impl ShellUi {
     /// Builds the color-theme preference group and its initial focus target.
-    fn build_color_theme_group(self: &Rc<Self>) -> (adw::PreferencesGroup, gtk::Widget) {
+    fn build_color_theme_group(
+        self: &Rc<Self>,
+        mnemonics: &mut MnemonicAllocator,
+    ) -> (adw::PreferencesGroup, gtk::Widget) {
         let group = adw::PreferencesGroup::builder()
             .title("Appearance")
             .description(
@@ -83,8 +109,10 @@ impl ShellUi {
             .build();
         let labels: Vec<&str> = COLOR_THEMES.iter().map(|item| item.label()).collect();
         let current = self.state.borrow().preferences.color_theme();
+        let mnemonic = mnemonics.claim("Color Theme", Some('C'));
         let row = build_choice_row(
             "Color Theme",
+            mnemonic,
             "Named themes also set the application light or dark style",
             &labels,
             selected_index(&COLOR_THEMES, current),
@@ -123,7 +151,8 @@ impl ShellUi {
             .content_width(420)
             .build();
         let page = adw::PreferencesPage::builder().title("General").build();
-        let (color_theme_group, first_focus) = self.build_color_theme_group();
+        let mut mnemonics = MnemonicAllocator::new();
+        let (color_theme_group, first_focus) = self.build_color_theme_group(&mut mnemonics);
         let capability_group = adw::PreferencesGroup::builder()
             .title("Markdown")
             .description("Enable optional Read-view Markdown capabilities")
@@ -142,9 +171,11 @@ impl ShellUi {
                 .requested()
                 .is_requested(&descriptor.id);
             let capability_id = descriptor.id.clone();
+            let mnemonic = mnemonics.claim(&descriptor.label, feature_mnemonic(&descriptor.id));
             let ui = Rc::clone(self);
             let row = build_feature_row(
                 &descriptor.label,
+                mnemonic,
                 &descriptor.description,
                 descriptor.availability.reason(),
                 requested,
@@ -162,9 +193,11 @@ impl ShellUi {
                 .requested()
                 .is_requested(&descriptor.id);
             let plugin_id = descriptor.id.clone();
+            let mnemonic = mnemonics.claim(&descriptor.label, feature_mnemonic(&descriptor.id));
             let ui = Rc::clone(self);
             let row = build_feature_row(
                 &descriptor.label,
+                mnemonic,
                 &descriptor.description,
                 descriptor.availability.reason(),
                 requested,
@@ -195,7 +228,7 @@ impl ShellUi {
         };
         apply_color_theme(theme);
         if store.save_app(&preferences).is_err() {
-            self.show_toast("Couldn't save preferences");
+            self.show_toast("Couldn’t save preferences");
         }
         self.rerender_read_if_active();
     }
@@ -211,7 +244,7 @@ impl ShellUi {
         };
         self.recompute_effective_settings();
         if store.save_app(&preferences).is_err() {
-            self.show_toast("Couldn't save preferences");
+            self.show_toast("Couldn’t save preferences");
         }
         self.apply_shell_plugin_state();
         if self.is_read_page_active() {

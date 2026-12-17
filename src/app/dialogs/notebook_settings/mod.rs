@@ -14,6 +14,8 @@ use libadwaita as adw;
 
 use cartapacio::notebook::config::{ConfigEdit, update_config};
 
+use crate::app::dialogs::preferences::feature_mnemonic;
+use crate::app::mnemonics::MnemonicAllocator;
 use crate::app::{ShellUi, ViewMode};
 
 mod controls;
@@ -55,20 +57,23 @@ impl ShellUi {
                 state.notebook_settings.clone(),
             )
         };
-        let (own_group, journal_choose) = build_own_settings_group(self, &config, &settings);
-
-        let ignored_group = adw::PreferencesGroup::builder()
-            .title(IGNORED_GROUP_TITLE)
-            .description("Folders hidden from the sidebar, searches, links, and tasks")
-            .build();
-        refresh_ignored_group(&ignored_group, self);
+        let mut mnemonics = MnemonicAllocator::new();
+        let (own_group, journal_choose) =
+            build_own_settings_group(self, &config, &settings, &mut mnemonics);
 
         let capability_group = adw::PreferencesGroup::builder()
             .title(CAPABILITY_GROUP_TITLE)
             .description("Override app-wide Markdown capabilities for this notebook")
             .build();
         for state in capability_row_states(&settings) {
-            let row = build_override_row(self, state, OverrideKind::Capability);
+            let mnemonic = mnemonics.claim(&state.label, feature_mnemonic(&state.id));
+            let row = build_override_row(
+                self,
+                state,
+                OverrideKind::Capability,
+                mnemonic,
+                &mut mnemonics,
+            );
             capability_group.add(&row);
         }
         let plugin_group = adw::PreferencesGroup::builder()
@@ -76,9 +81,17 @@ impl ShellUi {
             .description("Override app-wide shell plugins for this notebook")
             .build();
         for state in plugin_row_states(&settings) {
-            let row = build_override_row(self, state, OverrideKind::Plugin);
+            let mnemonic = mnemonics.claim(&state.label, feature_mnemonic(&state.id));
+            let row =
+                build_override_row(self, state, OverrideKind::Plugin, mnemonic, &mut mnemonics);
             plugin_group.add(&row);
         }
+
+        let ignored_group = adw::PreferencesGroup::builder()
+            .title(IGNORED_GROUP_TITLE)
+            .description("Folders hidden from the sidebar, searches, links, and tasks")
+            .build();
+        refresh_ignored_group(&ignored_group, self, &mnemonics);
 
         page.add(&own_group);
         page.add(&ignored_group);
@@ -104,7 +117,7 @@ impl ShellUi {
             self.apply_config_change_to_shell(edit);
             true
         } else {
-            self.show_toast("Couldn't save notebook settings");
+            self.show_toast("Couldn’t save notebook settings");
             false
         }
     }

@@ -56,7 +56,7 @@ fn initial_page_notice_message(notice: &InitialPageNotice) -> String {
         InitialPageNotice::TemplateUnavailable => {
             "Page template unavailable; created page with heading only".to_owned()
         }
-        InitialPageNotice::CreateFailed => "Couldn't create page".to_owned(),
+        InitialPageNotice::CreateFailed => "Couldn’t create page".to_owned(),
     }
 }
 
@@ -120,12 +120,12 @@ impl ShellUi {
                     if let Some(path) = file.path() {
                         ui.open_selected_folder(&path, purpose);
                     } else {
-                        ui.show_toast("Couldn't open notebook");
+                        ui.show_toast("Couldn’t open notebook");
                     }
                 }
                 Err(error) => {
                     if !error.matches(gtk::DialogError::Dismissed) {
-                        ui.show_toast("Couldn't open notebook");
+                        ui.show_toast("Couldn’t open notebook");
                     }
                 }
             },
@@ -138,7 +138,7 @@ impl ShellUi {
     /// visible pages; opening an existing notebook accepts any scanned tree.
     pub(super) fn open_selected_folder(&self, path: &Path, purpose: FolderPurpose) {
         let Ok(opened) = load_opened_notebook(path) else {
-            self.show_toast("Couldn't open notebook");
+            self.show_toast("Couldn’t open notebook");
             return;
         };
         if purpose == FolderPurpose::New {
@@ -147,7 +147,7 @@ impl ShellUi {
                 return;
             }
             if create_default_config(&opened.notebook.root).is_err() {
-                self.show_toast("Couldn't create notebook configuration");
+                self.show_toast("Couldn’t create notebook configuration");
             }
         }
         self.apply_notebook(opened);
@@ -156,7 +156,7 @@ impl ShellUi {
     pub(super) fn restore_last_notebook(&self, path: &Path) {
         match load_opened_notebook(path) {
             Ok(opened) => self.apply_notebook(opened),
-            Err(()) => self.show_toast("Couldn't reopen notebook"),
+            Err(()) => self.show_toast("Couldn’t reopen notebook"),
         }
     }
 
@@ -299,7 +299,7 @@ impl ShellUi {
                 let parent = ui.window.clone();
                 launcher.launch(Some(&parent), None::<&gio::Cancellable>, move |result| {
                     if result.is_err() {
-                        ui.show_toast("Couldn't open link");
+                        ui.show_toast("Couldn’t open link");
                     }
                 });
             }
@@ -373,8 +373,8 @@ impl ShellUi {
         };
         if !self.page_target_exists(&target) {
             let message = match direction {
-                HistoryDirection::Back => "Couldn't open previous page",
-                HistoryDirection::Forward => "Couldn't open next page",
+                HistoryDirection::Back => "Couldn’t open previous page",
+                HistoryDirection::Forward => "Couldn’t open next page",
             };
             self.show_toast(message);
             return;
@@ -439,7 +439,7 @@ impl ShellUi {
                     self.hide_save_banner();
                     let display = self.display_note_path(path);
                     self.note_error_page.set_description(Some(&format!(
-                        "{display} could not be opened: {error}. Fix the file and try again"
+                        "{display} couldn’t be opened: {error}. Fix the file and try again"
                     )));
                     self.window_title.set_subtitle(&display);
                     self.content_stack.set_visible_child_name("note-error");
@@ -463,7 +463,7 @@ impl ShellUi {
                 self.state.borrow_mut().history.push(path.to_path_buf());
             }
         } else {
-            self.show_toast("Couldn't open page");
+            self.show_toast("Couldn’t open page");
             return;
         }
         if let Some(base) = base.as_deref() {
@@ -678,7 +678,7 @@ impl ShellUi {
                     self.finish_inline_page_change(&change);
                     for error in &change.rewrite_errors {
                         self.show_toast(&format!(
-                            "Couldn't update links in {}",
+                            "Couldn’t update links in {}",
                             error.note_path.display()
                         ));
                     }

@@ -1,7 +1,7 @@
 ---
 title: Notebooks
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-17T03:23:01+00:00
+updated: 2026-12-17T05:44:03+00:00
 tags:
   - documentation
   - user-guide
@@ -14,8 +14,8 @@ tags:
 - Non-hidden folders and `.md` files form one unified page tree. A page `Projects` stores its content in `Projects.md` beside a `Projects/` folder holding its subpages; a folder without a sibling `.md` file is an implicit directory-backed page. Hidden entries, symlinks, other files, and configured ignored folders with their sibling page content and subtrees are ignored.
 - Every sidebar row is an activatable page with the same page iconography and indentation for subpages. Pages with subpages show a disclosure control before the page icon: branches start expanded, and activating the control collapses or expands all descendant rows while leaving the page row itself selectable and activatable for its own content. Leaf pages have no disclosure control. Existing pages open in the rendered Read view; selecting a directory-backed implicit page opens an empty draft in Edit view.
 - Collapse state is session-only for the active notebook: it survives sidebar refreshes from navigation, saving, and page-management updates, resets when switching or closing notebooks, and is never written to notebook files or preferences. Opening a descendant page from a link, history entry, task, move, rename, or Properties entry automatically expands its collapsed ancestors so the active row is visible and selected. Every disclosure control has a page-specific accessible name and tooltip with its expanded or collapsed state, shows directional icons, and can be operated by pointer or keyboard without opening or switching the page.
-- Cartapacio remembers the last notebook and restores window size and maximized state. State lives under `$XDG_STATE_HOME/cartapacio/state.conf` (or `$HOME/.local/state/cartapacio/state.conf`), never inside the notebook.
-- At narrow widths the sidebar collapses and remains reachable from the header bar.
+- Cartapacio remembers the last notebook, window size, maximized state, and the Contents side panel visibility (`toc_open`, default visible) in app-wide state. State lives under `$XDG_STATE_HOME/cartapacio/state.conf` (or `$HOME/.local/state/cartapacio/state.conf`), never inside the notebook. Toggling the Contents header control or pressing `F9` updates `toc_open` immediately, and the preference applies across every notebook.
+- The sidebar splits use adaptive, automatic widths without draggable dividers: the left sidebar collapses at or below `720sp`, while Contents switches to an overlay at or below `900sp` and the sidebar stays visible at medium widths between those thresholds. Both remain reachable from their header controls.
 
 ## Notebook configuration
 
@@ -52,7 +52,7 @@ Configuration is validated per key. Malformed TOML or an unreadable file produce
 
 ## Notebook Settings dialog
 
-With a notebook open, choose **Notebook Settings…** from the main menu. The modal dialog is keyboard accessible and dismissible with `Esc`. It shows the journal-folder chooser, page-template chooser with **Clear**, the ignored-folder list with **Add…** and **Remove** actions, and generated capability and plugin rows. Folder and page choices stay inside the notebook and filter out escaping or conflicting selections.
+With a notebook open, choose **Notebook Settings** from the main menu. The modal dialog is keyboard accessible, dismissible with `Esc`, and provides unique access keys for its labelled buttons, choosers, switches, and fields (hold `Alt` to reveal the underlines; accessible names omit the mnemonic markers). Its labels follow GNOME HIG writing conventions using typographic apostrophes, ellipses only on actions that need further input (`Choose…`, `Add…`), and no trailing periods on headings, descriptions, or single-sentence messages. It shows the journal-folder chooser, page-template chooser with **Clear**, the ignored-folder list with **Add…** and **Remove** actions, and generated capability and plugin rows. Folder and page choices stay inside the notebook and filter out escaping or conflicting selections.
 
 Every dialog change saves immediately to `cartapacio.toml` while preserving comments, formatting, unknown keys, and unrelated settings, then applies live to the open notebook: capability and plugin changes refresh the Read view and shell surfaces, disabling **Tasks Explorer** leaves the Tasks view, disabling **Journal** hides its menu items, shortcut, and sidebar calendar toggle and restores the page tree if the calendar was displayed, and ignored-folder changes rescan the sidebar and tasks and close the open page if it becomes ignored. Changing the journal folder refreshes calendar marks when visible. A failed write shows a toast and keeps the previous file and effective settings.
 

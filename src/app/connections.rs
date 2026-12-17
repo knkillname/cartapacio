@@ -62,10 +62,20 @@ pub(super) fn connect_actions(window: &adw::ApplicationWindow, ui: &Rc<ShellUi>)
     window.add_action(&ui.notebook_settings_action);
     add_open_page_action(window, ui, "move-note", ShellUi::request_move_page);
     add_open_page_action(window, ui, "delete-note", ShellUi::request_delete_page);
-    add_action(window, ui, "properties", ShellUi::request_properties);
+    let ui_properties = Rc::clone(ui);
+    ui.properties_action
+        .connect_activate(move |_, _| ui_properties.request_properties());
+    window.add_action(&ui.properties_action);
     let ui_toc = Rc::clone(ui);
     ui.toc_toggle
         .connect_toggled(move |toggle| ui_toc.on_toc_toggled(toggle.is_active()));
+    let ui_toc_action = Rc::clone(ui);
+    ui.toc_action
+        .connect_activate(move |_, _| ui_toc_action.toggle_toc());
+    window.add_action(&ui.toc_action);
+    add_action(window, ui, "close-window", |ui| {
+        ui.window.close();
+    });
     add_action(window, ui, "save-note", |ui| {
         let _ = ui.flush_pending_changes();
     });

@@ -15,15 +15,16 @@ use adw::prelude::*;
 
 use cartapacio::theme::READ_MEASURE_WIDTH;
 
+use super::mnemonics::mnemonic_label;
 use super::plugins::journal::calendar::{JournalCalendarWidgets, build_journal_calendar};
 use super::plugins::tasks_explorer::build_tasks_page;
 use super::read_view::ReadLayout;
 use super::style::apply_read_view_defaults;
 use super::toc_panel::{TocPanel, build_toc_panel};
 use super::{
-    CONTENT_MAX_WIDTH, ContentWidgets, HeaderActions, ILLUSTRATION_BYTES, MAIN_MENU_ABOUT_ITEMS,
-    MAIN_MENU_PREFERENCES_ITEMS, NOTE_MENU_ITEMS, action_button, main_menu_items,
-    set_accessible_label,
+    CONTENT_MAX_WIDTH, ContentWidgets, HeaderActions, HeaderSeparators, ILLUSTRATION_BYTES,
+    MAIN_MENU_ABOUT_ITEMS, MAIN_MENU_PREFERENCES_ITEMS, NOTE_MENU_ITEMS, TOC_TOGGLE_TOOLTIP,
+    action_button, main_menu_items, set_accessible_label,
 };
 
 /// Builds the shared Rename/Move/Delete menu for the header bar or a context popover.
@@ -138,7 +139,8 @@ pub(super) fn build_sidebar_page(
 pub(super) fn build_header_actions() -> HeaderActions {
     let edit_content = adw::ButtonContent::builder()
         .icon_name("document-edit-symbolic")
-        .label("Edit")
+        .label(mnemonic_label("Edit", Some('E')))
+        .use_underline(true)
         .build();
     let edit_button = gtk::Button::new();
     edit_button.set_child(Some(&edit_content));
@@ -151,6 +153,7 @@ pub(super) fn build_header_actions() -> HeaderActions {
     new_note_button.set_action_name(Some("win.new-note"));
     new_note_button.set_tooltip_text(Some("New Page"));
     set_accessible_label(&new_note_button, "New Page");
+    new_note_button.set_visible(false);
 
     let note_menu = build_note_menu("win.");
     let note_menu_button = gtk::MenuButton::builder()
@@ -181,7 +184,7 @@ pub(super) fn build_header_actions() -> HeaderActions {
 
     let toc_toggle = gtk::ToggleButton::new();
     toc_toggle.set_icon_name("view-list-symbolic");
-    toc_toggle.set_tooltip_text(Some("Table of Contents"));
+    toc_toggle.set_tooltip_text(Some(TOC_TOGGLE_TOOLTIP));
     set_accessible_label(&toc_toggle, "Table of Contents");
     toc_toggle.set_visible(false);
 
@@ -194,7 +197,27 @@ pub(super) fn build_header_actions() -> HeaderActions {
         forward: forward_button,
         tasks: tasks_toggle,
         toc: toc_toggle,
+        separators: build_header_separators(),
     }
+}
+
+/// Builds hidden header separators that group contextual controls without orphans.
+fn build_header_separators() -> HeaderSeparators {
+    HeaderSeparators {
+        navigation_creation: build_header_separator(),
+        creation_page: build_header_separator(),
+        page_view: build_header_separator(),
+        view_mode: build_header_separator(),
+    }
+}
+
+/// Builds one presentational header bar spacer separator for grouping controls.
+fn build_header_separator() -> gtk::Separator {
+    let separator = gtk::Separator::new(gtk::Orientation::Vertical);
+    separator.add_css_class("spacer");
+    separator.set_accessible_role(gtk::AccessibleRole::Presentation);
+    separator.set_visible(false);
+    separator
 }
 
 pub(super) fn build_content_stack() -> ContentWidgets {
@@ -353,7 +376,7 @@ fn build_title_error_label() -> gtk::Label {
 }
 
 fn build_save_banner() -> adw::Banner {
-    let banner = adw::Banner::new("Changes couldn't be saved");
+    let banner = adw::Banner::new("Changes couldn’t be saved");
     banner.set_button_label(Some("Retry"));
     banner.set_revealed(false);
     banner
@@ -378,7 +401,7 @@ fn build_note_page(
 fn build_note_error_page() -> adw::StatusPage {
     let page = adw::StatusPage::new();
     page.set_icon_name(Some("dialog-error-symbolic"));
-    page.set_title("Couldn't open page");
+    page.set_title("Couldn’t open page");
     page
 }
 
@@ -397,19 +420,17 @@ pub(super) fn build_content_page(
     window_title: &adw::WindowTitle,
     actions: &HeaderActions,
 ) -> ContentPage {
-    let open_button = gtk::Button::from_icon_name("document-open-symbolic");
-    open_button.set_tooltip_text(Some("Open Notebook…"));
-    open_button.set_action_name(Some("win.open-notebook"));
-    set_accessible_label(&open_button, "Open Notebook…");
-
     let header = adw::HeaderBar::new();
     header.pack_start(&actions.back);
     header.pack_start(&actions.forward);
-    header.pack_start(&open_button);
+    header.pack_start(&actions.separators.navigation_creation);
     header.pack_start(&actions.new_note);
+    header.pack_start(&actions.separators.creation_page);
     header.pack_end(&actions.note_menu);
+    header.pack_end(&actions.separators.page_view);
     header.pack_end(&actions.tasks);
     header.pack_end(&actions.toc);
+    header.pack_end(&actions.separators.view_mode);
     header.pack_end(&actions.edit);
     header.set_title_widget(Some(window_title));
 
@@ -452,8 +473,8 @@ fn build_no_notebook_page() -> adw::StatusPage {
         page.set_icon_name(Some("folder-symbolic"));
     }
 
-    let open_button = action_button("Open Notebook…", "win.open-notebook", true);
-    let new_button = action_button("New Notebook…", "win.new-notebook", false);
+    let open_button = action_button("Open Notebook…", Some('O'), "win.open-notebook", true);
+    let new_button = action_button("New Notebook…", Some('N'), "win.new-notebook", false);
 
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     actions.set_halign(gtk::Align::Center);
@@ -469,7 +490,7 @@ fn build_empty_notebook_page() -> adw::StatusPage {
     page.set_icon_name(Some("folder-symbolic"));
     page.set_title("No Pages");
     page.set_description(Some("Create a page to start writing in this notebook"));
-    let new_button = action_button("New Page", "win.new-note", true);
+    let new_button = action_button("New Page", Some('P'), "win.new-note", true);
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     actions.set_halign(gtk::Align::Center);
     actions.set_margin_top(12);

@@ -1,6 +1,6 @@
 //! Journal plugin GTK integration: actions, date dialog, and sidebar calendar.
 //!
-//! Today's journal, the chosen-date dialog, and the sidebar calendar all share
+//! Today’s journal, the chosen-date dialog, and the sidebar calendar all share
 //! the same open-or-create flow. Entry points and the calendar are gated by the
 //! resolved `journal` shell plugin state, and calendar day marks refresh after
 //! creation, month navigation, and notebook reloads.
@@ -278,7 +278,7 @@ impl ShellUi {
             return;
         }
         let Some(root) = self.notebook_root() else {
-            self.show_toast("Couldn't open journal");
+            self.show_toast("Couldn’t open journal");
             return;
         };
         let folder = self
@@ -312,7 +312,7 @@ impl ShellUi {
                 };
                 let _ = self.open_relative_note_with_mode(&journal.relative_path, mode);
             }
-            Err(_) => self.show_toast("Couldn't open journal"),
+            Err(_) => self.show_toast("Couldn’t open journal"),
         }
     }
 }

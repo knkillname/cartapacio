@@ -45,6 +45,7 @@ use cartapacio::storage::state::AppState;
 mod connections;
 mod dialogs;
 mod manage;
+mod mnemonics;
 mod pages;
 mod plugins;
 mod read_view;
@@ -60,6 +61,7 @@ use connections::{
     connect_actions, connect_close_request, connect_editor_and_sidebar,
     connect_presentation_changes,
 };
+use mnemonics::mnemonic_button;
 use plugins::journal::calendar::JournalCalendarWidgets;
 use sidebar::{SidebarEntry, SidebarExpansion};
 use style::{apply_color_theme, install_css};
@@ -70,7 +72,9 @@ use widgets::{
 
 const APP_ID: &str = "io.github.cartapacio.Cartapacio";
 const CONTENT_MAX_WIDTH: i32 = 720;
-const COMPACT_BREAKPOINT: &str = "max-width: 720sp";
+const SIDEBAR_COMPACT_MAX_SP: u32 = 720;
+const TOC_OVERLAY_MAX_SP: u32 = 900;
+const TOC_TOGGLE_TOOLTIP: &str = "Table of Contents (F9)";
 const MIN_SIDEBAR_WIDTH: f64 = 200.0;
 const MAX_SIDEBAR_WIDTH: f64 = 300.0;
 const ILLUSTRATION_BYTES: &[u8] = include_bytes!("../../assets/notebook-illustration.svg");
@@ -84,11 +88,11 @@ const MAIN_MENU_NOTEBOOK_ITEMS: [(&str, &str); 2] = [
     ("_New Notebook…", "win.new-notebook"),
 ];
 const MAIN_MENU_JOURNAL_ITEMS: [(&str, &str); 2] = [
-    ("_Today's Journal", "win.today-journal"),
+    ("_Today’s Journal", "win.today-journal"),
     ("_Journal for Date…", "win.journal-date"),
 ];
 const MAIN_MENU_SETTINGS_ITEMS: [(&str, &str); 1] =
-    [("_Notebook Settings…", "win.notebook-settings")];
+    [("Notebook _Settings", "win.notebook-settings")];
 const MAIN_MENU_PREFERENCES_ITEMS: [(&str, &str); 1] = [("_Preferences", "win.preferences")];
 const MAIN_MENU_ABOUT_ITEMS: [(&str, &str); 1] = [("_About Cartapacio", "win.about")];
 const AUTOSAVE_DELAY: Duration = Duration::from_millis(500);
@@ -107,7 +111,6 @@ const REQUIRED_ICONS: &[&str] = &[
     "checkbox-symbolic",
     "dialog-error-symbolic",
     "dialog-warning-symbolic",
-    "document-open-symbolic",
     "window-close-symbolic",
     "folder-symbolic",
     "text-x-generic-symbolic",
@@ -255,10 +258,58 @@ struct TocPanelState {
 
 impl Default for TocPanelState {
     fn default() -> Self {
+        Self::from_persisted(true)
+    }
+}
+
+impl TocPanelState {
+    /// Builds the initial panel state from the persisted visibility flag.
+    const fn from_persisted(open: bool) -> Self {
         Self {
             available: false,
-            open: true,
+            open,
         }
+    }
+}
+
+/// Visibility bit set for the five contextual header control groups.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct HeaderGroups(u8);
+
+impl HeaderGroups {
+    /// Back and forward navigation buttons.
+    const NAVIGATION: Self = Self(1 << 0);
+    /// New Page creation button.
+    const CREATION: Self = Self(1 << 1);
+    /// Page Menu actions.
+    const PAGE: Self = Self(1 << 2);
+    /// Tasks and Contents view toggles.
+    const VIEW: Self = Self(1 << 3);
+    /// Edit/Done mode button.
+    const MODE: Self = Self(1 << 4);
+
+    /// Creates an empty group visibility set.
+    const fn empty() -> Self {
+        Self(0)
+    }
+
+    /// Adds `group` when `visible` is true.
+    const fn maybe(self, group: Self, visible: bool) -> Self {
+        if visible {
+            Self(self.0 | group.0)
+        } else {
+            self
+        }
+    }
+
+    /// Reports whether `group` is visible.
+    const fn has(self, group: Self) -> bool {
+        self.0 & group.0 != 0
+    }
+
+    /// Reports whether both adjacent groups are visible.
+    const fn between(self, left: Self, right: Self) -> bool {
+        self.has(left) && self.has(right)
     }
 }
 
@@ -344,6 +395,7 @@ struct ShellUi {
     save_banner: adw::Banner,
     edit_button: gtk::Button,
     edit_button_content: adw::ButtonContent,
+    new_note_button: gtk::Button,
     note_menu_button: gtk::MenuButton,
     back_button: gtk::Button,
     forward_button: gtk::Button,
@@ -351,6 +403,7 @@ struct ShellUi {
     toc_split: adw::OverlaySplitView,
     toc_toggle: gtk::ToggleButton,
     toc_panel: toc_panel::TocPanel,
+    header_separators: HeaderSeparators,
     tasks_stack: gtk::Stack,
     tasks_list_view: gtk::ListView,
     task_row_cells: TaskRowCells,
@@ -359,6 +412,8 @@ struct ShellUi {
     back_action: gio::SimpleAction,
     forward_action: gio::SimpleAction,
     notebook_settings_action: gio::SimpleAction,
+    properties_action: gio::SimpleAction,
+    toc_action: gio::SimpleAction,
     self_weak: Weak<Self>,
     state: Rc<RefCell<ShellState>>,
 }
@@ -380,7 +435,7 @@ struct ContentWidgets {
     tasks_list_view: gtk::ListView,
 }
 
-/// Header bar buttons and toggle built once and shared with [`ShellUi`].
+/// Header bar buttons, toggle, and group separators built once for [`ShellUi`].
 struct HeaderActions {
     edit: gtk::Button,
     edit_content: adw::ButtonContent,
@@ -390,6 +445,40 @@ struct HeaderActions {
     forward: gtk::Button,
     tasks: gtk::ToggleButton,
     toc: gtk::ToggleButton,
+    separators: HeaderSeparators,
+}
+
+/// Header bar separators placed between contextual control groups.
+struct HeaderSeparators {
+    navigation_creation: gtk::Separator,
+    creation_page: gtk::Separator,
+    page_view: gtk::Separator,
+    view_mode: gtk::Separator,
+}
+
+impl HeaderSeparators {
+    /// Shows each separator only when both adjacent control groups are visible.
+    fn sync_visibility(&self, groups: HeaderGroups) {
+        self.navigation_creation
+            .set_visible(groups.between(HeaderGroups::NAVIGATION, HeaderGroups::CREATION));
+        self.creation_page
+            .set_visible(groups.between(HeaderGroups::CREATION, HeaderGroups::PAGE));
+        self.page_view
+            .set_visible(groups.between(HeaderGroups::PAGE, HeaderGroups::VIEW));
+        self.view_mode
+            .set_visible(groups.between(HeaderGroups::VIEW, HeaderGroups::MODE));
+    }
+}
+
+/// Window actions created at startup and enabled or disabled by shell state.
+struct WindowActions {
+    edit: gio::SimpleAction,
+    new_note: gio::SimpleAction,
+    back: gio::SimpleAction,
+    forward: gio::SimpleAction,
+    notebook_settings: gio::SimpleAction,
+    properties: gio::SimpleAction,
+    toc: gio::SimpleAction,
 }
 
 /// Builds the Cartapacio window, restores persisted state, and presents the application.
@@ -411,6 +500,7 @@ pub fn build_ui(app: &adw::Application) {
         NotebookSettings::resolve(app_preferences.requested(), &NotebookConfig::default());
 
     register_accels(app);
+    register_app_actions(app);
 
     let window = build_main_window(app, &loaded_state);
 
@@ -438,14 +528,22 @@ pub fn build_ui(app: &adw::Application) {
     split_view.set_min_sidebar_width(MIN_SIDEBAR_WIDTH);
     split_view.set_max_sidebar_width(MAX_SIDEBAR_WIDTH);
 
-    window.add_breakpoint(compact_breakpoint(&split_view, &toc_split));
+    window.add_breakpoint(sidebar_compact_breakpoint(&split_view));
+    window.add_breakpoint(toc_overlay_breakpoint(&toc_split));
 
     let toast_overlay = adw::ToastOverlay::new();
     toast_overlay.set_child(Some(&split_view));
     window.set_content(Some(&toast_overlay));
 
-    let (edit_action, new_note_action, back_action, forward_action, notebook_settings_action) =
-        initial_actions();
+    let WindowActions {
+        edit: edit_action,
+        new_note: new_note_action,
+        back: back_action,
+        forward: forward_action,
+        notebook_settings: notebook_settings_action,
+        properties: properties_action,
+        toc: toc_action,
+    } = initial_actions();
 
     let ui = Rc::new_cyclic(|weak| ShellUi {
         window: window.clone(),
@@ -468,6 +566,7 @@ pub fn build_ui(app: &adw::Application) {
         save_banner: content.save_banner,
         edit_button: actions.edit,
         edit_button_content: actions.edit_content,
+        new_note_button: actions.new_note,
         note_menu_button: actions.note_menu,
         back_button: actions.back,
         forward_button: actions.forward,
@@ -475,6 +574,7 @@ pub fn build_ui(app: &adw::Application) {
         toc_split,
         toc_toggle: actions.toc,
         toc_panel,
+        header_separators: actions.separators,
         tasks_stack: content.tasks_stack,
         tasks_list_view: content.tasks_list_view,
         task_row_cells: Rc::new(RefCell::new(HashMap::new())),
@@ -483,6 +583,8 @@ pub fn build_ui(app: &adw::Application) {
         back_action,
         forward_action,
         notebook_settings_action,
+        properties_action,
+        toc_action,
         self_weak: weak.clone(),
         state: Rc::new(RefCell::new(build_shell_state(
             state_path,
@@ -493,21 +595,26 @@ pub fn build_ui(app: &adw::Application) {
         ))),
     });
 
-    connect_actions(&window, &ui);
-    connect_editor_and_sidebar(&ui);
-    connect_presentation_changes(&ui);
+    finish_shell_startup(&window, &ui, &loaded_state);
+}
 
-    connect_close_request(&window, &ui);
-
+/// Wires shell callbacks, presents the window, and restores the last notebook.
+fn finish_shell_startup(
+    window: &adw::ApplicationWindow,
+    ui: &Rc<ShellUi>,
+    loaded_state: &AppState,
+) {
+    connect_actions(window, ui);
+    connect_editor_and_sidebar(ui);
+    connect_presentation_changes(ui);
+    connect_close_request(window, ui);
     ui.apply_shell_plugin_state();
-
     if loaded_state.maximized {
         window.set_maximized(true);
     }
     window.present();
-
-    if let Some(last_notebook) = loaded_state.last_notebook {
-        ui.restore_last_notebook(&last_notebook);
+    if let Some(last_notebook) = loaded_state.last_notebook.as_deref() {
+        ui.restore_last_notebook(last_notebook);
     }
 }
 
@@ -556,7 +663,7 @@ fn build_shell_state(
         features,
         plugins,
         preview_headings: Vec::new(),
-        toc_state: TocPanelState::default(),
+        toc_state: TocPanelState::from_persisted(loaded_state.toc_open),
         transient: TransientState::default(),
     }
 }
@@ -570,6 +677,27 @@ fn register_accels(app: &adw::Application) {
     app.set_accels_for_action("win.go-forward", &["<Alt>Right"]);
     app.set_accels_for_action("win.edit-page", &["<Control>e"]);
     app.set_accels_for_action("win.preferences", &["<Control>comma"]);
+    app.set_accels_for_action("win.toggle-toc", &["F9"]);
+    app.set_accels_for_action("win.properties", &["<Alt>Return"]);
+    app.set_accels_for_action("win.close-window", &["<Control>w"]);
+}
+
+/// Registers the application-level quit action once, closing the primary window normally.
+fn register_app_actions(app: &adw::Application) {
+    if app.lookup_action("quit").is_some() {
+        return;
+    }
+    let quit = gio::SimpleAction::new("quit", None);
+    let app_weak = app.downgrade();
+    quit.connect_activate(move |_, _| {
+        if let Some(app) = app_weak.upgrade()
+            && let Some(window) = app.active_window()
+        {
+            window.close();
+        }
+    });
+    app.add_action(&quit);
+    app.set_accels_for_action("app.quit", &["<Control>q"]);
 }
 
 /// Loads persisted app-wide preferences from outside notebooks.
@@ -580,20 +708,16 @@ fn load_preference_state() -> (PreferencesStore, AppPreferences) {
 }
 
 /// Creates the window actions that start disabled until shell state enables them.
-fn initial_actions() -> (
-    gio::SimpleAction,
-    gio::SimpleAction,
-    gio::SimpleAction,
-    gio::SimpleAction,
-    gio::SimpleAction,
-) {
-    (
-        disabled_action("edit-page"),
-        disabled_action("new-note"),
-        disabled_action("go-back"),
-        disabled_action("go-forward"),
-        disabled_action("notebook-settings"),
-    )
+fn initial_actions() -> WindowActions {
+    WindowActions {
+        edit: disabled_action("edit-page"),
+        new_note: disabled_action("new-note"),
+        back: disabled_action("go-back"),
+        forward: disabled_action("go-forward"),
+        notebook_settings: disabled_action("notebook-settings"),
+        properties: disabled_action("properties"),
+        toc: disabled_action("toggle-toc"),
+    }
 }
 
 /// Creates a window action that starts disabled until shell state enables it.
@@ -652,15 +776,22 @@ const fn toc_toggle_available(
     has_note && !showing_tasks && matches!(mode, ViewMode::Read) && toc_available
 }
 
-/// Builds the compact-width breakpoint collapsing both split views.
-fn compact_breakpoint(
-    split_view: &adw::NavigationSplitView,
-    toc_split: &adw::OverlaySplitView,
-) -> adw::Breakpoint {
-    let breakpoint = adw::Breakpoint::new(
-        adw::BreakpointCondition::parse(COMPACT_BREAKPOINT).expect("valid compact breakpoint"),
-    );
+/// Builds a max-width breakpoint condition for adaptive shell layout.
+fn breakpoint_condition(max_width_sp: u32) -> adw::BreakpointCondition {
+    adw::BreakpointCondition::parse(&format!("max-width: {max_width_sp}sp"))
+        .expect("valid max-width breakpoint")
+}
+
+/// Builds the compact-width breakpoint that collapses the left navigation sidebar.
+fn sidebar_compact_breakpoint(split_view: &adw::NavigationSplitView) -> adw::Breakpoint {
+    let breakpoint = adw::Breakpoint::new(breakpoint_condition(SIDEBAR_COMPACT_MAX_SP));
     breakpoint.add_setters(&[(split_view, "collapsed", true)]);
+    breakpoint
+}
+
+/// Builds the medium-width breakpoint that turns Contents into an overlay.
+fn toc_overlay_breakpoint(toc_split: &adw::OverlaySplitView) -> adw::Breakpoint {
+    let breakpoint = adw::Breakpoint::new(breakpoint_condition(TOC_OVERLAY_MAX_SP));
     breakpoint.add_setters(&[(toc_split, "collapsed", true)]);
     breakpoint
 }
@@ -688,12 +819,16 @@ fn set_accessible_label(widget: &impl IsA<gtk::Accessible>, label: &str) {
 }
 
 /// Builds a labelled button bound to a window action with an accessible name.
-fn action_button(label: &str, action: &str, suggested: bool) -> gtk::Button {
-    let button = gtk::Button::with_label(label);
+fn action_button(
+    label: &str,
+    mnemonic: Option<char>,
+    action: &str,
+    suggested: bool,
+) -> gtk::Button {
+    let button = mnemonic_button(label, mnemonic);
     if suggested {
         button.add_css_class("suggested-action");
     }
     button.set_action_name(Some(action));
-    set_accessible_label(&button, label);
     button
 }

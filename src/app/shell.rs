@@ -18,11 +18,12 @@ use cartapacio::notebook::{Notebook, page_base_from_content, scan_notebook_with_
 use cartapacio::plugins::TASKS_EXPLORER_ID;
 use cartapacio::storage::state::AppState;
 
+use super::mnemonics::mnemonic_label;
 use super::plugins::tasks_explorer::tasks_toggle_available;
 use super::sidebar::{SidebarExpansion, SidebarToggleCallback, rebuild_sidebar};
 use super::{
-    APP_ID, ShellUi, SyncingToggle, ViewMode, buffer_is_modified, page_menu_available,
-    set_accessible_label, toc_panel_visible, toc_toggle_available,
+    APP_ID, HeaderGroups, ShellUi, SyncingToggle, ViewMode, buffer_is_modified,
+    page_menu_available, set_accessible_label, toc_panel_visible, toc_toggle_available,
 };
 
 /// Retains existing page branches for a notebook or resets expansion when none is open.
@@ -191,38 +192,51 @@ impl ShellUi {
             )
         };
         let tasks_available = tasks_toggle_available(has_notebook, tasks_enabled);
+        let page_menu_visible = page_menu_available(has_note, showing_tasks);
+        let mode_visible = has_note && !showing_tasks;
         let toc_toggle_visible = toc_toggle_available(has_note, showing_tasks, mode, toc_available);
         let show_toc_panel = toc_panel_visible(toc_toggle_visible, toc_open);
         self.back_button.set_visible(show_history);
         self.forward_button.set_visible(show_history);
         self.back_action.set_enabled(can_back);
         self.forward_action.set_enabled(can_forward);
+        self.new_note_button.set_visible(has_notebook);
         self.new_note_action.set_enabled(has_notebook);
         self.notebook_settings_action
             .set_enabled(super::notebook_settings_action_enabled(has_notebook));
-        self.note_menu_button
-            .set_visible(page_menu_available(has_note, showing_tasks));
-        self.edit_button.set_visible(has_note && !showing_tasks);
-        self.edit_action.set_enabled(has_note && !showing_tasks);
+        self.note_menu_button.set_visible(page_menu_visible);
+        self.properties_action.set_enabled(page_menu_visible);
+        self.edit_button.set_visible(mode_visible);
+        self.edit_action.set_enabled(mode_visible);
         self.tasks_toggle.set_visible(tasks_available);
         self.tasks_toggle.set_sensitive(tasks_available);
         self.set_tasks_toggle_active(showing_tasks && tasks_enabled);
         self.toc_toggle.set_visible(toc_toggle_visible);
         self.toc_toggle.set_sensitive(toc_toggle_visible);
+        self.toc_action.set_enabled(toc_toggle_visible);
         self.set_toc_toggle_active(show_toc_panel);
         self.toc_split.set_show_sidebar(show_toc_panel);
+        let groups = HeaderGroups::empty()
+            .maybe(HeaderGroups::NAVIGATION, show_history)
+            .maybe(HeaderGroups::CREATION, has_notebook)
+            .maybe(HeaderGroups::PAGE, page_menu_visible)
+            .maybe(HeaderGroups::VIEW, tasks_available || toc_toggle_visible)
+            .maybe(HeaderGroups::MODE, mode_visible);
+        self.header_separators.sync_visibility(groups);
         match mode {
             ViewMode::Read => {
                 self.edit_button_content
                     .set_icon_name("document-edit-symbolic");
-                self.edit_button_content.set_label("Edit");
+                self.edit_button_content
+                    .set_label(&mnemonic_label("Edit", Some('E')));
                 self.edit_button.set_tooltip_text(Some("Edit Markdown"));
                 set_accessible_label(&self.edit_button, "Edit Page");
             }
             ViewMode::Edit => {
                 self.edit_button_content
                     .set_icon_name("object-select-symbolic");
-                self.edit_button_content.set_label("Done");
+                self.edit_button_content
+                    .set_label(&mnemonic_label("Done", Some('D')));
                 self.edit_button.set_tooltip_text(Some("Finish Editing"));
                 set_accessible_label(&self.edit_button, "Done Editing");
             }
@@ -285,7 +299,7 @@ impl ShellUi {
             .to_vec();
         scan_notebook_with_ignored(&root, &ignored).map_or_else(
             |_| {
-                self.show_toast("Couldn't refresh notebook");
+                self.show_toast("Couldn’t refresh notebook");
                 false
             },
             |notebook| {
@@ -317,13 +331,25 @@ impl ShellUi {
         self.state.borrow_mut().transient.syncing_toggle = None;
     }
 
+    /// Applies an explicit user toggle to the Contents side panel and persists it.
+    pub(super) fn set_toc_open(&self, open: bool) {
+        self.state.borrow_mut().toc_state.open = open;
+        self.sync_controls();
+        self.save_state();
+    }
+
+    /// Toggles the Contents side panel from the keyboard action.
+    pub(super) fn toggle_toc(&self) {
+        let open = self.state.borrow().toc_state.open;
+        self.set_toc_open(!open);
+    }
+
     /// Handles user toggles of the right-hand contents side panel.
     pub(super) fn on_toc_toggled(&self, active: bool) {
         if self.state.borrow().transient.syncing_toggle == Some(SyncingToggle::Toc) {
             return;
         }
-        self.state.borrow_mut().toc_state.open = active;
-        self.sync_controls();
+        self.set_toc_open(active);
     }
 
     /// Refreshes the no-page placeholder and window subtitle after notebook disk changes.
@@ -449,6 +475,7 @@ impl ShellUi {
             window_width: state.normal_width,
             window_height: state.normal_height,
             maximized,
+            toc_open: state.toc_state.open,
         };
         let _ = app_state.save(&path);
     }

@@ -24,7 +24,17 @@ use cartapacio::notebook::{
     remap_content_path, rename_page, restore_deleted_page,
 };
 
+use super::mnemonics::{MnemonicAllocator, mnemonic_button, mnemonic_label};
 use super::{ShellUi, ViewMode, set_accessible_label};
+
+/// Unified page context-menu labels and per-popover action names.
+pub(super) const PAGE_CONTEXT_MENU_ITEMS: [(&str, &str); 5] = [
+    ("_New Subpage", "new-note"),
+    ("_Rename…", "rename-note"),
+    ("_Move…", "move-note"),
+    ("_Properties", "properties"),
+    ("_Delete", "delete-note"),
+];
 
 /// Shared modal dialog shell with a body area and inline validation message.
 pub(super) struct ActionDialog {
@@ -51,8 +61,10 @@ impl ActionDialog {
         let header = adw::HeaderBar::new();
         header.set_show_start_title_buttons(false);
         header.set_show_end_title_buttons(false);
-        let cancel = gtk::Button::with_label("Cancel");
-        let confirm = gtk::Button::with_label(affirmative);
+        let mut mnemonics = MnemonicAllocator::new();
+        let cancel = mnemonic_button("Cancel", mnemonics.claim("Cancel", Some('C')));
+        let preferred = affirmative.chars().next();
+        let confirm = mnemonic_button(affirmative, mnemonics.claim(affirmative, preferred));
         confirm.add_css_class("suggested-action");
         header.pack_start(&cancel);
         header.pack_end(&confirm);
@@ -138,7 +150,8 @@ fn add_name_entry(
     label_text: &str,
     placeholder: &str,
 ) -> gtk::Entry {
-    let label = gtk::Label::builder().label(label_text).xalign(0.0).build();
+    let label = gtk::Label::with_mnemonic(&mnemonic_label(label_text, Some('T')));
+    label.set_xalign(0.0);
     let entry = gtk::Entry::builder()
         .placeholder_text(placeholder)
         .hexpand(true)
@@ -147,6 +160,7 @@ fn add_name_entry(
         entry.set_text(initial);
     }
     set_accessible_label(&entry, label_text);
+    label.set_mnemonic_widget(Some(&entry));
     dialog.add_body(&label);
     dialog.add_body(&entry);
     entry
@@ -216,17 +230,15 @@ impl ShellUi {
                     self.focus_title_entry();
                 }
             }
-            Err(_) => self.show_toast("Couldn't create page"),
+            Err(_) => self.show_toast("Couldn’t create page"),
         }
     }
 
     pub(super) fn show_page_context_menu(self: &Rc<Self>, row: &gtk::ListBoxRow, page_base: &Path) {
         let menu = gio::Menu::new();
-        menu.append(Some("_New Subpage"), Some("page.new-note"));
-        menu.append(Some("_Rename…"), Some("page.rename-note"));
-        menu.append(Some("_Move…"), Some("page.move-note"));
-        menu.append(Some("_Properties"), Some("page.properties"));
-        menu.append(Some("_Delete"), Some("page.delete-note"));
+        for (label, action) in PAGE_CONTEXT_MENU_ITEMS {
+            menu.append(Some(label), Some(&format!("page.{action}")));
+        }
         let popover = gtk::PopoverMenu::from_model(Some(&menu));
         popover.set_has_arrow(false);
         let group = gio::SimpleActionGroup::new();
@@ -300,7 +312,7 @@ impl ShellUi {
                     ui.finish_page_change(&change);
                     for error in &change.rewrite_errors {
                         ui.show_toast(&format!(
-                            "Couldn't update links in {}",
+                            "Couldn’t update links in {}",
                             error.note_path.display()
                         ));
                     }
@@ -431,7 +443,7 @@ impl ShellUi {
                     ui.finish_page_change(&change);
                     for error in &change.rewrite_errors {
                         ui.show_toast(&format!(
-                            "Couldn't update links in {}",
+                            "Couldn’t update links in {}",
                             error.note_path.display()
                         ));
                     }
@@ -630,8 +642,8 @@ pub(super) fn inline_message(error: &NoteManagementError) -> String {
         }
         NoteManagementError::NotFound { .. } => "The page no longer exists".to_owned(),
         NoteManagementError::InvalidPath { .. } => "That page or title cannot be used".to_owned(),
-        NoteManagementError::Io { source, .. } => format!("Couldn't write the page: {source}"),
-        NoteManagementError::Note(error) => format!("Couldn't write the page: {error}"),
+        NoteManagementError::Io { source, .. } => format!("Couldn’t write the page: {source}"),
+        NoteManagementError::Note(error) => format!("Couldn’t write the page: {error}"),
     }
 }
 
@@ -640,7 +652,7 @@ const fn toast_message(error: &NoteManagementError) -> &'static str {
     match error {
         NoteManagementError::NotFound { .. } => "The page no longer exists",
         NoteManagementError::UnsupportedEntry { .. } => "This page cannot be deleted safely",
-        _ => "Couldn't delete page",
+        _ => "Couldn’t delete page",
     }
 }
 
@@ -648,6 +660,6 @@ const fn toast_message(error: &NoteManagementError) -> &'static str {
 const fn restore_error_message(error: &NoteManagementError) -> &'static str {
     match error {
         NoteManagementError::AlreadyExists => "A page already exists at that path",
-        _ => "Couldn't restore page",
+        _ => "Couldn’t restore page",
     }
 }

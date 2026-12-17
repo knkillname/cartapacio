@@ -1,7 +1,7 @@
 ---
 title: Journal
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-16T19:05:00+00:00
+updated: 2026-12-17T05:44:03+00:00
 tags:
   - documentation
   - user-guide
@@ -9,8 +9,8 @@ tags:
 
 # Journal
 
-- The Journal is a shell plugin enabled by default. Open **Today's Journal** (`Ctrl+J`) or **Journal for Date…** from the main menu while it is active.
-- Entries are ordinary pages at `<journal folder>/YYYY/MM/YYYY-MM-DD.md` with managed timestamps; the folder defaults to `Journal`. Configure another relative folder with `[journal] folder` in `cartapacio.toml` or the **Journal Folder** chooser in **Notebook Settings…**. The year, month, and date layout is preserved and missing folders are created as needed.
+- The Journal is a shell plugin enabled by default. Open **Today’s Journal** (`Ctrl+J`) or **Journal for Date…** from the main menu while it is active; both menu items expose unique access keys in the main menu.
+- Entries are ordinary pages at `<journal folder>/YYYY/MM/YYYY-MM-DD.md` with managed timestamps; the folder defaults to `Journal`. Configure another relative folder with `[journal] folder` in `cartapacio.toml` or the **Journal Folder** chooser in **Notebook Settings**. The year, month, and date layout is preserved and missing folders are created as needed.
 - When the configured journal folder is invalid or inside an ignored folder, a warning appears and the default `Journal` folder is used.
 - Journal entries appear in the sidebar under their configured journal folder's year and month sections and behave like any other page for reading, editing, renaming, moving, deleting, and undo.
 - Use the **Journal Calendar** toggle in the sidebar header to replace the page tree with a month calendar. **Previous Month** and **Next Month** move the displayed month; days with an existing canonical entry show a non-color marker and accessible entry status, while days without entries remain unmarked.

@@ -35,8 +35,8 @@ pub const DEFAULT_JOURNAL_FOLDER: &str = "Journal";
 /// overrides remain commented out so new notebooks inherit app-wide
 /// preferences until the user overrides them.
 pub(crate) const DEFAULT_CONFIG_TEMPLATE: &str = "\
-# Cartapacio notebook configuration.
-# Settings in this file apply only to this notebook.
+# Cartapacio notebook configuration
+# Settings in this file apply only to this notebook
 
 # Open this page first when the notebook starts.
 # Relative paths are relative to the notebook root; .md is optional.
@@ -45,7 +45,7 @@ pub(crate) const DEFAULT_CONFIG_TEMPLATE: &str = "\
 # Relative folder paths hidden from the notebook without deleting files.
 ignored_folders = []
 
-# New pages keep their automatic title heading and append this page's body.
+# New pages keep their automatic title heading and append this page’s body
 # [page]
 # template = \"Templates/Page.md\"
 

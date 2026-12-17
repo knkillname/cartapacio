@@ -15,7 +15,7 @@ The compiled shell plugin registry MUST include an available `journal` plugin la
 
 #### Scenario: Disabling the journal plugin removes its entry points
 - **WHEN** the user disables the Journal plugin in Preferences while a notebook is open
-- **THEN** `Today's Journal`, `Journal for Date…`, `Ctrl+J`, and the sidebar journal view toggle are removed, the sidebar shows the page tree if the calendar was displayed, and journal note files remain unchanged
+- **THEN** `Today’s Journal`, `Journal for Date…`, `Ctrl+J`, and the sidebar journal view toggle are removed, the sidebar shows the page tree if the calendar was displayed, and journal note files remain unchanged
 
 #### Scenario: Enabling the journal plugin restores its entry points immediately
 - **WHEN** the user enables the Journal plugin in Preferences

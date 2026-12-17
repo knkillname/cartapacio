@@ -1,7 +1,7 @@
 # notebook-configuration Specification
 
 ## Purpose
-Defines the optional `cartapacio.toml` notebook configuration file, its per-key validation and fallback behavior, per-notebook settings and overrides, ignored folders, configurable journal folder and page template, format-preserving updates, and the `Notebook Settings…` dialog.
+Defines the optional `cartapacio.toml` notebook configuration file, its per-key validation and fallback behavior, per-notebook settings and overrides, ignored folders, configurable journal folder and page template, format-preserving updates, and the `Notebook Settings` dialog.
 
 ## Requirements
 
@@ -86,10 +86,10 @@ Configuration errors MUST be reported as a brief toast without modifying `cartap
 - **THEN** the Read view and shell surfaces update immediately without restarting or modifying page files
 
 ### Requirement: Notebook settings dialog
-A `Notebook Settings…` dialog MUST open from the primary menu while a notebook is active and MUST be keyboard accessible and dismissible with Esc. It MUST present journal folder, page template, ignored folders, and generated capability and plugin controls. Capability and plugin rows MUST show effective state, write an explicit override on change, and offer `Use Global Preference` to remove the override.
+A `Notebook Settings` dialog MUST open from the primary menu while a notebook is active and MUST be keyboard accessible and dismissible with Esc. It MUST present journal folder, page template, ignored folders, and generated capability and plugin controls. Capability and plugin rows MUST show effective state, write an explicit override on change, and offer `Use Global Preference` to remove the override.
 
 #### Scenario: Dialog opens from the primary menu
-- **WHEN** a notebook is open and the user activates `Notebook Settings…`
+- **WHEN** a notebook is open and the user activates `Notebook Settings`
 - **THEN** an accessible modal dialog opens with notebook settings and capability/plugin groups and can be dismissed with Esc
 
 #### Scenario: Inherited setting can become an override
@@ -113,7 +113,7 @@ A `Notebook Settings…` dialog MUST open from the primary menu while a notebook
 - **THEN** a brief toast is shown, the file remains unchanged, and the previous effective settings stay active
 
 ### Requirement: Format-preserving configuration updates
-Changes made through the `Notebook Settings…` dialog MUST update `cartapacio.toml` without losing comments, formatting, unknown keys, or unrelated settings. Updates MUST be written safely so a failed write leaves the existing file unchanged.
+Changes made through the `Notebook Settings` dialog MUST update `cartapacio.toml` without losing comments, formatting, unknown keys, or unrelated settings. Updates MUST be written safely so a failed write leaves the existing file unchanged.
 
 #### Scenario: Manual comments and unknown keys are preserved
 - **WHEN** `cartapacio.toml` contains comments, custom formatting, and an unknown key and the user changes a capability override in the dialog
