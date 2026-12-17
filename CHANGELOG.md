@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
 ### Added
 
 - Added read-view syntax highlighting for fenced code blocks in common
@@ -14,6 +16,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added app-wide Appearance preferences (Follow System, Light, Dark) and
   Markdown reading color themes (Colorblind-safe, Monokai, Dracula, GitHub
   Light, GitHub Dark, IDLE Classic) in Preferences, persisted outside notebooks.
+- Added page resource bundles with marker-valid note headers, pending pages,
+  in-memory drafts for pending and missing-link pages, and complete bundle
+  handling for rename, move, delete, undo, and link rewriting.
+- Added the temporary **Resources** mode with grid and list views, image
+  thumbnails, **Add…**, **Rename…**, **Delete** with **Undo**, and operating
+  system default-handler activation.
+- Added inline Read-view rendering for relative PNG, JPEG, GIF, SVG, and WebP
+  image assets with accessible alt text, bounded asynchronous loading, caching,
+  content-width fitting, and safe fallbacks.
+- Added contrast-checked broken-link colors and non-color wavy underlines for
+  missing, pending, ignored, escaping, and unsafe links.
 
 ### Changed
 
@@ -22,6 +35,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   contrast-checked light/dark roles that flatten in high-contrast mode.
 - Read-view emphasis now avoids italic and oblique faces in line with GNOME
   HIG guidance, using medium weight and secondary ink instead.
+- Replaced debounced autosave with explicit saving on **Done**, `Ctrl+S`,
+  navigation, window close, and quit, while unmodified pages and drafts remain
+  untouched.
+- Plain and malformed Markdown files without the Cartapacio marker are no
+  longer pages; inside page bundles they are assets, and outside bundles they
+  are ignored untouched. Documentation pages now carry the marker and the
+  Resources guide includes a live inline image example.
+- Page Information, Properties, the sidebar, notebook scanning, templates,
+  initial-page resolution, and ignored-folder handling now understand pending
+  pages and managed bundle assets.
+
+### Removed
+
+- Removed debounced autosave and the plain Markdown page format.
 
 ## [0.2.0] - 2026-12-16
 
@@ -96,7 +123,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `x86_64` and `aarch64` release archives, and the tag-triggered release
   workflow.
 
-[Unreleased]: https://github.com/knkillname/cartapacio/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/knkillname/cartapacio/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/knkillname/cartapacio/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/knkillname/cartapacio/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/knkillname/cartapacio/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/knkillname/cartapacio/releases/tag/v0.1.0
