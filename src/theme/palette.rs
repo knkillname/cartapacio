@@ -332,6 +332,9 @@ impl ReadPalette {
             .heading
             .ensure_contrast(background, BODY_TEXT_MIN_CONTRAST);
         let secondary_heading = derive_secondary_heading(heading, background);
+        let link_color = spec
+            .link
+            .ensure_contrast(background, BODY_TEXT_MIN_CONTRAST);
         let rule = derive_rule(background, ink);
         let code_surface = spec.code_surface;
         let code_block_surface = spec.code_block_surface;
@@ -345,13 +348,13 @@ impl ReadPalette {
         let task_unchecked = spec
             .task_unchecked
             .ensure_contrast(background, BODY_TEXT_MIN_CONTRAST);
-        let broken_link = derive_broken_link(spec.task_unchecked, heading, background);
+        let broken_link = derive_broken_link(spec.task_unchecked, link_color, background);
         Self {
             ink,
             secondary_ink,
             heading,
             secondary_heading,
-            link: heading,
+            link: link_color,
             broken_link,
             code_surface,
             code_block_surface,

@@ -41,6 +41,13 @@ fn build_choice_row(
     row
 }
 
+/// Returns the color themes sorted by their active localized display label.
+fn ordered_themes() -> Vec<ColorTheme> {
+    let mut themes = COLOR_THEMES.to_vec();
+    themes.sort_by_cached_key(|theme| theme.label().to_lowercase());
+    themes
+}
+
 /// Returns the selected index for a preference value in its ordered option list.
 fn selected_index<T: PartialEq + Copy>(options: &[T], value: T) -> u32 {
     options
@@ -62,7 +69,8 @@ impl ShellUi {
                 "Use Automatic to follow system colors, or choose a color theme for the whole app and Read view",
             ))
             .build();
-        let labels: Vec<String> = COLOR_THEMES.iter().map(|item| item.label()).collect();
+        let themes = ordered_themes();
+        let labels: Vec<String> = themes.iter().map(|theme| theme.label()).collect();
         let current = self.state.borrow().preferences.color_theme();
         let color_theme_label = t("Color Theme");
         let mnemonic = mnemonics.claim(&color_theme_label, Some('C'));
@@ -71,13 +79,13 @@ impl ShellUi {
             mnemonic,
             &t("Named themes also set the application light or dark style"),
             &labels,
-            selected_index(&COLOR_THEMES, current),
+            selected_index(&themes, current),
         );
         let ui = Rc::clone(self);
         row.connect_selected_notify(move |row| {
             let Some(theme) = usize::try_from(row.selected())
                 .ok()
-                .and_then(|index| COLOR_THEMES.get(index))
+                .and_then(|index| themes.get(index))
                 .copied()
             else {
                 return;
@@ -127,16 +135,39 @@ impl ShellUi {
 
 #[cfg(test)]
 mod tests {
-    use cartapacio::theme::{COLOR_THEMES, ColorTheme};
+    use cartapacio::theme::ColorTheme;
 
-    use super::selected_index;
+    use super::{ordered_themes, selected_index};
 
     #[test]
     fn choice_rows_select_current_preference_and_fall_back_to_first_option() {
-        assert_eq!(selected_index(&COLOR_THEMES, ColorTheme::Automatic), 0_u32);
-        assert_eq!(selected_index(&COLOR_THEMES, ColorTheme::Dracula), 2_u32);
-        assert_eq!(selected_index(&COLOR_THEMES, ColorTheme::IdleNew), 5_u32);
-        assert_eq!(selected_index(&COLOR_THEMES, ColorTheme::IdleDark), 6_u32);
-        assert_eq!(selected_index(&COLOR_THEMES, ColorTheme::OneDark), 12_u32);
+        let themes = ordered_themes();
+        assert_eq!(
+            themes,
+            vec![
+                ColorTheme::Automatic,
+                ColorTheme::Dracula,
+                ColorTheme::GitHubDark,
+                ColorTheme::GitHubLight,
+                ColorTheme::GruvboxDark,
+                ColorTheme::GruvboxLight,
+                ColorTheme::IdleDark,
+                ColorTheme::IdleNew,
+                ColorTheme::Monokai,
+                ColorTheme::OneDark,
+                ColorTheme::OneLight,
+                ColorTheme::SolarizedDark,
+                ColorTheme::SolarizedLight,
+                ColorTheme::ZimDark,
+                ColorTheme::ZimLight,
+            ]
+        );
+        assert_eq!(selected_index(&themes, ColorTheme::Automatic), 0_u32);
+        assert_eq!(selected_index(&themes, ColorTheme::Dracula), 1_u32);
+        assert_eq!(selected_index(&themes, ColorTheme::IdleNew), 7_u32);
+        assert_eq!(selected_index(&themes, ColorTheme::IdleDark), 6_u32);
+        assert_eq!(selected_index(&themes, ColorTheme::OneDark), 9_u32);
+        assert_eq!(selected_index(&themes, ColorTheme::ZimLight), 14_u32);
+        assert_eq!(selected_index(&themes, ColorTheme::ZimDark), 13_u32);
     }
 }

@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   installed with releases; no compiled binaries are stored in the repository.
 - Added a complete Spanish (`es`) translation catalog for interface text,
   diagnostics, accessibility labels, and desktop metadata.
+- Added Zim Light and Zim Dark color themes inspired by Zim Desktop Wiki's
+  Tango-based palette, with green headings, blue links, and contrast-checked
+  code and task colors.
 
 ### Changed
 
@@ -26,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added automated integration tests for catalog tooling, localized desktop
   generation, and release installer install/update/reinstall flows, and made
   Properties and Page Information timestamps locale-aware.
+- Ordered the Color Theme preferences list alphabetically by displayed
+  localized label.
 
 ## [0.3.0] - 2026-12-17
 

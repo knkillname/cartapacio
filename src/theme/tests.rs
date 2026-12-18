@@ -3,7 +3,7 @@ use super::{
     ReadPalette, ReadTypography, Rgb, SyntaxRole, TextWeight, ThemePolarity,
 };
 
-const EXPECTED_NAMED_THEMES: [(ColorTheme, &str, &str, ThemePolarity); 12] = [
+const EXPECTED_NAMED_THEMES: [(ColorTheme, &str, &str, ThemePolarity); 14] = [
     (
         ColorTheme::Monokai,
         "monokai",
@@ -74,6 +74,18 @@ const EXPECTED_NAMED_THEMES: [(ColorTheme, &str, &str, ThemePolarity); 12] = [
         ColorTheme::OneDark,
         "one-dark",
         "One Dark",
+        ThemePolarity::Dark,
+    ),
+    (
+        ColorTheme::ZimLight,
+        "zim-light",
+        "Zim Light",
+        ThemePolarity::Light,
+    ),
+    (
+        ColorTheme::ZimDark,
+        "zim-dark",
+        "Zim Dark",
         ThemePolarity::Dark,
     ),
 ];
@@ -206,7 +218,7 @@ fn rgb_hex_roundtrip_and_contrast_math() {
 #[test]
 fn color_themes_expose_stable_ids_labels_aliases_and_polarity() {
     assert_eq!(COLOR_THEMES[0], ColorTheme::Automatic);
-    assert_eq!(COLOR_THEMES.len(), 13);
+    assert_eq!(COLOR_THEMES.len(), 15);
     assert_eq!(ColorTheme::default(), ColorTheme::Automatic);
     assert_eq!(ColorTheme::Automatic.polarity(), None);
     assert_eq!(
@@ -234,14 +246,14 @@ fn color_themes_expose_stable_ids_labels_aliases_and_polarity() {
             .iter()
             .filter(|theme| theme.polarity() == Some(ThemePolarity::Light))
             .count(),
-        5
+        6
     );
     assert_eq!(
         COLOR_THEMES
             .iter()
             .filter(|theme| theme.polarity() == Some(ThemePolarity::Dark))
             .count(),
-        7
+        8
     );
 }
 
@@ -538,6 +550,63 @@ fn idle_new_and_dark_themes_keep_idle_anchors_and_polarity() {
             );
         }
     }
+}
+
+#[test]
+fn zim_themes_keep_tango_anchors_and_distinct_heading_and_link_colors() {
+    let light = super::themes::named_spec(ColorTheme::ZimLight).expect("named Zim Light theme");
+    assert_eq!(light.polarity, ThemePolarity::Light);
+    assert_eq!(light.page_background, Rgb::WHITE);
+    assert_eq!(light.page_ink, Rgb::new(0x2e, 0x34, 0x36));
+    assert_eq!(light.code_surface, Rgb::new(0xf1, 0xf1, 0xef));
+    assert_eq!(light.code_block_surface, Rgb::new(0xe5, 0xe5, 0xe2));
+    assert_eq!(light.code_block_ink, Rgb::new(0x2e, 0x34, 0x36));
+    assert_eq!(light.heading, Rgb::new(0x4e, 0x9a, 0x06));
+    assert_eq!(light.link, Rgb::new(0x34, 0x65, 0xa4));
+    assert_eq!(light.task_checked, Rgb::new(0x4e, 0x9a, 0x06));
+    assert_eq!(light.task_unchecked, Rgb::new(0xcc, 0x00, 0x00));
+    assert_eq!(light.syntax.keyword, Rgb::new(0xa4, 0x00, 0x00));
+    assert_eq!(light.syntax.type_name, Rgb::new(0x75, 0x50, 0x7b));
+    assert_eq!(light.syntax.function, Rgb::new(0xce, 0x5c, 0x00));
+    assert_eq!(light.syntax.string, Rgb::new(0x4e, 0x9a, 0x06));
+    assert_eq!(light.syntax.number, Rgb::new(0x34, 0x65, 0xa4));
+    assert_eq!(light.syntax.comment, Rgb::new(0x55, 0x57, 0x53));
+    let light_palette = ReadPalette::derive_with_theme(
+        Rgb::new(0x20, 0x20, 0x20),
+        Rgb::WHITE,
+        Rgb::new(0x1c, 0x71, 0xd8),
+        false,
+        ColorTheme::ZimLight,
+    );
+    assert_ne!(light_palette.heading, light_palette.link);
+    assert!(light_palette.link.contrast_ratio(light_palette.background) >= BODY_TEXT_MIN_CONTRAST);
+
+    let dark = super::themes::named_spec(ColorTheme::ZimDark).expect("named Zim Dark theme");
+    assert_eq!(dark.polarity, ThemePolarity::Dark);
+    assert_eq!(dark.page_background, Rgb::new(0x2e, 0x34, 0x36));
+    assert_eq!(dark.page_ink, Rgb::new(0xee, 0xee, 0xec));
+    assert_eq!(dark.code_surface, Rgb::new(0x3d, 0x42, 0x44));
+    assert_eq!(dark.code_block_surface, Rgb::new(0x23, 0x28, 0x2a));
+    assert_eq!(dark.code_block_ink, Rgb::new(0xd3, 0xd7, 0xcf));
+    assert_eq!(dark.heading, Rgb::new(0x73, 0xd2, 0x16));
+    assert_eq!(dark.link, Rgb::new(0x72, 0x9f, 0xcf));
+    assert_eq!(dark.task_checked, Rgb::new(0x73, 0xd2, 0x16));
+    assert_eq!(dark.task_unchecked, Rgb::new(0xef, 0x29, 0x29));
+    assert_eq!(dark.syntax.keyword, Rgb::new(0xef, 0x29, 0x29));
+    assert_eq!(dark.syntax.type_name, Rgb::new(0xad, 0x7f, 0xa8));
+    assert_eq!(dark.syntax.function, Rgb::new(0xfc, 0xaf, 0x3e));
+    assert_eq!(dark.syntax.string, Rgb::new(0x8a, 0xe2, 0x34));
+    assert_eq!(dark.syntax.number, Rgb::new(0x72, 0x9f, 0xcf));
+    assert_eq!(dark.syntax.comment, Rgb::new(0xba, 0xbd, 0xb6));
+    let dark_palette = ReadPalette::derive_with_theme(
+        Rgb::new(0xf6, 0xf6, 0xf6),
+        Rgb::new(0x1d, 0x1d, 0x1d),
+        Rgb::new(0x78, 0xae, 0xff),
+        false,
+        ColorTheme::ZimDark,
+    );
+    assert_ne!(dark_palette.heading, dark_palette.link);
+    assert!(dark_palette.link.contrast_ratio(dark_palette.background) >= BODY_TEXT_MIN_CONTRAST);
 }
 
 #[test]

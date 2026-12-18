@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: cartapacio 0.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/knkillname/cartapacio/issues\n"
-"POT-Creation-Date: 2026-12-17 13:13-0600\n"
-"PO-Revision-Date: 2026-12-17 13:20-0600\n"
+"POT-Creation-Date: 2026-12-17 13:38-0600\n"
+"PO-Revision-Date: 2026-12-17 13:42-0600\n"
 "Last-Translator: Cartapacio Contributors\n"
 "Language-Team: Spanish\n"
 "Language: es\n"
@@ -335,57 +335,65 @@ msgstr "El destino del enlace no es seguro"
 msgid "Unsupported link"
 msgstr "Enlace no compatible"
 
-#: src/theme/themes.rs:120
+#: src/theme/themes.rs:130
 msgid "Automatic"
 msgstr "Automático"
 
-#: src/theme/themes.rs:121
+#: src/theme/themes.rs:131
 msgid "Monokai"
 msgstr "Monokai"
 
-#: src/theme/themes.rs:122
+#: src/theme/themes.rs:132
 msgid "Dracula"
 msgstr "Dracula"
 
-#: src/theme/themes.rs:123
+#: src/theme/themes.rs:133
 msgid "GitHub Light"
 msgstr "GitHub claro"
 
-#: src/theme/themes.rs:124
+#: src/theme/themes.rs:134
 msgid "GitHub Dark"
 msgstr "GitHub oscuro"
 
-#: src/theme/themes.rs:125
+#: src/theme/themes.rs:135
 msgid "IDLE New"
 msgstr "IDLE nuevo"
 
-#: src/theme/themes.rs:126
+#: src/theme/themes.rs:136
 msgid "IDLE Dark"
 msgstr "IDLE oscuro"
 
-#: src/theme/themes.rs:127
+#: src/theme/themes.rs:137
 msgid "Solarized Light"
 msgstr "Solarized claro"
 
-#: src/theme/themes.rs:128
+#: src/theme/themes.rs:138
 msgid "Solarized Dark"
 msgstr "Solarized oscuro"
 
-#: src/theme/themes.rs:129
+#: src/theme/themes.rs:139
 msgid "Gruvbox Light"
 msgstr "Gruvbox claro"
 
-#: src/theme/themes.rs:130
+#: src/theme/themes.rs:140
 msgid "Gruvbox Dark"
 msgstr "Gruvbox oscuro"
 
-#: src/theme/themes.rs:131
+#: src/theme/themes.rs:141
 msgid "One Light"
 msgstr "One claro"
 
-#: src/theme/themes.rs:132
+#: src/theme/themes.rs:142
 msgid "One Dark"
 msgstr "One oscuro"
+
+#: src/theme/themes.rs:143
+msgid "Zim Light"
+msgstr "Zim claro"
+
+#: src/theme/themes.rs:144
+msgid "Zim Dark"
+msgstr "Zim oscuro"
 
 #: src/app/mod.rs:155
 msgid "Open Notebook"

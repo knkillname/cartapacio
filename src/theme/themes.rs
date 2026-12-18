@@ -52,23 +52,32 @@ pub enum ColorTheme {
     OneLight,
     /// One Dark palette.
     OneDark,
+    /// Zim Desktop Wiki-inspired light Tango palette.
+    ZimLight,
+    /// Zim Desktop Wiki-inspired dark Tango palette.
+    ZimDark,
 }
 
-/// All supported color themes in Preferences display order.
-pub const COLOR_THEMES: [ColorTheme; 13] = [
+/// All supported color themes in canonical alphabetical order.
+///
+/// Preferences sorts them again by the active localized label so translated
+/// names remain alphabetical as well.
+pub const COLOR_THEMES: [ColorTheme; 15] = [
     ColorTheme::Automatic,
-    ColorTheme::Monokai,
     ColorTheme::Dracula,
-    ColorTheme::GitHubLight,
     ColorTheme::GitHubDark,
-    ColorTheme::IdleNew,
-    ColorTheme::IdleDark,
-    ColorTheme::SolarizedLight,
-    ColorTheme::SolarizedDark,
-    ColorTheme::GruvboxLight,
+    ColorTheme::GitHubLight,
     ColorTheme::GruvboxDark,
-    ColorTheme::OneLight,
+    ColorTheme::GruvboxLight,
+    ColorTheme::IdleDark,
+    ColorTheme::IdleNew,
+    ColorTheme::Monokai,
     ColorTheme::OneDark,
+    ColorTheme::OneLight,
+    ColorTheme::SolarizedDark,
+    ColorTheme::SolarizedLight,
+    ColorTheme::ZimDark,
+    ColorTheme::ZimLight,
 ];
 
 impl ColorTheme {
@@ -89,6 +98,8 @@ impl ColorTheme {
             Self::GruvboxDark => "gruvbox-dark",
             Self::OneLight => "one-light",
             Self::OneDark => "one-dark",
+            Self::ZimLight => "zim-light",
+            Self::ZimDark => "zim-dark",
         }
     }
 
@@ -109,6 +120,8 @@ impl ColorTheme {
             "gruvbox-dark" => Some(Self::GruvboxDark),
             "one-light" => Some(Self::OneLight),
             "one-dark" => Some(Self::OneDark),
+            "zim-light" => Some(Self::ZimLight),
+            "zim-dark" => Some(Self::ZimDark),
             _ => None,
         }
     }
@@ -130,6 +143,8 @@ impl ColorTheme {
             Self::GruvboxDark => t("Gruvbox Dark"),
             Self::OneLight => t("One Light"),
             Self::OneDark => t("One Dark"),
+            Self::ZimLight => t("Zim Light"),
+            Self::ZimDark => t("Zim Dark"),
         }
     }
 
@@ -160,6 +175,8 @@ pub(super) struct ThemeSpec {
     pub(super) code_block_ink: Rgb,
     /// Heading color anchor before page-background contrast enforcement.
     pub(super) heading: Rgb,
+    /// Link color anchor before page-background contrast enforcement.
+    pub(super) link: Rgb,
     /// Completed-task marker anchor before page-background contrast enforcement.
     pub(super) task_checked: Rgb,
     /// Pending-task marker anchor before page-background contrast enforcement.
@@ -176,6 +193,7 @@ const MONOKAI_SPEC: ThemeSpec = ThemeSpec {
     code_block_surface: Rgb::new(0x1e, 0x1f, 0x1a),
     code_block_ink: Rgb::new(0xf8, 0xf8, 0xf2),
     heading: Rgb::new(0x66, 0xd9, 0xef),
+    link: Rgb::new(0x66, 0xd9, 0xef),
     task_checked: Rgb::new(0xa6, 0xe2, 0x2e),
     task_unchecked: Rgb::new(0xf9, 0x26, 0x72),
     syntax: SyntaxPalette {
@@ -196,6 +214,7 @@ const DRACULA_SPEC: ThemeSpec = ThemeSpec {
     code_block_surface: Rgb::new(0x21, 0x22, 0x2c),
     code_block_ink: Rgb::new(0xf8, 0xf8, 0xf2),
     heading: Rgb::new(0x8b, 0xe9, 0xfd),
+    link: Rgb::new(0x8b, 0xe9, 0xfd),
     task_checked: Rgb::new(0x50, 0xfa, 0x7b),
     task_unchecked: Rgb::new(0xff, 0x55, 0x55),
     syntax: SyntaxPalette {
@@ -216,6 +235,7 @@ const GITHUB_LIGHT_SPEC: ThemeSpec = ThemeSpec {
     code_block_surface: Rgb::new(0xf6, 0xf8, 0xfa),
     code_block_ink: Rgb::new(0x1f, 0x23, 0x28),
     heading: Rgb::new(0x09, 0x69, 0xda),
+    link: Rgb::new(0x09, 0x69, 0xda),
     task_checked: Rgb::new(0x1a, 0x7f, 0x37),
     task_unchecked: Rgb::new(0xcf, 0x22, 0x2e),
     syntax: SyntaxPalette {
@@ -236,6 +256,7 @@ const GITHUB_DARK_SPEC: ThemeSpec = ThemeSpec {
     code_block_surface: Rgb::new(0x16, 0x1b, 0x22),
     code_block_ink: Rgb::new(0xe6, 0xed, 0xf3),
     heading: Rgb::new(0x58, 0xa6, 0xff),
+    link: Rgb::new(0x58, 0xa6, 0xff),
     task_checked: Rgb::new(0x3f, 0xb9, 0x50),
     task_unchecked: Rgb::new(0xf8, 0x51, 0x49),
     syntax: SyntaxPalette {
@@ -256,6 +277,7 @@ const IDLE_NEW_SPEC: ThemeSpec = ThemeSpec {
     code_block_surface: Rgb::new(0xf7, 0xf7, 0xf7),
     code_block_ink: Rgb::new(0x00, 0x00, 0x00),
     heading: Rgb::new(0x00, 0x00, 0xff),
+    link: Rgb::new(0x00, 0x00, 0xff),
     task_checked: Rgb::new(0x00, 0xaa, 0x00),
     task_unchecked: Rgb::new(0xdd, 0x00, 0x00),
     syntax: SyntaxPalette {
@@ -277,6 +299,7 @@ const IDLE_DARK_SPEC: ThemeSpec = ThemeSpec {
     code_block_surface: Rgb::new(0x00, 0x1a, 0x33),
     code_block_ink: Rgb::new(0xff, 0xff, 0xff),
     heading: Rgb::new(0x5e, 0x5e, 0xff),
+    link: Rgb::new(0x5e, 0x5e, 0xff),
     task_checked: Rgb::new(0x02, 0xff, 0x02),
     task_unchecked: Rgb::new(0xff, 0x4d, 0x4d),
     syntax: SyntaxPalette {
@@ -297,6 +320,7 @@ const SOLARIZED_LIGHT_SPEC: ThemeSpec = ThemeSpec {
     code_block_surface: Rgb::new(0xee, 0xe8, 0xd5),
     code_block_ink: Rgb::new(0x58, 0x6e, 0x75),
     heading: Rgb::new(0x26, 0x8b, 0xd2),
+    link: Rgb::new(0x26, 0x8b, 0xd2),
     task_checked: Rgb::new(0x85, 0x99, 0x00),
     task_unchecked: Rgb::new(0xdc, 0x32, 0x2f),
     syntax: SyntaxPalette {
@@ -317,6 +341,7 @@ const SOLARIZED_DARK_SPEC: ThemeSpec = ThemeSpec {
     code_block_surface: Rgb::new(0x07, 0x36, 0x42),
     code_block_ink: Rgb::new(0x93, 0xa1, 0xa1),
     heading: Rgb::new(0x26, 0x8b, 0xd2),
+    link: Rgb::new(0x26, 0x8b, 0xd2),
     task_checked: Rgb::new(0x85, 0x99, 0x00),
     task_unchecked: Rgb::new(0xdc, 0x32, 0x2f),
     syntax: SyntaxPalette {
@@ -337,6 +362,7 @@ const GRUVBOX_LIGHT_SPEC: ThemeSpec = ThemeSpec {
     code_block_surface: Rgb::new(0xf2, 0xe5, 0xbc),
     code_block_ink: Rgb::new(0x3c, 0x38, 0x36),
     heading: Rgb::new(0x07, 0x66, 0x78),
+    link: Rgb::new(0x07, 0x66, 0x78),
     task_checked: Rgb::new(0x79, 0x74, 0x0e),
     task_unchecked: Rgb::new(0x9d, 0x00, 0x06),
     syntax: SyntaxPalette {
@@ -357,6 +383,7 @@ const GRUVBOX_DARK_SPEC: ThemeSpec = ThemeSpec {
     code_block_surface: Rgb::new(0x1d, 0x20, 0x21),
     code_block_ink: Rgb::new(0xeb, 0xdb, 0xb2),
     heading: Rgb::new(0x83, 0xa5, 0x98),
+    link: Rgb::new(0x83, 0xa5, 0x98),
     task_checked: Rgb::new(0xb8, 0xbb, 0x26),
     task_unchecked: Rgb::new(0xfb, 0x49, 0x34),
     syntax: SyntaxPalette {
@@ -377,6 +404,7 @@ const ONE_LIGHT_SPEC: ThemeSpec = ThemeSpec {
     code_block_surface: Rgb::new(0xf0, 0xf0, 0xf0),
     code_block_ink: Rgb::new(0x38, 0x3a, 0x42),
     heading: Rgb::new(0x40, 0x78, 0xf2),
+    link: Rgb::new(0x40, 0x78, 0xf2),
     task_checked: Rgb::new(0x50, 0xa1, 0x4f),
     task_unchecked: Rgb::new(0xe4, 0x56, 0x49),
     syntax: SyntaxPalette {
@@ -397,6 +425,7 @@ const ONE_DARK_SPEC: ThemeSpec = ThemeSpec {
     code_block_surface: Rgb::new(0x21, 0x25, 0x2b),
     code_block_ink: Rgb::new(0xab, 0xb2, 0xbf),
     heading: Rgb::new(0x61, 0xaf, 0xef),
+    link: Rgb::new(0x61, 0xaf, 0xef),
     task_checked: Rgb::new(0x98, 0xc3, 0x79),
     task_unchecked: Rgb::new(0xe0, 0x6c, 0x75),
     syntax: SyntaxPalette {
@@ -406,6 +435,48 @@ const ONE_DARK_SPEC: ThemeSpec = ThemeSpec {
         string: Rgb::new(0x98, 0xc3, 0x79),
         number: Rgb::new(0xd1, 0x9a, 0x66),
         comment: Rgb::new(0x5c, 0x63, 0x70),
+    },
+};
+
+const ZIM_LIGHT_SPEC: ThemeSpec = ThemeSpec {
+    polarity: ThemePolarity::Light,
+    page_background: Rgb::new(0xff, 0xff, 0xff),
+    page_ink: Rgb::new(0x2e, 0x34, 0x36),
+    code_surface: Rgb::new(0xf1, 0xf1, 0xef),
+    code_block_surface: Rgb::new(0xe5, 0xe5, 0xe2),
+    code_block_ink: Rgb::new(0x2e, 0x34, 0x36),
+    heading: Rgb::new(0x4e, 0x9a, 0x06),
+    link: Rgb::new(0x34, 0x65, 0xa4),
+    task_checked: Rgb::new(0x4e, 0x9a, 0x06),
+    task_unchecked: Rgb::new(0xcc, 0x00, 0x00),
+    syntax: SyntaxPalette {
+        keyword: Rgb::new(0xa4, 0x00, 0x00),
+        type_name: Rgb::new(0x75, 0x50, 0x7b),
+        function: Rgb::new(0xce, 0x5c, 0x00),
+        string: Rgb::new(0x4e, 0x9a, 0x06),
+        number: Rgb::new(0x34, 0x65, 0xa4),
+        comment: Rgb::new(0x55, 0x57, 0x53),
+    },
+};
+
+const ZIM_DARK_SPEC: ThemeSpec = ThemeSpec {
+    polarity: ThemePolarity::Dark,
+    page_background: Rgb::new(0x2e, 0x34, 0x36),
+    page_ink: Rgb::new(0xee, 0xee, 0xec),
+    code_surface: Rgb::new(0x3d, 0x42, 0x44),
+    code_block_surface: Rgb::new(0x23, 0x28, 0x2a),
+    code_block_ink: Rgb::new(0xd3, 0xd7, 0xcf),
+    heading: Rgb::new(0x73, 0xd2, 0x16),
+    link: Rgb::new(0x72, 0x9f, 0xcf),
+    task_checked: Rgb::new(0x73, 0xd2, 0x16),
+    task_unchecked: Rgb::new(0xef, 0x29, 0x29),
+    syntax: SyntaxPalette {
+        keyword: Rgb::new(0xef, 0x29, 0x29),
+        type_name: Rgb::new(0xad, 0x7f, 0xa8),
+        function: Rgb::new(0xfc, 0xaf, 0x3e),
+        string: Rgb::new(0x8a, 0xe2, 0x34),
+        number: Rgb::new(0x72, 0x9f, 0xcf),
+        comment: Rgb::new(0xba, 0xbd, 0xb6),
     },
 };
 
@@ -425,5 +496,7 @@ pub(super) const fn named_spec(theme: ColorTheme) -> Option<ThemeSpec> {
         ColorTheme::GruvboxDark => Some(GRUVBOX_DARK_SPEC),
         ColorTheme::OneLight => Some(ONE_LIGHT_SPEC),
         ColorTheme::OneDark => Some(ONE_DARK_SPEC),
+        ColorTheme::ZimLight => Some(ZIM_LIGHT_SPEC),
+        ColorTheme::ZimDark => Some(ZIM_DARK_SPEC),
     }
 }

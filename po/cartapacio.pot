@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 13:13-0600\n"
+"POT-Creation-Date: 2026-12-17 13:38-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -290,56 +290,64 @@ msgstr ""
 msgid "Unsupported link"
 msgstr ""
 
-#: src/theme/themes.rs:120
+#: src/theme/themes.rs:130
 msgid "Automatic"
 msgstr ""
 
-#: src/theme/themes.rs:121
+#: src/theme/themes.rs:131
 msgid "Monokai"
 msgstr ""
 
-#: src/theme/themes.rs:122
+#: src/theme/themes.rs:132
 msgid "Dracula"
 msgstr ""
 
-#: src/theme/themes.rs:123
+#: src/theme/themes.rs:133
 msgid "GitHub Light"
 msgstr ""
 
-#: src/theme/themes.rs:124
+#: src/theme/themes.rs:134
 msgid "GitHub Dark"
 msgstr ""
 
-#: src/theme/themes.rs:125
+#: src/theme/themes.rs:135
 msgid "IDLE New"
 msgstr ""
 
-#: src/theme/themes.rs:126
+#: src/theme/themes.rs:136
 msgid "IDLE Dark"
 msgstr ""
 
-#: src/theme/themes.rs:127
+#: src/theme/themes.rs:137
 msgid "Solarized Light"
 msgstr ""
 
-#: src/theme/themes.rs:128
+#: src/theme/themes.rs:138
 msgid "Solarized Dark"
 msgstr ""
 
-#: src/theme/themes.rs:129
+#: src/theme/themes.rs:139
 msgid "Gruvbox Light"
 msgstr ""
 
-#: src/theme/themes.rs:130
+#: src/theme/themes.rs:140
 msgid "Gruvbox Dark"
 msgstr ""
 
-#: src/theme/themes.rs:131
+#: src/theme/themes.rs:141
 msgid "One Light"
 msgstr ""
 
-#: src/theme/themes.rs:132
+#: src/theme/themes.rs:142
 msgid "One Dark"
+msgstr ""
+
+#: src/theme/themes.rs:143
+msgid "Zim Light"
+msgstr ""
+
+#: src/theme/themes.rs:144
+msgid "Zim Dark"
 msgstr ""
 
 #: src/app/mod.rs:155
