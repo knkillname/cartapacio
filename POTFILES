@@ -31,6 +31,7 @@ src/app/dialogs/notebook_settings/controls.rs
 src/app/dialogs/notebook_settings/paths.rs
 src/app/dialogs/properties/mod.rs
 packaging/io.github.cartapacio.Cartapacio.desktop.in
+install.sh
 src/document/note/mod.rs
 src/notebook/mod.rs
 src/notebook/resources/mod.rs

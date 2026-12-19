@@ -14,8 +14,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Unicode mnemonic allocation, and localized desktop metadata. Compiled `.mo`
   catalogs are generated only during development or release packaging and
   installed with releases; no compiled binaries are stored in the repository.
-- Added a complete Spanish (`es`) translation catalog for interface text,
-  diagnostics, accessibility labels, and desktop metadata.
+- Added complete gettext translation catalogs for Spanish (`es`), French
+  (`fr`), German (`de`), Brazilian Portuguese (`pt_BR`), and Italian (`it`),
+  covering interface text, diagnostics, accessibility labels, installer
+  messages, and desktop metadata; English remains the source language and
+  fallback.
+- Added a multilingual translation glossary and a per-locale verification
+  checklist, including string-freeze, `msgmerge`, and Weblate-ready source-only
+  workflows.
+- Added optional localized output for `install.sh` using release
+  `cartapacio-locale-<locale>.mo` assets for every shipped locale, with silent
+  English fallback when `gettext`, a matching catalog, or a valid asset is
+  unavailable.
 - Added Zim Light and Zim Dark color themes inspired by Zim Desktop Wiki's
   Tango-based palette, with green headings, blue links, and contrast-checked
   code and task colors.
@@ -26,9 +36,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   descriptors, configuration diagnostics, and domain error presentation to
   complete translatable messages, and replaced notebook `InvalidPath` reason
   strings with typed path problems and typed configuration problems.
-- Added automated integration tests for catalog tooling, localized desktop
-  generation, and release installer install/update/reinstall flows, and made
-  Properties and Page Information timestamps locale-aware.
+- Added automated integration tests for catalog validation, template
+  freshness, catalog headers, shipped-locale completeness, localized desktop
+  generation, plural rules and fallbacks, localized installer output, and
+  release installer install/update/reinstall flows, and made Properties and
+  Page Information timestamps locale-aware.
+- Strengthened `scripts/i18n.sh` to enforce template freshness, matching
+  locale headers, UTF-8 `Content-Type`, valid `Plural-Forms`, complete shipped
+  catalogs, source-only rules, and shipped-locale-only compilation while
+  allowing unlisted work-in-progress catalogs.
+- Updated release packaging to publish one `cartapacio-locale-<locale>.mo`
+  asset per shipped locale alongside the archives and checksums, and fail
+  before publishing when a shipped catalog or expected locale asset is missing.
 - Ordered the Color Theme preferences list alphabetically by displayed
   localized label.
 

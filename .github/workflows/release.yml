@@ -55,6 +55,17 @@ jobs:
           install -m 0755 target/release/cartapacio "dist/${package}/cartapacio"
           scripts/i18n.sh desktop "dist/${package}/io.github.cartapacio.Cartapacio.desktop"
           scripts/i18n.sh compile "dist/${package}/share/locale"
+          while IFS= read -r locale || [ -n "$locale" ]; do
+            case "$locale" in
+              "" | \#*) continue ;;
+            esac
+            mo="dist/${package}/share/locale/${locale}/LC_MESSAGES/cartapacio.mo"
+            if [ ! -f "$mo" ]; then
+              echo "Missing compiled catalog for shipped locale ${locale}" >&2
+              exit 1
+            fi
+            cp "$mo" "dist/cartapacio-locale-${locale}.mo"
+          done < po/LINGUAS
           install -m 0644 assets/app-icon.svg "dist/${package}/io.github.cartapacio.Cartapacio.svg"
           install -m 0644 LICENSE "dist/${package}/LICENSE"
           tar -C dist -czf "dist/cartapacio-linux-${ARCH}.tar.gz" "${package}"
@@ -66,12 +77,15 @@ jobs:
           path: |
             dist/cartapacio-linux-${{ matrix.arch }}.tar.gz
             dist/cartapacio-linux-${{ matrix.arch }}.tar.gz.sha256
+            dist/cartapacio-locale-*.mo
           if-no-files-found: error
 
   publish:
     needs: build
     runs-on: ubuntu-26.04
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           pattern: release-*
@@ -84,8 +98,22 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          assets=(dist/cartapacio-linux-*.tar.gz dist/cartapacio-linux-*.tar.gz.sha256)
-          test "${#assets[@]}" -eq 4
+          archives=(dist/cartapacio-linux-*.tar.gz dist/cartapacio-linux-*.tar.gz.sha256)
+          test "${#archives[@]}" -eq 4
+          locale_assets=()
+          while IFS= read -r locale || [ -n "$locale" ]; do
+            case "$locale" in
+              "" | \#*) continue ;;
+            esac
+            asset="dist/cartapacio-locale-${locale}.mo"
+            if [ ! -f "$asset" ]; then
+              echo "Missing release locale asset for ${locale}: ${asset}" >&2
+              exit 1
+            fi
+            locale_assets+=("$asset")
+          done < po/LINGUAS
+          test "${#locale_assets[@]}" -gt 0
+          assets=("${archives[@]}" "${locale_assets[@]}")
           if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             gh release upload "${GITHUB_REF_NAME}" "${assets[@]}" --clobber --repo "${GITHUB_REPOSITORY}"
           else

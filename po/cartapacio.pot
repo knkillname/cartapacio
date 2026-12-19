@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 13:38-0600\n"
+"POT-Creation-Date: 2026-12-19 00:30+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -40,14 +40,17 @@ msgid "Render inline $...$ and display $$...$$ LaTeX formulas in Read view"
 msgstr ""
 
 #: src/capabilities/math/mod.rs:198
+#, c-format
 msgid "LaTeX formula: %1$s"
 msgstr ""
 
 #: src/capabilities/math/mod.rs:212
+#, c-format
 msgid "$$%1$s$$ — Formula could not be rendered"
 msgstr ""
 
 #: src/capabilities/math/mod.rs:214
+#, c-format
 msgid "$%1$s$ — Formula could not be rendered"
 msgstr ""
 
@@ -64,10 +67,12 @@ msgid "Mermaid diagram"
 msgstr ""
 
 #: src/capabilities/mermaid/mod.rs:172
+#, c-format
 msgid "Mermaid diagram: %1$s"
 msgstr ""
 
 #: src/capabilities/mermaid/mod.rs:187
+#, c-format
 msgid ""
 "```mermaid\n"
 "%1$s\n"
@@ -169,98 +174,117 @@ msgid "Show pending Markdown tasks from every page in the header bar"
 msgstr ""
 
 #: src/notebook/config/mod.rs:242
+#, c-format
 msgid ""
 "Notebook configuration: invalid `%1$s`: expected an array of relative folder "
 "paths"
 msgstr ""
 
 #: src/notebook/config/mod.rs:246
+#, c-format
 msgid ""
 "Notebook configuration: invalid `%1$s` entry %2$d: expected a string folder "
 "path"
 msgstr ""
 
 #: src/notebook/config/mod.rs:253
+#, c-format
 msgid "Notebook configuration: invalid `%1$s`: expected a string path"
 msgstr ""
 
 #: src/notebook/config/mod.rs:257
+#, c-format
 msgid "Notebook configuration: invalid `%1$s`: expected a string folder path"
 msgstr ""
 
 #: src/notebook/config/mod.rs:261
+#, c-format
 msgid ""
 "Notebook configuration: invalid `%1$s`: path is inside an ignored folder"
 msgstr ""
 
 #: src/notebook/config/mod.rs:265
+#, c-format
 msgid ""
 "Notebook configuration: invalid `%1$s`: folder is inside an ignored folder"
 msgstr ""
 
 #: src/notebook/config/mod.rs:270
+#, c-format
 msgid "Notebook configuration: invalid `%1$s`: expected a table"
 msgstr ""
 
 #: src/notebook/config/mod.rs:274
+#, c-format
 msgid "Notebook configuration: invalid `%1$s`: expected a boolean"
 msgstr ""
 
 #: src/notebook/config/mod.rs:289
+#, c-format
 msgid "Notebook configuration: invalid `%1$s` entry %2$d: path cannot be empty"
 msgstr ""
 
 #: src/notebook/config/mod.rs:293
+#, c-format
 msgid ""
 "Notebook configuration: invalid `%1$s` entry %2$d: path must be relative to "
 "the notebook root"
 msgstr ""
 
 #: src/notebook/config/mod.rs:297
+#, c-format
 msgid ""
 "Notebook configuration: invalid `%1$s` entry %2$d: path cannot include "
 "hidden components"
 msgstr ""
 
 #: src/notebook/config/mod.rs:301
+#, c-format
 msgid ""
 "Notebook configuration: invalid `%1$s` entry %2$d: path must stay inside the "
 "notebook"
 msgstr ""
 
 #: src/notebook/config/mod.rs:305
+#, c-format
 msgid ""
 "Notebook configuration: invalid `%1$s` entry %2$d: path must point to a "
 "Markdown `.md` page"
 msgstr ""
 
 #: src/notebook/config/mod.rs:309
+#, c-format
 msgid "Notebook configuration: invalid `%1$s`: path cannot be empty"
 msgstr ""
 
 #: src/notebook/config/mod.rs:313
+#, c-format
 msgid ""
 "Notebook configuration: invalid `%1$s`: path must be relative to the "
 "notebook root"
 msgstr ""
 
 #: src/notebook/config/mod.rs:317
+#, c-format
 msgid ""
 "Notebook configuration: invalid `%1$s`: path cannot include hidden components"
 msgstr ""
 
 #: src/notebook/config/mod.rs:321
+#, c-format
 msgid ""
 "Notebook configuration: invalid `%1$s`: path must stay inside the notebook"
 msgstr ""
 
 #: src/notebook/config/mod.rs:325
+#, c-format
 msgid ""
 "Notebook configuration: invalid `%1$s`: path must point to a Markdown `.md` "
 "page"
 msgstr ""
 
 #: src/notebook/initial_page.rs:212
+#, c-format
 msgid "%1$s (and 1 more)"
 msgid_plural "%1$s (and %2$d more)"
 msgstr[0] ""
@@ -290,63 +314,63 @@ msgstr ""
 msgid "Unsupported link"
 msgstr ""
 
-#: src/theme/themes.rs:130
+#: src/theme/themes.rs:133
 msgid "Automatic"
 msgstr ""
 
-#: src/theme/themes.rs:131
+#: src/theme/themes.rs:134
 msgid "Monokai"
 msgstr ""
 
-#: src/theme/themes.rs:132
+#: src/theme/themes.rs:135
 msgid "Dracula"
 msgstr ""
 
-#: src/theme/themes.rs:133
+#: src/theme/themes.rs:136
 msgid "GitHub Light"
 msgstr ""
 
-#: src/theme/themes.rs:134
+#: src/theme/themes.rs:137
 msgid "GitHub Dark"
 msgstr ""
 
-#: src/theme/themes.rs:135
+#: src/theme/themes.rs:138
 msgid "IDLE New"
 msgstr ""
 
-#: src/theme/themes.rs:136
+#: src/theme/themes.rs:139
 msgid "IDLE Dark"
 msgstr ""
 
-#: src/theme/themes.rs:137
+#: src/theme/themes.rs:140
 msgid "Solarized Light"
 msgstr ""
 
-#: src/theme/themes.rs:138
+#: src/theme/themes.rs:141
 msgid "Solarized Dark"
 msgstr ""
 
-#: src/theme/themes.rs:139
+#: src/theme/themes.rs:142
 msgid "Gruvbox Light"
 msgstr ""
 
-#: src/theme/themes.rs:140
+#: src/theme/themes.rs:143
 msgid "Gruvbox Dark"
 msgstr ""
 
-#: src/theme/themes.rs:141
+#: src/theme/themes.rs:144
 msgid "One Light"
 msgstr ""
 
-#: src/theme/themes.rs:142
+#: src/theme/themes.rs:145
 msgid "One Dark"
 msgstr ""
 
-#: src/theme/themes.rs:143
+#: src/theme/themes.rs:146
 msgid "Zim Light"
 msgstr ""
 
-#: src/theme/themes.rs:144
+#: src/theme/themes.rs:147
 msgid "Zim Dark"
 msgstr ""
 
@@ -527,10 +551,12 @@ msgid "Choose a page from the sidebar"
 msgstr ""
 
 #: src/app/shell.rs:50
+#, c-format
 msgid "Couldn’t read %1$s: %2$s"
 msgstr ""
 
 #: src/app/shell.rs:53
+#, c-format
 msgid "Couldn’t save %1$s: %2$s"
 msgstr ""
 
@@ -539,6 +565,7 @@ msgid "This page is not valid UTF-8"
 msgstr ""
 
 #: src/app/shell.rs:56
+#, c-format
 msgid "Malformed page metadata: %1$s"
 msgstr ""
 
@@ -551,14 +578,17 @@ msgid "This file is not a Cartapacio page"
 msgstr ""
 
 #: src/app/shell.rs:59
+#, c-format
 msgid "Invalid page field: %1$s"
 msgstr ""
 
 #: src/app/shell.rs:61
+#, c-format
 msgid "Invalid timestamp in %1$s: %2$s"
 msgstr ""
 
 #: src/app/shell.rs:63
+#, c-format
 msgid "Couldn’t save page metadata: %1$s"
 msgstr ""
 
@@ -620,6 +650,7 @@ msgstr ""
 
 #: src/app/manage.rs:334 src/app/manage.rs:474 src/app/pages/mod.rs:720
 #: src/app/resources/mod.rs:562
+#, c-format
 msgid "Couldn’t update links in %1$s"
 msgstr ""
 
@@ -680,6 +711,7 @@ msgid "The page no longer exists"
 msgstr ""
 
 #: src/app/manage.rs:670 src/app/manage.rs:671
+#, c-format
 msgid "Couldn’t write the page: %1$s"
 msgstr ""
 
@@ -696,6 +728,7 @@ msgid "Choose a relative page location"
 msgstr ""
 
 #: src/app/manage.rs:688
+#, c-format
 msgid "A page must use the .md extension: %1$s"
 msgstr ""
 
@@ -720,14 +753,17 @@ msgid "Couldn’t restore page"
 msgstr ""
 
 #: src/app/sidebar.rs:211
+#, c-format
 msgid "Collapse %1$s, expanded"
 msgstr ""
 
 #: src/app/sidebar.rs:213
+#, c-format
 msgid "Expand %1$s, collapsed"
 msgstr ""
 
 #: src/app/toc_panel.rs:146
+#, c-format
 msgid "%1$s (heading level %2$d)"
 msgstr ""
 
@@ -740,18 +776,22 @@ msgid "Initial page not found; using defaults"
 msgstr ""
 
 #: src/app/pages/mod.rs:68
+#, c-format
 msgid "Couldn’t read notebook configuration %1$s: %2$s"
 msgstr ""
 
 #: src/app/pages/mod.rs:72
+#, c-format
 msgid "Couldn’t write notebook configuration %1$s: %2$s"
 msgstr ""
 
 #: src/app/pages/mod.rs:76
+#, c-format
 msgid "Notebook configuration has invalid TOML: %1$s"
 msgstr ""
 
 #: src/app/pages/mod.rs:79
+#, c-format
 msgid "Notebook configuration has an invalid value for `%1$s`"
 msgstr ""
 
@@ -788,6 +828,7 @@ msgid "Couldn’t open next page"
 msgstr ""
 
 #: src/app/pages/mod.rs:506
+#, c-format
 msgid "Couldn’t open %1$s: %2$s. Fix the file and try again"
 msgstr ""
 
@@ -858,6 +899,7 @@ msgstr ""
 
 #: src/app/resources/mod.rs:654 src/app/resources/view.rs:61
 #: src/app/resources/view.rs:94 src/app/dialogs/properties/mod.rs:899
+#, c-format
 msgid "Open %1$s"
 msgstr ""
 
@@ -886,6 +928,7 @@ msgid "The destination folder no longer exists"
 msgstr ""
 
 #: src/app/resources/mod.rs:705 src/app/resources/mod.rs:706
+#, c-format
 msgid "Couldn’t update resource: %1$s"
 msgstr ""
 
@@ -958,6 +1001,7 @@ msgid "File"
 msgstr ""
 
 #: src/app/resources/view.rs:42
+#, c-format
 msgid "%1$s · %2$s"
 msgstr ""
 
@@ -966,14 +1010,17 @@ msgid "Thematic break"
 msgstr ""
 
 #: src/app/read_view/link.rs:24
+#, c-format
 msgid "%1$s — broken link"
 msgstr ""
 
 #: src/app/read_view/link.rs:33
+#, c-format
 msgid "Broken link to %1$s"
 msgstr ""
 
 #: src/app/read_view/link.rs:35
+#, c-format
 msgid "Link to %1$s"
 msgstr ""
 
@@ -1014,6 +1061,7 @@ msgid "no entry"
 msgstr ""
 
 #: src/app/plugins/journal/calendar.rs:129
+#, c-format
 msgid "%1$s %2$d, %3$d, %4$s"
 msgstr ""
 
@@ -1026,10 +1074,12 @@ msgid "Add tasks to pages with - [ ]"
 msgstr ""
 
 #: src/app/plugins/tasks_explorer/mod.rs:233
+#, c-format
 msgid "Mark \"%1$s\" as done"
 msgstr ""
 
 #: src/app/plugins/tasks_explorer/mod.rs:377
+#, c-format
 msgid "Couldn’t read tasks from %1$s"
 msgstr ""
 
@@ -1037,33 +1087,33 @@ msgstr ""
 msgid "Couldn’t complete task"
 msgstr ""
 
-#: src/app/dialogs/preferences.rs:60
+#: src/app/dialogs/preferences.rs:67
 msgid "Appearance"
 msgstr ""
 
-#: src/app/dialogs/preferences.rs:62
+#: src/app/dialogs/preferences.rs:69
 msgid ""
 "Use Automatic to follow system colors, or choose a color theme for the whole "
 "app and Read view"
 msgstr ""
 
-#: src/app/dialogs/preferences.rs:67
+#: src/app/dialogs/preferences.rs:75
 msgid "Color Theme"
 msgstr ""
 
-#: src/app/dialogs/preferences.rs:72
+#: src/app/dialogs/preferences.rs:80
 msgid "Named themes also set the application light or dark style"
 msgstr ""
 
-#: src/app/dialogs/preferences.rs:95
+#: src/app/dialogs/preferences.rs:103
 msgid "Preferences"
 msgstr ""
 
-#: src/app/dialogs/preferences.rs:98
+#: src/app/dialogs/preferences.rs:106
 msgid "General"
 msgstr ""
 
-#: src/app/dialogs/preferences.rs:121
+#: src/app/dialogs/preferences.rs:129
 msgid "Couldn’t save preferences"
 msgstr ""
 
@@ -1105,6 +1155,7 @@ msgid "Plugins"
 msgstr ""
 
 #: src/app/dialogs/notebook_settings/controls.rs:71
+#, c-format
 msgid "%1$s — %2$s"
 msgstr ""
 
@@ -1115,14 +1166,17 @@ msgid "Choose…"
 msgstr ""
 
 #: src/app/dialogs/notebook_settings/controls.rs:92
+#, c-format
 msgid "%1$s — Notebook override"
 msgstr ""
 
 #: src/app/dialogs/notebook_settings/controls.rs:94
+#, c-format
 msgid "%1$s — Inherits Global Default"
 msgstr ""
 
 #: src/app/dialogs/notebook_settings/controls.rs:145
+#, c-format
 msgid "Use Global Default for %1$s"
 msgstr ""
 
@@ -1198,10 +1252,12 @@ msgid "Remove"
 msgstr ""
 
 #: src/app/dialogs/notebook_settings/controls.rs:543
+#, c-format
 msgid "Remove %1$s from Ignored Folders"
 msgstr ""
 
 #: src/app/dialogs/notebook_settings/paths.rs:114
+#, c-format
 msgid "%1$s (default)"
 msgstr ""
 
@@ -1214,6 +1270,7 @@ msgid "Close"
 msgstr ""
 
 #: src/app/dialogs/properties/mod.rs:139
+#, c-format
 msgid "Remove tag %1$s"
 msgstr ""
 
@@ -1238,10 +1295,12 @@ msgid "Couldn’t open page properties"
 msgstr ""
 
 #: src/app/dialogs/properties/mod.rs:900
+#, c-format
 msgid "Open %1$s from %2$s"
 msgstr ""
 
 #: src/notebook/mod.rs:746
+#, c-format
 msgid "Unnamed Page %1$d"
 msgstr ""
 
@@ -1255,4 +1314,185 @@ msgstr ""
 
 #: packaging/io.github.cartapacio.Cartapacio.desktop.in:10
 msgid "notes;markdown;notebook;journal;"
+msgstr ""
+
+#: install.sh:71
+#, sh-format
+msgid ""
+"Install Cartapacio from a GitHub release.\n"
+"\n"
+"Usage:\n"
+"  install.sh [OPTIONS]\n"
+"\n"
+"Options:\n"
+"  --version VERSION     Install a specific release (for example 0.1.0 or "
+"v0.1.0)\n"
+"  --prefix DIR          Install under DIR (default: $HOME/.local)\n"
+"  --no-modify-path      Do not add DIR/bin to your shell rc file\n"
+"  --no-install-deps     Do not install missing GTK/libadwaita packages "
+"automatically\n"
+"  -h, --help            Show this help"
+msgstr ""
+
+#: install.sh:292
+msgid "Error: --version requires a value"
+msgstr ""
+
+#: install.sh:295
+msgid "Error: --prefix requires a value"
+msgstr ""
+
+#: install.sh:298
+#, sh-format
+msgid "Error: unknown option: %1$s (run with --help for usage)"
+msgstr ""
+
+#: install.sh:307
+msgid "Error: --prefix must not be empty"
+msgstr ""
+
+#: install.sh:310
+msgid "Error: --version must not be empty"
+msgstr ""
+
+#: install.sh:315
+#, sh-format
+msgid "Error: Cartapacio only supports Linux (detected %1$s)."
+msgstr ""
+
+#: install.sh:322
+#, sh-format
+msgid "Error: Unsupported CPU architecture: %1$s. Supported: x86_64, aarch64."
+msgstr ""
+
+#: install.sh:327
+msgid "Error: Either curl or wget is required to download Cartapacio."
+msgstr ""
+
+#: install.sh:330
+msgid "Error: tar is required to extract Cartapacio."
+msgstr ""
+
+#: install.sh:338
+msgid "Error: sha256sum or shasum is required to verify the download."
+msgstr ""
+
+#: install.sh:370
+#, sh-format
+msgid "Install them on Ubuntu with: %1$s"
+msgstr ""
+
+#: install.sh:381
+#, sh-format
+msgid "Error: missing runtime libraries: %1$s"
+msgstr ""
+
+#: install.sh:385
+#, sh-format
+msgid ""
+"Error: missing runtime libraries: %1$s (apt-get is required for automatic "
+"installation)"
+msgstr ""
+
+#: install.sh:394
+#, sh-format
+msgid ""
+"Error: missing runtime libraries: %1$s (sudo is required for automatic "
+"installation)"
+msgstr ""
+
+#: install.sh:399
+#, sh-format
+msgid "Installing missing runtime libraries: %1$s"
+msgstr ""
+
+#: install.sh:403
+#, sh-format
+msgid "Error: could not install runtime libraries: %1$s"
+msgstr ""
+
+#: install.sh:409
+#, sh-format
+msgid "Error: runtime libraries are still missing after installation: %1$s"
+msgstr ""
+
+#: install.sh:414
+#, sh-format
+msgid "Downloading Cartapacio (%1$s)..."
+msgstr ""
+
+#: install.sh:417
+#, sh-format
+msgid ""
+"Error: Could not download Cartapacio %1$s. Check that the release exists."
+msgstr ""
+
+#: install.sh:419
+msgid ""
+"Error: Could not download the latest release. Check your connection or "
+"publish a release tag first."
+msgstr ""
+
+#: install.sh:424
+#, sh-format
+msgid "Error: Could not download the checksum for %1$s."
+msgstr ""
+
+#: install.sh:427
+msgid "Verifying SHA-256 checksum..."
+msgstr ""
+
+#: install.sh:430 install.sh:433
+msgid "Error: Checksum verification failed."
+msgstr ""
+
+#: install.sh:444
+#, sh-format
+msgid "Error: Release archive is missing %1$s."
+msgstr ""
+
+#: install.sh:461
+#, sh-format
+msgid "Updating Cartapacio in %1$s..."
+msgstr ""
+
+#: install.sh:463
+#, sh-format
+msgid "Installing Cartapacio in %1$s..."
+msgstr ""
+
+#: install.sh:561 install.sh:577
+#, sh-format
+msgid ""
+"\n"
+"Add %1$s to your PATH to run cartapacio from a terminal:\n"
+"  export PATH=\"%1$s:$PATH\""
+msgstr ""
+
+#: install.sh:575
+#, sh-format
+msgid "Added %1$s to PATH in %2$s (open a new terminal to use it)."
+msgstr ""
+
+#: install.sh:584
+msgid "Cartapacio updated successfully."
+msgstr ""
+
+#: install.sh:586
+msgid "Cartapacio installed successfully."
+msgstr ""
+
+#: install.sh:588
+#, sh-format
+msgid "  Binary:   %1$s"
+msgstr ""
+
+#: install.sh:589
+#, sh-format
+msgid "  Launcher: %1$s"
+msgstr ""
+
+#: install.sh:590
+#, sh-format
+msgid "Open Cartapacio from the application grid or run: %1$s"
 msgstr ""

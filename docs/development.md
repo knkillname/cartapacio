@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Development
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-17T19:30:00+00:00
+updated: 2026-12-18T23:50:00+00:00
 tags:
   - documentation
   - development
@@ -19,7 +19,9 @@ UI-independent logic lives in `src/lib.rs` modules with unit tests; GTK UI code 
 - [Verification](development/verification.md) — the full strict verification suite and source-size lint.
 - [API Documentation](development/api-documentation.md) — rustdoc comments, doctests, and warning-free documentation builds.
 - [Manual UI Verification](development/manual-ui-verification.md) — host desktop checks for Preferences, Notebook Settings, Properties, and the Table of Contents side panel.
-- [Internationalization](development/internationalization.md) — gettext catalogs, source-only translation rules, local compilation, and locale workflow.
+- [Internationalization](development/internationalization.md) — gettext catalogs, supported languages, source-only translation rules, string freeze, and locale workflow.
+- [Translation Glossary](development/translation-glossary.md) — canonical product terms and multilingual renderings for translators.
+- [Locale Verification](development/locale-verification.md) — automated checks and the manual per-locale release checklist.
 - [Adding a Markdown Capability](development/adding-a-markdown-capability.md) — extending the compile-time capability registry.
 - [Adding a Shell Plugin](development/adding-a-shell-plugin.md) — extending the compile-time shell plugin registry.
 - [OpenSpec Workflow](development/openspec-workflow.md) — proposals, specs, tasks, validation, and the documentation update rule.

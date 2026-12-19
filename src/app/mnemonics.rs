@@ -250,4 +250,41 @@ mod tests {
         assert_eq!(plain_label("Ta_gs"), "Tags");
         assert_eq!(plain_label("__literal"), "_literal");
     }
+
+    #[test]
+    fn translated_supported_locale_labels_allocate_unique_keys_and_plain_accessible_names() {
+        let labels = [
+            ("Configuración", Some('ó')),
+            ("Préférences", Some('é')),
+            ("Einstellungen", Some('E')),
+            ("Configurações", Some('ç')),
+            ("Impostazioni", Some('I')),
+        ];
+        let mut allocator = MnemonicAllocator::new();
+        let mut surface_keys = std::collections::BTreeSet::new();
+        for (label, preferred) in labels {
+            let mnemonic = allocator
+                .claim(label, preferred)
+                .expect("translated label must allocate a mnemonic");
+            assert!(
+                surface_keys.insert(mnemonic.to_lowercase().next().expect("one lowercase char")),
+                "duplicate mnemonic for {label}"
+            );
+            let marked = mnemonic_label(label, Some(mnemonic));
+            assert_eq!(marked.matches('_').count(), 1);
+            assert_eq!(marked.replace('_', ""), label);
+            assert_eq!(plain_label(&marked), label);
+            assert!(!plain_label(&marked).contains('_'));
+        }
+    }
+
+    #[test]
+    fn translated_explicit_markers_keep_plain_accessible_labels_marker_free() {
+        let mut allocator = MnemonicAllocator::new();
+        assert_eq!(allocator.claim("Pa_ramètres", Some('x')), Some('r'));
+        assert_eq!(allocator.claim("Einstellungen", Some('E')), Some('E'));
+        assert_eq!(mnemonic_label("Pa_ramètres", Some('x')), "Pa_ramètres");
+        assert_eq!(plain_label("Pa_ramètres"), "Paramètres");
+        assert_eq!(plain_label("Einstellungen"), "Einstellungen");
+    }
 }

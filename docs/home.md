@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Cartapacio Documentation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-17T12:00:00+00:00
+updated: 2026-12-18T23:58:00+00:00
 tags:
   - documentation
   - index
@@ -34,4 +34,5 @@ This `docs/` folder is itself a Cartapacio notebook: open it in Cartapacio to br
 - **Journal** — jump to today's entry or pick a date; entries are stored as normal pages under `Journal/YYYY/MM/`.
 - **Internal links and resources** — follow relative `.md` links, open missing links and pending pages as drafts, render supported images inline, browse page assets in Resources mode, and keep asset and page paths updated when pages or assets are renamed or moved.
 - **Optional Markdown capabilities and shell plugins** — a right-hand table of contents side panel, LaTeX math, Mermaid diagrams, page information in Properties, and the Tasks Explorer are enabled by default and can be overridden per notebook from generated Notebook Settings controls without changing note files.
+- **Multilingual experience** — complete interface and installer catalogs for Spanish, French, German, Brazilian Portuguese, and Italian alongside the English source, with localized desktop metadata and English fallback.
 - **Native GNOME experience** — libadwaita styling, accessible controls, light/dark and high-contrast support, and host file-chooser integration.

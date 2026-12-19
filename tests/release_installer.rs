@@ -1,7 +1,7 @@
 //! Integration checks for release archive layout and the local installer.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -103,6 +103,16 @@ impl Sandbox {
     }
 
     fn install(&self, prefix: Option<&Path>, home: &Path, extra_args: &[&str]) -> Output {
+        self.install_with_env(prefix, home, extra_args, &[])
+    }
+
+    fn install_with_env(
+        &self,
+        prefix: Option<&Path>,
+        home: &Path,
+        extra_args: &[&str],
+        environment: &[(&str, &str)],
+    ) -> Output {
         let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("install.sh");
         let mut command = Command::new("bash");
         command
@@ -111,14 +121,47 @@ impl Sandbox {
             .args(extra_args)
             .env("HOME", home)
             .env_remove("CARTAPACIO_VERSION")
+            .env_remove("LANGUAGE")
+            .env_remove("LC_ALL")
+            .env_remove("LC_MESSAGES")
             .env(
                 "CARTAPACIO_DOWNLOAD_BASE",
                 format!("file://{}", self.root.display()),
             );
+        for (key, value) in environment {
+            command.env(key, value);
+        }
         if let Some(prefix) = prefix {
             command.arg("--prefix").arg(prefix);
         }
         command.output().expect("run installer")
+    }
+
+    fn install_locale_assets(&self, locales: &[&str]) {
+        let destination = self.root.join("compiled-locale");
+        let compiled = Command::new("bash")
+            .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/i18n.sh"))
+            .args(["compile"])
+            .arg(&destination)
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .expect("compile locale catalogs");
+        assert!(
+            compiled.status.success(),
+            "compile failed: {}",
+            output_text(&compiled)
+        );
+        for locale in locales {
+            let source = destination.join(locale).join("LC_MESSAGES/cartapacio.mo");
+            let target = self.root.join(format!("cartapacio-locale-{locale}.mo"));
+            fs::copy(&source, &target).unwrap_or_else(|error| {
+                panic!(
+                    "copy locale asset {} to {}: {error}",
+                    source.display(),
+                    target.display()
+                )
+            });
+        }
     }
 }
 
@@ -206,6 +249,380 @@ fn installer_installs_updates_reinstalls_and_preserves_files_on_failure() {
     );
     assert_eq!(fs::read(&icon).expect("icon after failure"), icon_before);
     assert_eq!(fs::read(&fr_mo).expect("locale after failure"), fr_before);
+}
+
+const LOCALIZED_INSTALLER_CASES: &[(&str, &str, &str, &str, &str, &str)] = &[
+    (
+        "es",
+        "Instala Cartapacio desde una versión de GitHub.",
+        "Descargando Cartapacio (latest)...",
+        "Cartapacio se instaló correctamente.",
+        "Actualizando Cartapacio en %1$s...",
+        "Cartapacio se actualizó correctamente.",
+    ),
+    (
+        "fr",
+        "Installe Cartapacio depuis une version GitHub.",
+        "Téléchargement de Cartapacio (latest)...",
+        "Cartapacio a été installé avec succès.",
+        "Mise à jour de Cartapacio dans %1$s...",
+        "Cartapacio a été mis à jour avec succès.",
+    ),
+    (
+        "de",
+        "Cartapacio aus einem GitHub-Release installieren.",
+        "Cartapacio (latest) wird heruntergeladen...",
+        "Cartapacio wurde erfolgreich installiert.",
+        "Cartapacio in %1$s wird aktualisiert...",
+        "Cartapacio wurde erfolgreich aktualisiert.",
+    ),
+    (
+        "pt_BR",
+        "Instale o Cartapacio a partir de uma versão do GitHub.",
+        "Baixando o Cartapacio (latest)...",
+        "Cartapacio instalado com sucesso.",
+        "Atualizando o Cartapacio em %1$s...",
+        "Cartapacio atualizado com sucesso.",
+    ),
+    (
+        "it",
+        "Installa Cartapacio da una release di GitHub.",
+        "Download di Cartapacio (latest)...",
+        "Cartapacio installato correttamente.",
+        "Aggiornamento di Cartapacio in %1$s...",
+        "Cartapacio aggiornato correttamente.",
+    ),
+];
+
+fn find_in_path(name: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
+    std::env::split_paths(path)
+        .map(|directory| directory.join(name))
+        .find(|candidate| candidate.is_file())
+}
+
+fn restricted_path_without_gettext(root: &Path) -> PathBuf {
+    let bin = root.join("bin-no-gettext");
+    fs::create_dir_all(&bin).expect("create restricted bin");
+    let parent_path = std::env::var_os("PATH").expect("PATH is set");
+    for name in [
+        "bash",
+        "uname",
+        "curl",
+        "wget",
+        "tar",
+        "gzip",
+        "sha256sum",
+        "shasum",
+        "mktemp",
+        "rm",
+        "mkdir",
+        "find",
+        "install",
+        "mv",
+        "chmod",
+        "dirname",
+        "grep",
+        "id",
+        "ldconfig",
+        "touch",
+        "cat",
+        "tr",
+        "env",
+    ] {
+        if let Some(source) = find_in_path(name, &parent_path) {
+            let target = bin.join(name);
+            if !target.exists() {
+                symlink(source, target).expect("link required command");
+            }
+        }
+    }
+    assert!(!bin.join("gettext").exists(), "gettext must be absent");
+    bin
+}
+
+#[test]
+fn installer_localizes_help_install_and_update_output_for_shipped_locales() {
+    let sandbox = Sandbox::new("localized");
+    let home = sandbox.root.join("home");
+    fs::create_dir_all(&home).expect("create home");
+    sandbox.write_release("localized-release", &[("es", "es-catalog")]);
+    sandbox.install_locale_assets(&["es", "fr", "de", "pt_BR", "it"]);
+
+    for (locale, help_line, progress_line, success_line, update_progress, update_success) in
+        LOCALIZED_INSTALLER_CASES
+    {
+        let environment = [("LANGUAGE", *locale), ("LANG", "en_US.UTF-8")];
+        let help = sandbox.install_with_env(None, &home, &["--help"], &environment);
+        assert!(
+            help.status.success(),
+            "localized help failed for {locale}: {}",
+            output_text(&help)
+        );
+        let help_text = output_text(&help);
+        assert!(
+            help_text.contains(help_line),
+            "help for {locale} must be translated: {help_text}"
+        );
+        assert!(
+            !help_text.contains("Install Cartapacio from a GitHub release."),
+            "help for {locale} must not remain English: {help_text}"
+        );
+
+        let prefix = sandbox.root.join(format!("prefix-{locale}"));
+        let installed = sandbox.install_with_env(Some(&prefix), &home, &[], &environment);
+        assert!(
+            installed.status.success(),
+            "localized install failed for {locale}: {}",
+            output_text(&installed)
+        );
+        let install_text = output_text(&installed);
+        assert!(
+            install_text.contains(progress_line),
+            "progress for {locale} must be translated: {install_text}"
+        );
+        assert!(
+            install_text.contains(success_line),
+            "success message for {locale} must be translated: {install_text}"
+        );
+        assert!(
+            !install_text.contains("Cartapacio installed successfully."),
+            "install result for {locale} must not remain English: {install_text}"
+        );
+        assert!(prefix.join("bin/cartapacio").is_file());
+
+        let reinstalled = sandbox.install_with_env(Some(&prefix), &home, &[], &environment);
+        assert!(
+            reinstalled.status.success(),
+            "localized update failed for {locale}: {}",
+            output_text(&reinstalled)
+        );
+        let update_text = output_text(&reinstalled);
+        let expected_update_progress =
+            update_progress.replace("%1$s", &prefix.display().to_string());
+        assert!(
+            update_text.contains(&expected_update_progress),
+            "update progress for {locale} must be translated: {update_text}"
+        );
+        assert!(
+            update_text.contains(update_success),
+            "update success for {locale} must be translated: {update_text}"
+        );
+        assert!(
+            !update_text.contains("Cartapacio updated successfully."),
+            "update result for {locale} must not remain English: {update_text}"
+        );
+    }
+}
+
+#[test]
+fn installer_localizes_option_and_preflight_diagnostics() {
+    let sandbox = Sandbox::new("localized-diagnostics");
+    let home = sandbox.root.join("home");
+    fs::create_dir_all(&home).expect("create home");
+    sandbox.write_release("localized-release", &[]);
+    sandbox.install_locale_assets(&["es"]);
+    let environment = [("LANGUAGE", "es"), ("LANG", "en_US.UTF-8")];
+
+    let unknown = sandbox.install_with_env(None, &home, &["--unknown-option"], &environment);
+    assert!(!unknown.status.success(), "unknown option must fail");
+    let unknown_text = output_text(&unknown);
+    assert!(
+        unknown_text.contains(
+            "Error: opción desconocida: --unknown-option (ejecuta --help para ver el uso)"
+        ),
+        "unknown option error must be translated: {unknown_text}"
+    );
+    assert!(
+        !unknown_text.contains("Error: unknown option"),
+        "unknown option error must not remain English: {unknown_text}"
+    );
+
+    let missing_version = sandbox.install_with_env(None, &home, &["--version"], &environment);
+    assert!(
+        !missing_version.status.success(),
+        "missing version must fail"
+    );
+    let missing_version_text = output_text(&missing_version);
+    assert!(
+        missing_version_text.contains("Error: --version requiere un valor"),
+        "missing version error must be translated: {missing_version_text}"
+    );
+
+    let empty_prefix = sandbox.install_with_env(None, &home, &["--prefix="], &environment);
+    assert!(!empty_prefix.status.success(), "empty prefix must fail");
+    let empty_prefix_text = output_text(&empty_prefix);
+    assert!(
+        empty_prefix_text.contains("Error: --prefix no puede estar vacío"),
+        "empty prefix error must be translated: {empty_prefix_text}"
+    );
+}
+
+#[test]
+fn installer_resolves_regional_portuguese_and_base_language_fallbacks() {
+    let sandbox = Sandbox::new("regional");
+    let home = sandbox.root.join("home");
+    fs::create_dir_all(&home).expect("create home");
+    sandbox.write_release("regional-release", &[]);
+    sandbox.install_locale_assets(&["pt_BR", "fr"]);
+
+    let portuguese_prefix = sandbox.root.join("prefix-pt");
+    let portuguese = sandbox.install_with_env(
+        Some(&portuguese_prefix),
+        &home,
+        &[],
+        &[("LANGUAGE", "pt-BR"), ("LANG", "C.UTF-8")],
+    );
+    assert!(
+        portuguese.status.success(),
+        "regional pt_BR install failed: {}",
+        output_text(&portuguese)
+    );
+    let portuguese_text = output_text(&portuguese);
+    assert!(
+        portuguese_text.contains("Cartapacio instalado com sucesso."),
+        "pt-BR must resolve to pt_BR catalog: {portuguese_text}"
+    );
+
+    let french_prefix = sandbox.root.join("prefix-fr");
+    let french = sandbox.install_with_env(
+        Some(&french_prefix),
+        &home,
+        &[],
+        &[("LANGUAGE", "fr_CA"), ("LANG", "en_US.UTF-8")],
+    );
+    assert!(
+        french.status.success(),
+        "base-language fallback install failed: {}",
+        output_text(&french)
+    );
+    let french_text = output_text(&french);
+    assert!(
+        french_text.contains("Cartapacio a été installé avec succès."),
+        "fr_CA must fall back to the fr catalog: {french_text}"
+    );
+}
+
+#[test]
+fn installer_falls_back_silently_for_unsupported_missing_or_invalid_catalogs() {
+    let sandbox = Sandbox::new("fallback");
+    let home = sandbox.root.join("home");
+    fs::create_dir_all(&home).expect("create home");
+    sandbox.write_release("fallback-release", &[]);
+
+    for (label, locale, asset_contents) in [
+        ("missing", "es", None),
+        ("unsupported", "xx", None),
+        ("invalid", "es", Some("not a compiled catalog")),
+    ] {
+        if let Some(contents) = asset_contents {
+            fs::write(
+                sandbox.root.join(format!("cartapacio-locale-{locale}.mo")),
+                contents,
+            )
+            .expect("write invalid locale asset");
+        }
+        let prefix = sandbox.root.join(format!("prefix-{label}"));
+        let installed = sandbox.install_with_env(
+            Some(&prefix),
+            &home,
+            &[],
+            &[("LANGUAGE", locale), ("LANG", "en_US.UTF-8")],
+        );
+        assert!(
+            installed.status.success(),
+            "{label} fallback install failed: {}",
+            output_text(&installed)
+        );
+        let text = output_text(&installed);
+        assert!(
+            text.contains("Cartapacio installed successfully."),
+            "{label} fallback must remain English: {text}"
+        );
+        assert!(
+            !text.contains("localization") && !text.contains("locale"),
+            "{label} fallback must be silent: {text}"
+        );
+    }
+}
+
+#[test]
+fn installer_falls_back_when_gettext_is_unavailable() {
+    let sandbox = Sandbox::new("no-gettext");
+    let home = sandbox.root.join("home");
+    fs::create_dir_all(&home).expect("create home");
+    sandbox.write_release("no-gettext-release", &[]);
+    sandbox.install_locale_assets(&["es"]);
+    let restricted_bin = restricted_path_without_gettext(&sandbox.root);
+    let prefix = sandbox.root.join("prefix");
+    let installed = sandbox.install_with_env(
+        Some(&prefix),
+        &home,
+        &[],
+        &[
+            ("LANGUAGE", "es"),
+            ("LANG", "en_US.UTF-8"),
+            ("PATH", restricted_bin.to_str().expect("utf-8 path")),
+        ],
+    );
+    assert!(
+        installed.status.success(),
+        "install without gettext failed: {}",
+        output_text(&installed)
+    );
+    let text = output_text(&installed);
+    assert!(
+        text.contains("Cartapacio installed successfully."),
+        "missing gettext must fall back to English: {text}"
+    );
+    assert!(prefix.join("bin/cartapacio").is_file());
+}
+
+#[test]
+fn localized_installer_preserves_existing_files_on_failure() {
+    let sandbox = Sandbox::new("localized-failure");
+    let home = sandbox.root.join("home");
+    fs::create_dir_all(&home).expect("create home");
+    sandbox.write_release("localized-one", &[("es", "es-catalog")]);
+    sandbox.install_locale_assets(&["es"]);
+    let prefix = sandbox.root.join("prefix");
+    let environment = [("LANGUAGE", "es"), ("LANG", "en_US.UTF-8")];
+
+    let installed = sandbox.install_with_env(Some(&prefix), &home, &[], &environment);
+    assert!(
+        installed.status.success(),
+        "localized install failed: {}",
+        output_text(&installed)
+    );
+    let binary = prefix.join("bin/cartapacio");
+    let desktop = prefix.join("share/applications/io.github.cartapacio.Cartapacio.desktop");
+    let icon = prefix.join("share/icons/hicolor/scalable/apps/io.github.cartapacio.Cartapacio.svg");
+    let locale_catalog = prefix.join("share/locale/es/LC_MESSAGES/cartapacio.mo");
+    let binary_before = fs::read(&binary).expect("snapshot binary");
+    let desktop_before = fs::read(&desktop).expect("snapshot desktop");
+    let icon_before = fs::read(&icon).expect("snapshot icon");
+    let locale_before = fs::read(&locale_catalog).expect("snapshot locale catalog");
+
+    sandbox.corrupt_checksum();
+    let failed = sandbox.install_with_env(Some(&prefix), &home, &[], &environment);
+    assert!(!failed.status.success(), "bad checksum must fail");
+    let failed_text = output_text(&failed);
+    assert!(
+        failed_text.contains("Error: la verificación de la suma falló."),
+        "localized failure must be translated: {failed_text}"
+    );
+    assert_eq!(
+        fs::read(&binary).expect("binary after failure"),
+        binary_before
+    );
+    assert_eq!(
+        fs::read(&desktop).expect("desktop after failure"),
+        desktop_before
+    );
+    assert_eq!(fs::read(&icon).expect("icon after failure"), icon_before);
+    assert_eq!(
+        fs::read(&locale_catalog).expect("locale after failure"),
+        locale_before
+    );
 }
 
 #[test]

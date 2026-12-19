@@ -18,13 +18,57 @@ VERSION="${CARTAPACIO_VERSION:-}"
 PREFIX="${HOME}/.local"
 MODIFY_PATH=1
 INSTALL_DEPS=1
+SHOW_HELP=0
+TEXT_DOMAIN="cartapacio"
+LOCALIZATION_ENABLED=0
+LOCALIZATION_LOCALE=""
+LOCALIZATION_LC_ALL=""
+DOWNLOAD_TOOL=""
+TMP_DIR=""
 RUNTIME_PACKAGES=(libgtk-4-1 libadwaita-1-0)
 RUNTIME_LIBRARIES=(libgtk-4.so.1 libadwaita-1.so.0)
 MANUAL_APT_COMMAND="sudo apt install ${RUNTIME_PACKAGES[*]}"
+TEMP_BINARY=""
+TEMP_DESKTOP=""
+TEMP_ICON=""
+TEMP_LOCALE=""
+TEMP_MO=""
+
+translate() {
+  if [ "$LOCALIZATION_ENABLED" -eq 1 ] && command -v gettext >/dev/null 2>&1; then
+    if [ -n "$LOCALIZATION_LC_ALL" ]; then
+      LC_ALL="$LOCALIZATION_LC_ALL" LANGUAGE="$LOCALIZATION_LOCALE" \
+        gettext --domain="$TEXT_DOMAIN" -- "$1" 2>/dev/null || printf '%s' "$1"
+    else
+      LANGUAGE="$LOCALIZATION_LOCALE" \
+        gettext --domain="$TEXT_DOMAIN" -- "$1" 2>/dev/null || printf '%s' "$1"
+    fi
+  else
+    printf '%s' "$1"
+  fi
+}
+
+translate_format() {
+  local template=$1
+  shift
+  local translated
+  translated=$(translate "$template")
+  local index=1 argument
+  for argument in "$@"; do
+    translated=${translated//"%${index}\$s"/"$argument"}
+    translated=${translated//"%${index}\$d"/"$argument"}
+    index=$((index + 1))
+  done
+  printf '%s' "$translated"
+}
+
+die() {
+  printf '%s\n' "$1" >&2
+  exit 1
+}
 
 usage() {
-  cat <<'EOF'
-Install Cartapacio from a GitHub release.
+  printf '%s\n' "$(translate 'Install Cartapacio from a GitHub release.
 
 Usage:
   install.sh [OPTIONS]
@@ -34,19 +78,162 @@ Options:
   --prefix DIR          Install under DIR (default: $HOME/.local)
   --no-modify-path      Do not add DIR/bin to your shell rc file
   --no-install-deps     Do not install missing GTK/libadwaita packages automatically
-  -h, --help            Show this help
-EOF
+  -h, --help            Show this help')"
 }
 
-die() {
-  printf 'Error: %s\n' "$*" >&2
-  exit 1
+select_download_tool() {
+  DOWNLOAD_TOOL=""
+  if command -v curl >/dev/null 2>&1; then
+    DOWNLOAD_TOOL="curl"
+  elif command -v wget >/dev/null 2>&1; then
+    DOWNLOAD_TOOL="wget"
+  fi
 }
 
+reset_base_url() {
+  if [ -n "${CARTAPACIO_DOWNLOAD_BASE:-}" ]; then
+    BASE_URL=${CARTAPACIO_DOWNLOAD_BASE%/}
+  elif [ -n "$VERSION" ]; then
+    BASE_URL="https://github.com/${REPO}/releases/download/v${VERSION#v}"
+  else
+    BASE_URL="https://github.com/${REPO}/releases/latest/download"
+  fi
+}
+
+fetch() {
+  local url=$1
+  local destination=$2
+  if [ "$DOWNLOAD_TOOL" = "curl" ]; then
+    curl -fsSL --retry 3 -o "$destination" "$url"
+  else
+    wget -q -O "$destination" "$url"
+  fi
+}
+
+fetch_catalog() {
+  local url=$1
+  local destination=$2
+  if [ "$DOWNLOAD_TOOL" = "curl" ]; then
+    curl -fsSL --max-time 15 -o "$destination" "$url" >/dev/null 2>&1
+  else
+    wget -q -T 15 -O "$destination" "$url" >/dev/null 2>&1
+  fi
+}
+
+probe_localization() {
+  local locale_root=$1
+  local candidate=$2
+  local lc_all=$3
+  local probe
+  if [ -n "$lc_all" ]; then
+    probe=$(LC_ALL="$lc_all" LANGUAGE="$candidate" TEXTDOMAINDIR="$locale_root" \
+      gettext --domain="$TEXT_DOMAIN" -- "Open Notebook" 2>/dev/null) || return 1
+  else
+    probe=$(LANGUAGE="$candidate" TEXTDOMAINDIR="$locale_root" \
+      gettext --domain="$TEXT_DOMAIN" -- "Open Notebook" 2>/dev/null) || return 1
+  fi
+  [ "$probe" != "Open Notebook" ]
+}
+
+fallback_gettext_locale() {
+  command -v locale >/dev/null 2>&1 || return 0
+  local available
+  while IFS= read -r available; do
+    [ -n "$available" ] || continue
+    case "${available,,}" in
+      c | posix | c.*) continue ;;
+    esac
+    printf '%s\n' "$available"
+    return 0
+  done < <(locale -a 2>/dev/null || true)
+}
+
+bootstrap_localization() {
+  LOCALIZATION_ENABLED=0
+  LOCALIZATION_LOCALE=""
+  LOCALIZATION_LC_ALL=""
+  [ -n "${BASE_URL:-}" ] || return 0
+  [ -n "${DOWNLOAD_TOOL:-}" ] || return 0
+  command -v gettext >/dev/null 2>&1 || return 0
+  local fallback_lc_all
+  fallback_lc_all=$(fallback_gettext_locale)
+
+  local raw_candidates=()
+  local part
+  if [ -n "${LANGUAGE:-}" ]; then
+    while IFS= read -r part; do
+      [ -n "$part" ] && raw_candidates+=("$part")
+    done < <(printf '%s\n' "$LANGUAGE" | tr ':' '\n')
+  fi
+  local variable
+  for variable in LC_ALL LC_MESSAGES LANG; do
+    if [ -n "${!variable:-}" ]; then
+      raw_candidates+=("${!variable}")
+    fi
+  done
+
+  local tried=()
+  local raw
+  for raw in "${raw_candidates[@]}"; do
+    local locale=${raw%%.*}
+    locale=${locale%%@*}
+    locale=${locale//-/_}
+    case "$locale" in
+      "" | C | POSIX | en | en_*) continue ;;
+      *[!A-Za-z0-9_]*) continue ;;
+    esac
+    local candidates=("$locale")
+    local base=${locale%%_*}
+    if [ "$base" != "$locale" ]; then
+      candidates+=("$base")
+    fi
+    local candidate
+    for candidate in "${candidates[@]}"; do
+      case " ${tried[*]} " in
+        *" $candidate "*) continue ;;
+      esac
+      tried+=("$candidate")
+      local locale_root="${TMP_DIR}/locale"
+      local catalog_dir="${locale_root}/${candidate}/LC_MESSAGES"
+      local download="${TMP_DIR}/${TEXT_DOMAIN}-locale-${candidate}.mo"
+      mkdir -p "$catalog_dir" || continue
+      if ! fetch_catalog "${BASE_URL}/cartapacio-locale-${candidate}.mo" "$download"; then
+        rm -rf "${locale_root:?}/${candidate}"
+        continue
+      fi
+      if ! mv "$download" "${catalog_dir}/${TEXT_DOMAIN}.mo" 2>/dev/null; then
+        rm -rf "${locale_root:?}/${candidate}"
+        continue
+      fi
+      if probe_localization "$locale_root" "$candidate" ""; then
+        LOCALIZATION_LOCALE="$candidate"
+      elif [ -n "$fallback_lc_all" ] &&
+        probe_localization "$locale_root" "$candidate" "$fallback_lc_all"; then
+        LOCALIZATION_LOCALE="$candidate"
+        LOCALIZATION_LC_ALL="$fallback_lc_all"
+      else
+        rm -rf "${locale_root:?}/${candidate}"
+        continue
+      fi
+      export TEXTDOMAINDIR="$locale_root"
+      LOCALIZATION_ENABLED=1
+      return 0
+    done
+  done
+  return 0
+}
+
+select_download_tool
+
+OPTION_ERROR=""
+OPTION_ARGUMENT=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --version)
-      [ "$#" -ge 2 ] || die "--version requires a value"
+      if [ "$#" -lt 2 ]; then
+        OPTION_ERROR="version-requires-value"
+        break
+      fi
       VERSION=$2
       shift 2
       ;;
@@ -55,7 +242,10 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     --prefix)
-      [ "$#" -ge 2 ] || die "--prefix requires a value"
+      if [ "$#" -lt 2 ]; then
+        OPTION_ERROR="prefix-requires-value"
+        break
+      fi
       PREFIX=$2
       shift 2
       ;;
@@ -72,42 +262,72 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     -h | --help)
-      usage
-      exit 0
+      SHOW_HELP=1
+      break
       ;;
     *)
-      die "unknown option: $1 (run with --help for usage)"
+      OPTION_ERROR="unknown-option"
+      OPTION_ARGUMENT=$1
+      break
       ;;
   esac
 done
 
-[ -n "$PREFIX" ] || die "--prefix must not be empty"
+reset_base_url
+TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/cartapacio-install.XXXXXX")
+cleanup() {
+  rm -rf "$TMP_DIR"
+  [ -z "$TEMP_BINARY" ] || rm -f "$TEMP_BINARY"
+  [ -z "$TEMP_DESKTOP" ] || rm -f "$TEMP_DESKTOP"
+  [ -z "$TEMP_ICON" ] || rm -f "$TEMP_ICON"
+  [ -z "$TEMP_MO" ] || rm -f "$TEMP_MO"
+  [ -z "$TEMP_LOCALE" ] || rm -rf "$TEMP_LOCALE"
+}
+trap cleanup EXIT
+
+bootstrap_localization
+
+case "$OPTION_ERROR" in
+  version-requires-value)
+    die "$(translate "Error: --version requires a value")"
+    ;;
+  prefix-requires-value)
+    die "$(translate "Error: --prefix requires a value")"
+    ;;
+  unknown-option)
+    die "$(translate_format "Error: unknown option: %1\$s (run with --help for usage)" "$OPTION_ARGUMENT")"
+    ;;
+esac
+
+if [ "$SHOW_HELP" -eq 1 ]; then
+  usage
+  exit 0
+fi
+
+[ -n "$PREFIX" ] || die "$(translate "Error: --prefix must not be empty")"
 if [ -n "$VERSION" ]; then
   VERSION=${VERSION#v}
-  [ -n "$VERSION" ] || die "--version must not be empty"
+  [ -n "$VERSION" ] || die "$(translate "Error: --version must not be empty")"
 fi
 
 case "$(uname -s)" in
   Linux) ;;
-  *) die "Cartapacio only supports Linux (detected $(uname -s))." ;;
+  *) die "$(translate_format "Error: Cartapacio only supports Linux (detected %1\$s)." "$(uname -s)")" ;;
 esac
 
 case "$(uname -m)" in
   x86_64 | amd64) ARCH="x86_64" ;;
   aarch64 | arm64) ARCH="aarch64" ;;
-  *) die "Unsupported CPU architecture: $(uname -m). Supported: x86_64, aarch64." ;;
+  *)
+    die "$(translate_format "Error: Unsupported CPU architecture: %1\$s. Supported: x86_64, aarch64." "$(uname -m)")"
+    ;;
 esac
 
-DOWNLOAD_TOOL=""
-if command -v curl >/dev/null 2>&1; then
-  DOWNLOAD_TOOL="curl"
-elif command -v wget >/dev/null 2>&1; then
-  DOWNLOAD_TOOL="wget"
-else
-  die "Either curl or wget is required to download Cartapacio."
+if [ -z "$DOWNLOAD_TOOL" ]; then
+  die "$(translate "Error: Either curl or wget is required to download Cartapacio.")"
 fi
 
-command -v tar >/dev/null 2>&1 || die "tar is required to extract Cartapacio."
+command -v tar >/dev/null 2>&1 || die "$(translate "Error: tar is required to extract Cartapacio.")"
 
 CHECKSUM_TOOL=""
 if command -v sha256sum >/dev/null 2>&1; then
@@ -115,8 +335,10 @@ if command -v sha256sum >/dev/null 2>&1; then
 elif command -v shasum >/dev/null 2>&1; then
   CHECKSUM_TOOL="shasum"
 else
-  die "sha256sum or shasum is required to verify the download."
+  die "$(translate "Error: sha256sum or shasum is required to verify the download.")"
 fi
+
+ARCHIVE_NAME="cartapacio-linux-${ARCH}.tar.gz"
 
 missing_runtime_libraries() {
   command -v ldconfig >/dev/null 2>&1 || return 0
@@ -144,8 +366,8 @@ collect_missing_runtime_libraries() {
 }
 
 fail_missing_dependencies() {
-  printf 'Error: %s\n' "$1" >&2
-  printf 'Install them on Ubuntu with: %s\n' "$MANUAL_APT_COMMAND" >&2
+  printf '%s\n' "$1" >&2
+  printf '%s\n' "$(translate_format "Install them on Ubuntu with: %1\$s" "$MANUAL_APT_COMMAND")" >&2
   exit 1
 }
 
@@ -155,10 +377,12 @@ ensure_runtime_libraries() {
   [ "${#missing[@]}" -eq 0 ] && return 0
 
   if [ "$INSTALL_DEPS" -eq 0 ]; then
-    fail_missing_dependencies "missing runtime libraries: ${missing[*]}"
+    fail_missing_dependencies \
+      "$(translate_format "Error: missing runtime libraries: %1\$s" "${missing[*]}")"
   fi
   if ! command -v apt-get >/dev/null 2>&1; then
-    fail_missing_dependencies "missing runtime libraries: ${missing[*]} (apt-get is required for automatic installation)"
+    fail_missing_dependencies \
+      "$(translate_format "Error: missing runtime libraries: %1\$s (apt-get is required for automatic installation)" "${missing[*]}")"
   fi
 
   local apt_command=()
@@ -166,77 +390,47 @@ ensure_runtime_libraries() {
     apt_command=(env DEBIAN_FRONTEND=noninteractive apt-get)
   else
     if ! command -v sudo >/dev/null 2>&1; then
-      fail_missing_dependencies "missing runtime libraries: ${missing[*]} (sudo is required for automatic installation)"
+      fail_missing_dependencies \
+        "$(translate_format "Error: missing runtime libraries: %1\$s (sudo is required for automatic installation)" "${missing[*]}")"
     fi
     apt_command=(sudo env DEBIAN_FRONTEND=noninteractive apt-get)
   fi
 
-  printf 'Installing missing runtime libraries: %s\n' "${missing[*]}"
+  printf '%s\n' "$(translate_format "Installing missing runtime libraries: %1\$s" "${missing[*]}")"
   if ! "${apt_command[@]}" update ||
     ! "${apt_command[@]}" install -y --no-install-recommends "${RUNTIME_PACKAGES[@]}"; then
-    fail_missing_dependencies "could not install runtime libraries: ${missing[*]}"
+    fail_missing_dependencies \
+      "$(translate_format "Error: could not install runtime libraries: %1\$s" "${missing[*]}")"
   fi
 
   collect_missing_runtime_libraries missing
   if [ "${#missing[@]}" -gt 0 ]; then
-    fail_missing_dependencies "runtime libraries are still missing after installation: ${missing[*]}"
+    fail_missing_dependencies \
+      "$(translate_format "Error: runtime libraries are still missing after installation: %1\$s" "${missing[*]}")"
   fi
 }
 ensure_runtime_libraries
 
-fetch() {
-  local url=$1
-  local destination=$2
-  if [ "$DOWNLOAD_TOOL" = "curl" ]; then
-    curl -fsSL --retry 3 -o "$destination" "$url"
-  else
-    wget -q -O "$destination" "$url"
-  fi
-}
-
-if [ -n "${CARTAPACIO_DOWNLOAD_BASE:-}" ]; then
-  BASE_URL=${CARTAPACIO_DOWNLOAD_BASE%/}
-elif [ -n "$VERSION" ]; then
-  BASE_URL="https://github.com/${REPO}/releases/download/v${VERSION}"
-else
-  BASE_URL="https://github.com/${REPO}/releases/latest/download"
-fi
-
-ARCHIVE_NAME="cartapacio-linux-${ARCH}.tar.gz"
-TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/cartapacio-install.XXXXXX")
-TEMP_BINARY=""
-TEMP_DESKTOP=""
-TEMP_ICON=""
-TEMP_LOCALE=""
-TEMP_MO=""
-cleanup() {
-  rm -rf "$TMP_DIR"
-  [ -z "$TEMP_BINARY" ] || rm -f "$TEMP_BINARY"
-  [ -z "$TEMP_DESKTOP" ] || rm -f "$TEMP_DESKTOP"
-  [ -z "$TEMP_ICON" ] || rm -f "$TEMP_ICON"
-  [ -z "$TEMP_MO" ] || rm -f "$TEMP_MO"
-  [ -z "$TEMP_LOCALE" ] || rm -rf "$TEMP_LOCALE"
-}
-trap cleanup EXIT
-
-printf 'Downloading Cartapacio (%s)...\n' "${VERSION:-latest}"
+printf '%s\n' "$(translate_format "Downloading Cartapacio (%1\$s)..." "${VERSION:-latest}")"
 if ! fetch "${BASE_URL}/${ARCHIVE_NAME}" "${TMP_DIR}/${ARCHIVE_NAME}"; then
   if [ -n "$VERSION" ]; then
-    die "Could not download Cartapacio ${VERSION}. Check that the release exists."
+    die "$(translate_format "Error: Could not download Cartapacio %1\$s. Check that the release exists." "$VERSION")"
   else
-    die "Could not download the latest release. Check your connection or publish a release tag first."
+    die "$(translate "Error: Could not download the latest release. Check your connection or publish a release tag first.")"
   fi
 fi
 
 if ! fetch "${BASE_URL}/${ARCHIVE_NAME}.sha256" "${TMP_DIR}/${ARCHIVE_NAME}.sha256"; then
-  die "Could not download the checksum for ${ARCHIVE_NAME}."
+  die "$(translate_format "Error: Could not download the checksum for %1\$s." "$ARCHIVE_NAME")"
 fi
 
-printf 'Verifying SHA-256 checksum...\n'
+printf '%s\n' "$(translate "Verifying SHA-256 checksum...")"
 if [ "$CHECKSUM_TOOL" = "sha256sum" ]; then
-  (cd "$TMP_DIR" && sha256sum -c "${ARCHIVE_NAME}.sha256") >/dev/null || die "Checksum verification failed."
+  (cd "$TMP_DIR" && sha256sum -c "${ARCHIVE_NAME}.sha256") >/dev/null ||
+    die "$(translate "Error: Checksum verification failed.")"
 else
-  (cd "$TMP_DIR" && shasum -a 256 -c "${ARCHIVE_NAME}.sha256") >/dev/null || die "Checksum verification failed."
+  (cd "$TMP_DIR" && shasum -a 256 -c "${ARCHIVE_NAME}.sha256") >/dev/null ||
+    die "$(translate "Error: Checksum verification failed.")"
 fi
 
 SOURCE_DIR="${TMP_DIR}/extracted"
@@ -246,7 +440,8 @@ tar --no-same-owner -xzf "${TMP_DIR}/${ARCHIVE_NAME}" -C "$SOURCE_DIR" --strip-c
 DESKTOP_NAME="${APP_ID}.desktop"
 ICON_NAME="${APP_ID}.svg"
 for required in cartapacio "$DESKTOP_NAME" "$ICON_NAME"; do
-  [ -f "${SOURCE_DIR}/${required}" ] || die "Release archive is missing ${required}."
+  [ -f "${SOURCE_DIR}/${required}" ] ||
+    die "$(translate_format "Error: Release archive is missing %1\$s." "$required")"
 done
 
 mkdir -p "$PREFIX"
@@ -263,9 +458,9 @@ ICON_PATH="${ICON_DIR}/${ICON_NAME}"
 UPDATING=0
 if [ -e "$BINARY_PATH" ] || [ -e "$DESKTOP_PATH" ] || [ -e "$ICON_PATH" ]; then
   UPDATING=1
-  printf 'Updating Cartapacio in %s...\n' "$PREFIX"
+  printf '%s\n' "$(translate_format "Updating Cartapacio in %1\$s..." "$PREFIX")"
 else
-  printf 'Installing Cartapacio in %s...\n' "$PREFIX"
+  printf '%s\n' "$(translate_format "Installing Cartapacio in %1\$s..." "$PREFIX")"
 fi
 
 mkdir -p "$BIN_DIR" "$APPLICATIONS_DIR" "$ICON_DIR"
@@ -363,7 +558,9 @@ path_rc_file() {
 if path_has_dir "$BIN_DIR"; then
   :
 elif [ "$MODIFY_PATH" -eq 0 ]; then
-  printf '\nAdd %s to your PATH to run cartapacio from a terminal:\n  export PATH="%s:$PATH"\n' "$BIN_DIR" "$BIN_DIR"
+  printf '%s\n' "$(translate_format "
+Add %1\$s to your PATH to run cartapacio from a terminal:
+  export PATH=\"%1\$s:\$PATH\"" "$BIN_DIR")"
 else
   rc_file=$(path_rc_file)
   if [ -n "$rc_file" ]; then
@@ -375,17 +572,19 @@ else
         printf 'case ":$PATH:" in\n  *":%s:"*) ;;\n  *) export PATH="%s:$PATH" ;;\nesac\n' "$BIN_DIR" "$BIN_DIR"
       } >>"$rc_file"
     fi
-    printf 'Added %s to PATH in %s (open a new terminal to use it).\n' "$BIN_DIR" "$rc_file"
+    printf '%s\n' "$(translate_format "Added %1\$s to PATH in %2\$s (open a new terminal to use it)." "$BIN_DIR" "$rc_file")"
   else
-    printf '\nAdd %s to your PATH to run cartapacio from a terminal:\n  export PATH="%s:$PATH"\n' "$BIN_DIR" "$BIN_DIR"
+    printf '%s\n' "$(translate_format "
+Add %1\$s to your PATH to run cartapacio from a terminal:
+  export PATH=\"%1\$s:\$PATH\"" "$BIN_DIR")"
   fi
 fi
 
 if [ "$UPDATING" -eq 1 ]; then
-  printf 'Cartapacio updated successfully.\n'
+  printf '%s\n' "$(translate "Cartapacio updated successfully.")"
 else
-  printf 'Cartapacio installed successfully.\n'
+  printf '%s\n' "$(translate "Cartapacio installed successfully.")"
 fi
-printf '  Binary:   %s\n' "$BINARY_PATH"
-printf '  Launcher: %s\n' "$DESKTOP_PATH"
-printf 'Open Cartapacio from the application grid or run: %s\n' "$BINARY_PATH"
+printf '%s\n' "$(translate_format "  Binary:   %1\$s" "$BINARY_PATH")"
+printf '%s\n' "$(translate_format "  Launcher: %1\$s" "$DESKTOP_PATH")"
+printf '%s\n' "$(translate_format "Open Cartapacio from the application grid or run: %1\$s" "$BINARY_PATH")"
