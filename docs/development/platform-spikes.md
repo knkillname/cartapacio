@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T21:45:00+00:00
+updated: 2026-12-26T21:55:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Host notebook service and MVP open/sidebar implementation
+
+- Decision: `NotebookService` is the host authority for app preferences/state, workspace open/new validation, config/diagnostics, reconcile scan + index cache, last-page/initial-page restoration, recent list, watcher refresh, page read/save/conflict, create/rename/move/delete/trash-undo, config updates, journal opening/calendar, recovery, link classification, tasks, and streaming search; IPC handlers expose validated commands. Electron main wires native open/new folder dialogs, watcher, and service. Vue notebook store and App integrate no-notebook illustration/empty placeholders, main menu + recent picker, recursive accessible sidebar tree with pending pages/disclosure/selection/context-menu basics; tests cover service open/new/restore/conflict/trash/config/journal and store/sidebar/placeholder/menu behavior.
 
 ## Vue shell and HIG primitives implementation
 

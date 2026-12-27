@@ -11,6 +11,7 @@ export const IPC_CHANNELS = [
   'notebook:open-dialog',
   'notebook:open-new-dialog',
   'notebook:open-path',
+  'notebook:list-recent',
   'notebook:get-snapshot',
   'notebook:refresh',
   'notebook:close',

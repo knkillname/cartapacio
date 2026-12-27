@@ -268,8 +268,8 @@ export async function movePage(
   return { oldBase: base, newBase };
 }
 
-/** Snapshot and remove a page content file and complete bundle tree. */
-export async function deletePage(storage: StorageAdapter, base: RelPath): Promise<DeletedPage> {
+/** Capture an exact snapshot of a page content file and complete bundle tree. */
+export async function snapshotPage(storage: StorageAdapter, base: RelPath): Promise<DeletedPage> {
   const contentPath = pageContentPath(base);
   const contentStat = await storage.stat(contentPath);
   const folderStat = await storage.stat(base);
@@ -280,9 +280,24 @@ export async function deletePage(storage: StorageAdapter, base: RelPath): Promis
   const files: DeletedFile[] = [];
   if (hasFolder) await snapshotTree(storage, base, directories, files);
   const contentBytes = hasContent ? await storage.readBytes(contentPath) : null;
-  if (hasFolder) await storage.removeTree(base);
-  if (hasContent) await storage.remove(contentPath);
   return { basePath: base, contentBytes, directories, files };
+}
+
+/** Remove a page content file and complete bundle tree after snapshotting. */
+export async function removePageFiles(
+  storage: StorageAdapter,
+  snapshot: DeletedPage
+): Promise<void> {
+  const contentPath = pageContentPath(snapshot.basePath);
+  if (snapshot.directories.length > 0) await storage.removeTree(snapshot.basePath);
+  if (snapshot.contentBytes) await storage.remove(contentPath);
+}
+
+/** Snapshot and remove a page content file and complete bundle tree. */
+export async function deletePage(storage: StorageAdapter, base: RelPath): Promise<DeletedPage> {
+  const snapshot = await snapshotPage(storage, base);
+  await removePageFiles(storage, snapshot);
+  return snapshot;
 }
 
 async function snapshotTree(

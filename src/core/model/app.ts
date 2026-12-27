@@ -1,0 +1,151 @@
+/** Shared serializable DTOs exchanged between host service, IPC, and Vue UI. */
+
+import type { FileBaseline, WorkspaceId, PageNode } from './types.js';
+import type { RelPath } from './paths.js';
+
+/** UI page tree node with resolved display title. */
+export interface PageDto {
+  basePath: RelPath;
+  contentPath: RelPath;
+  name: string;
+  title: string;
+  pending: boolean;
+  hasContentFile: boolean;
+  subpages: PageDto[];
+}
+
+/** Effective notebook config/settings summary for the renderer. */
+export interface NotebookConfigDto {
+  initialPage: string | null;
+  ignoredFolders: string[];
+  journalFolder: string;
+  pageTemplate: string | null;
+  capabilityOverrides: Record<string, boolean>;
+  pluginOverrides: Record<string, boolean>;
+  diagnostics: { key: string; kind: string }[];
+  activeFeatures: string[];
+  activePlugins: string[];
+  capabilityOverrideIds: string[];
+  pluginOverrideIds: string[];
+}
+
+/** Snapshot of the active notebook delivered to the renderer. */
+export interface NotebookSnapshotDto {
+  workspaceId: WorkspaceId;
+  rootDisplayPath: string;
+  rootName: string;
+  pages: PageDto[];
+  config: NotebookConfigDto;
+  generation: number;
+  pageCount: number;
+}
+
+/** Initial/last page target opened after notebook activation. */
+export interface OpenPageTarget {
+  basePath: RelPath;
+  contentPath: RelPath;
+  draft: boolean;
+}
+
+/** Result of opening or restoring a notebook. */
+export interface NotebookOpenResult {
+  snapshot: NotebookSnapshotDto;
+  opened: OpenPageTarget | null;
+  notices: string[];
+}
+
+/** Page content read result (existing note or in-memory draft). */
+export type PageReadResult =
+  | {
+      kind: 'content';
+      contentPath: RelPath;
+      basePath: RelPath;
+      title: string;
+      displayTitle: string;
+      body: string;
+      created: string;
+      updated: string;
+      baseline: FileBaseline;
+    }
+  | {
+      kind: 'draft';
+      contentPath: RelPath;
+      basePath: RelPath;
+      title: string;
+      displayTitle: string;
+      body: string;
+      pending: boolean;
+      draftKind: 'pending' | 'missing-link';
+      baseline: null;
+    };
+
+/** Save request body from renderer. */
+export interface SavePageRequest {
+  contentPath: string;
+  title: string;
+  body: string;
+  baseline: FileBaseline | null;
+  force?: boolean;
+}
+
+/** Save result including conflict classification for UI dialogs. */
+export type SavePageResult =
+  | {
+      status: 'saved';
+      contentPath: RelPath;
+      basePath: RelPath;
+      title: string;
+      displayTitle: string;
+      body: string;
+      baseline: FileBaseline;
+      created: boolean;
+    }
+  | {
+      status: 'conflict';
+      conflict: 'modified-note' | 'missing' | 'non-note';
+    };
+
+/** Result of a page mutation that refreshes the notebook snapshot. */
+export interface PageMutationResult {
+  snapshot: NotebookSnapshotDto;
+  change?: { oldBase: RelPath; newBase: RelPath };
+  rewriteErrors?: { notePath: string; message: string }[];
+}
+
+/** Serializable page deletion snapshot for toast undo. */
+export interface DeletedPageDto {
+  basePath: RelPath;
+  contentBytes: Uint8Array | null;
+  directories: RelPath[];
+  files: { relativePath: RelPath; bytes: Uint8Array }[];
+}
+
+/** Serializable trash entry metadata for Trash dialog. */
+export interface TrashEntryDto {
+  id: string;
+  kind: 'page' | 'resource';
+  notebookRoot: string;
+  pageBase: string;
+  resourcePath: string | null;
+  label: string;
+  deletedAt: string;
+}
+
+/** App preferences DTO for renderer Preferences dialog. */
+export interface AppPreferencesDto {
+  colorTheme: string;
+  requested: Record<string, boolean>;
+}
+
+/** Recovery snapshot DTO for renderer recovery list. */
+export interface RecoverySnapshotDto {
+  notebookRoot: string;
+  relativePath: string;
+  draft: boolean;
+  title: string;
+  body: string;
+  capturedAt: string;
+}
+
+export { pageBaseFromContent } from './paths.js';
+export type { PageNode };

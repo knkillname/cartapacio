@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import {
   app,
   BrowserWindow,
+  dialog,
   ipcMain,
   nativeTheme,
   protocol,
@@ -28,6 +29,11 @@ import { assetProtocolResponse, resolveAssetProtocolRequest } from './adapters/a
 import { getPlatformCapabilities } from './adapters/platform-capabilities.js';
 import { ElectronJobRunner } from './jobs/worker-runner.js';
 import { NodePlatformPaths } from './adapters/platform-paths.js';
+import { NodeFileWatcher } from './adapters/node-watcher.js';
+import { NotebookService } from './notebook/service.js';
+import { registerNotebookHandlers } from './notebook/handlers.js';
+import { resolveColorTheme } from '../../core/storage/preferences.js';
+import type { ColorThemeId } from '../../core/theme/themes.js';
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -76,6 +82,25 @@ function saveState(state: AppState): void {
     renameSync(temporary, path);
   } catch {
     // State persistence is best-effort; a failed save must not crash the app.
+  }
+}
+
+function saveWindowState(windowState: { width: number; height: number; maximized: boolean }): void {
+  try {
+    const path = stateFile();
+    const fresh = existsSync(path)
+      ? loadAppState(readFileSync(path, 'utf8'), (root) => existsSync(root))
+      : defaultAppState();
+    const merged: AppState = {
+      ...fresh,
+      windowWidth: windowState.width,
+      windowHeight: windowState.height,
+      maximized: windowState.maximized
+    };
+    saveState(merged);
+    currentState = merged;
+  } catch {
+    // ignore
   }
 }
 
@@ -146,6 +171,51 @@ ipcRouter.register('opener:open-asset', {
   }
 });
 
+const watcher = new NodeFileWatcher();
+const notebookService = new NotebookService({
+  registry: ipcRouter.registry,
+  paths: platformPaths,
+  jobRunner,
+  watcher,
+  emit: (type, data, requestId, workspaceId) => {
+    const event: { type: string; data?: unknown; requestId?: string; workspaceId?: string } = {
+      type
+    };
+    if (data !== undefined) event.data = data;
+    if (requestId !== undefined) event.requestId = requestId;
+    if (workspaceId !== undefined) event.workspaceId = workspaceId;
+    if (mainWindow && !mainWindow.isDestroyed())
+      mainWindow.webContents.send('cartapacio:event', event);
+  }
+});
+registerNotebookHandlers(ipcRouter, notebookService);
+ipcRouter.register('notebook:open-dialog', {
+  handler: async () => {
+    const options = {
+      properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[]
+    };
+    const result = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, options)
+      : await dialog.showOpenDialog(options);
+    const selected = result.filePaths[0];
+    if (result.canceled || !selected) return null;
+    return notebookService.openNotebookPath(selected, 'open');
+  }
+});
+ipcRouter.register('notebook:open-new-dialog', {
+  handler: async () => {
+    const options = {
+      properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[]
+    };
+    const result = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, options)
+      : await dialog.showOpenDialog(options);
+    const selected = result.filePaths[0];
+    if (result.canceled || !selected) return null;
+    return notebookService.openNotebookPath(selected, 'new');
+  }
+});
+
 function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: currentState.windowWidth,
@@ -202,8 +272,6 @@ function createWindow(): BrowserWindow {
       }
       allowClose = true;
       stateTracker.flush();
-      currentState = { ...currentState, ...stateTracker.get() };
-      saveState(currentState);
       if (!window.isDestroyed()) window.destroy();
       if (quitting) app.quit();
     });
@@ -229,13 +297,7 @@ if (!app.requestSingleInstanceLock()) {
       maximized: currentState.maximized
     },
     (windowState) => {
-      currentState = {
-        ...currentState,
-        windowWidth: windowState.width,
-        windowHeight: windowState.height,
-        maximized: windowState.maximized
-      };
-      saveState(currentState);
+      saveWindowState(windowState);
     }
   );
 
@@ -274,7 +336,7 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     jobRunner.setUtilityAvailable(true);
     const appearance = new ElectronThemeProvider({
       nativeTheme: nativeTheme as never,
@@ -294,6 +356,15 @@ if (!app.requestSingleInstanceLock()) {
     });
     ipcRouter.register('app:get-appearance', { handler: () => appearance.get() });
     appearance.subscribe((value) => ipcRouter.emit('appearance:changed', value));
+    await notebookService.init();
+    notebookService.setPreferencesListener((preferences) => {
+      const theme = (resolveColorTheme(preferences.colorTheme) ?? 'automatic') as ColorThemeId;
+      appearance.applyColorTheme(theme);
+    });
+    const storedPreferences = await notebookService.loadPreferences();
+    appearance.applyColorTheme(
+      (resolveColorTheme(storedPreferences.colorTheme) ?? 'automatic') as ColorThemeId
+    );
     protocol.handle('cartapacio-asset', (request) => {
       const response = resolveAssetProtocolRequest(
         request.url,
