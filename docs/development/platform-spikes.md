@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T23:35:00+00:00
+updated: 2026-12-26T23:45:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## LaTeX Math capability implementation
+
+- Decision: Read view enables math parsing only while the `math` capability is in active features; core `parseMarkdown` normalizes standalone same-line `$$...$$` paragraphs to block `math` nodes and marks inline display markers while leaving `$...$` inline math, code spans/blocks, and escaped dollars unaffected. Added an offline bundled KaTeX renderer (`katex.renderToString`, `throwOnError:true`, `trust:false`, HTML+MathML output) with a cache keyed by TeX source, display mode, theme foreground, rounded effective font size, and device scale; successful outputs reuse cached HTML, malformed TeX returns literal-source fallback notices via existing localized catalog templates without caching. `MathNode.vue` paints cached output into `role="math"` elements with TeX `aria-label`, inline body-scale/display 1.15× sizing, theme-inherited color, centered constrained display blocks with horizontal overflow, no focus trapping, and environment refresh through app appearance state, root CSS variables, MutationObserver, and resize/devicePixelRatio. Malformed/unsafe formulas keep surrounding paragraphs/links/formatting intact and never create executable links or images; capability toggles re-render literal source vs typeset formulas live without note changes. Added `katex` dependency, bundled KaTeX CSS/fonts, math styles, core parser normalization tests, and component tests for rendering, accessibility, fallback, cache invalidation, theme/scale refresh, and capability toggling.
 
 ## Tables and Table of Contents capability implementation
 

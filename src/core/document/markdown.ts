@@ -69,10 +69,37 @@ export function parseMarkdown(body: string, features: MarkdownFeatures = {}): Ro
     micromarkExtensions.push(math());
     mdastExtensions.push(mathFromMarkdown());
   }
-  return fromMarkdown(body, {
+  const root = fromMarkdown(body, {
     extensions: micromarkExtensions,
     mdastExtensions: mdastExtensions as never
   });
+  if (features.math) normalizeMathNodes(root as unknown as AstNode, body);
+  return root;
+}
+
+function isDoubleDollarMath(body: string, node: AstNode): boolean {
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+  if (start === undefined || end === undefined) return false;
+  const source = body.slice(start, end).trim();
+  return source.startsWith('$$') && source.endsWith('$$');
+}
+
+/** Convert same-line $$...$$ paragraphs to block math nodes and mark inline display math. */
+function normalizeMathNodes(node: AstNode, body: string): void {
+  if (node.type === 'paragraph' && node.children && node.children.length === 1) {
+    const child = node.children[0]!;
+    if (child.type === 'inlineMath' && isDoubleDollarMath(body, child)) {
+      node.type = 'math';
+      node.value = child.value;
+      delete node.children;
+      return;
+    }
+  }
+  if (node.type === 'inlineMath' && isDoubleDollarMath(body, node)) {
+    node.mathDisplay = true;
+  }
+  for (const child of node.children ?? []) normalizeMathNodes(child, body);
 }
 
 /** Recursively visit mdast nodes depth-first. */

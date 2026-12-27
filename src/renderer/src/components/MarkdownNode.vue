@@ -8,6 +8,7 @@ import {
 } from '@core/document/index';
 import type { LinkResolution } from '@core/links/index';
 import type { MdNode, ReadContext } from '../read/types';
+import MathNode from './MathNode.vue';
 
 defineOptions({ name: 'MarkdownNode' });
 
@@ -117,10 +118,8 @@ function onLinkClick(event: MouseEvent): void {
     />
   </em>
   <code v-else-if="node.type === 'inlineCode'" class="cp-inline-code">{{ node.value ?? '' }}</code>
-  <span v-else-if="node.type === 'inlineMath'" class="cp-math-literal"
-    >${{ node.value ?? '' }}$</span
-  >
-  <div v-else-if="node.type === 'math'" class="cp-math-block">$${{ node.value ?? '' }}$$</div>
+  <MathNode v-else-if="node.type === 'inlineMath'" :tex="node.value ?? ''" :display="false" />
+  <MathNode v-else-if="node.type === 'math'" :tex="node.value ?? ''" :display="true" />
   <pre v-else-if="node.type === 'code'" class="cp-code-block"><code><span
     v-for="(segment, index) in codeSegments"
     :key="index"

@@ -14,6 +14,7 @@ export interface MdNode {
   lang?: string | null;
   alt?: string | null;
   headingOrdinal?: number;
+  mathDisplay?: boolean;
   children?: MdNode[];
 }
 

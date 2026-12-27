@@ -26,7 +26,8 @@ function annotateHeadings(node: MdNode, state: { ordinal: number }): MdNode {
 const root = computed(() => {
   const features = store.snapshot?.config.activeFeatures ?? [];
   const parsed = parseMarkdown(props.body, {
-    tables: features.includes('tables')
+    tables: features.includes('tables'),
+    math: features.includes('math')
   }) as unknown as MdNode;
   return annotateHeadings(parsed, { ordinal: 0 });
 });

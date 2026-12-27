@@ -1,0 +1,61 @@
+/* LaTeX math inline/display sizing, theme inheritance, and fallback notices. */
+.cp-math {
+  color: inherit;
+  max-width: 100%;
+}
+
+.cp-math-inline {
+  display: inline-block;
+  vertical-align: baseline;
+  line-height: 1.2;
+}
+
+.cp-math-display {
+  display: block;
+  width: 100%;
+  margin: 0.75em 0;
+  text-align: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.cp-math .katex {
+  font-size: 1em;
+  color: inherit;
+}
+
+.cp-math-display .katex-display {
+  margin: 0;
+}
+
+.cp-math-fallback {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.15em 0.4em;
+  border: 1px dashed var(--cp-rule, var(--cp-chrome-border));
+  border-radius: var(--cp-radius-sm);
+  color: inherit;
+  font-family: var(--cp-font-mono);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.cp-math-fallback--block {
+  display: flex;
+  margin: 0.75em 0;
+  text-align: left;
+}
+
+.cp-math-source {
+  font-weight: 600;
+}
+
+.cp-math-notice {
+  font-family: var(--cp-font-ui);
+  color: var(--cp-secondary-ink, inherit);
+}
+
+.cp-math-display .katex-error {
+  color: inherit;
+}

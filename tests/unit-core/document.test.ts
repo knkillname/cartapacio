@@ -32,6 +32,15 @@ describe('strict markdown model', () => {
     const onJson = JSON.stringify(on);
     expect(onJson).toContain('"type":"table"');
     expect(onJson).toContain('"type":"math"');
+    const sameLine = parseMarkdown('$$\\int_0^1 x^2 dx$$', { math: true });
+    expect(sameLine.children[0]).toMatchObject({
+      type: 'math',
+      value: '\\int_0^1 x^2 dx'
+    });
+    const inlineDisplay = parseMarkdown('Before $x$ and $$y$$ after', { math: true });
+    const inlineJson = JSON.stringify(inlineDisplay);
+    expect(inlineJson).toContain('"mathDisplay":true');
+    expect(parseMarkdown('Before $$y$$ after')).not.toEqual(inlineDisplay);
   });
 
   it('does not parse math or tasks inside code and handles escaped dollars', () => {
