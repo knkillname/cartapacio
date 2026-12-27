@@ -20,6 +20,8 @@ import {
 } from '../../../core/model/index.js';
 import type {
   AppPreferencesDto,
+  ResourceDeleteResultDto,
+  ResourceMutationResultDto,
   DeletedPageDto,
   NotebookConfigDto,
   NotebookOpenResult,
@@ -68,6 +70,12 @@ import { TrashStore } from '../adapters/trash-store.js';
 import { RecoveryStore } from '../adapters/recovery-store.js';
 import { AppStateStore } from './state-store.js';
 import { savePageOperation } from './save-page.js';
+import {
+  addResourcesOperation,
+  deleteResourceOperation,
+  listResourcesOperation,
+  renameResourceOperation
+} from './resources.js';
 import {
   buildConfigDto,
   buildPageDtos,
@@ -713,6 +721,21 @@ export class NotebookService {
   async restoreTrashEntry(ws: ActiveWorkspace, id: string): Promise<NotebookSnapshotDto> {
     const stored = await this.trashStore.load(id);
     if (!stored) throw new RouterError('not-found', 'Trash entry not found');
+    if (stored.entry.kind === 'resource') {
+      if (!stored.entry.resourcePath) {
+        throw new RouterError('not-found', 'Trash entry has no resource path');
+      }
+      const rel = asRelPath(stored.entry.resourcePath);
+      if ((await ws.storage.stat(rel)) !== null) {
+        throw new RouterError('already-exists', 'Restore target already exists', rel);
+      }
+      const bytes = await this.trashStore.readPayload(id, stored.entry.resourcePath);
+      this.suppress(ws, String(rel));
+      await ws.storage.writeExclusive(rel, bytes, { createParents: true });
+      await this.trashStore.remove(id);
+      await this.refreshWorkspace(ws);
+      return this.snapshot(ws);
+    }
     const pageBase = asRelPath(stored.entry.pageBase);
     const contentRel = pageContentPath(pageBase);
     let contentBytes: Uint8Array | null = null;
@@ -731,6 +754,51 @@ export class NotebookService {
     await this.trashStore.remove(id);
     await this.refreshWorkspace(ws);
     return this.snapshot(ws);
+  }
+
+  async listResources(
+    ws: ActiveWorkspace,
+    basePath: string
+  ): Promise<ResourceMutationResultDto['resources']> {
+    return listResourcesOperation(ws, basePath);
+  }
+
+  async addResources(
+    ws: ActiveWorkspace,
+    basePath: string,
+    files: readonly { name: string; bytes: Uint8Array }[],
+    title?: string
+  ): Promise<ResourceMutationResultDto & { cancelled?: boolean }> {
+    return addResourcesOperation(ws, basePath, files, title, nowIso(), {
+      suppress: (...paths) => this.suppress(ws, ...paths),
+      refresh: () => this.refreshWorkspace(ws),
+      snapshot: () => this.snapshot(ws)
+    });
+  }
+
+  async renameResource(
+    ws: ActiveWorkspace,
+    basePath: string,
+    relativePath: string,
+    newName: string
+  ): Promise<ResourceMutationResultDto> {
+    return renameResourceOperation(ws, basePath, relativePath, newName, nowIso(), {
+      suppress: (...paths) => this.suppress(ws, ...paths),
+      refresh: () => this.refreshWorkspace(ws),
+      snapshot: () => this.snapshot(ws)
+    });
+  }
+
+  async deleteResource(
+    ws: ActiveWorkspace,
+    basePath: string,
+    relativePath: string
+  ): Promise<ResourceDeleteResultDto> {
+    return deleteResourceOperation(ws, this.trashStore, basePath, relativePath, nowIso(), {
+      suppress: (...paths) => this.suppress(ws, ...paths),
+      refresh: () => this.refreshWorkspace(ws),
+      snapshot: () => this.snapshot(ws)
+    });
   }
 
   async listTrash(): Promise<TrashEntryDto[]> {

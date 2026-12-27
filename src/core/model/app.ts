@@ -114,6 +114,28 @@ export interface PageMutationResult {
   rewriteErrors?: { notePath: string; message: string }[];
 }
 
+/** One page resource bundle asset shown in the Resource Explorer. */
+export interface ResourceEntryDto {
+  relativePath: RelPath;
+  filePath: RelPath;
+  name: string;
+  kind: 'image' | 'file';
+  size: number;
+}
+
+/** Resource list or mutation result including refreshed snapshot. */
+export interface ResourceMutationResultDto {
+  resources: ResourceEntryDto[];
+  snapshot: NotebookSnapshotDto;
+  rewriteErrors?: { notePath: string; message: string }[];
+}
+
+/** Resource delete result carrying persistent trash id for toast undo. */
+export interface ResourceDeleteResultDto extends ResourceMutationResultDto {
+  id: string;
+  relativePath: RelPath;
+}
+
 /** Pending task DTO returned by host task collection. */
 export interface PendingTaskDto {
   noteRelativePath: RelPath;

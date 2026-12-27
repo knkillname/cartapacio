@@ -19,6 +19,7 @@ import PopoverMenu from './components/PopoverMenu.vue';
 import SearchBar from './components/SearchBar.vue';
 import SearchView from './components/SearchView.vue';
 import TasksView from './components/TasksView.vue';
+import ResourcesView from './components/ResourcesView.vue';
 import { parentPath } from '@core/model/index';
 import { actionForKeyboardEvent } from './composables/useShortcuts';
 import { t } from './i18n';
@@ -26,6 +27,7 @@ import { useAppStore } from './stores/app';
 import { useNotebookStore } from './stores/notebook';
 import { useSearchStore } from './stores/search';
 import { useTasksStore } from './stores/tasks';
+import { useResourcesStore } from './stores/resources';
 import type { ColorThemeId } from '@core/theme/themes';
 import type { SystemAppearance } from '@core/model/types';
 import type { IpcEvent } from '@core/model/ipc';
@@ -36,6 +38,7 @@ const app = useAppStore();
 const notebook = useNotebookStore();
 const search = useSearchStore();
 const tasks = useTasksStore();
+const resources = useResourcesStore();
 const sidebarCollapsed = ref(false);
 const recentOpen = ref(false);
 const contextOpen = ref(false);
@@ -66,6 +69,27 @@ const journalActive = computed(() =>
 );
 const tasksExplorerActive = computed(() =>
   (notebook.snapshot?.config.activePlugins ?? []).includes('tasks-explorer')
+);
+const editMode = computed(() => notebook.contentView === 'content' && notebook.openInEdit);
+const globalControlsVisible = computed(
+  () => notebook.hasNotebook && !editMode.value && notebook.contentView !== 'search'
+);
+const pageSurface = computed(
+  () => notebook.contentView === 'content' || notebook.contentView === 'resources'
+);
+const showEditButton = computed(
+  () =>
+    notebook.hasNotebook &&
+    notebook.activePage !== null &&
+    (notebook.contentView === 'resources' ||
+      (notebook.contentView === 'content' && !notebook.openInEdit))
+);
+const showResourcesToggle = computed(
+  () =>
+    notebook.hasNotebook &&
+    notebook.activePage !== null &&
+    (notebook.contentView === 'resources' ||
+      (notebook.contentView === 'content' && !notebook.openInEdit))
 );
 
 onMounted(async () => {
@@ -113,30 +137,25 @@ onBeforeUnmount(() => {
 function onWindowKeydown(event: KeyboardEvent): void {
   const action = actionForKeyboardEvent(event);
   if (!action) return;
-  if (action === 'history-back' && notebook.contentView === 'content') {
+  if (action === 'history-back' && globalControlsVisible.value) {
     event.preventDefault();
     void notebook.goBack();
-  } else if (action === 'history-forward' && notebook.contentView === 'content') {
+  } else if (action === 'history-forward' && globalControlsVisible.value) {
     event.preventDefault();
     void notebook.goForward();
   } else if (action === 'open-notebook') {
     event.preventDefault();
     void notebook.openNotebookDialog('open');
-  } else if (
-    action === 'new-page' &&
-    notebook.hasNotebook &&
-    notebook.contentView === 'content' &&
-    !notebook.openInEdit
-  ) {
+  } else if (action === 'new-page' && globalControlsVisible.value) {
     event.preventDefault();
     void newPage();
-  } else if (action === 'save' && notebook.contentView === 'content' && notebook.openInEdit) {
+  } else if (action === 'save' && editMode.value) {
     event.preventDefault();
     void notebook.savePage();
   } else if (
     action === 'toggle-edit' &&
-    notebook.contentView === 'content' &&
-    notebook.activePage
+    notebook.activePage &&
+    (notebook.contentView === 'content' || notebook.contentView === 'resources')
   ) {
     event.preventDefault();
     void notebook.toggleEditMode();
@@ -327,12 +346,7 @@ defineExpose({ setTheme });
         <span aria-hidden="true">☰</span>
       </button>
       <button
-        v-if="
-          notebook.hasNotebook &&
-          notebook.contentView === 'content' &&
-          !notebook.openInEdit &&
-          notebook.canGoBack
-        "
+        v-if="globalControlsVisible && notebook.canGoBack"
         type="button"
         class="cp-icon-button"
         :aria-label="t('Back')"
@@ -342,12 +356,7 @@ defineExpose({ setTheme });
         <span aria-hidden="true">←</span>
       </button>
       <button
-        v-if="
-          notebook.hasNotebook &&
-          notebook.contentView === 'content' &&
-          !notebook.openInEdit &&
-          notebook.canGoForward
-        "
+        v-if="globalControlsVisible && notebook.canGoForward"
         type="button"
         class="cp-icon-button"
         :aria-label="t('Forward')"
@@ -357,7 +366,7 @@ defineExpose({ setTheme });
         <span aria-hidden="true">→</span>
       </button>
       <button
-        v-if="notebook.hasNotebook && notebook.contentView === 'content' && !notebook.openInEdit"
+        v-if="globalControlsVisible"
         type="button"
         class="cp-button"
         :aria-label="t('New Page')"
@@ -370,11 +379,7 @@ defineExpose({ setTheme });
       <h1 class="cp-app-title">{{ notebook.activeTitle }}</h1>
       <div class="cp-header-spacer"></div>
       <button
-        v-if="
-          notebook.hasNotebook &&
-          (notebook.contentView === 'search' ||
-            !(notebook.contentView === 'content' && notebook.openInEdit))
-        "
+        v-if="notebook.hasNotebook && !editMode"
         type="button"
         class="cp-icon-button"
         :aria-label="t('Search Pages')"
@@ -389,7 +394,7 @@ defineExpose({ setTheme });
           notebook.hasNotebook &&
           tasksExplorerActive &&
           (notebook.contentView === 'tasks' ||
-            !(notebook.contentView === 'content' && notebook.openInEdit))
+            (notebook.contentView === 'content' && !notebook.openInEdit))
         "
         type="button"
         class="cp-icon-button"
@@ -401,12 +406,18 @@ defineExpose({ setTheme });
         <span aria-hidden="true">☑</span>
       </button>
       <button
-        v-if="
-          notebook.hasNotebook &&
-          notebook.contentView === 'content' &&
-          notebook.activePage &&
-          notebook.openInEdit
-        "
+        v-if="showResourcesToggle"
+        type="button"
+        class="cp-icon-button"
+        :aria-label="t('Resources')"
+        :title="t('Resources')"
+        :aria-pressed="notebook.contentView === 'resources'"
+        @click="resources.toggle()"
+      >
+        <span aria-hidden="true">▤</span>
+      </button>
+      <button
+        v-if="notebook.hasNotebook && notebook.activePage && editMode"
         type="button"
         class="cp-button cp-button--suggested"
         :aria-label="t('Done Editing')"
@@ -416,9 +427,7 @@ defineExpose({ setTheme });
         ✓ {{ t('Done') }}
       </button>
       <button
-        v-else-if="
-          notebook.hasNotebook && notebook.contentView === 'content' && notebook.activePage
-        "
+        v-else-if="showEditButton"
         type="button"
         class="cp-button"
         :aria-label="t('Edit Page')"
@@ -428,12 +437,7 @@ defineExpose({ setTheme });
         ✎ {{ t('Edit') }}
       </button>
       <PopoverMenu
-        v-if="
-          notebook.hasNotebook &&
-          notebook.contentView === 'content' &&
-          notebook.activePage &&
-          !notebook.openInEdit
-        "
+        v-if="notebook.hasNotebook && notebook.activePage && pageSurface && !editMode"
         :label="t('Page Menu')"
         icon="⋯"
         :items="pageMenuItems"
@@ -492,6 +496,7 @@ defineExpose({ setTheme });
 
     <SearchView v-if="notebook.contentView === 'search'" />
     <TasksView v-else-if="notebook.contentView === 'tasks'" />
+    <ResourcesView v-else-if="notebook.contentView === 'resources'" />
     <NoNotebookPlaceholder
       v-else-if="!notebook.hasNotebook"
       @open="notebook.openNotebookDialog('open')"

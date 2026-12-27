@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T22:45:00+00:00
+updated: 2026-12-26T22:55:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Resource Explorer and resource trash implementation
+
+- Decision: Core `notebook/resources` owns page-bundle resources: recursive listing excludes hidden/symlink/ignored entries and direct subpage trees/content files while preserving nested bundle-relative paths, collision-safe Add uses `writeExclusive` with `name-N.ext` candidates and materializes pending pages first, Rename validates a single segment without overwrite, and exact bytes snapshot/remove supports trash-first deletion. `TrashStore.persistResource` stores resource entries and `restoreTrashEntry` restores exact resource bytes exclusively, rejects occupied targets, removes the trash entry, and refreshes the snapshot. Host resource operations rewrite referencing Markdown via `rewriteAssetLinks` and suppress watcher echoes; handlers expose validated list/add/rename/delete with main native multi-file chooser hook. Renderer `useResourcesStore`/`ResourcesView`/`RenameResourceDialog` implement the temporary Resources mode with header toggle, grid/list presentations, asset-protocol thumbnails with icon fallback, accessible open/rename/delete actions, inline rename errors, Delete toast Undo through trash restore, empty/loading placeholders, and standard handler opening with error feedback. Header visibility now follows contextual policy: global Back/Forward/New Page/Search in Read/Resources/Tasks, page menu/Resources/Edit on Read/Resources, Tasks hidden in Resources, Resources/Edit hidden in Edit with Done-only mode, and navigation leaves Resources. Added core resource ownership tests, service add/rename/rewrite/trash/collision tests, and store/App component tests.
 
 ## MVP theme/appearance and i18n wiring implementation
 

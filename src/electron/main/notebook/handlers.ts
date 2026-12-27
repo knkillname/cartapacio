@@ -28,8 +28,17 @@ function optionalStringOrNullField(payload: unknown, field: string): string | nu
   return typeof value === 'string' ? null : `${field} must be a string or null`;
 }
 
+/** Dialog hook for resource file selection in the main process. */
+export interface NotebookHandlerOptions {
+  chooseResourceFiles?: () => Promise<{ name: string; bytes: Uint8Array }[]>;
+}
+
 /** Register all notebook/page/config/journal/search/task/trash/recovery handlers. */
-export function registerNotebookHandlers(router: IpcRouter, service: NotebookService): void {
+export function registerNotebookHandlers(
+  router: IpcRouter,
+  service: NotebookService,
+  options: NotebookHandlerOptions = {}
+): void {
   router.register('notebook:get-snapshot', {
     handler: () => service.initialView()
   });
@@ -366,7 +375,61 @@ export function registerNotebookHandlers(router: IpcRouter, service: NotebookSer
 
   router.register('resources:list', {
     authorizeWorkspace: true,
-    handler: () => []
+    validate: (payload) => requireStringField(payload, 'basePath'),
+    handler: async (payload, context) => {
+      const ws = service.requireWorkspace(context.workspaceId);
+      return service.listResources(ws, (payload as { basePath: string }).basePath);
+    }
+  });
+
+  router.register('resources:add', {
+    authorizeWorkspace: true,
+    validate: (payload) => {
+      const basePath = requireStringField(payload, 'basePath');
+      if (basePath) return basePath;
+      return optionalStringOrNullField(payload, 'title');
+    },
+    handler: async (payload, context) => {
+      const ws = service.requireWorkspace(context.workspaceId);
+      const data = payload as { basePath: string; title?: string | null };
+      const files = (await options.chooseResourceFiles?.()) ?? [];
+      return service.addResources(
+        ws,
+        data.basePath,
+        files,
+        typeof data.title === 'string' ? data.title : undefined
+      );
+    }
+  });
+
+  router.register('resources:rename', {
+    authorizeWorkspace: true,
+    validate: (payload) => {
+      const basePath = requireStringField(payload, 'basePath');
+      if (basePath) return basePath;
+      const relativePath = requireStringField(payload, 'relativePath');
+      if (relativePath) return relativePath;
+      return requireStringField(payload, 'newName');
+    },
+    handler: async (payload, context) => {
+      const ws = service.requireWorkspace(context.workspaceId);
+      const data = payload as { basePath: string; relativePath: string; newName: string };
+      return service.renameResource(ws, data.basePath, data.relativePath, data.newName);
+    }
+  });
+
+  router.register('resources:delete', {
+    authorizeWorkspace: true,
+    validate: (payload) => {
+      const basePath = requireStringField(payload, 'basePath');
+      if (basePath) return basePath;
+      return requireStringField(payload, 'relativePath');
+    },
+    handler: async (payload, context) => {
+      const ws = service.requireWorkspace(context.workspaceId);
+      const data = payload as { basePath: string; relativePath: string };
+      return service.deleteResource(ws, data.basePath, data.relativePath);
+    }
   });
 }
 

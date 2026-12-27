@@ -6,7 +6,7 @@
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import {
   app,
@@ -198,7 +198,22 @@ const notebookService = new NotebookService({
       mainWindow.webContents.send('cartapacio:event', event);
   }
 });
-registerNotebookHandlers(ipcRouter, notebookService);
+registerNotebookHandlers(ipcRouter, notebookService, {
+  chooseResourceFiles: async () => {
+    const options = {
+      title: hostLocale.i18n.t('Add Resources'),
+      properties: ['openFile', 'multiSelections'] as ('openFile' | 'multiSelections')[]
+    };
+    const result = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, options)
+      : await dialog.showOpenDialog(options);
+    if (result.canceled) return [];
+    return result.filePaths.map((path) => ({
+      name: basename(path),
+      bytes: new Uint8Array(readFileSync(path))
+    }));
+  }
+});
 ipcRouter.register('notebook:open-dialog', {
   handler: async () => {
     const options = {

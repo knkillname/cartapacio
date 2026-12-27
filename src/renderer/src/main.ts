@@ -6,6 +6,7 @@ import './styles.css';
 import './styles/layout.css';
 import './styles/search.css';
 import './styles/theme.css';
+import './styles/resources.css';
 
 async function bootstrap(): Promise<void> {
   await initializeRendererI18n();

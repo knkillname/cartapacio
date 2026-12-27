@@ -10,3 +10,5 @@ src/renderer/src/components/MainMenu.vue
 src/renderer/src/components/NoNotebookPlaceholder.vue
 src/renderer/src/components/EmptyNotebookPlaceholder.vue
 src/renderer/src/components/RecentNotebooksDialog.vue
+src/renderer/src/components/ResourcesView.vue
+src/renderer/src/components/RenameResourceDialog.vue

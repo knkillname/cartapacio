@@ -105,6 +105,46 @@ export class TrashStore {
     }
   }
 
+  /** Persist one deleted resource's exact bytes and return its entry id. */
+  async persistResource(
+    notebookRoot: string,
+    pageBase: RelPath,
+    resourcePath: RelPath,
+    bytes: Uint8Array,
+    label: string,
+    deletedAt: string
+  ): Promise<string> {
+    const id = `${Date.now()}-${randomUUID().slice(0, 8)}`;
+    const stored: StoredTrashEntry = {
+      entry: {
+        id,
+        kind: 'resource',
+        notebookRoot,
+        pageBase,
+        resourcePath,
+        label,
+        deletedAt
+      },
+      directories: [],
+      files: [String(resourcePath)]
+    };
+    const baseDir = this.entryDir(id);
+    try {
+      await this.storage.writeAtomic(asRelPath(`${baseDir}/payload/${resourcePath}`), bytes, {
+        createParents: true
+      });
+      await this.storage.writeAtomic(
+        asRelPath(`${baseDir}/meta.conf`),
+        new TextEncoder().encode(serializeTrashMeta(stored)),
+        { createParents: true }
+      );
+      return id;
+    } catch (error) {
+      await this.storage.removeTree(baseDir).catch(() => undefined);
+      throw error;
+    }
+  }
+
   /** Load full metadata and payload paths for one entry. */
   async load(id: string): Promise<StoredTrashEntry | null> {
     try {

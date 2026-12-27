@@ -56,8 +56,8 @@ export const useNotebookStore = defineStore('notebook', () => {
   const activeContentPath = ref<string | null>(null);
   const activePage = ref<PageReadResult | null>(null);
   const openInEdit = ref(false);
-  const contentView = ref<'content' | 'search' | 'tasks'>('content');
-  const searchReturnView = ref<'content' | 'tasks'>('content');
+  const contentView = ref<'content' | 'search' | 'tasks' | 'resources'>('content');
+  const searchReturnView = ref<'content' | 'tasks' | 'resources'>('content');
   const expanded = ref<Set<string>>(new Set());
   const recent = ref<{ root: string; name: string }[]>([]);
   const loading = ref(false);
@@ -194,6 +194,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     if (openInEdit.value) {
       if (await flushPending()) openInEdit.value = false;
     } else if (activePage.value) {
+      contentView.value = 'content';
       openInEdit.value = true;
     }
   }
@@ -491,7 +492,10 @@ export const useNotebookStore = defineStore('notebook', () => {
 
   function openSearchView(): void {
     if (contentView.value !== 'search') {
-      searchReturnView.value = contentView.value === 'tasks' ? 'tasks' : 'content';
+      searchReturnView.value =
+        contentView.value === 'tasks' || contentView.value === 'resources'
+          ? contentView.value
+          : 'content';
       contentView.value = 'search';
     }
   }
@@ -507,6 +511,30 @@ export const useNotebookStore = defineStore('notebook', () => {
 
   function closeTasksView(): void {
     if (contentView.value === 'tasks') contentView.value = 'content';
+  }
+
+  function openResourcesView(): void {
+    if (contentView.value === 'search' || contentView.value === 'tasks') return;
+    contentView.value = 'resources';
+  }
+
+  function closeResourcesView(): void {
+    if (contentView.value === 'resources') contentView.value = 'content';
+  }
+
+  async function refreshActivePage(): Promise<void> {
+    if (!activeContentPath.value) return;
+    try {
+      const result = await call<PageReadResult>(
+        'pages:read',
+        { contentPath: activeContentPath.value },
+        snapshot.value?.workspaceId
+      );
+      activePage.value = result;
+      loadEditorFromPage(result);
+    } catch {
+      // resource operations can continue even if the page cannot be reloaded
+    }
   }
 
   function toggleBranch(basePath: string): void {
@@ -868,6 +896,9 @@ export const useNotebookStore = defineStore('notebook', () => {
     closeSearchView,
     openTasksView,
     closeTasksView,
+    openResourcesView,
+    closeResourcesView,
+    refreshActivePage,
     openTaskPage,
     openPage,
     openBasePath,

@@ -1,0 +1,176 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+import type { ResourceEntryDto } from '@core/model/app';
+import { t } from '../i18n';
+import { useNotebookStore } from '../stores/notebook';
+import { useResourcesStore } from '../stores/resources';
+import RenameResourceDialog from './RenameResourceDialog.vue';
+
+const notebook = useNotebookStore();
+const resources = useResourcesStore();
+const failedImages = ref<Set<string>>(new Set());
+const renameOpen = ref(false);
+const renameTarget = ref<ResourceEntryDto | null>(null);
+const renameError = ref<string | undefined>(undefined);
+
+function imageFailed(filePath: string): void {
+  failedImages.value = new Set(failedImages.value).add(filePath);
+}
+
+function openRename(resource: ResourceEntryDto): void {
+  renameTarget.value = resource;
+  renameError.value = undefined;
+  renameOpen.value = true;
+}
+
+async function submitRename(name: string): Promise<void> {
+  const target = renameTarget.value;
+  if (!target) return;
+  const error = await resources.rename(String(target.relativePath), name);
+  if (error) {
+    renameError.value = error;
+  } else {
+    renameOpen.value = false;
+    renameTarget.value = null;
+    renameError.value = undefined;
+  }
+}
+
+function cancelRename(): void {
+  renameOpen.value = false;
+  renameTarget.value = null;
+  renameError.value = undefined;
+}
+</script>
+
+<template>
+  <section class="cp-resources-view" :aria-label="t('Resources')">
+    <div class="cp-resources-toolbar">
+      <h2 class="cp-resources-heading">{{ t('Resources') }}</h2>
+      <div class="cp-resources-toolbar-actions">
+        <button
+          type="button"
+          class="cp-button cp-button--suggested"
+          :aria-label="t('Add Resources')"
+          :title="t('Add Resources')"
+          @click="resources.add()"
+        >
+          {{ t('Add…') }}
+        </button>
+        <div class="cp-resources-presentation" role="group" aria-label="Presentation">
+          <button
+            type="button"
+            class="cp-icon-button"
+            aria-label="Grid view"
+            title="Grid view"
+            :aria-pressed="resources.presentation === 'grid'"
+            @click="resources.setPresentation('grid')"
+          >
+            <span aria-hidden="true">▦</span>
+          </button>
+          <button
+            type="button"
+            class="cp-icon-button"
+            aria-label="List view"
+            title="List view"
+            :aria-pressed="resources.presentation === 'list'"
+            @click="resources.setPresentation('list')"
+          >
+            <span aria-hidden="true">☰</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <section
+      v-if="resources.loading && resources.resources.length === 0"
+      class="cp-placeholder cp-status-page"
+      :aria-label="t('Resources')"
+    >
+      <span class="cp-status-symbolic" aria-hidden="true">▤</span>
+      <h2>Loading Resources</h2>
+      <p class="cp-row-description" role="status">Reading page resources…</p>
+    </section>
+    <section
+      v-else-if="resources.resources.length === 0"
+      class="cp-placeholder cp-status-page"
+      :aria-label="t('Resources')"
+    >
+      <span class="cp-status-symbolic" aria-hidden="true">▤</span>
+      <h2>{{ t('No Resources') }}</h2>
+      <p class="cp-row-description">
+        Add files to this page to keep them alongside its Markdown notes.
+      </p>
+      <div class="cp-placeholder-actions">
+        <button
+          type="button"
+          class="cp-button cp-button--suggested"
+          :aria-label="t('Add Resources')"
+          :title="t('Add Resources')"
+          @click="resources.add()"
+        >
+          {{ t('Add…') }}
+        </button>
+      </div>
+    </section>
+    <ul
+      v-else
+      :class="resources.presentation === 'grid' ? 'cp-resources-grid' : 'cp-resources-list'"
+      role="list"
+      :aria-label="t('Resources')"
+    >
+      <li v-for="resource in resources.resources" :key="resource.filePath" class="cp-resource-item">
+        <button
+          type="button"
+          class="cp-resource-open"
+          :aria-label="`Open ${resource.name}`"
+          @click="resources.openResource(resource)"
+        >
+          <span
+            v-if="resource.kind === 'image' && !failedImages.has(String(resource.filePath))"
+            class="cp-resource-thumb-wrap"
+          >
+            <img
+              :src="notebook.assetUrl(String(resource.filePath))"
+              alt=""
+              class="cp-resource-thumb"
+              loading="lazy"
+              @error="imageFailed(String(resource.filePath))"
+            />
+          </span>
+          <span v-else class="cp-resource-icon" aria-hidden="true">{{
+            resource.kind === 'image' ? '▧' : '▤'
+          }}</span>
+          <span class="cp-resource-name">{{ resource.name }}</span>
+          <span class="cp-resource-path">{{ resource.relativePath }}</span>
+        </button>
+        <div class="cp-resource-actions">
+          <button
+            type="button"
+            class="cp-button cp-button--flat"
+            :aria-label="`Rename ${resource.name}`"
+            @click="openRename(resource)"
+          >
+            {{ t('Rename…') }}
+          </button>
+          <button
+            type="button"
+            class="cp-button cp-button--flat"
+            :aria-label="`Delete ${resource.name}`"
+            @click="resources.remove(String(resource.relativePath))"
+          >
+            {{ t('Delete') }}
+          </button>
+        </div>
+      </li>
+    </ul>
+
+    <RenameResourceDialog
+      :open="renameOpen"
+      :initial-name="renameTarget?.name ?? ''"
+      :error="renameError"
+      @cancel="cancelRename"
+      @submit="submitRename"
+    />
+  </section>
+</template>

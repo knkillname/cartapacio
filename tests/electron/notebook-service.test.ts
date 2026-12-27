@@ -305,4 +305,77 @@ describe('NotebookService open/new/restore and page operations', () => {
     expect(text).toContain('- [ ] Fenced task');
     expect((await service.collectTasks(ws)).tasks).toHaveLength(0);
   });
+
+  it('lists/manages page resources with pending materialization, link rewrites, trash undo, and collisions', async () => {
+    const base = tempDir();
+    const root = join(base, 'Resources');
+    mkdirSync(join(root, 'X', 'Plan'), { recursive: true });
+    mkdirSync(join(root, 'Pending'), { recursive: true });
+    mkdirSync(join(root, 'Cancel'), { recursive: true });
+    writeFileSync(join(root, 'X.md'), note('X', '# X\n\n![Diagram](X/diagram.svg)\n'));
+    writeFileSync(join(root, 'X', 'diagram.svg'), '<svg>one</svg>');
+    writeFileSync(join(root, 'X', 'notes.md'), '# not a note\n');
+    writeFileSync(join(root, 'X', 'Plan.md'), note('Plan', '# Plan\n'));
+    writeFileSync(join(root, 'X', 'Plan', 'asset.bin'), 'binary');
+    writeFileSync(join(root, 'X.jpg'), 'loose');
+    writeFileSync(join(root, 'Pending', 'Child.md'), note('Child', '# Child\n'));
+    writeFileSync(join(root, 'Cancel', 'Child.md'), note('Child', '# Child\n'));
+    const service = makeService(base);
+    await service.init();
+    const opened = await service.openNotebookPath(root, 'open');
+    const ws = service.requireWorkspace(opened.snapshot.workspaceId);
+
+    let listed = await service.listResources(ws, 'X');
+    expect(listed.map((entry) => String(entry.relativePath))).toEqual(['diagram.svg', 'notes.md']);
+    expect(listed[0]?.kind).toBe('image');
+
+    const renamed = await service.renameResource(ws, 'X', 'diagram.svg', 'figure.svg');
+    expect(renamed.rewriteErrors ?? []).toEqual([]);
+    expect(existsSync(join(root, 'X', 'figure.svg'))).toBe(true);
+    expect(readFileSync(join(root, 'X.md'), 'utf8')).toContain('(X/figure.svg)');
+    await expect(service.renameResource(ws, 'X', 'figure.svg', 'notes.md')).rejects.toThrow(
+      /already exists/i
+    );
+    expect(existsSync(join(root, 'X', 'figure.svg'))).toBe(true);
+
+    const deleted = await service.deleteResource(ws, 'X', 'figure.svg');
+    expect(existsSync(join(root, 'X', 'figure.svg'))).toBe(false);
+    expect(await service.listTrash()).toEqual([
+      expect.objectContaining({ id: deleted.id, kind: 'resource', label: 'figure.svg' })
+    ]);
+    await service.restoreTrashEntry(ws, deleted.id);
+    expect(readFileSync(join(root, 'X', 'figure.svg'), 'utf8')).toBe('<svg>one</svg>');
+    expect(await service.listTrash()).toHaveLength(0);
+
+    const deletedAgain = await service.deleteResource(ws, 'X', 'figure.svg');
+    writeFileSync(join(root, 'X', 'figure.svg'), 'occupying');
+    await expect(service.restoreTrashEntry(ws, deletedAgain.id)).rejects.toThrow(/exists/i);
+    expect(readFileSync(join(root, 'X', 'figure.svg'), 'utf8')).toBe('occupying');
+    expect(await service.listTrash()).toHaveLength(1);
+    await service.deleteTrash(deletedAgain.id);
+
+    const added = await service.addResources(
+      ws,
+      'Pending',
+      [
+        { name: 'photo.png', bytes: new TextEncoder().encode('one') },
+        { name: 'photo.png', bytes: new TextEncoder().encode('two') }
+      ],
+      'Pending Ideas'
+    );
+    expect(added.cancelled).toBeUndefined();
+    expect(readFileSync(join(root, 'Pending.md'), 'utf8')).toContain(`mime: ${NOTE_MIME}`);
+    expect(readFileSync(join(root, 'Pending.md'), 'utf8')).toContain('title: Pending Ideas');
+    expect(readFileSync(join(root, 'Pending', 'photo.png'), 'utf8')).toBe('one');
+    expect(readFileSync(join(root, 'Pending', 'photo-2.png'), 'utf8')).toBe('two');
+    listed = await service.listResources(ws, 'Pending');
+    expect(listed.map((entry) => String(entry.relativePath))).toEqual(['photo-2.png', 'photo.png']);
+    expect(
+      added.snapshot.pages.some((page) => page.basePath === 'Pending' && page.hasContentFile)
+    ).toBe(true);
+
+    const cancelled = await service.addResources(ws, 'Cancel', [], 'Cancel');
+    expect(cancelled.cancelled).toBe(true);
+    expect(existsSync(join(root, 'Cancel.md'))).toBe(false);
+  });
 });
