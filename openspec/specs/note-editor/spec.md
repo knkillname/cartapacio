@@ -77,7 +77,6 @@ The Read view MUST render parsed pipe-table blocks as accessible grid widgets em
 - **WHEN** the color theme, high-contrast mode, or large-text setting changes while a table is displayed
 - **THEN** the table cells and borders refresh with contrast-safe palette colors and structural borders, remain readable without relying on color alone, and expose Table, ColumnHeader, and Cell accessibility roles with plain labels
 
-
 ### Requirement: Adaptive reading page width
 The Read view page and reading column MUST normally keep a comfortable reading measure, but MUST expand intelligently up to the available window width when the page contains wide embedded content such as a pipe table that needs more room. When the window is narrower than that content requirement, the page MUST fit the window and wide tables MUST scroll horizontally.
 
@@ -403,7 +402,7 @@ The application MUST save modifications to any page only when the user changes i
 - **THEN** the header bar does not show a Save button and no successful-save toast is displayed
 
 ### Requirement: Edit view styles raw CommonMark source
-Edit view MUST style supported CommonMark constructs in place while every source character stays visible and editable in the active system monospace font at one stable size. Markers MUST be subdued; headings, strong, emphasis, quotes, lists, task markers, and thematic breaks MUST get semantic cues without changing note bytes. No syntax beyond strict CommonMark and task lists is added.
+Edit view MUST use CodeMirror 6 with decorations calculated from the isomorphic source model to style supported CommonMark constructs in place while every source character stays visible and editable in the active system monospace font at one stable size. Markers MUST be subdued; headings, strong, emphasis, quotes, lists, task markers, and thematic breaks MUST get semantic cues without changing note bytes. No syntax beyond strict CommonMark and task lists is added.
 
 #### Scenario: Inline constructs styled with visible markers
 - **WHEN** a page body contains headings, strong emphasis, emphasis, inline code, and links in Edit view
@@ -486,7 +485,7 @@ Edit view MUST provide text undo and redo through the GNOME standard keyboard sh
 - **THEN** the editor content, cursor, selection, and undo/redo history remain intact
 
 ### Requirement: Crash recovery snapshots for unsaved edits
-While a page or draft has unsaved title or body changes, the application MUST maintain a recovery snapshot outside the notebook under the user state directory and MUST clear it after a successful save or explicit discard; snapshots MUST NOT create or modify notebook files.
+While a page or draft has unsaved title or body changes, the application MUST maintain a recovery snapshot outside the notebook under the platform state directory and MUST clear it after a successful save or explicit discard; snapshots MUST NOT create or modify notebook files. Parsing/rendering work MUST run off the typing critical path with Web Worker/debounce/block memoization and lazy capability rendering.
 
 #### Scenario: Modified page is snapshotted outside the notebook
 - **WHEN** the user modifies a page body or title and leaves it unsaved
@@ -509,7 +508,7 @@ While a page or draft has unsaved title or body changes, the application MUST ma
 - **THEN** the draft returns to Edit view in memory and its `.md` file is created only when the user explicitly saves it
 
 ### Requirement: External change detection before saving
-Before writing an existing note, the application MUST compare the current on-disk file snapshot with the snapshot captured when that note was loaded or last saved, and MUST NOT silently overwrite externally changed, deleted, or replaced files.
+Before writing an existing note, the application MUST compare the current on-disk file snapshot against the content hash, size, modification time, and baseline captured when that note was loaded or last saved, and MUST NOT silently overwrite externally changed, deleted, or replaced files. Watcher notifications MAY mark the page externally changed but MUST NOT replace dirty content or show an unsolicited dialog.
 
 #### Scenario: External edit stops an overwrite
 - **WHEN** a note is changed on disk by another program while it is open and the user attempts to save local edits

@@ -139,7 +139,7 @@ Deleting a resource MUST remove the file from the page bundle and show a `Resour
 - **THEN** an error is shown and the occupying file is left unchanged
 
 ### Requirement: Open resources with the system handler
-Activating a resource in the Resource Explorer MUST open the file with the operating system default handler without parsing, rendering, or rewriting it as a note. Failure to launch the system handler MUST show a brief toast and keep the current page and resources unchanged.
+Activating a resource in the Resource Explorer MUST open the file with the operating system default handler without parsing, rendering, or rewriting it as a note, after validating canonical containment and rejecting symlinks and executable/launcher assets. Failure to launch the system handler or rejection of an unsafe target MUST show a brief toast and keep the current page and resources unchanged.
 
 #### Scenario: Explorer activation opens the system handler
 - **WHEN** the user activates an asset entry in the Resource Explorer
@@ -150,7 +150,7 @@ Activating a resource in the Resource Explorer MUST open the file with the opera
 - **THEN** a brief toast error appears and the current page remains open
 
 ### Requirement: Render supported image assets in Read view
-Read view MUST render relative CommonMark image destinations that resolve safely to existing supported image assets inside the notebook (PNG, JPEG, GIF, SVG, and WebP when available) within the content flow, fitted to the reading width, with alt text exposed as accessible label and description and without network fetches.
+Read view MUST render relative CommonMark image destinations that resolve safely to existing supported image assets inside the notebook (PNG, JPEG, GIF, SVG, and WebP when available) within the content flow, fitted to the reading width, with alt text exposed as accessible label and description and without network fetches. Electron MUST serve validated images through a canonical-containment-checked custom protocol or local blob URLs, never a generic `file://` exposure.
 
 #### Scenario: Relative image asset renders in Read view
 - **WHEN** a page contains `![Diagram](X/diagram.png)` and the image asset exists inside the notebook
@@ -174,3 +174,14 @@ Unsupported, missing, escaping, symlinked, or failed image destinations MUST ren
 #### Scenario: Escaping image is not loaded
 - **WHEN** a page references `../../../outside.png` or a path through a symlink
 - **THEN** Read view does not load or display the file and shows fallback content
+
+### Requirement: Custom asset protocol containment
+Any custom Electron protocol used for notebook images or resources MUST resolve the active workspace root once, reject hidden, absolute, traversal, double-encoded, NUL, and symlink path components, verify canonical containment and regular-file status with filesystem checks, restrict responses to supported raster/vector image types, and return safe errors without exposing absolute paths or allowing directory listing.
+
+#### Scenario: Traversal and symlink protocol requests are rejected
+- **WHEN** a renderer requests an asset URL containing `..`, encoded traversal, hidden components, or a path crossing a symlink
+- **THEN** the protocol handler rejects the request without reading the target and returns a safe error
+
+#### Scenario: Non-image protocol target is rejected
+- **WHEN** a renderer requests a directory, note, archive, or arbitrary file through the image asset protocol
+- **THEN** the handler returns a safe not-found/forbidden response and leaks no file content

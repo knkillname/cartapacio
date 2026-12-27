@@ -6,7 +6,7 @@ Keeps notebook opening, refresh, task collection, and search responsive on large
 ## Requirements
 
 ### Requirement: Off-main-loop cancellable notebook refresh
-Opening or refreshing a notebook, collecting tasks, and running search scans MUST execute off the GTK main loop with a cancellable job so the window remains interactive, superseded jobs stop scanning and cannot update UI state, and only the latest completed refresh is applied.
+Opening or refreshing a notebook, collecting tasks, and running search scans MUST execute in an asynchronous job runner (Electron utilityProcess or worker_threads; Web Worker in future adapters) with requestId correlation and cancellation so the Electron main process and renderer remain interactive, superseded jobs stop scanning and cannot update UI state, and only the latest completed refresh is applied.
 
 #### Scenario: Large notebook refresh keeps the window responsive
 - **WHEN** the user opens or refreshes a notebook whose scan takes noticeable time
@@ -25,7 +25,7 @@ Opening or refreshing a notebook, collecting tasks, and running search scans MUS
 - **THEN** pending edits are flushed before the mutation, the latest scan result is applied, and the open page or placeholder state stays consistent with disk
 
 ### Requirement: Process-local page metadata reuse
-Repeated scans MUST reuse bounded in-memory page header and display-title inspection for files whose path, size, and modification time are unchanged, MUST invalidate entries when a file changes, is renamed, or is deleted, and MUST NOT store cache or index files inside notebooks.
+Repeated scans MUST reuse bounded page metadata cached in memory and in the disposable persistent index for files whose path, size, and modification time are unchanged, MUST invalidate entries when a file changes, is renamed, or is deleted, and MUST NOT store cache or index files inside notebooks.
 
 #### Scenario: Unchanged headers are reused
 - **WHEN** a notebook is rescanned without changes to a page file's path, size, or modification time
@@ -64,3 +64,33 @@ The test suite MUST include a deterministic large-notebook fixture with at least
 #### Scenario: Timing baseline is recorded
 - **WHEN** the stress test or benchmark runs
 - **THEN** it reports scan, task collection, and sidebar timing measurements in its output so regressions can be compared before release
+
+### Requirement: Persistent disposable incremental index
+The application MUST maintain a versioned, disposable incremental index snapshot under the platform app cache directory outside notebooks, keyed by workspace identity, storing compact page metadata and normalized search text with stat/content-hash invalidation. The index MUST never be the source of truth, MUST be rebuilt when missing, corrupted, or schema-mismatched, and clearing it MUST only cause recomputation.
+
+#### Scenario: Warm start uses cached metadata
+- **WHEN** the application opens an unchanged notebook with a valid index snapshot
+- **THEN** it presents the notebook snapshot without rereading unchanged note bodies and reconciles changed entries in the background job runner
+
+#### Scenario: Corrupt or stale index rebuilds safely
+- **WHEN** the index snapshot is malformed, has an unknown version, or belongs to another workspace
+- **THEN** the application ignores or deletes only that cache snapshot and rebuilds it from the notebook without touching notebook files
+
+#### Scenario: External edit invalidates indexed entry
+- **WHEN** a page changes on disk outside the app so its size, mtime, or content hash differs
+- **THEN** reconcile updates the index entry, page tree/search results, and any clean open page, while preserving dirty editor content
+
+### Requirement: Debounced external file watching and reconcile
+The desktop host MUST provide a debounced recursive file watcher port that batches external filesystem changes, suppresses echoes from the application's own atomic writes, and falls back to a reconcile scan when events overflow or are unavailable. Watcher notifications MUST NOT open unsolicited dialogs or overwrite dirty editor content; conflict resolution remains tied to explicit save.
+
+#### Scenario: External edit refreshes notebook state
+- **WHEN** Git, Syncthing, or another editor creates, changes, renames, or deletes files in the open notebook
+- **THEN** the watcher triggers a debounced reconcile that updates the page tree, search/tasks index, and clean open page without stealing focus
+
+#### Scenario: Dirty editor is preserved on external change
+- **WHEN** an externally edited open page has unsaved local changes
+- **THEN** local editor content remains intact without a popup, and an explicit save later presents the conflict choices
+
+#### Scenario: Watcher overflow recovers
+- **WHEN** the watcher reports an overflow or cannot deliver reliable events
+- **THEN** the host schedules a full reconcile scan and applies the latest generation only

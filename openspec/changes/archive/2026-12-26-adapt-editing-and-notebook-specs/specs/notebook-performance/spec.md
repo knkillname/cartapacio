@@ -1,0 +1,69 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Off-main-loop cancellable notebook refresh
+Opening or refreshing a notebook, collecting tasks, and running search scans MUST execute in an asynchronous job runner (Electron utilityProcess or worker_threads; Web Worker in future adapters) with requestId correlation and cancellation so the Electron main process and renderer remain interactive, superseded jobs stop scanning and cannot update UI state, and only the latest completed refresh is applied.
+
+#### Scenario: Large notebook refresh keeps the window responsive
+- **WHEN** the user opens or refreshes a notebook whose scan takes noticeable time
+- **THEN** the window continues to process input and redraw while the scan runs, the previous snapshot or placeholder remains visible, and a single accessible loading spinner appears only after a short HIG-aligned delay so short scans do not flash a spinner
+
+#### Scenario: Superseded refresh is discarded
+- **WHEN** a second refresh is requested before the first scan completes
+- **THEN** the first scan is cancelled at the next safe check, its completion is ignored if it still arrives later, and only the second snapshot is applied
+
+#### Scenario: Refresh failure preserves the previous notebook
+- **WHEN** a background refresh fails because the notebook root or a directory becomes unreadable
+- **THEN** the application reports a concise toast error and keeps the previous usable notebook snapshot and open page intact
+
+#### Scenario: Mutations apply their own follow-up scan
+- **WHEN** a page creation, rename, move, delete, resource mutation, or settings change triggers a refresh
+- **THEN** pending edits are flushed before the mutation, the latest scan result is applied, and the open page or placeholder state stays consistent with disk
+
+### Requirement: Process-local page metadata reuse
+Repeated scans MUST reuse bounded page metadata cached in memory and in the disposable persistent index for files whose path, size, and modification time are unchanged, MUST invalidate entries when a file changes, is renamed, or is deleted, and MUST NOT store cache or index files inside notebooks.
+
+#### Scenario: Unchanged headers are reused
+- **WHEN** a notebook is rescanned without changes to a page file's path, size, or modification time
+- **THEN** the scanner reuses the cached page metadata and does not reload the full body to display the page title
+
+#### Scenario: External file changes invalidate cached metadata
+- **WHEN** a note is edited, touched, replaced, or deleted externally before the next refresh
+- **THEN** the next scan reflects the new content, title, or absence without using stale cached metadata
+
+#### Scenario: Cache never writes into notebooks
+- **WHEN** scanning, refreshing, or caching page metadata runs
+- **THEN** no cache, index, or manifest file is created or modified inside any notebook folder
+
+## ADDED Requirements
+
+### Requirement: Persistent disposable incremental index
+The application MUST maintain a versioned, disposable incremental index snapshot under the platform app cache directory outside notebooks, keyed by workspace identity, storing compact page metadata and normalized search text with stat/content-hash invalidation. The index MUST never be the source of truth, MUST be rebuilt when missing, corrupted, or schema-mismatched, and clearing it MUST only cause recomputation.
+
+#### Scenario: Warm start uses cached metadata
+- **WHEN** the application opens an unchanged notebook with a valid index snapshot
+- **THEN** it presents the notebook snapshot without rereading unchanged note bodies and reconciles changed entries in the background job runner
+
+#### Scenario: Corrupt or stale index rebuilds safely
+- **WHEN** the index snapshot is malformed, has an unknown version, or belongs to another workspace
+- **THEN** the application ignores or deletes only that cache snapshot and rebuilds it from the notebook without touching notebook files
+
+#### Scenario: External edit invalidates indexed entry
+- **WHEN** a page changes on disk outside the app so its size, mtime, or content hash differs
+- **THEN** reconcile updates the index entry, page tree/search results, and any clean open page, while preserving dirty editor content
+
+### Requirement: Debounced external file watching and reconcile
+The desktop host MUST provide a debounced recursive file watcher port that batches external filesystem changes, suppresses echoes from the application's own atomic writes, and falls back to a reconcile scan when events overflow or are unavailable. Watcher notifications MUST NOT open unsolicited dialogs or overwrite dirty editor content; conflict resolution remains tied to explicit save.
+
+#### Scenario: External edit refreshes notebook state
+- **WHEN** Git, Syncthing, or another editor creates, changes, renames, or deletes files in the open notebook
+- **THEN** the watcher triggers a debounced reconcile that updates the page tree, search/tasks index, and clean open page without stealing focus
+
+#### Scenario: Dirty editor is preserved on external change
+- **WHEN** an externally edited open page has unsaved local changes
+- **THEN** local editor content remains intact without a popup, and an explicit save later presents the conflict choices
+
+#### Scenario: Watcher overflow recovers
+- **WHEN** the watcher reports an overflow or cannot deliver reliable events
+- **THEN** the host schedules a full reconcile scan and applies the latest generation only

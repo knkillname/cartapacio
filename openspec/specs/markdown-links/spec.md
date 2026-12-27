@@ -32,7 +32,7 @@ When an internal Markdown link resolves outside the notebook root, targets an ig
 - **THEN** a toast error is shown, no file is created, and ignored files are not opened or modified
 
 ### Requirement: Open external links with the system handler
-Inline Markdown links with `http`, `https`, or `mailto` destinations MUST open through the system default handler while the current note stays open in the application.
+Inline Markdown links with `http`, `https`, or `mailto` destinations MUST open through the system default handler via an allowlisting opener adapter while the current note stays open in the application. All other schemes (`file:`, `javascript:`, `data:`, `blob:`, `vbscript:`, custom schemes) and malformed/control-character URLs MUST be rejected with a toast.
 
 #### Scenario: Web and email links
 - **WHEN** the user activates an `https://example.com` or `mailto:user@example.com` Markdown link in Read view
@@ -135,7 +135,7 @@ An internal relative `.md` link that resolves safely inside the notebook, is not
 - **THEN** no file or directory is created for the target page
 
 ### Requirement: Open asset links with the system handler
-A relative Markdown link whose destination resolves to an existing non-note file inside the notebook, including a `.md` file without the Cartapacio marker, MUST open with the operating system default handler and MUST NOT be parsed, edited, or rewritten as a note. Launcher failure MUST show a brief toast and keep the current page open.
+A relative Markdown link whose destination resolves to an existing non-note file inside the notebook, including a `.md` file without the Cartapacio marker, MUST open with the operating system default handler only after canonical containment, symlink rejection, and executable/launcher extension or permission checks, and MUST NOT be parsed, edited, or rewritten as a note. Launcher failure or denied unsafe targets MUST show a brief toast and keep the current page open.
 
 #### Scenario: Markdown file without marker opens with the system handler
 - **WHEN** a page contains a relative link to `assets/notes.md` and that file lacks a valid Cartapacio marker header
@@ -178,3 +178,18 @@ After a page is renamed or moved, relative destinations in inline links and imag
 #### Scenario: Move rewrites referencing asset links
 - **WHEN** `home.md` contains `![Logo](Projects/logo.png)` and page `Projects` moves to `archive/Projects`
 - **THEN** `home.md` now references `archive/Projects/logo.png`
+
+### Requirement: Reject unsafe external and asset targets
+Link activation MUST reject schemes outside `http`, `https`, and `mailto`, paths crossing symlinks or escaping the canonical notebook root, and executable/launcher assets (`.desktop`, `.app`, `.command`, `.sh`, `.bash`, `.zsh`, `.run`, `.AppImage`, `.exe`, `.bat`, `.cmd`, `.ps1`, `.url`, `.webloc`, `.lnk`, `.jar` or executable permission bits) with a concise toast, never invoking a shell, browser, or file handler for them.
+
+#### Scenario: Unsafe scheme is blocked
+- **WHEN** a note link uses `file:///etc/passwd`, `javascript:alert(1)`, `data:`, or a custom scheme
+- **THEN** no handler is invoked, no file is read or created, and a toast reports the unsupported link
+
+#### Scenario: Executable asset is blocked
+- **WHEN** a note links to an existing executable or launcher file inside the notebook
+- **THEN** the opener rejects the target with a toast and leaves the current page open
+
+#### Scenario: Symlinked or escaping asset is blocked
+- **WHEN** a relative asset destination crosses a symlink or resolves outside the canonical notebook root
+- **THEN** the opener rejects the target without opening or modifying any file

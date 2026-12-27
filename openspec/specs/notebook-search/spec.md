@@ -6,7 +6,7 @@ Lets users filter pages across the active notebook by title or body content thro
 ## Requirements
 
 ### Requirement: HIG search-bar entry point
-While a notebook is open, the content header MUST expose a toggling `Search Pages` button with accessible name and tooltip, hidden in Edit view while `Ctrl+F` remains available, and `Ctrl+F` MUST open and focus a `GtkSearchBar` beneath the header. `Esc` or toggling MUST close search and restore the prior view; entering from Edit flushes pending edits first and failed saves keep Edit open.
+While a notebook is open, the content header MUST expose a toggling `Search Pages` button with accessible name and tooltip, hidden in Edit view while `Ctrl+F` remains available, and `Ctrl+F` MUST open and focus a HIG Vue search bar beneath the header. `Esc` or toggling MUST close search and restore the prior view; entering from Edit flushes pending edits first and failed saves keep Edit open.
 
 #### Scenario: Header button opens the search bar
 - **WHEN** a notebook is open and the user activates the header search button
@@ -105,7 +105,7 @@ Activating a result MUST open it through the normal page-navigation path, record
 - **THEN** the selected result opens through the same navigation path as a pointer activation
 
 ### Requirement: Search refresh and responsive cancellation
-Search queries MUST be coalesced and run without blocking the GTK main loop; results from a superseded query, closed search, notebook switch, or ignored-folder change MUST be discarded, and notebook edits, renames, moves, and deletions MUST be reflected on the next query or refresh.
+Search queries MUST be coalesced and run off the renderer/main UI path with requestId correlation and cancellation; results from a superseded query, closed search, notebook switch, ignored-folder change, or workspace generation MUST be discarded, and notebook edits, renames, moves, and deletions MUST be reflected on the next query or refresh.
 
 #### Scenario: Stale results do not replace a newer query
 - **WHEN** the user types a new query before an earlier query finishes

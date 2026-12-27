@@ -6,7 +6,7 @@ Opens and validates a local folder as a notebook and discovers its non-hidden fo
 ## Requirements
 
 ### Requirement: Open an existing notebook folder
-The application MUST let the user choose an existing local folder and load it as the active notebook.
+The application MUST let the user choose an existing local folder through the platform dialog adapter and load it as the active notebook through the Electron host, keeping platform storage/path handling behind core ports.
 
 #### Scenario: Existing folder opens
 - **WHEN** the user selects an existing readable folder as a notebook
@@ -108,7 +108,7 @@ A page MUST have a `.md` content file carrying the Cartapacio marker, and page i
 - **THEN** its content path is `Projects/Plan.md` and its own assets and subpages live under `Projects/Plan/`
 
 ### Requirement: Open notebook from command line or desktop path
-Cartapacio MUST accept an optional notebook folder path on startup or through a single-instance open request, open that folder as the active notebook, and focus the existing window when a running instance receives the request; invalid or non-folder paths MUST be rejected without changing the active notebook.
+Cartapacio MUST accept an optional notebook folder path on startup or through a single-instance open request handled by the Electron lifecycle adapter, open that folder as the active notebook after flushing pending edits, and focus the existing window when a running instance receives the request; invalid or non-folder paths MUST be rejected without changing the active notebook.
 
 #### Scenario: Launch with a notebook folder argument
 - **WHEN** the user runs `cartapacio /path/to/notebook` with an existing folder
