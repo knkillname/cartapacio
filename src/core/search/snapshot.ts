@@ -37,7 +37,7 @@ export function emptyIndexSnapshot(workspaceKey: string, generatedAt: number): I
 
 /** Serialize an index snapshot to deterministic JSON text. */
 export function serializeIndexSnapshot(snapshot: IndexSnapshot): string {
-  return `${JSON.stringify(snapshot, null, 2)}\n`;
+  return `${JSON.stringify(snapshot)}\n`;
 }
 
 /** Parse an index snapshot, returning null for malformed or unsupported data. */

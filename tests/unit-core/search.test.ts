@@ -3,6 +3,7 @@ import { asRelPath } from '../../src/core/model/index.js';
 import { NOTE_MIME } from '../../src/core/document/index.js';
 import {
   JobRegistry,
+  flattenPages,
   acceptsJobResult,
   buildIndexSnapshot,
   canReuseIndexedPage,
@@ -18,7 +19,8 @@ import {
   type SearchBatch,
   snippetAround
 } from '../../src/core/search/index.js';
-import { scanNotebook } from '../../src/core/notebook/index.js';
+import { notePaths, scanNotebook } from '../../src/core/notebook/index.js';
+import { collectPendingTasks } from '../../src/core/tasks/index.js';
 import { MemoryStorageAdapter } from '../helpers/memory-storage.js';
 
 const NOW = '2026-12-26T00:00:00+00:00';
@@ -207,25 +209,88 @@ describe('index snapshots and job contracts', () => {
 });
 
 describe('large notebook pure stress', () => {
-  it('scans and searches 1,000 pages with deterministic results and timings', async () => {
+  it('scans, searches, aggregates tasks, and flattens a >=1,000-page fixture with timings and cancellation safety', async () => {
     const storage = new MemoryStorageAdapter();
-    const count = 1000;
-    for (let index = 0; index < count; index += 1) {
+    let markerPages = 0;
+    for (let index = 0; index < 900; index += 1) {
       const name = `Page-${String(index).padStart(4, '0')}`;
-      const body = index % 100 === 0 ? `needle content ${index}` : `ordinary content ${index}`;
+      const body =
+        index % 100 === 0
+          ? `needle content ${index}\n\n- [ ] Task ${index}\n- [x] Done ${index}`
+          : `ordinary content ${index}`;
       storage.seedFile(asRelPath(`${name}.md`), note(`Title ${index}`, body));
+      markerPages += 1;
+      if (index % 100 === 0) storage.seedFile(asRelPath(`${name}/diagram.png`), 'png');
     }
+    for (let folder = 0; folder < 10; folder += 1) {
+      const folderName = `Folder-${String(folder).padStart(2, '0')}`;
+      for (let page = 0; page < 10; page += 1) {
+        const name = `${folderName}/Page-${String(page).padStart(2, '0')}.md`;
+        const body = page === 0 ? `nested content\n\n- [ ] Nested task ${folder}` : 'plain';
+        storage.seedFile(asRelPath(name), note(`Nested ${folder}-${page}`, body));
+        markerPages += 1;
+      }
+      storage.seedFile(asRelPath(`${folderName}/Page-00/asset.bin`), 'asset');
+    }
+    for (let index = 0; index < 20; index += 1) {
+      storage.seedFile(
+        asRelPath(`Archive/Hidden-${index}.md`),
+        note(`Hidden ${index}`, 'needle ignored\n\n- [ ] Ignored task')
+      );
+    }
+    const ignored = [asRelPath('Archive')];
+    const heapBefore = process.memoryUsage().heapUsed;
     const scanStarted = performance.now();
-    const pages = await scanNotebook(storage);
+    const pages = await scanNotebook(storage, ignored);
     const scanMs = performance.now() - scanStarted;
-    expect(pages).toHaveLength(count);
+    expect(notePaths(pages)).toHaveLength(markerPages);
+    expect(notePaths(pages).some((path) => String(path).startsWith('Archive/'))).toBe(false);
+
+    const taskStarted = performance.now();
+    const pending = await collectPendingTasks(storage, pages);
+    const tasksMs = performance.now() - taskStarted;
+    expect(pending.tasks).toHaveLength(19);
+    expect(pending.tasks.every((task) => !task.noteRelativePath.startsWith('Archive/'))).toBe(true);
+    expect(pending.tasks.some((task) => task.text === 'Ignored task')).toBe(false);
+
+    const flattenStarted = performance.now();
+    const flat = flattenPages(pages);
+    const flattenMs = performance.now() - flattenStarted;
+    expect(flat.length).toBe(markerPages + 10);
+    expect(flat.map((page) => String(page.basePath))).toContain('Folder-00');
+
     const searchStarted = performance.now();
     const results = await searchFinal(storage, pages, 'needle');
     const searchMs = performance.now() - searchStarted;
-    expect(results).toHaveLength(10);
+    expect(results).toHaveLength(9);
+    expect(results[0]?.title).toBe('Title 0');
     expect(results.every((result) => result.rank === 'body')).toBe(true);
+
+    const heapDeltaMb = (process.memoryUsage().heapUsed - heapBefore) / (1024 * 1024);
     console.log(
-      `large notebook timings: scan=${scanMs.toFixed(1)}ms search=${searchMs.toFixed(1)}ms`
+      `large notebook stress timings: scan=${scanMs.toFixed(1)}ms tasks=${tasksMs.toFixed(1)}ms flatten=${flattenMs.toFixed(1)}ms search=${searchMs.toFixed(1)}ms heapDelta=${heapDeltaMb.toFixed(1)}MB pages=${flat.length}`
+    );
+
+    let visits = 0;
+    await expect(
+      scanNotebook(storage, ignored, {
+        shouldCancel: () => {
+          visits += 1;
+          return visits > 40;
+        }
+      })
+    ).rejects.toThrow('cancelled');
+    expect(visits).toBeLessThan(200);
+
+    const registry = new JobRegistry();
+    const first = registry.create('reconcile', 'ws', {});
+    const second = registry.create('reconcile', 'ws', {});
+    registry.complete(second.request.requestId);
+    expect(acceptsJobResult(registry, first.request.requestId, second.request.requestId)).toBe(
+      false
+    );
+    expect(acceptsJobResult(registry, second.request.requestId, second.request.requestId)).toBe(
+      false
     );
   });
 });

@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Verification
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-26T19:00:00+00:00
+updated: 2026-12-27T00:45:00+00:00
 tags:
   - documentation
   - development
@@ -29,5 +29,11 @@ The script runs, in order:
 9. `scripts/i18n.sh check` — gettext catalog syntax, format, and shipped-locale completeness.
 
 Playwright Electron E2E tests run separately with `npm run test:e2e`; packaging and installer tests run from the release scripts. Golden compatibility fixtures captured from the Rust reference live under `tests/fixtures/` and are validated by `npm test`. Manual host checks are recorded in the [Release Checklist](release-checklist.md).
+
+## Performance and security verification baseline
+
+The large-notebook stress test (`tests/unit-core/search.test.ts`) generates a deterministic fixture with 1,000 marker-valid pages plus nested folders, bundles, assets, ignored folders, and pending tasks; it verifies scan/task/sidebar/search correctness, early scan cancellation, stale-generation rejection, and logs timing/memory measurements. Job tests also verify bounded worker/utility-process crash isolation, streaming search batches, and superseded-search cancellation. Latest recorded baseline (2026-12-27): scan 75.0ms, task aggregation 139.5ms, sidebar flattening 0.2ms, search 51.5ms, heap delta 16.6MB, flattened pages 1,010; job-core search 2.0ms; 400-page inline batch/cancel 126ms; 300-page superseded-generation cancel 95ms.
+
+Security checks in `tests/electron/ipc-security.test.ts` and adapter suites cover payload validation, opaque workspace authorization, cancellation hooks, external URL allowlisting, navigation/window-open/webview/permission denial, session-level network denial (http/https/ws/wss except trusted dev renderer origin), CSP directives (`connect-src 'none'`, script/style/asset restrictions), asset protocol traversal/symlink/MIME rejection, opener blocked extensions, and safe SVG/Math/Mermaid rendering. Packaging enables Electron fuses during release builds. Run `bash scripts/verify.sh` and the focused stress/security tests before release; record environment-specific timings and any deviations in the [Release Checklist](release-checklist.md).
 
 Back to [Development](../development.md) or [Cartapacio Documentation](../home.md).

@@ -163,6 +163,48 @@ describe('job core and runners', () => {
     await expect(cancelHandle.result).rejects.toThrow('cancelled');
   });
 
+  it('cancels superseded streaming search early and keeps only the latest generation result', async () => {
+    const root = tempDir('search-cancel');
+    for (let index = 0; index < 300; index += 1) {
+      writeFileSync(join(root, `Page-${index}.md`), note(`Title ${index}`, `needle ${index}`));
+    }
+    const runner = new InlineJobRunner();
+    const batches: unknown[] = [];
+    let handle: ReturnType<InlineJobRunner['run']> | null = null;
+    handle = runner.run<unknown, { count: number }>(
+      {
+        requestId: 'search-gen-1',
+        kind: 'search',
+        workspaceId: 'ws',
+        input: { root, query: 'needle', generation: 1, ignoredFolders: [], batchPages: 10 }
+      },
+      {
+        onBatch: (batch) => {
+          batches.push(batch);
+          if (batches.length === 1) handle?.cancel();
+        }
+      }
+    );
+    await expect(handle.result).rejects.toThrow('cancelled');
+    expect(batches.length).toBeLessThan(20);
+
+    const latestBatches: { generation: number; isFinal: boolean; results: unknown[] }[] = [];
+    const latestHandle = runner.run<unknown, { count: number }>(
+      {
+        requestId: 'search-gen-2',
+        kind: 'search',
+        workspaceId: 'ws',
+        input: { root, query: 'needle', generation: 2, ignoredFolders: [], batchPages: 50 }
+      },
+      { onBatch: (batch) => latestBatches.push(batch as never) }
+    );
+    const latest = await latestHandle.result;
+    expect(latest.count).toBe(300);
+    expect(latestBatches.every((batch) => batch.generation === 2)).toBe(true);
+    expect(latestBatches.at(-1)?.isFinal).toBe(true);
+    expect(latestBatches.reduce((total, batch) => total + batch.results.length, 0)).toBe(300);
+  });
+
   it('keeps worker crashes isolated and restarts a fresh worker for the next job', async () => {
     const dir = tempDir('worker');
     const script = join(dir, 'worker.mjs');

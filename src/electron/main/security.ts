@@ -53,6 +53,50 @@ export function isAllowedNavigation(target: string, allowedAppUrl: string): bool
   }
 }
 
+/** Minimal session shape used by the additional network-deny guard. */
+export interface NetworkSessionLike {
+  webRequest?: {
+    onBeforeRequest: (
+      filter: { urls: string[] },
+      listener: (
+        details: { url: string },
+        callback: (response: { cancel: boolean }) => void
+      ) => void
+    ) => void;
+  };
+}
+
+/** Cancel all http/https/websocket requests except the trusted dev renderer origin. */
+export function installNetworkDeny(session: NetworkSessionLike, allowedAppUrl?: string): void {
+  const webRequest = session.webRequest;
+  if (!webRequest) return;
+  let allowedOrigin: string | null = null;
+  if (allowedAppUrl) {
+    try {
+      const url = new URL(allowedAppUrl);
+      if (url.protocol === 'http:' || url.protocol === 'https:') allowedOrigin = url.origin;
+    } catch {
+      allowedOrigin = null;
+    }
+  }
+  webRequest.onBeforeRequest(
+    { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },
+    (details, callback) => {
+      if (allowedOrigin !== null) {
+        try {
+          if (new URL(details.url).origin === allowedOrigin) {
+            callback({ cancel: false });
+            return;
+          }
+        } catch {
+          // malformed network URL: deny
+        }
+      }
+      callback({ cancel: true });
+    }
+  );
+}
+
 /** Minimal window shape used by lockdown for testability. */
 export interface LockdownWindowLike {
   webContents: {
@@ -82,6 +126,8 @@ export function lockdownWindow(
     prevent?.call(event);
   });
   const targetSession = session ?? contents.session;
+  if (targetSession)
+    installNetworkDeny(targetSession as unknown as NetworkSessionLike, allowedAppUrl);
   targetSession?.setPermissionRequestHandler((_webContents, _permission, callback) => {
     callback(false);
   });

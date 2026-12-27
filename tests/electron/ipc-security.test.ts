@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { IpcEventType, IpcRequest } from '../../src/core/model/ipc.js';
 import type { WorkspaceId } from '../../src/core/model/types.js';
@@ -226,5 +228,62 @@ describe('Electron security policy helpers', () => {
     });
     expect(granted).toBe(false);
     expect(checkHandler?.()).toBe(false);
+  });
+
+  it('enforces network denial except trusted dev origin and CSP lockdown directives', () => {
+    const html = readFileSync(join(process.cwd(), 'src/renderer/index.html'), 'utf8');
+    expect(html).toContain("default-src 'self'");
+    expect(html).toContain("script-src 'self'");
+    expect(html).toContain("connect-src 'none'");
+    expect(html).toContain('img-src');
+    expect(html).toContain('cartapacio-asset:');
+    expect(html).toContain("object-src 'none'");
+    expect(html).toContain("base-uri 'none'");
+    expect(html).toContain("form-action 'none'");
+
+    const install = (allowedUrl: string) => {
+      type RequestListener = (
+        details: { url: string },
+        callback: (response: { cancel: boolean }) => void
+      ) => void;
+      let listener: RequestListener | undefined;
+      let filterUrls: string[] = [];
+      const session = {
+        webRequest: {
+          onBeforeRequest: (filter: { urls: string[] }, callback: RequestListener) => {
+            filterUrls = filter.urls;
+            listener = callback;
+          }
+        },
+        setPermissionRequestHandler: () => undefined,
+        setPermissionCheckHandler: () => undefined
+      };
+      lockdownWindow(
+        { webContents: { on: () => undefined, session } } as never,
+        allowedUrl,
+        session as never
+      );
+      const allowed = (url: string): boolean => {
+        let cancelled = true;
+        listener?.({ url }, (value) => {
+          cancelled = value.cancel;
+        });
+        return !cancelled;
+      };
+      return { filterUrls, allowed };
+    };
+
+    const production = install('file:///app/index.html');
+    expect(production.filterUrls).toEqual(
+      expect.arrayContaining(['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'])
+    );
+    expect(production.allowed('https://example.com/x')).toBe(false);
+    expect(production.allowed('http://localhost:5173/')).toBe(false);
+    expect(production.allowed('wss://example.com/socket')).toBe(false);
+
+    const development = install('http://localhost:5173/');
+    expect(development.allowed('http://localhost:5173/src/main.ts')).toBe(true);
+    expect(development.allowed('https://example.com/x')).toBe(false);
+    expect(development.allowed('ws://localhost:5173/ws')).toBe(false);
   });
 });

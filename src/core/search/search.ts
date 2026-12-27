@@ -77,6 +77,37 @@ export function flattenPages(pages: readonly PageNode[]): PageNode[] {
   return output;
 }
 
+/** Load one search document for a scanned page, skipping malformed/unreadable pages. */
+async function loadSearchDocument(
+  storage: StorageAdapter,
+  page: PageNode
+): Promise<SearchDocument | null> {
+  const contentPath = pageContentPath(page.basePath);
+  if (!page.hasContentFile) {
+    return {
+      basePath: page.basePath,
+      title: pageDisplayTitle(page.name, page.basePath),
+      body: '',
+      pending: true
+    };
+  }
+  try {
+    const stat = await storage.stat(contentPath);
+    if (stat?.kind !== 'file') return null;
+    const text = await storage.readText(contentPath);
+    const note = parseNote(text, '', '1970-01-01T00:00:00Z', '1970-01-01T00:00:00Z');
+    if (!note) return null;
+    return {
+      basePath: page.basePath,
+      title: pageDisplayTitle(note.title, page.basePath),
+      body: note.body,
+      pending: false
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** Load search documents for scanned pages, skipping malformed/unreadable pages. */
 export async function loadSearchDocuments(
   storage: StorageAdapter,
@@ -84,31 +115,8 @@ export async function loadSearchDocuments(
 ): Promise<SearchDocument[]> {
   const documents: SearchDocument[] = [];
   for (const page of flattenPages(pages)) {
-    const contentPath = pageContentPath(page.basePath);
-    if (!page.hasContentFile) {
-      documents.push({
-        basePath: page.basePath,
-        title: pageDisplayTitle(page.name, page.basePath),
-        body: '',
-        pending: true
-      });
-      continue;
-    }
-    try {
-      const stat = await storage.stat(contentPath);
-      if (stat?.kind !== 'file') continue;
-      const text = await storage.readText(contentPath);
-      const note = parseNote(text, '', '1970-01-01T00:00:00Z', '1970-01-01T00:00:00Z');
-      if (!note) continue;
-      documents.push({
-        basePath: page.basePath,
-        title: pageDisplayTitle(note.title, page.basePath),
-        body: note.body,
-        pending: false
-      });
-    } catch {
-      // unreadable/malformed pages are skipped
-    }
+    const document = await loadSearchDocument(storage, page);
+    if (document) documents.push(document);
   }
   return documents;
 }
@@ -313,14 +321,17 @@ export async function searchBatches(
     emit({ generation: options.generation, results: [], isFinal: true });
     return;
   }
-  const documents = await loadSearchDocuments(storage, pages);
   const batchLimit = Math.max(1, options.batchPages ?? DEFAULT_BATCH_PAGES);
   let batch: SearchResult[] = [];
   let processed = 0;
-  for (const doc of documents) {
+  for (const page of flattenPages(pages)) {
     if (options.shouldCancel?.()) return;
-    const result = searchDocument(doc, tokens);
-    if (result) batch.push(result);
+    const doc = await loadSearchDocument(storage, page);
+    if (options.shouldCancel?.()) return;
+    if (doc) {
+      const result = searchDocument(doc, tokens);
+      if (result) batch.push(result);
+    }
     processed += 1;
     if (processed >= batchLimit) {
       if (batch.length > 0) {

@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-27T00:35:00+00:00
+updated: 2026-12-27T00:45:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Performance hardening and security audit
+
+- Decision: Search batches now stream incrementally per scanned page instead of preloading every document, checking cancellation before and after each page read so superseded jobs stop early; index snapshots serialize compactly to reduce cache size/time. Large-notebook stress fixture expanded to 1,000 marker pages plus nested folders/bundles, assets, ignored folders and pending tasks, logging timings and heap delta and verifying cancellation/stale-generation rejection; jobs tests cover superseded streaming-search cancellation and latest-generation-only results. Security audit added session `webRequest.onBeforeRequest` network denial (http/https/ws/wss cancelled except trusted dev renderer origin) alongside CSP (`default-src 'self'`, `script-src 'self'`, `connect-src 'none'`, asset-only img-src, no object/base/form), form validation, workspace authorization, hardened asset protocol containment/SVG sandbox headers, opener URL/extension allowlists, no-script HTML views, escaped/sanitized math/Mermaid output, and trusted-only worker compute. Baseline timings captured on 2026-12-27: 1,000-page memory fixture scan 75.0ms, tasks 139.5ms, sidebar flatten 0.2ms, search 51.5ms, heap delta 16.6MB (1,010 flattened pages); job core search 2.0ms; 400-page inline batch/cancel 126ms; 300-page superseded-generation cancel test 95ms. Verification docs include performance/security gate instructions.
 
 ## Localization completeness and accessibility implementation
 
