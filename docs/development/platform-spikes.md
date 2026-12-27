@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T19:05:00+00:00
+updated: 2026-12-26T19:15:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Core foundation and contract harness
+
+- Decision: isomorphic core types/path helpers live under `src/core/model`, adapter ports under `src/core/ports`, and a reusable `StorageAdapter` contract harness under `tests/contract` with an in-memory reference adapter. Core `RelPath` values reject empty, absolute, hidden, traversal, NUL, and backslash paths and are validated at adapter boundaries.
 
 ## Storage, atomic writes, and containment
 
