@@ -12,6 +12,8 @@ import type {
 import type { WorkspaceId } from '@core/model/types';
 import type { IpcChannel } from '@core/model/ipc';
 import { useAppStore } from './app';
+import { NavigationHistory, brokenReasonMessage, type LinkResolution } from '@core/links/index';
+import { asRelPath, pageBaseFromContent } from '@core/model/index';
 
 function bridge() {
   const api = window.cartapacio;
@@ -52,6 +54,9 @@ export const useNotebookStore = defineStore('notebook', () => {
   const expanded = ref<Set<string>>(new Set());
   const recent = ref<{ root: string; name: string }[]>([]);
   const loading = ref(false);
+  const canGoBack = ref(false);
+  const canGoForward = ref(false);
+  const history = new NavigationHistory();
   const activeNode = computed(() =>
     findPageNode(snapshot.value?.pages ?? [], activeBasePath.value)
   );
@@ -103,19 +108,134 @@ export const useNotebookStore = defineStore('notebook', () => {
       activePage.value = null;
       openInEdit.value = false;
       expanded.value = new Set();
+      canGoBack.value = false;
+      canGoForward.value = false;
     }
   }
 
-  async function openPage(target: OpenPageTarget, edit = target.draft): Promise<void> {
-    if (!snapshot.value) return;
-    const result = await call<PageReadResult>('pages:read', {
+  function syncHistory(): void {
+    canGoBack.value = history.canGoBack();
+    canGoForward.value = history.canGoForward();
+  }
+
+  async function openPage(
+    target: OpenPageTarget,
+    edit = target.draft,
+    options: { recordHistory?: boolean; draftTitle?: string } = {}
+  ): Promise<boolean> {
+    if (!snapshot.value) return false;
+    const payload: { contentPath: string; draftTitle?: string } = {
       contentPath: target.contentPath
-    });
+    };
+    if (options.draftTitle) payload.draftTitle = options.draftTitle;
+    const result = await call<PageReadResult>('pages:read', payload);
     activeBasePath.value = target.basePath;
     activeContentPath.value = target.contentPath;
     activePage.value = result;
-    openInEdit.value = edit;
+    openInEdit.value = edit || result.kind === 'draft';
     expandAncestors(target.basePath);
+    if (options.recordHistory !== false) {
+      history.push(target.contentPath);
+      syncHistory();
+    }
+    return true;
+  }
+
+  async function openContentPath(
+    contentPath: string,
+    draftTitle?: string,
+    edit?: boolean,
+    recordHistory = true
+  ): Promise<boolean> {
+    try {
+      const rel = asRelPath(contentPath);
+      const base = pageBaseFromContent(rel);
+      if (!base) throw new Error('Invalid page path');
+      const options: { recordHistory?: boolean; draftTitle?: string } = { recordHistory };
+      if (draftTitle) options.draftTitle = draftTitle;
+      return await openPage(
+        { basePath: base, contentPath: rel, draft: edit === true },
+        edit,
+        options
+      );
+    } catch (error) {
+      app.showToast(error instanceof Error ? error.message : 'Could not open page', {
+        kind: 'error'
+      });
+      return false;
+    }
+  }
+
+  async function goBack(): Promise<void> {
+    const path = history.back();
+    syncHistory();
+    if (path) await openContentPath(String(path), undefined, undefined, false);
+  }
+
+  async function goForward(): Promise<void> {
+    const path = history.forward();
+    syncHistory();
+    if (path) await openContentPath(String(path), undefined, undefined, false);
+  }
+
+  function assetUrl(relativePath: string): string {
+    const workspaceId = snapshot.value?.workspaceId ?? '';
+    const encoded = relativePath
+      .split('/')
+      .map((segment) => encodeURIComponent(segment))
+      .join('/');
+    return `cartapacio-asset://${workspaceId}/${encoded}`;
+  }
+
+  async function activateLink(
+    destination: string,
+    label: string,
+    knownState?: LinkResolution
+  ): Promise<void> {
+    if (!snapshot.value) return;
+    let state = knownState;
+    if (!state && activeContentPath.value) {
+      try {
+        const map = await call<Record<string, LinkResolution>>('links:classify', {
+          pagePath: activeContentPath.value,
+          destinations: [destination]
+        });
+        state = map[destination];
+      } catch {
+        state = undefined;
+      }
+    }
+    if (!state) {
+      app.showToast('Link target not found', { kind: 'error' });
+      return;
+    }
+    try {
+      switch (state.action.kind) {
+        case 'open-page':
+          await openContentPath(String(state.action.relativePath));
+          break;
+        case 'open-pending-page':
+        case 'open-missing-page':
+          await openContentPath(String(state.action.contentPath), label || undefined, true);
+          break;
+        case 'open-asset':
+          await call('opener:open-asset', { path: String(state.action.relativePath) });
+          break;
+        case 'open-external':
+          await call('opener:open-external', { url: state.action.url }, null);
+          break;
+        case 'show-error': {
+          const reason =
+            state.presentation.kind === 'broken' ? state.presentation.reason : 'unsupported';
+          app.showToast(brokenReasonMessage(reason), { kind: 'error' });
+          break;
+        }
+      }
+    } catch (error) {
+      app.showToast(error instanceof Error ? error.message : 'Could not open link', {
+        kind: 'error'
+      });
+    }
   }
 
   async function openBasePath(node: PageDto): Promise<void> {
@@ -273,6 +393,8 @@ export const useNotebookStore = defineStore('notebook', () => {
     hasNotebook,
     hasPages,
     activeWorkspaceId,
+    canGoBack,
+    canGoForward,
     call,
     initialize,
     loadRecent,
@@ -280,6 +402,11 @@ export const useNotebookStore = defineStore('notebook', () => {
     openPath,
     openPage,
     openBasePath,
+    openContentPath,
+    goBack,
+    goForward,
+    assetUrl,
+    activateLink,
     createUntitled,
     applySnapshot,
     applyOpenResult,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import AppShell from './components/AppShell.vue';
 import ToastHost from './components/ToastHost.vue';
 import SidebarTree from './components/SidebarTree.vue';
@@ -7,6 +7,8 @@ import MainMenu from './components/MainMenu.vue';
 import NoNotebookPlaceholder from './components/NoNotebookPlaceholder.vue';
 import EmptyNotebookPlaceholder from './components/EmptyNotebookPlaceholder.vue';
 import RecentNotebooksDialog from './components/RecentNotebooksDialog.vue';
+import ReadView from './components/ReadView.vue';
+import { actionForKeyboardEvent } from './composables/useShortcuts';
 import { useAppStore } from './stores/app';
 import { useNotebookStore } from './stores/notebook';
 import { applyThemeToDocument } from './theme/applyTheme';
@@ -67,7 +69,30 @@ onMounted(async () => {
     })
     .catch(() => undefined);
   await notebook.initialize();
+  window.addEventListener('keydown', onWindowKeydown);
 });
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onWindowKeydown);
+});
+
+function onWindowKeydown(event: KeyboardEvent): void {
+  const action = actionForKeyboardEvent(event);
+  if (!action) return;
+  if (action === 'history-back') {
+    event.preventDefault();
+    void notebook.goBack();
+  } else if (action === 'history-forward') {
+    event.preventDefault();
+    void notebook.goForward();
+  } else if (action === 'open-notebook') {
+    event.preventDefault();
+    void notebook.openNotebookDialog('open');
+  } else if (action === 'new-page' && notebook.hasNotebook) {
+    event.preventDefault();
+    void newPage();
+  }
+}
 
 async function onMenuAction(id: string): Promise<void> {
   if (id === 'open-notebook') await notebook.openNotebookDialog('open');
@@ -131,6 +156,26 @@ defineExpose({ setTheme });
         <span aria-hidden="true">☰</span>
       </button>
       <button
+        v-if="notebook.canGoBack"
+        type="button"
+        class="cp-icon-button"
+        aria-label="Back"
+        title="Back"
+        @click="notebook.goBack"
+      >
+        <span aria-hidden="true">←</span>
+      </button>
+      <button
+        v-if="notebook.canGoForward"
+        type="button"
+        class="cp-icon-button"
+        aria-label="Forward"
+        title="Forward"
+        @click="notebook.goForward"
+      >
+        <span aria-hidden="true">→</span>
+      </button>
+      <button
         v-if="notebook.hasNotebook"
         type="button"
         class="cp-button"
@@ -176,6 +221,11 @@ defineExpose({ setTheme });
       @create="notebook.openNotebookDialog('new')"
     />
     <EmptyNotebookPlaceholder v-else-if="!notebook.hasPages" @create="newPage" />
+    <ReadView
+      v-else-if="notebook.activePage && !notebook.openInEdit"
+      :body="notebook.activePage.body"
+      :content-path="notebook.activePage.contentPath"
+    />
     <section v-else-if="notebook.activePage" class="cp-read-view">
       <h2>{{ notebook.activePage.displayTitle }}</h2>
       <pre class="cp-page-source">{{ notebook.activePage.body }}</pre>

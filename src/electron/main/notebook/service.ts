@@ -470,6 +470,7 @@ export class NotebookService {
       const text = await ws.storage.readText(rel);
       const note = parseNote(text, '', now, now);
       if (!note) throw new RouterError('not-a-note', 'Page is not a valid Cartapacio note', rel);
+      await this.touchStateForPage(ws, rel);
       return {
         kind: 'content',
         contentPath: rel,
@@ -484,6 +485,7 @@ export class NotebookService {
     }
     const folder = await ws.storage.stat(base);
     const pending = folder?.kind === 'dir';
+    if (pending) await this.touchStateForPage(ws, rel);
     const fallbackTitle = draftTitle?.trim() || '';
     const displayTitle = pageDisplayTitle(fallbackTitle, base);
     return {

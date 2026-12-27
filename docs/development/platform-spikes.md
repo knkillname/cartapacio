@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T21:55:00+00:00
+updated: 2026-12-26T22:05:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## MVP Read view, links, images, and history implementation
+
+- Decision: `ReadView`/recursive `MarkdownNode` render shared mdast without `v-html`: baseline CommonMark headings/paragraphs/emphasis (non-italic)/strong/code spans/blocks with lossless syntax roles, lists with ☒/☑ task markers, blockquotes, rules, links with available/broken wavy cues and tooltips, local images via validated `cartapacio-asset://<workspace>/<path>` protocol with alt fallback and no remote fetching, raw HTML as escaped text, and basic table fallback. Notebook store classifies link/image destinations through `links:classify`, dispatches link actions (page, pending/missing draft with label title, asset/external opener, broken-reason toast), maintains bounded `NavigationHistory` with reactive Back/Forward controls and Alt shortcuts, and builds workspace-bound asset URLs; service readPage records last page for content/pending pages; CSP allows the asset protocol only.
 
 ## Host notebook service and MVP open/sidebar implementation
 
