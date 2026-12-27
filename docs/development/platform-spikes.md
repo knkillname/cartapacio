@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T19:25:00+00:00
+updated: 2026-12-26T19:35:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Config and feature registry implementation
+
+- Decision: `src/core/config` parses and validates `cartapacio.toml` per key with structured diagnostics, path normalization/ignored-folder matching, default template, and comment-preserving line-based edits. `src/core/features` provides static first-party capability/plugin descriptors, validation, requested preferences, resolved sets, and notebook override settings resolution.
 
 ## Document model implementation
 

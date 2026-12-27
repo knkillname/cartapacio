@@ -9,6 +9,8 @@
 export const CORE_VERSION = '1.0.0';
 
 export * from './application/index.js';
+export * from './config/index.js';
 export * from './document/index.js';
+export * from './features/index.js';
 export * from './model/index.js';
 export * from './ports/index.js';
