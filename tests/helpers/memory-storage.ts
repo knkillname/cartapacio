@@ -38,7 +38,8 @@ export class MemoryStorageAdapter implements StorageAdapter {
     return Promise.resolve([...entries.values()].sort((a, b) => a.name.localeCompare(b.name)));
   }
 
-  stat(rel: RelPath): Promise<FileStat | null> {
+  stat(rel: StoragePath): Promise<FileStat | null> {
+    if (rel === null) return Promise.resolve({ kind: 'dir', size: 0, mtimeMs: 0 });
     const file = this.files.get(rel);
     if (file)
       return Promise.resolve({ kind: 'file', size: file.bytes.length, mtimeMs: file.mtimeMs });

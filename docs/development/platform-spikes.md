@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T20:15:00+00:00
+updated: 2026-12-26T20:25:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Links, tasks, and location core implementation
+
+- Decision: `src/core/links` provides one async link classifier/action map (pages, pending drafts, missing drafts, assets, external allowlist, ignored/escaping/symlink/unsupported broken reasons), bounded navigation history with page-move remapping, relative path computation, and byte-preserving destination rewrites for moved pages/bundles/assets. `src/core/tasks` extracts/collects/completes exact task markers through atomic saves; `location` collects pending/existing targets and ranks accent/case-tolerant suggestions using shared normalization.
 
 ## Notebook scan and page core implementation
 
