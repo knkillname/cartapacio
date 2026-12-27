@@ -12,6 +12,11 @@ import EditView from './components/EditView.vue';
 import Banner from './components/Banner.vue';
 import ConflictDialog from './components/ConflictDialog.vue';
 import RecoveryDialog from './components/RecoveryDialog.vue';
+import ContextMenu, { type ContextMenuItem } from './components/ContextMenu.vue';
+import RenamePageDialog from './components/RenamePageDialog.vue';
+import MovePageDialog from './components/MovePageDialog.vue';
+import PopoverMenu from './components/PopoverMenu.vue';
+import { parentPath } from '@core/model/index';
 import { actionForKeyboardEvent } from './composables/useShortcuts';
 import { useAppStore } from './stores/app';
 import { useNotebookStore } from './stores/notebook';
@@ -20,11 +25,34 @@ import type { ColorThemeId } from '@core/theme/themes';
 import type { SystemAppearance } from '@core/model/types';
 import type { IpcEvent } from '@core/model/ipc';
 import type { NotebookSnapshotDto, PageDto } from '@core/model/app';
+import type { RelPath } from '@core/model/paths';
 
 const app = useAppStore();
 const notebook = useNotebookStore();
 const sidebarCollapsed = ref(false);
 const recentOpen = ref(false);
+const contextOpen = ref(false);
+const contextX = ref(0);
+const contextY = ref(0);
+const contextNode = ref<PageDto | null>(null);
+const contextItems: ContextMenuItem[] = [
+  { id: 'new-subpage', label: 'New Subpage' },
+  { id: 'rename', label: 'Rename…' },
+  { id: 'move', label: 'Move…' },
+  { id: 'properties', label: 'Properties' },
+  { id: 'delete', label: 'Delete', destructive: true }
+];
+const renameOpen = ref(false);
+const renameTarget = ref<PageDto | null>(null);
+const renameError = ref<string | undefined>(undefined);
+const moveOpen = ref(false);
+const moveTarget = ref<PageDto | null>(null);
+const moveError = ref<string | undefined>(undefined);
+const pageMenuItems = [
+  { id: 'move', label: 'Move…' },
+  { id: 'properties', label: 'Properties' },
+  { id: 'delete', label: 'Delete' }
+];
 
 const journalActive = computed(() =>
   (notebook.snapshot?.config.activePlugins ?? []).includes('journal')
@@ -136,14 +164,126 @@ function selectPage(node: PageDto): void {
   void notebook.openBasePath(node);
 }
 
-function onPageContext(node: PageDto): void {
-  app.showToast(`Page actions for ${node.title} are coming in the next milestone`, {
-    kind: 'info'
+function onPageContext(node: PageDto, event: MouseEvent | KeyboardEvent): void {
+  contextNode.value = node;
+  if (event instanceof MouseEvent && (event.clientX !== 0 || event.clientY !== 0)) {
+    contextX.value = event.clientX;
+    contextY.value = event.clientY;
+  } else {
+    const target = event.currentTarget as HTMLElement | null;
+    const rect = target?.getBoundingClientRect();
+    contextX.value = rect ? rect.left + rect.width / 2 : 200;
+    contextY.value = rect ? rect.bottom : 120;
+  }
+  contextOpen.value = true;
+}
+
+function closeContextMenu(): void {
+  contextOpen.value = false;
+}
+
+async function flushBeforeAction(): Promise<boolean> {
+  return notebook.flushPending();
+}
+
+async function onContextSelect(id: string): Promise<void> {
+  const node = contextNode.value;
+  contextOpen.value = false;
+  if (!node) return;
+  if (!(await flushBeforeAction())) return;
+  if (id === 'new-subpage') {
+    await notebook.createUntitled(node.basePath);
+  } else if (id === 'rename') {
+    renameTarget.value = node;
+    renameError.value = undefined;
+    renameOpen.value = true;
+  } else if (id === 'move') {
+    moveTarget.value = node;
+    moveError.value = undefined;
+    moveOpen.value = true;
+  } else if (id === 'properties') {
+    app.showToast('Page properties are implemented in a later milestone', { kind: 'info' });
+  } else if (id === 'delete') {
+    await deletePageAction(node);
+  }
+}
+
+async function deletePageAction(node: PageDto): Promise<void> {
+  const result = await notebook.deletePage(node.basePath);
+  if (!result) return;
+  app.showToast('Page deleted', {
+    kind: 'info',
+    actionLabel: 'Undo',
+    onAction: () => {
+      void notebook.restoreDeleted(result.deleted, result.trashId);
+    }
   });
 }
 
+async function onPageMenuSelect(id: string): Promise<void> {
+  const node = currentPageNode();
+  if (!node) return;
+  if (!(await flushBeforeAction())) return;
+  if (id === 'move') {
+    moveTarget.value = node;
+    moveError.value = undefined;
+    moveOpen.value = true;
+  } else if (id === 'properties') {
+    app.showToast('Page properties are implemented in a later milestone', { kind: 'info' });
+  } else if (id === 'delete') {
+    await deletePageAction(node);
+  }
+}
+
+function currentPageNode(): PageDto | null {
+  const base = notebook.activeBasePath;
+  if (!base) return null;
+  const walk = (nodes: PageDto[]): PageDto | null => {
+    for (const node of nodes) {
+      if (node.basePath === base) return node;
+      const found = walk(node.subpages);
+      if (found) return found;
+    }
+    return null;
+  };
+  return walk(notebook.snapshot?.pages ?? []);
+}
+
+async function onRenameSubmit(title: string): Promise<void> {
+  const target = renameTarget.value;
+  if (!target) return;
+  const error = await notebook.renamePage(target.basePath, title);
+  if (error) {
+    renameError.value = error;
+  } else {
+    renameOpen.value = false;
+    renameTarget.value = null;
+    renameError.value = undefined;
+  }
+}
+
+async function onMoveSubmit(parentBase: string | null): Promise<void> {
+  const target = moveTarget.value;
+  if (!target) return;
+  const error = await notebook.movePage(target.basePath, parentBase);
+  if (error) {
+    moveError.value = error;
+  } else {
+    moveOpen.value = false;
+    moveTarget.value = null;
+    moveError.value = undefined;
+  }
+}
+
 async function newPage(): Promise<void> {
-  await notebook.createUntitled(null);
+  if (!(await notebook.flushPending())) return;
+  const active = notebook.activeBasePath;
+  let parent: string | null = null;
+  if (active) {
+    const parentRel = parentPath(active as RelPath);
+    parent = parentRel ? String(parentRel) : null;
+  }
+  await notebook.createUntitled(parent);
 }
 
 function setTheme(theme: ColorThemeId): void {
@@ -223,6 +363,13 @@ defineExpose({ setTheme });
       >
         ✎ Edit
       </button>
+      <PopoverMenu
+        v-if="notebook.hasNotebook && notebook.activePage && !notebook.openInEdit"
+        label="Page Menu"
+        icon="⋯"
+        :items="pageMenuItems"
+        @select="onPageMenuSelect"
+      />
     </template>
 
     <template #sidebar>
@@ -307,6 +454,29 @@ defineExpose({ setTheme });
         @close="notebook.recoveryDialogOpen = false"
         @restore="notebook.restoreRecovery"
         @discard="notebook.discardRecovery"
+      />
+      <RenamePageDialog
+        :open="renameOpen"
+        :initial-title="renameTarget?.title ?? ''"
+        :error="renameError"
+        @cancel="renameOpen = false"
+        @submit="onRenameSubmit"
+      />
+      <MovePageDialog
+        :open="moveOpen"
+        :pages="notebook.snapshot?.pages ?? []"
+        :target-base-path="moveTarget?.basePath ?? ''"
+        :error="moveError"
+        @cancel="moveOpen = false"
+        @submit="onMoveSubmit"
+      />
+      <ContextMenu
+        :open="contextOpen"
+        :x="contextX"
+        :y="contextY"
+        :items="contextItems"
+        @select="onContextSelect"
+        @close="closeContextMenu"
       />
       <ToastHost />
     </template>

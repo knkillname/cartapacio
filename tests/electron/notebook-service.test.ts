@@ -225,4 +225,32 @@ describe('NotebookService open/new/restore and page operations', () => {
     const moved = await service.move(ws, 'renamed', 'Page');
     expect(moved.change).toEqual({ oldBase: 'renamed', newBase: 'Page/renamed' });
   });
+
+  it('rewrites referencing note links when a page is renamed and moved', async () => {
+    const base = tempDir();
+    const root = join(base, 'Rewrite');
+    mkdirSync(join(root, 'Target'), { recursive: true });
+    writeFileSync(join(root, 'Target.md'), note('Target', '# Target\n'));
+    writeFileSync(join(root, 'Target', 'Child.md'), note('Child', '# Child\n'));
+    writeFileSync(
+      join(root, 'Source.md'),
+      note('Source', '# Source\n\n[Target](Target.md) and [Child](Target/Child.md).\n')
+    );
+    writeFileSync(join(root, 'Page.md'), note('Page', '# Page\n'));
+    const service = makeService(base);
+    await service.init();
+    const opened = await service.openNotebookPath(root, 'open');
+    const ws = service.requireWorkspace(opened.snapshot.workspaceId);
+    const renamed = await service.rename(ws, 'Target', 'Renamed');
+    expect(renamed.rewriteErrors ?? []).toEqual([]);
+    expect(readFileSync(join(root, 'Source.md'), 'utf8')).toContain(
+      '[Target](renamed.md) and [Child](renamed/Child.md).'
+    );
+    const moved = await service.move(ws, 'renamed', 'Page');
+    expect(moved.rewriteErrors ?? []).toEqual([]);
+    const sourceAfterMove = readFileSync(join(root, 'Source.md'), 'utf8');
+    expect(sourceAfterMove).toContain(
+      '[Target](Page/renamed.md) and [Child](Page/renamed/Child.md).'
+    );
+  });
 });

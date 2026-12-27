@@ -3,6 +3,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import type {
+  DeletedPageDto,
   NotebookOpenResult,
   NotebookSnapshotDto,
   OpenPageTarget,
@@ -17,7 +18,7 @@ import { pageDisplayTitle } from '@core/notebook/index';
 import type { IpcChannel } from '@core/model/ipc';
 import { useAppStore } from './app';
 import { NavigationHistory, brokenReasonMessage, type LinkResolution } from '@core/links/index';
-import { asRelPath, pageBaseFromContent } from '@core/model/index';
+import { asRelPath, pageBaseFromContent, pageContentPath, remapPath } from '@core/model/index';
 
 function bridge() {
   const api = window.cartapacio;
@@ -376,6 +377,123 @@ export const useNotebookStore = defineStore('notebook', () => {
     }, 350);
   });
 
+  async function applyPageMutation(result: PageMutationResult): Promise<void> {
+    applySnapshot(result.snapshot);
+    if (!result.change) return;
+    const { oldBase, newBase } = result.change;
+    history.remapForPageMove(oldBase, newBase);
+    if (activeBasePath.value) {
+      try {
+        const mapped = remapPath(asRelPath(activeBasePath.value), oldBase, newBase);
+        if (mapped) {
+          activeBasePath.value = mapped;
+          activeContentPath.value = pageContentPath(mapped);
+          expandAncestors(mapped);
+          if (activePage.value && activeContentPath.value) {
+            try {
+              const fresh = await call<PageReadResult>(
+                'pages:read',
+                { contentPath: activeContentPath.value },
+                snapshot.value?.workspaceId
+              );
+              activePage.value = fresh;
+              loadEditorFromPage(fresh);
+            } catch {
+              activePage.value = {
+                ...activePage.value,
+                basePath: mapped,
+                contentPath: pageContentPath(mapped)
+              };
+            }
+          }
+        }
+      } catch {
+        // non-remappable active path
+      }
+    }
+    syncHistory();
+  }
+
+  async function renamePage(basePath: string, newTitle: string): Promise<string | null> {
+    if (!snapshot.value) return 'No notebook is open';
+    try {
+      const result = await call<PageMutationResult>(
+        'pages:rename',
+        { basePath, newTitle },
+        snapshot.value.workspaceId
+      );
+      await applyPageMutation(result);
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Could not rename page';
+    }
+  }
+
+  async function movePage(basePath: string, newParentBase: string | null): Promise<string | null> {
+    if (!snapshot.value) return 'No notebook is open';
+    try {
+      const result = await call<PageMutationResult>(
+        'pages:move',
+        { basePath, newParentBase },
+        snapshot.value.workspaceId
+      );
+      await applyPageMutation(result);
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Could not move page';
+    }
+  }
+
+  async function deletePage(
+    basePath: string
+  ): Promise<{ deleted: DeletedPageDto; trashId: string } | null> {
+    if (!snapshot.value) return null;
+    try {
+      const result = await call<PageMutationResult & { deleted: DeletedPageDto; trashId: string }>(
+        'pages:delete',
+        { basePath },
+        snapshot.value.workspaceId
+      );
+      applySnapshot(result.snapshot);
+      if (
+        activeBasePath.value &&
+        (activeBasePath.value === basePath || activeBasePath.value.startsWith(`${basePath}/`))
+      ) {
+        activeBasePath.value = null;
+        activeContentPath.value = null;
+        activePage.value = null;
+        openInEdit.value = false;
+        savedTitle.value = '';
+        savedBody.value = '';
+        titleDraft.value = '';
+        bodyDraft.value = '';
+        baseline.value = null;
+      }
+      return { deleted: result.deleted, trashId: result.trashId };
+    } catch (error) {
+      app.showToast(error instanceof Error ? error.message : 'Could not delete page', {
+        kind: 'error'
+      });
+      return null;
+    }
+  }
+
+  async function restoreDeleted(deleted: DeletedPageDto, trashId: string): Promise<void> {
+    if (!snapshot.value) return;
+    try {
+      const next = await call<NotebookSnapshotDto>(
+        'pages:restore-deleted',
+        { snapshot: deleted, trashId },
+        snapshot.value.workspaceId
+      );
+      applySnapshot(next);
+    } catch (error) {
+      app.showToast(error instanceof Error ? error.message : 'Could not restore page', {
+        kind: 'error'
+      });
+    }
+  }
+
   function applySnapshot(next: NotebookSnapshotDto): void {
     const workspaceChanged = snapshot.value?.workspaceId !== next.workspaceId;
     snapshot.value = next;
@@ -530,6 +648,7 @@ export const useNotebookStore = defineStore('notebook', () => {
 
   async function createUntitled(parentBase: string | null = null): Promise<string | null> {
     if (!snapshot.value) return null;
+    if (!(await flushPending())) return null;
     try {
       const result = await call<{ contentPath: string; snapshot: NotebookSnapshotDto }>(
         'pages:create-untitled',
@@ -713,6 +832,11 @@ export const useNotebookStore = defineStore('notebook', () => {
     applyOpenResult,
     applyExternalSnapshot,
     refresh,
+    renamePage,
+    movePage,
+    deletePage,
+    restoreDeleted,
+    applyPageMutation,
     savePage,
     flushPending,
     toggleEditMode,

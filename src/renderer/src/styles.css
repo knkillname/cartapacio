@@ -850,3 +850,52 @@ textarea {
   display: flex;
   gap: var(--cp-space-2);
 }
+
+.cp-context-menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 180px;
+  padding: var(--cp-space-1);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--cp-popover-bg, var(--cp-window-bg, #ffffff));
+  color: var(--cp-window-fg, inherit);
+  border: 1px solid var(--cp-chrome-border);
+  border-radius: var(--cp-radius-sm);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+
+.cp-menu-item--destructive {
+  color: var(--cp-danger);
+}
+
+.cp-dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-2);
+}
+
+.cp-destination-list {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-1);
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.cp-destination-row {
+  display: flex;
+  align-items: center;
+  gap: var(--cp-space-2);
+  padding: var(--cp-space-1) var(--cp-space-2);
+  border-radius: var(--cp-radius-sm);
+  cursor: pointer;
+}
+
+.cp-destination-row:hover {
+  background: var(--cp-hover-bg, rgba(127, 127, 127, 0.12));
+}

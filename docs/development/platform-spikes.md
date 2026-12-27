@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T22:15:00+00:00
+updated: 2026-12-26T22:25:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## MVP page management UI and mutation implementation
+
+- Decision: Added reusable `ContextMenu` (teleported fixed menu with roving focus, arrow/Home/End/Escape/outside-pointer handling, destructive styling), `RenamePageDialog` and `MovePageDialog` with Cancel-first footer order, initial focus, Enter submit, inline errors, and destination list excluding the target/descendants. Notebook store `applyPageMutation` centralizes snapshot refresh, active-page/descendant path remapping via core `remapPath`, navigation-history remap, ancestor expansion, and editor reload with view mode preserved; `renamePage`/`movePage` return inline error strings, `deletePage` clears open deleted pages and completes snapshots, `restoreDeleted` restores Undo snapshots. App wires sidebar row context menus (New Subpage/Rename/Move/Properties/Delete), Read-only header Page Menu (Move/Properties/Delete), flush-before-context-action guard, and persistent Trash-backed Delete toast with Undo. Service tests verify byte-preserving link rewrites in referencing notes across rename and move, plus force-recreate and trash restore.
 
 ## MVP Edit view, explicit save, conflicts, and recovery implementation
 
