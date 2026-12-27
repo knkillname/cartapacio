@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-27T02:45:00+00:00
+updated: 2026-12-27T05:50:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the platform decisions that bound the Electron + Vue + TypeScript implementation. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## MCP server and OpenMCP implementation
+
+- Decision: Added a separate Node 22+ `cartapacio-mcp` stdio server that reuses the pure core and Node notebook service with explicit repeatable `--notebook` roots. `NotebookService` now keeps an active-workspace map by opaque workspace ID and accepts `persistGuiState: false` for headless MCP operation, avoiding recents/last-page writes and initial-page creation side effects while preserving GUI behavior. Root validation canonicalizes directories, rejects hidden/symlink/non-directory/duplicate/escaping paths, and uses opaque workspace IDs for tools/resources. The shared pure catalog in `src/core/mcp/` defines 27 CRUD/search/task/resource/Trash/config tools, two resource templates (`cartapacio://<workspaceId>[/<path>]`), and three prompts, validates inputs/outputs with Ajv, and generates `openmcp.json` for OpenMCP 1.0.0 (vendored schema + offline drift/schema tests). The MCP entry is bundled into `out/main/mcp.js` without Electron imports or external npm runtime imports; stdout is protocol-pure, diagnostics use stderr, malformed JSON returns a JSON-RPC parse error without exiting, and EOF shuts down cleanly. Mutations use atomic writes, required expected hashes on `update_page` (empty hash materializes pending drafts), Trash-backed deletes, confirmation-gated permanent Trash operations scoped to authorized roots, inline-only resource data, and format-preserving config edits. Release staging includes a `cartapacio-mcp` launcher with Node 22+ check; Debian packages install `/usr/bin/cartapacio-mcp` and declare `nodejs`; `install.sh` atomically installs/updates the launcher without requiring Node for desktop use. Tests cover catalog/OMD validation, root authorization, multi-workspace headless service behavior, CLI utility/error/EOF handling, full stdio tool/resource/prompt CRUD flows, release archive/deb/launcher installation, and unpacked release smoke handshakes.
 
 ## Final parity audit, packaging fix, and release dry run
 

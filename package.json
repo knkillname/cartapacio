@@ -20,12 +20,16 @@
     "check:limits": "node scripts/check-source-limits.mjs",
     "docs:check": "typedoc --options typedoc.json",
     "verify": "bash scripts/verify.sh",
-    "i18n:check": "bash scripts/i18n.sh check"
+    "i18n:check": "bash scripts/i18n.sh check",
+    "mcp": "npm run build --silent && node out/main/mcp.js",
+    "openmcp:generate": "npm run build --silent && node out/main/mcp.js --print-openmcp > openmcp.json"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "ajv": "8.21.0",
     "katex": "^0.16.47",
     "mdast-util-from-markdown": "^2.1.0",
     "mdast-util-gfm-table": "^2.0.1",

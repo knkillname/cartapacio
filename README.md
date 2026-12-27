@@ -8,6 +8,7 @@ Cartapacio is a calm, local-first Markdown notebook with a GNOME HIG / Adwaita-i
 - Sandboxed Electron renderer and typed preload IPC around a pure, isomorphic TypeScript core; no local HTTP loopback server and no third-party plugin runtime.
 - Offline Read-view capabilities: GitHub-style tables, table of contents, bundled KaTeX math, Mermaid diagrams, and page information in Properties.
 - Complete translations for Spanish, French, German, Brazilian Portuguese, and Italian alongside English, with locale-aware dates/calendar/file sizes and localized installer output.
+- Local stdio MCP server (`cartapacio-mcp`) for authorized notebooks with CRUD/search/task/resource/Trash/config tools, resources, prompts, and a generated OpenMCP 1.0.0 description (`openmcp.json`); no HTTP loopback server or network access.
 - Ubuntu 26.04 release tarballs and Debian packages with checksums, Electron fuses, AppArmor/setuid sandbox handling, and a checksum-verified user-local installer/updater. macOS runs the same codebase for development; browser and Android degraded adapters are conditional post-1.0 work.
 
 ## Quick start
@@ -40,7 +41,7 @@ npm run dev          # Electron + Vue dev shell
 bash scripts/verify.sh
 ```
 
-The isomorphic core lives in `src/core/`, the Electron host in `src/electron/`, and the sandboxed Vue renderer in `src/renderer/`. See the [Cartapacio Documentation notebook](docs/home.md) (open `docs/` in Cartapacio or browse it on GitHub), the [development guide](docs/development.md), the [changelog](CHANGELOG.md), and the [platform decisions](docs/development/platform-spikes.md).
+The isomorphic core lives in `src/core/`, the Electron host in `src/electron/`, and the sandboxed Vue renderer in `src/renderer/`. The local MCP server lives in `src/mcp/` (Node.js 22+ required) and is described in the [MCP Server and OpenMCP guide](docs/development/mcp-server.md); `npm run mcp -- --notebook /path/to/notebook` starts it over stdio. See the [Cartapacio Documentation notebook](docs/home.md) (open `docs/` in Cartapacio or browse it on GitHub), the [development guide](docs/development.md), the [changelog](CHANGELOG.md), and the [platform decisions](docs/development/platform-spikes.md).
 
 ## License
 

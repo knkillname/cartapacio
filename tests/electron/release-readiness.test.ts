@@ -124,6 +124,7 @@ describe('CI workflows and devcontainer', () => {
       .join('\n');
     expect(releaseText).toContain('check-release-metadata.sh');
     expect(releaseText).toContain('package-release.sh');
+    expect(releaseText).toContain('cartapacio-mcp');
     expect(releaseText).toContain('cartapacio-locale-');
     expect(releaseText).toContain('sha256sum -c');
     expect(releaseText).toContain('dpkg-deb --info');

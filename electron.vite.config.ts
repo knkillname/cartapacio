@@ -10,7 +10,8 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/electron/main/index.ts'),
-          worker: resolve(__dirname, 'src/electron/main/jobs/worker-entry.ts')
+          worker: resolve(__dirname, 'src/electron/main/jobs/worker-entry.ts'),
+          mcp: resolve(__dirname, 'src/mcp/index.ts')
         },
         external: ['electron', /^electron\//, /^node:/]
       }

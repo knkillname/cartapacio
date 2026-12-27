@@ -29,6 +29,7 @@ RUNTIME_PACKAGES=(libgtk-4-1 libadwaita-1-0)
 RUNTIME_LIBRARIES=(libgtk-4.so.1 libadwaita-1.so.0)
 MANUAL_APT_COMMAND="sudo apt install ${RUNTIME_PACKAGES[*]}"
 TEMP_BINARY=""
+TEMP_MCP_BINARY=""
 TEMP_DESKTOP=""
 TEMP_ICON=""
 TEMP_LOCALE=""
@@ -280,6 +281,7 @@ TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/cartapacio-install.XXXXXX")
 cleanup() {
   rm -rf "$TMP_DIR"
   [ -z "$TEMP_BINARY" ] || rm -f "$TEMP_BINARY"
+  [ -z "$TEMP_MCP_BINARY" ] || rm -f "$TEMP_MCP_BINARY"
   [ -z "$TEMP_DESKTOP" ] || rm -f "$TEMP_DESKTOP"
   [ -z "$TEMP_ICON" ] || rm -f "$TEMP_ICON"
   [ -z "$TEMP_MO" ] || rm -f "$TEMP_MO"
@@ -442,7 +444,7 @@ tar --no-same-owner -xzf "${TMP_DIR}/${ARCHIVE_NAME}" -C "$SOURCE_DIR" --strip-c
 
 DESKTOP_NAME="${APP_ID}.desktop"
 ICON_NAME="${APP_ID}.svg"
-for required in cartapacio "$DESKTOP_NAME" "$ICON_NAME"; do
+for required in cartapacio cartapacio-mcp "$DESKTOP_NAME" "$ICON_NAME"; do
   [ -f "${SOURCE_DIR}/${required}" ] ||
     die "$(translate_format "Error: Release archive is missing %1\$s." "$required")"
 done
@@ -455,6 +457,7 @@ BIN_DIR="${PREFIX}/bin"
 APPLICATIONS_DIR="${PREFIX}/share/applications"
 ICON_DIR="${PREFIX}/share/icons/hicolor/scalable/apps"
 BINARY_PATH="${BIN_DIR}/cartapacio"
+MCP_BINARY_PATH="${BIN_DIR}/cartapacio-mcp"
 DESKTOP_PATH="${APPLICATIONS_DIR}/${DESKTOP_NAME}"
 ICON_PATH="${ICON_DIR}/${ICON_NAME}"
 LIB_DIR="${PREFIX}/lib"
@@ -463,7 +466,7 @@ APP_DIR="${LIB_DIR}/cartapacio"
 # Always replace existing artifacts, even when the release version is unchanged,
 # so rerunning the installer repairs damaged or partial installations.
 UPDATING=0
-if [ -e "$BINARY_PATH" ] || [ -e "$DESKTOP_PATH" ] || [ -e "$ICON_PATH" ] || [ -e "$APP_DIR" ]; then
+if [ -e "$BINARY_PATH" ] || [ -e "$MCP_BINARY_PATH" ] || [ -e "$DESKTOP_PATH" ] || [ -e "$ICON_PATH" ] || [ -e "$APP_DIR" ]; then
   UPDATING=1
   printf '%s\n' "$(translate_format "Updating Cartapacio in %1\$s..." "$PREFIX")"
 else
@@ -511,6 +514,11 @@ TEMP_BINARY="${BIN_DIR}/.cartapacio.$$"
 install -m 0755 "${SOURCE_DIR}/cartapacio" "$TEMP_BINARY"
 mv -f "$TEMP_BINARY" "$BINARY_PATH"
 TEMP_BINARY=""
+
+TEMP_MCP_BINARY="${BIN_DIR}/.cartapacio-mcp.$$"
+install -m 0755 "${SOURCE_DIR}/cartapacio-mcp" "$TEMP_MCP_BINARY"
+mv -f "$TEMP_MCP_BINARY" "$MCP_BINARY_PATH"
+TEMP_MCP_BINARY=""
 
 desktop_exec=$BINARY_PATH
 desktop_exec=${desktop_exec//\\/\\\\}

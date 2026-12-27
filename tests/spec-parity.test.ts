@@ -22,7 +22,7 @@ describe('spec parity checklist', () => {
   const parity = readFileSync(PARITY_PAGE, 'utf8');
 
   it('accounts for every adapted spec requirement and scenario with matching counts', () => {
-    expect(specIds.length).toBe(29);
+    expect(specIds.length).toBe(30);
     let totalRequirements = 0;
     let totalScenarios = 0;
     for (const id of specIds) {
@@ -66,7 +66,8 @@ describe('spec parity checklist', () => {
       'macOS development target',
       'Browser and Android adapters',
       'Hosted CI and package installation',
-      'Devcontainer and CI image rebuild'
+      'Devcontainer and CI image rebuild',
+      'MCP parity audit'
     ]) {
       expect(parity).toContain(topic);
     }

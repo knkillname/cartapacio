@@ -1,0 +1,39 @@
+/** Factory for one active workspace loaded from a canonical root. */
+
+import type { IndexSnapshot } from '../../../core/search/snapshot.js';
+import { loadIndexSnapshot } from '../../../core/search/index-cache.js';
+import type { WorkspaceId } from '../../../core/model/types.js';
+import type { WorkspaceRecord } from '../ipc/router.js';
+import type { NodeStorageAdapter } from '../adapters/node-storage.js';
+import { loadWorkspaceConfig, workspaceKeyFor } from './presentation.js';
+import type { ActiveWorkspace } from './service.js';
+
+/** Build and scan-prepare a fresh active workspace record without mutating GUI state. */
+export async function createActiveWorkspace(
+  record: WorkspaceRecord,
+  root: string,
+  storage: NodeStorageAdapter,
+  cacheStorage: NodeStorageAdapter
+): Promise<ActiveWorkspace> {
+  const { raw, configLoad, diagnostics } = await loadWorkspaceConfig(storage);
+  const workspaceKey = workspaceKeyFor(root);
+  const index: IndexSnapshot | null = await loadIndexSnapshot(cacheStorage, workspaceKey);
+  return {
+    record,
+    storage,
+    root,
+    workspaceKey,
+    rawConfig: raw,
+    configLoad,
+    diagnostics,
+    ignoredFolders: configLoad.config.ignoredFolders,
+    pages: [],
+    titles: new Map(),
+    index,
+    generation: 0,
+    suppressUntil: 0,
+    stopWatcher: null
+  };
+}
+
+export type { WorkspaceId };

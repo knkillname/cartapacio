@@ -12,3 +12,5 @@ CHANGELOG.md
 LICENSE
 src/renderer/index.html
 tests/fixtures
+
+openmcp.json

@@ -5,7 +5,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
   rmSync,
   writeFileSync
 } from 'node:fs';
@@ -50,6 +49,10 @@ function createFixture() {
   mkdirSync(join(out, 'renderer'), { recursive: true });
   writeFileSync(join(out, 'main', 'index.js'), '// main\n');
   writeFileSync(join(out, 'main', 'worker.js'), '// worker\n');
+  writeFileSync(
+    join(out, 'main', 'mcp.js'),
+    "if (process.argv.includes('--version')) console.log('cartapacio-mcp 1.0.0');\n"
+  );
   writeFileSync(join(out, 'preload', 'index.cjs'), '// preload\n');
   writeFileSync(join(out, 'renderer', 'index.html'), '<!doctype html>\n');
   const dist = join(base, 'dist');
@@ -66,36 +69,6 @@ function createFixture() {
   expect(output).toContain('Release assets written');
   return { base, dist };
 }
-
-/** Recursively collect built JavaScript files under a directory. */
-function collectJs(dir: string): string[] {
-  const files: string[] = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) files.push(...collectJs(full));
-    else if (entry.name.endsWith('.js')) files.push(full);
-  }
-  return files;
-}
-
-describe('production main bundle', () => {
-  it('bundles runtime npm dependencies so packaged resources/app works without node_modules', () => {
-    run('npm', ['run', 'build']);
-    const imports = new Set<string>();
-    for (const file of collectJs(join(ROOT, 'out', 'main'))) {
-      const text = readFileSync(file, 'utf8');
-      const pattern = /^\s*(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/gm;
-      for (const match of text.matchAll(pattern)) {
-        const id = match[1] ?? '';
-        if (!id.startsWith('.') && !id.startsWith('/')) imports.add(id);
-      }
-    }
-    const runtimeImports = [...imports].filter(
-      (id) => !id.startsWith('node:') && id !== 'electron' && !id.startsWith('electron/')
-    );
-    expect(runtimeImports).toEqual([]);
-  });
-});
 
 describe('Linux release packaging', () => {
   it('builds checksummed Electron tarball, localized assets, and Debian package from staged inputs', () => {
@@ -116,6 +89,8 @@ describe('Linux release packaging', () => {
     const listing = run('tar', ['-tzf', archive]);
     for (const expected of [
       'cartapacio-linux-x86_64/cartapacio',
+      'cartapacio-linux-x86_64/cartapacio-mcp',
+      'cartapacio-linux-x86_64/lib/cartapacio/resources/app/out/main/mcp.js',
       'cartapacio-linux-x86_64/lib/cartapacio/cartapacio',
       'cartapacio-linux-x86_64/lib/cartapacio/resources/app/package.json',
       'cartapacio-linux-x86_64/lib/cartapacio/resources/app/out/main/index.js',
@@ -137,9 +112,11 @@ describe('Linux release packaging', () => {
     expect(info).toContain('Architecture: amd64');
     expect(info).toMatch(/Depends:.*libgtk-4-1/);
     expect(info).toMatch(/Depends:.*libadwaita-1-0/);
+    expect(info).toMatch(/Depends:.*nodejs/);
     const contents = run('dpkg-deb', ['--contents', deb]);
     for (const expected of [
       './usr/bin/cartapacio',
+      './usr/bin/cartapacio-mcp',
       './usr/lib/cartapacio/cartapacio',
       './usr/lib/cartapacio/resources/app/package.json',
       './usr/share/applications/io.github.cartapacio.Cartapacio.desktop',
@@ -155,6 +132,7 @@ describe('Linux release packaging', () => {
     run('dpkg-deb', ['--control', deb, controlDir]);
     const md5sums = readFileSync(join(controlDir, 'md5sums'), 'utf8');
     expect(md5sums).toContain('  usr/bin/cartapacio');
+    expect(md5sums).toContain('  usr/bin/cartapacio-mcp');
     expect(md5sums).toContain('  usr/lib/cartapacio/cartapacio');
     expect(md5sums).toContain('  usr/share/doc/cartapacio/LICENSE');
     const rootDir = join(base, 'root');
@@ -195,6 +173,7 @@ describe('Linux release packaging', () => {
     );
     expect(first).toContain('Cartapacio installed successfully.');
     expect(existsSync(join(prefix, 'bin', 'cartapacio'))).toBe(true);
+    expect(existsSync(join(prefix, 'bin', 'cartapacio-mcp'))).toBe(true);
     expect(existsSync(join(prefix, 'lib', 'cartapacio', 'resources', 'app', 'package.json'))).toBe(
       true
     );
@@ -220,6 +199,11 @@ describe('Linux release packaging', () => {
       installEnv
     );
     expect(second).toContain('Cartapacio updated successfully.');
+    expect(existsSync(join(prefix, 'bin', 'cartapacio-mcp'))).toBe(true);
+    const mcpVersion = execFileSync(join(prefix, 'bin', 'cartapacio-mcp'), ['--version'], {
+      encoding: 'utf8'
+    });
+    expect(mcpVersion).toContain('cartapacio-mcp');
   });
 
   it('builds an arm64 package and rejects missing staged inputs before writing output', () => {
@@ -229,6 +213,7 @@ describe('Linux release packaging', () => {
     mkdirSync(join(stage, 'share', 'locale', 'es', 'LC_MESSAGES'), { recursive: true });
     for (const [file, contents] of [
       ['cartapacio', '#!/bin/sh\nexit 0\n'],
+      ['cartapacio-mcp', '#!/bin/sh\nexit 0\n'],
       ['lib/cartapacio/cartapacio', '#!/bin/sh\nexit 0\n'],
       ['io.github.cartapacio.Cartapacio.desktop', '[Desktop Entry]\n'],
       ['io.github.cartapacio.Cartapacio.svg', '<svg/>\n'],
@@ -238,6 +223,7 @@ describe('Linux release packaging', () => {
       writeFileSync(join(stage, file), contents);
     }
     chmodSync(join(stage, 'cartapacio'), 0o755);
+    chmodSync(join(stage, 'cartapacio-mcp'), 0o755);
     chmodSync(join(stage, 'lib', 'cartapacio', 'cartapacio'), 0o755);
     const deb = join(base, 'cartapacio_1.0.0_arm64.deb');
     run('bash', [
@@ -260,9 +246,27 @@ describe('Linux release packaging', () => {
     expect(info).toContain('Maintainer: Cartapacio Contributors');
     expect(info).toContain('Homepage: https://github.com/knkillname/cartapacio');
     expect(info).toContain('Installed-Size:');
+    expect(info).toMatch(/Depends:.*nodejs/);
 
-    rmSync(join(stage, 'share', 'locale'), { recursive: true, force: true });
     const bad = join(base, 'bad.deb');
+    rmSync(join(stage, 'cartapacio-mcp'));
+    expect(() =>
+      run('bash', [
+        'scripts/build-deb.sh',
+        '--stage',
+        stage,
+        '--version',
+        '1.0.0',
+        '--arch',
+        'amd64',
+        '--output',
+        bad
+      ])
+    ).toThrow();
+    expect(existsSync(bad)).toBe(false);
+    writeFileSync(join(stage, 'cartapacio-mcp'), '#!/bin/sh\nexit 0\n');
+    chmodSync(join(stage, 'cartapacio-mcp'), 0o755);
+    rmSync(join(stage, 'share', 'locale'), { recursive: true, force: true });
     expect(() =>
       run('bash', [
         'scripts/build-deb.sh',

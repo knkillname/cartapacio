@@ -26,7 +26,7 @@ if [ -z "$ARCH" ]; then
     *) printf 'Unsupported Debian architecture: %s\n' "$(uname -m)" >&2; exit 1 ;;
   esac
 fi
-for required in cartapacio lib/cartapacio/cartapacio io.github.cartapacio.Cartapacio.desktop io.github.cartapacio.Cartapacio.svg LICENSE; do
+for required in cartapacio cartapacio-mcp lib/cartapacio/cartapacio io.github.cartapacio.Cartapacio.desktop io.github.cartapacio.Cartapacio.svg LICENSE; do
   [ -e "$STAGE/$required" ] || { printf 'Staged release is missing %s\n' "$required" >&2; exit 1; }
 done
 if [ ! -d "$STAGE/share/locale" ] || ! find "$STAGE/share/locale" -mindepth 1 -maxdepth 1 -type d | grep -q .; then
@@ -43,6 +43,7 @@ mkdir -p "$PKG/DEBIAN" "$PKG/usr/bin" "$PKG/usr/lib" "$PKG/usr/share/application
   "$PKG/usr/share/doc/cartapacio" "$PKG/etc/apparmor.d"
 
 install -m 0755 "$STAGE/cartapacio" "$PKG/usr/bin/cartapacio"
+install -m 0755 "$STAGE/cartapacio-mcp" "$PKG/usr/bin/cartapacio-mcp"
 cp -a "$STAGE/lib/cartapacio" "$PKG/usr/lib/cartapacio"
 install -m 0644 "$STAGE/io.github.cartapacio.Cartapacio.desktop" \
   "$PKG/usr/share/applications/io.github.cartapacio.Cartapacio.desktop"
@@ -89,7 +90,7 @@ merge_depends() {
 }
 
 INSTALLED_SIZE=$(du -sk "$PKG/usr" | cut -f1)
-BASE_DEPENDS="libgtk-4-1, libadwaita-1-0, libnss3, libasound2t64, libgbm1, libxss1, libxtst6, libatspi2.0-0"
+BASE_DEPENDS="libgtk-4-1, libadwaita-1-0, libnss3, libasound2t64, libgbm1, libxss1, libxtst6, libatspi2.0-0, nodejs"
 SHLIBS_DEPENDS=$(shlibs_depends "$PKG/usr/lib/cartapacio/cartapacio")
 DEPENDS=$BASE_DEPENDS
 if [ -n "$SHLIBS_DEPENDS" ]; then

@@ -1,0 +1,2149 @@
+{
+  "openmcp": "1.0.0",
+  "info": {
+    "title": "Cartapacio MCP Server",
+    "summary": "Local-first Markdown notebook access over stdio MCP.",
+    "description": "Authorized-root CRUD, search, tasks, metadata, resources, Trash, journal, and configuration tools for Cartapacio notebooks. Local stdio only; no HTTP loopback server or network access.",
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    },
+    "version": "1.0.0"
+  },
+  "tools": {
+    "list_notebooks": {
+      "description": "List the explicitly authorized Cartapacio notebooks and their opaque workspace IDs.",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "notebooks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "workspaceId": {
+                  "type": "string",
+                  "description": "Opaque authorized workspace identifier from list_notebooks."
+                },
+                "root": {
+                  "type": "string",
+                  "description": "Canonical authorized notebook root path."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Notebook display name."
+                },
+                "pageCount": {
+                  "type": "integer",
+                  "description": "Number of discovered pages."
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "notebooks"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "refresh_notebook": {
+      "description": "Rescan one authorized notebook from disk and return its summary and current pages.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "notebook": {
+            "type": "object",
+            "properties": {
+              "workspaceId": {
+                "type": "string",
+                "description": "Opaque authorized workspace identifier from list_notebooks."
+              },
+              "root": {
+                "type": "string",
+                "description": "Canonical authorized notebook root path."
+              },
+              "name": {
+                "type": "string",
+                "description": "Notebook display name."
+              },
+              "pageCount": {
+                "type": "integer",
+                "description": "Number of discovered pages."
+              }
+            },
+            "additionalProperties": false
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Notebook-relative page base path (for example Projects/Plan)."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Display title."
+                },
+                "pending": {
+                  "type": "boolean",
+                  "description": "True when the page is backed only by a directory."
+                },
+                "hasContentFile": {
+                  "type": "boolean",
+                  "description": "True when a marker-valid content file exists."
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "notebook",
+          "pages"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "list_pages": {
+      "description": "List marker-valid and pending pages in one authorized notebook.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Notebook-relative page base path (for example Projects/Plan)."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Display title."
+                },
+                "pending": {
+                  "type": "boolean",
+                  "description": "True when the page is backed only by a directory."
+                },
+                "hasContentFile": {
+                  "type": "boolean",
+                  "description": "True when a marker-valid content file exists."
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "pages"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "read_page": {
+      "description": "Read a page body, metadata, tags, and content hash; pending pages open as empty drafts.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          },
+          "title": {
+            "type": "string"
+          },
+          "displayTitle": {
+            "type": "string"
+          },
+          "pending": {
+            "type": "boolean"
+          },
+          "body": {
+            "type": "string"
+          },
+          "contentHash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SHA-256 baseline hash returned by read_page; null for pending drafts."
+          },
+          "created": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "draftKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "pending",
+              "missing-link",
+              null
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "search_pages": {
+      "description": "Search titles and bodies with desktop-equivalent tolerance, ranking, snippets, and exclusions.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "query": {
+            "type": "string",
+            "description": "Search query."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum results."
+          }
+        },
+        "required": [
+          "workspaceId",
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "basePath": {
+                  "type": "string"
+                },
+                "contentPath": {
+                  "type": "string"
+                },
+                "relativePath": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "snippet": {
+                  "type": "string"
+                },
+                "rank": {
+                  "type": "string",
+                  "enum": [
+                    "title-exact",
+                    "title-prefix",
+                    "title-substring",
+                    "body",
+                    "approximate"
+                  ]
+                },
+                "pending": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "classify_link": {
+      "description": "Classify Markdown link destinations relative to a page using notebook rules.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path",
+          "destinations"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "create_page": {
+      "description": "Create a titled page or subpage with managed front matter, automatic heading/template rules, and optional appended body.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "title": {
+            "type": "string",
+            "description": "Page title."
+          },
+          "parentPath": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional existing parent page base path."
+          },
+          "body": {
+            "type": "string",
+            "description": "Optional Markdown body appended after the automatic heading/template."
+          }
+        },
+        "required": [
+          "workspaceId",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          },
+          "title": {
+            "type": "string"
+          },
+          "displayTitle": {
+            "type": "string"
+          },
+          "pending": {
+            "type": "boolean"
+          },
+          "body": {
+            "type": "string"
+          },
+          "contentHash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SHA-256 baseline hash returned by read_page; null for pending drafts."
+          },
+          "created": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "draftKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "pending",
+              "missing-link",
+              null
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "update_page": {
+      "description": "Update page title/body using the expected content hash; rejects stale concurrent edits.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          },
+          "expectedHash": {
+            "type": "string",
+            "description": "Content hash returned by read_page or a previous update."
+          },
+          "title": {
+            "type": "string",
+            "description": "Replacement title (optional)."
+          },
+          "body": {
+            "type": "string",
+            "description": "Replacement body (optional)."
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path",
+          "expectedHash"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          },
+          "title": {
+            "type": "string"
+          },
+          "displayTitle": {
+            "type": "string"
+          },
+          "pending": {
+            "type": "boolean"
+          },
+          "body": {
+            "type": "string"
+          },
+          "contentHash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SHA-256 baseline hash returned by read_page; null for pending drafts."
+          },
+          "created": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "draftKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "pending",
+              "missing-link",
+              null
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "rename_page": {
+      "description": "Rename a page, update its metadata, and rewrite relative links across the notebook.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          },
+          "newTitle": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path",
+          "newTitle"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          },
+          "contentPath": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "rewriteErrors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "notePath": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "notePath",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "move_page": {
+      "description": "Move a page and its bundle under another page or the notebook root.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          },
+          "newParentPath": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Target parent page path or null."
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          },
+          "contentPath": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "rewriteErrors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "notePath": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "notePath",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "delete_page": {
+      "description": "Delete a page subtree after persisting an exact restorable Trash entry.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          },
+          "trashId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path",
+          "trashId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "get_page_properties": {
+      "description": "Read page tags, timestamps, and capability-derived Page Information sections.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "basePath": {
+            "type": "string"
+          },
+          "contentPath": {
+            "type": "string"
+          },
+          "displayTitle": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tagsEditable": {
+            "type": "boolean"
+          },
+          "created": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pending": {
+            "type": "boolean"
+          },
+          "pageInformation": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "basePath",
+          "contentPath",
+          "displayTitle",
+          "tags",
+          "tagsEditable",
+          "created",
+          "updated",
+          "pending",
+          "pageInformation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "set_page_tags": {
+      "description": "Replace editable string tags on a page while preserving body and unknown metadata.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path",
+          "tags"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "properties": {
+              "basePath": {
+                "type": "string"
+              },
+              "contentPath": {
+                "type": "string"
+              },
+              "displayTitle": {
+                "type": "string"
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "tagsEditable": {
+                "type": "boolean"
+              },
+              "created": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updated": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pending": {
+                "type": "boolean"
+              },
+              "pageInformation": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "basePath",
+              "contentPath",
+              "displayTitle",
+              "tags",
+              "tagsEditable",
+              "created",
+              "updated",
+              "pending",
+              "pageInformation"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "properties"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "list_pending_tasks": {
+      "description": "Collect pending Markdown tasks across a notebook, excluding ignored folders.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "noteRelativePath": {
+                  "type": "string"
+                },
+                "noteTitle": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "markerStart": {
+                  "type": "integer"
+                },
+                "markerEnd": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "noteRelativePath",
+                "noteTitle",
+                "text",
+                "markerStart",
+                "markerEnd"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "skippedNotes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "tasks",
+          "skippedNotes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "complete_task": {
+      "description": "Mark one pending task complete using its exact marker offsets.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "notePath": {
+            "type": "string",
+            "description": "Notebook-relative Markdown path containing the task."
+          },
+          "markerStart": {
+            "type": "integer"
+          },
+          "markerEnd": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "notePath",
+          "markerStart",
+          "markerEnd"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "open_journal": {
+      "description": "Open or create a canonical journal entry for a date.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "year": {
+            "type": "integer"
+          },
+          "month": {
+            "type": "integer"
+          },
+          "day": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "year",
+          "month",
+          "day"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "created": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "created"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "journal_calendar": {
+      "description": "List canonical journal entry dates present in a month.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "year": {
+            "type": "integer"
+          },
+          "month": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "year",
+          "month"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "days"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "list_resources": {
+      "description": "List assets owned by a page bundle.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "relativePath": {
+                  "type": "string"
+                },
+                "filePath": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "image",
+                    "file"
+                  ]
+                },
+                "size": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "resources"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "add_resource": {
+      "description": "Add an inline text or base64 resource to a page bundle with collision-safe naming; host paths are not accepted.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Resource file name inside the bundle."
+          },
+          "title": {
+            "type": "string",
+            "description": "Optional title when materializing a pending page."
+          },
+          "text": {
+            "type": "string",
+            "description": "Inline UTF-8 text data (mutually exclusive with base64)."
+          },
+          "base64": {
+            "type": "string",
+            "description": "Inline base64 bytes (mutually exclusive with text)."
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "relativePath": {
+                  "type": "string"
+                },
+                "filePath": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "image",
+                    "file"
+                  ]
+                },
+                "size": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "rewriteErrors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "notePath": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "notePath",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "rename_resource": {
+      "description": "Rename a resource within its page bundle and rewrite referencing links.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          },
+          "relativePath": {
+            "type": "string",
+            "description": "Bundle-relative resource path."
+          },
+          "newName": {
+            "type": "string",
+            "description": "New file name."
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path",
+          "relativePath",
+          "newName"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "relativePath": {
+                  "type": "string"
+                },
+                "filePath": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "image",
+                    "file"
+                  ]
+                },
+                "size": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "rewriteErrors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "notePath": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "notePath",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "delete_resource": {
+      "description": "Delete a resource after persisting an exact restorable Trash entry.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          },
+          "relativePath": {
+            "type": "string",
+            "description": "Bundle-relative resource path."
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path",
+          "relativePath"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "relativePath": {
+            "type": "string"
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "relativePath": {
+                  "type": "string"
+                },
+                "filePath": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "image",
+                    "file"
+                  ]
+                },
+                "size": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "rewriteErrors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "notePath": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "notePath",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "relativePath",
+          "resources"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "list_trash": {
+      "description": "List retained deleted pages and resources newest first.",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "page",
+                    "resource"
+                  ]
+                },
+                "notebookRoot": {
+                  "type": "string"
+                },
+                "pageBase": {
+                  "type": "string"
+                },
+                "resourcePath": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "deletedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "notebookRoot",
+                "pageBase",
+                "label",
+                "deletedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "restore_trash_entry": {
+      "description": "Restore a Trash entry exactly into its owning authorized notebook without overwriting.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "id": {
+            "type": "string",
+            "description": "Trash entry id."
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "restored": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "restored"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "delete_trash_entry": {
+      "description": "Permanently delete one Trash entry; requires explicit confirm: true.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Trash entry id."
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "Must be true."
+          }
+        },
+        "required": [
+          "id",
+          "confirm"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "empty_trash": {
+      "description": "Permanently delete all Trash entries; requires explicit confirm: true.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "description": "Must be true."
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "get_notebook_config": {
+      "description": "Read effective notebook configuration and diagnostics in structured form.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "config": {
+            "type": "object",
+            "properties": {
+              "initialPage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ignoredFolders": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "journalFolder": {
+                "type": "string"
+              },
+              "pageTemplate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "capabilityOverrides": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              },
+              "pluginOverrides": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              },
+              "diagnostics": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true
+                }
+              },
+              "activeFeatures": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "activePlugins": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "capabilityOverrideIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "pluginOverrideIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "initialPage",
+              "ignoredFolders",
+              "journalFolder",
+              "pageTemplate",
+              "capabilityOverrides",
+              "pluginOverrides",
+              "diagnostics",
+              "activeFeatures",
+              "activePlugins",
+              "capabilityOverrideIds",
+              "pluginOverrideIds"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "config"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "update_notebook_config": {
+      "description": "Apply one format-preserving notebook configuration edit, preserving comments and unknown keys.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "edit": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "set-initial-page",
+                  "add-ignored-folder",
+                  "remove-ignored-folder",
+                  "set-journal-folder",
+                  "set-page-template",
+                  "set-capability-override",
+                  "remove-capability-override",
+                  "set-plugin-override",
+                  "remove-plugin-override"
+                ]
+              },
+              "path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "workspaceId",
+          "edit"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "config": {
+            "type": "object",
+            "properties": {
+              "initialPage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ignoredFolders": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "journalFolder": {
+                "type": "string"
+              },
+              "pageTemplate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "capabilityOverrides": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              },
+              "pluginOverrides": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              },
+              "diagnostics": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true
+                }
+              },
+              "activeFeatures": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "activePlugins": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "capabilityOverrideIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "pluginOverrideIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "initialPage",
+              "ignoredFolders",
+              "journalFolder",
+              "pageTemplate",
+              "capabilityOverrides",
+              "pluginOverrides",
+              "diagnostics",
+              "activeFeatures",
+              "activePlugins",
+              "capabilityOverrideIds",
+              "pluginOverrideIds"
+            ],
+            "additionalProperties": false
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "config",
+          "changed"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "resources": {
+    "notebook": {
+      "description": "Summary and metadata of one authorized Cartapacio notebook. URI template: cartapacio://{workspaceId}",
+      "output": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "root": {
+            "type": "string",
+            "description": "Canonical authorized notebook root path."
+          },
+          "name": {
+            "type": "string",
+            "description": "Notebook display name."
+          },
+          "pageCount": {
+            "type": "integer",
+            "description": "Number of discovered pages."
+          }
+        },
+        "additionalProperties": false
+      },
+      "x-uri-template": "cartapacio://{workspaceId}"
+    },
+    "page": {
+      "description": "Read-only Markdown source and metadata for a marker-valid Cartapacio page. URI template: cartapacio://{workspaceId}/{path}",
+      "output": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          },
+          "title": {
+            "type": "string"
+          },
+          "displayTitle": {
+            "type": "string"
+          },
+          "pending": {
+            "type": "boolean"
+          },
+          "body": {
+            "type": "string"
+          },
+          "contentHash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SHA-256 baseline hash returned by read_page; null for pending drafts."
+          },
+          "created": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "draftKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "pending",
+              "missing-link",
+              null
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "x-uri-template": "cartapacio://{workspaceId}/{path}"
+    }
+  },
+  "prompts": {
+    "review_pending_tasks": {
+      "description": "Review pending tasks in a notebook and suggest a prioritized next-step plan using the task tools.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "language": {
+            "type": "string",
+            "description": "Optional language name or locale; prompt text respects the user language."
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "assistant"
+                  ]
+                },
+                "content": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "text"
+                      ]
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "role",
+                "content"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "summarize_page": {
+      "description": "Summarize a Cartapacio page from its Markdown source, highlighting structure, links, and follow-ups.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "path": {
+            "type": "string",
+            "description": "Notebook-relative page base path (for example Projects/Plan)."
+          },
+          "language": {
+            "type": "string",
+            "description": "Optional language name or locale; prompt text respects the user language."
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "assistant"
+                  ]
+                },
+                "content": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "text"
+                      ]
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "role",
+                "content"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "organize_notebook": {
+      "description": "Review notebook pages, tags, and links and propose an organization plan without deleting content.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
+          "language": {
+            "type": "string",
+            "description": "Optional language name or locale; prompt text respects the user language."
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "assistant"
+                  ]
+                },
+                "content": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "text"
+                      ]
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "role",
+                "content"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

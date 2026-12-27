@@ -31,6 +31,7 @@ if [ "${CARTAPACIO_SKIP_BUILD:-0}" != "1" ]; then
   (cd "$ROOT" && npm run build)
 fi
 [ -f "$OUT_DIR/main/index.js" ] || { printf 'Renderer/main build output missing: %s/main/index.js\n' "$OUT_DIR" >&2; exit 1; }
+[ -f "$OUT_DIR/main/mcp.js" ] || { printf 'MCP server build output missing: %s/main/mcp.js\n' "$OUT_DIR" >&2; exit 1; }
 [ -x "$ELECTRON_DIST/electron" ] || { printf 'Electron runtime missing: %s/electron (set CARTAPACIO_ELECTRON_DIST)\n' "$ELECTRON_DIST" >&2; exit 1; }
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/cartapacio-release.XXXXXX")
@@ -82,6 +83,33 @@ fi
 exec "$APP_DIR/cartapacio" "$@"
 LAUNCHER
 chmod 0755 "$TOP/cartapacio"
+
+cat > "$TOP/cartapacio-mcp" <<'MCP_LAUNCHER'
+#!/usr/bin/env bash
+set -euo pipefail
+SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+if [ -d "$SELF_DIR/lib/cartapacio" ]; then
+  APP_DIR="$SELF_DIR/lib/cartapacio"
+elif [ -d "$SELF_DIR/../lib/cartapacio" ]; then
+  APP_DIR=$(cd "$SELF_DIR/../lib/cartapacio" && pwd -P)
+else
+  printf 'Cartapacio application bundle is missing\n' >&2
+  exit 1
+fi
+ENTRY="$APP_DIR/resources/app/out/main/mcp.js"
+[ -f "$ENTRY" ] || { printf 'Cartapacio MCP server entry is missing\n' >&2; exit 1; }
+if ! command -v node >/dev/null 2>&1; then
+  printf 'Node.js 22 or newer is required for cartapacio-mcp\n' >&2
+  exit 1
+fi
+NODE_MAJOR=$(node -p 'Number(process.versions.node.split(".")[0])' 2>/dev/null || printf '0')
+if [ "${NODE_MAJOR:-0}" -lt 22 ] 2>/dev/null; then
+  printf 'Node.js 22 or newer is required for cartapacio-mcp (found %s)\n' "$(node --version 2>/dev/null || printf unknown)" >&2
+  exit 1
+fi
+exec node "$ENTRY" "$@"
+MCP_LAUNCHER
+chmod 0755 "$TOP/cartapacio-mcp"
 install -m 0644 "$WORK/io.github.cartapacio.Cartapacio.desktop" "$TOP/io.github.cartapacio.Cartapacio.desktop"
 install -m 0644 "$ROOT/assets/app-icon.svg" "$TOP/io.github.cartapacio.Cartapacio.svg"
 install -m 0644 "$ROOT/LICENSE" "$TOP/LICENSE"

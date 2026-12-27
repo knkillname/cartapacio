@@ -26,15 +26,19 @@ The repository MUST provide `install.sh` at a stable raw URL that installs a pre
 - **THEN** the installer exits non-zero and leaves previously installed files untouched
 
 ### Requirement: User-local desktop installation
-The installer MUST install Cartapacio under `$HOME/.local` by default, or under `--prefix DIR`, using standard XDG directories and atomic file replacement, placing the launcher in `<prefix>/bin/cartapacio` and the Electron app bundle in `<prefix>/lib/cartapacio/`.
+The installer MUST install Cartapacio under `$HOME/.local` by default, or under `--prefix DIR`, using standard XDG directories and atomic file replacement, placing the launchers in `<prefix>/bin/cartapacio` and `<prefix>/bin/cartapacio-mcp` and the Electron app bundle in `<prefix>/lib/cartapacio/`. The desktop application MUST remain usable without Node.js, while the MCP launcher requires Node.js 22+ on `PATH`.
 
 #### Scenario: Default installation layout
 - **WHEN** installation succeeds with the default prefix
-- **THEN** the launcher is at `$HOME/.local/bin/cartapacio`, the Electron app bundle is under `$HOME/.local/lib/cartapacio/`, the desktop entry is at `$HOME/.local/share/applications/io.github.cartapacio.Cartapacio.desktop` with an absolute `Exec` path to the installed launcher and `%f`, the scalable icon is at `$HOME/.local/share/icons/hicolor/scalable/apps/io.github.cartapacio.Cartapacio.svg`, and each shipped compiled catalog is at `$HOME/.local/share/locale/<locale>/LC_MESSAGES/cartapacio.mo`
+- **THEN** the launchers are at `$HOME/.local/bin/cartapacio` and `$HOME/.local/bin/cartapacio-mcp`, the Electron app bundle is under `$HOME/.local/lib/cartapacio/`, the desktop entry is at `$HOME/.local/share/applications/io.github.cartapacio.Cartapacio.desktop` with an absolute `Exec` path to the installed launcher and `%f`, the scalable icon is at `$HOME/.local/share/icons/hicolor/scalable/apps/io.github.cartapacio.Cartapacio.svg`, and each shipped compiled catalog is at `$HOME/.local/share/locale/<locale>/LC_MESSAGES/cartapacio.mo`
 
 #### Scenario: Custom prefix
 - **WHEN** the user passes `--prefix /path/to/prefix`
-- **THEN** the launcher, app bundle, XDG data files, and locale catalogs are installed under that prefix instead of `$HOME/.local`
+- **THEN** both launchers, the app bundle, XDG data files, and locale catalogs are installed under that prefix instead of `$HOME/.local`
+
+#### Scenario: Desktop app does not require the MCP Node runtime
+- **WHEN** the installer runs on a host without Node.js installed
+- **THEN** installation of the desktop launcher, app bundle, desktop entry, and locales succeeds and only the MCP launcher reports the missing Node.js runtime when invoked
 
 #### Scenario: PATH update without --no-modify-path
 - **WHEN** the binary directory is not on `PATH` and `--no-modify-path` is not passed
@@ -53,7 +57,7 @@ A GitHub Actions workflow MUST run on `v*` tags, validate the tag against `packa
 
 #### Scenario: Tag release assets
 - **WHEN** a matching version tag such as `v0.1.0` is pushed
-- **THEN** the workflow publishes `cartapacio-linux-x86_64.tar.gz`, `cartapacio-linux-aarch64.tar.gz`, their `.sha256` files, and `cartapacio-locale-es.mo`, `cartapacio-locale-fr.mo`, `cartapacio-locale-de.mo`, `cartapacio-locale-pt_BR.mo`, and `cartapacio-locale-it.mo`, where each archive contains the launcher, Electron app bundle, generated localized desktop entry, icon, `LICENSE`, and compiled catalogs for all shipped locales under one top-level directory
+- **THEN** the workflow publishes `cartapacio-linux-x86_64.tar.gz`, `cartapacio-linux-aarch64.tar.gz`, their `.sha256` files, and `cartapacio-locale-es.mo`, `cartapacio-locale-fr.mo`, `cartapacio-locale-de.mo`, `cartapacio-locale-pt_BR.mo`, and `cartapacio-locale-it.mo`, where each archive contains the desktop launcher, the `cartapacio-mcp` launcher, Electron app bundle, generated localized desktop entry, icon, `LICENSE`, and compiled catalogs for all shipped locales under one top-level directory
 
 #### Scenario: No compiled translation artifacts are committed
 - **WHEN** the repository tree is inspected
@@ -72,11 +76,15 @@ A GitHub Actions workflow MUST run on `v*` tags, validate the tag against `packa
 - **THEN** release packaging excludes that locale from the archive, generated desktop entry, and published locale assets
 
 ### Requirement: Installer documentation
-`docs/installation.md` MUST document the one-line `wget` and `curl` installation commands, the install options, runtime dependency requirement, in-place updates, same-version reinstallation, and how releases are published from tags, and `README.md` MUST link to that installation guide.
+`docs/installation.md` MUST document the one-line `wget` and `curl` installation commands, the install options, runtime dependency requirement, in-place updates, same-version reinstallation, and how releases are published from tags, and MUST document the `cartapacio-mcp` launcher with its Node.js 22+ requirement and client configuration link, and `README.md` MUST link to that installation guide.
 
 #### Scenario: User discovers installation command
 - **WHEN** a user reads the Quick Start section of `README.md` or the installation guide
 - **THEN** the one-line install commands and option flags for pinned versions, custom prefix, and skipping PATH modification are shown
+
+#### Scenario: User discovers the MCP CLI requirement
+- **WHEN** a user reads the installation guide
+- **THEN** the guide identifies `cartapacio-mcp`, its Node.js 22+ runtime requirement, and links to the MCP server configuration documentation
 
 ### Requirement: Automatic runtime dependency installation
 The installer MUST install missing GTK 4 and libadwaita runtime packages (`libgtk-4-1` and `libadwaita-1-0`) through `apt-get` before downloading Cartapacio, using `sudo` when not running as root, and MUST re-check the shared libraries after installation.

@@ -60,7 +60,7 @@ import {
 import { NotebookError } from '../../../core/notebook/types.js';
 import { entryDays } from '../../../core/notebook/calendar.js';
 import { collectPendingTasks, completeTask } from '../../../core/tasks/index.js';
-import { loadIndexSnapshot, saveIndexSnapshot } from '../../../core/search/index-cache.js';
+import { saveIndexSnapshot } from '../../../core/search/index-cache.js';
 import type { IndexSnapshot } from '../../../core/search/snapshot.js';
 import type { JobRequest, JobRunner } from '../../../core/ports/jobs.js';
 import type { FileWatcher } from '../../../core/ports/watcher.js';
@@ -84,11 +84,10 @@ import {
   buildConfigDto,
   buildPageDtos,
   buildSnapshot,
-  loadWorkspaceConfig,
   normalizeDiagnostics,
-  nowIso,
-  workspaceKeyFor
+  nowIso
 } from './presentation.js';
+import { createActiveWorkspace } from './workspace.js';
 
 /** Notification callback emitted to the renderer. */
 export type EmitCallback = (
@@ -112,6 +111,8 @@ export interface NotebookServiceOptions {
   watcher?: ServiceWatcher;
   emit?: EmitCallback;
   onPreferencesChanged?: (preferences: AppPreferences) => void;
+  /** When false, do not read/write recents, last-notebook, or last-page GUI state. */
+  persistGuiState?: boolean;
 }
 
 /** Active workspace state. */
@@ -145,7 +146,9 @@ export class NotebookService {
   private readonly cacheStorage: NodeStorageAdapter;
   private readonly trashStore: TrashStore;
   private readonly recoveryStore: RecoveryStore;
-  private current: ActiveWorkspace | null = null;
+  private readonly persistGuiState: boolean;
+  private readonly workspaces = new Map<string, ActiveWorkspace>();
+  private currentId: WorkspaceId | null = null;
 
   constructor(options: NotebookServiceOptions) {
     this.registry = options.registry;
@@ -154,6 +157,7 @@ export class NotebookService {
     this.watcher = options.watcher;
     this.emitCallback = options.emit;
     this.onPreferencesChanged = options.onPreferencesChanged;
+    this.persistGuiState = options.persistGuiState ?? true;
     this.appState = new AppStateStore(this.paths);
     this.dataStorage = new NodeStorageAdapter(this.paths.rootPath('data'), { create: true });
     this.cacheStorage = new NodeStorageAdapter(this.paths.rootPath('cache'), { create: true });
@@ -187,10 +191,6 @@ export class NotebookService {
     this.emitCallback?.(type, data, requestId, workspaceId);
   }
 
-  private readOptionalText(storage: NodeStorageAdapter, rel: RelPath): Promise<string | null> {
-    return this.appState.readOptionalText(storage, rel);
-  }
-
   readState() {
     return this.appState.readState();
   }
@@ -209,10 +209,10 @@ export class NotebookService {
   }): Promise<AppPreferencesDto> {
     const dto = await this.appState.save(input);
     this.onPreferencesChanged?.(this.preferences);
-    if (this.current) {
-      this.current.ignoredFolders = resolveNotebookSettings(
+    for (const ws of this.workspaces.values()) {
+      ws.ignoredFolders = resolveNotebookSettings(
         this.preferences.requested,
-        this.current.configLoad.config
+        ws.configLoad.config
       ).ignoredFolders;
     }
     return dto;
@@ -289,11 +289,20 @@ export class NotebookService {
     return canonical;
   }
 
+  private currentWorkspaceValue(): ActiveWorkspace | null {
+    return this.currentId ? (this.workspaces.get(this.currentId) ?? null) : null;
+  }
+
+  private disposeWorkspace(ws: ActiveWorkspace): void {
+    ws.stopWatcher?.();
+    this.registry.remove(ws.record.id);
+    this.workspaces.delete(ws.record.id);
+    if (this.currentId === ws.record.id) this.currentId = null;
+  }
+
   private closeCurrent(): void {
-    if (!this.current) return;
-    this.current.stopWatcher?.();
-    this.registry.remove(this.current.record.id);
-    this.current = null;
+    const ws = this.currentWorkspaceValue();
+    if (ws) this.disposeWorkspace(ws);
   }
 
   private async handleWatch(ws: ActiveWorkspace): Promise<void> {
@@ -301,7 +310,7 @@ export class NotebookService {
     try {
       const previous = ws.generation;
       await this.refreshWorkspace(ws);
-      if (ws.generation !== previous && this.current === ws) {
+      if (ws.generation !== previous && this.persistGuiState && this.currentId === ws.record.id) {
         this.emit('notebook:changed', { snapshot: this.snapshot(ws) }, undefined, ws.record.id);
       }
     } catch (error) {
@@ -312,33 +321,25 @@ export class NotebookService {
   }
 
   private async openCanonical(root: string): Promise<NotebookOpenResult> {
-    this.closeCurrent();
+    if (this.persistGuiState) this.closeCurrent();
+    else {
+      const existing = [...this.workspaces.values()].find((candidate) => candidate.root === root);
+      if (existing) return { snapshot: this.snapshot(existing), opened: null, notices: [] };
+    }
     const storage = new NodeStorageAdapter(root);
     const record = this.registry.issue(root, storage);
-    const { raw, configLoad, diagnostics } = await loadWorkspaceConfig(storage);
-    const ws: ActiveWorkspace = {
-      record,
-      storage,
-      root,
-      workspaceKey: workspaceKeyFor(root),
-      rawConfig: raw,
-      configLoad,
-      diagnostics,
-      ignoredFolders: configLoad.config.ignoredFolders,
-      pages: [],
-      titles: new Map(),
-      index: await loadIndexSnapshot(this.cacheStorage, workspaceKeyFor(root)),
-      generation: 0,
-      suppressUntil: 0,
-      stopWatcher: null
-    };
-    this.current = ws;
+    const ws = await createActiveWorkspace(record, root, storage, this.cacheStorage);
+    this.workspaces.set(ws.record.id, ws);
+    if (this.persistGuiState) this.currentId = ws.record.id;
     await this.refreshWorkspace(ws);
     if (this.watcher) {
       this.watcher.registerWorkspace?.(ws.record.id, ws.root);
       ws.stopWatcher = this.watcher.watch(ws.record.id, () => {
         void this.handleWatch(ws);
       });
+    }
+    if (!this.persistGuiState) {
+      return { snapshot: this.snapshot(ws), opened: null, notices: [] };
     }
     const state = await this.readState();
     const now = nowIso();
@@ -423,8 +424,9 @@ export class NotebookService {
 
   /** Get current snapshot, restoring the last notebook if none is open. */
   async initialView(): Promise<NotebookOpenResult | null> {
-    if (this.current) {
-      return { snapshot: this.snapshot(this.current), opened: null, notices: [] };
+    const active = this.currentWorkspaceValue();
+    if (active) {
+      return { snapshot: this.snapshot(active), opened: null, notices: [] };
     }
     const state = await this.readState();
     if (state.lastNotebook && existsSync(state.lastNotebook)) {
@@ -438,15 +440,13 @@ export class NotebookService {
   }
 
   requireWorkspace(workspaceId: WorkspaceId | null): ActiveWorkspace {
-    const ws = this.current;
-    if (!ws || !workspaceId || ws.record.id !== workspaceId) {
-      throw new RouterError('unauthorized', 'Workspace is not authorized or not open');
-    }
+    const ws = workspaceId ? this.workspaces.get(workspaceId) : undefined;
+    if (!ws) throw new RouterError('unauthorized', 'Workspace is not authorized or not open');
     return ws;
   }
 
   currentWorkspace(): ActiveWorkspace | null {
-    return this.current;
+    return this.currentWorkspaceValue();
   }
 
   async refresh(ws: ActiveWorkspace): Promise<NotebookSnapshotDto> {
@@ -455,10 +455,11 @@ export class NotebookService {
   }
 
   close(ws: ActiveWorkspace): void {
-    if (this.current === ws) this.closeCurrent();
+    this.disposeWorkspace(ws);
   }
 
   private async touchStateForPage(ws: ActiveWorkspace, contentPath: string): Promise<void> {
+    if (!this.persistGuiState) return;
     const state = await this.readState();
     recordLastPage(state, ws.root, contentPath);
     await this.writeState(state);
@@ -597,15 +598,17 @@ export class NotebookService {
       ws.ignoredFolders
     );
     await this.refreshWorkspace(ws);
-    const state = await this.readState();
-    const remember = lastPageFor(state, ws.root);
-    if (remember) {
-      const rememberedBase = pageBaseFromContent(asRelPath(remember));
-      const mapped = rememberedBase
-        ? remapPath(rememberedBase, change.oldBase, change.newBase)
-        : null;
-      if (mapped) recordLastPage(state, ws.root, pageContentPath(mapped));
-      await this.writeState(state);
+    if (this.persistGuiState) {
+      const state = await this.readState();
+      const remember = lastPageFor(state, ws.root);
+      if (remember) {
+        const rememberedBase = pageBaseFromContent(asRelPath(remember));
+        const mapped = rememberedBase
+          ? remapPath(rememberedBase, change.oldBase, change.newBase)
+          : null;
+        if (mapped) recordLastPage(state, ws.root, pageContentPath(mapped));
+        await this.writeState(state);
+      }
     }
     void label;
     return {
@@ -643,15 +646,17 @@ export class NotebookService {
       ws.ignoredFolders
     );
     await this.refreshWorkspace(ws);
-    const state = await this.readState();
-    const remember = lastPageFor(state, ws.root);
-    if (remember) {
-      const rememberedBase = pageBaseFromContent(asRelPath(remember));
-      const mapped = rememberedBase
-        ? remapPath(rememberedBase, change.oldBase, change.newBase)
-        : null;
-      if (mapped) recordLastPage(state, ws.root, pageContentPath(mapped));
-      await this.writeState(state);
+    if (this.persistGuiState) {
+      const state = await this.readState();
+      const remember = lastPageFor(state, ws.root);
+      if (remember) {
+        const rememberedBase = pageBaseFromContent(asRelPath(remember));
+        const mapped = rememberedBase
+          ? remapPath(rememberedBase, change.oldBase, change.newBase)
+          : null;
+        if (mapped) recordLastPage(state, ws.root, pageContentPath(mapped));
+        await this.writeState(state);
+      }
     }
     return {
       snapshot: this.snapshot(ws),

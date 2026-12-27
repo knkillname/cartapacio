@@ -21,3 +21,4 @@ export * from './ports/index.js';
 export * from './search/index.js';
 export * from './storage/index.js';
 export * from './theme/index.js';
+export * from './mcp/index.js';
