@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T21:05:00+00:00
+updated: 2026-12-26T21:15:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Watcher and reconcile implementation
+
+- Decision: `NodeFileWatcher` watches each workspace root and subdirectories via fs.watch, filters hidden/temp entries, classifies created/changed/deleted using a known-file set, coalesces batches after debounce, supports own-write suppression windows, and cleans up watchers on unsubscribe. Core `reconcileNotebook` rescans via StorageAdapter, rebuilds normalized search index entries with hashes/stats, reuses unchanged entries, and reports update/reuse counts; real temp-dir tests verify external create/change/delete, suppression, and index refresh.
 
 ## Node storage adapter and atomic save implementation
 
