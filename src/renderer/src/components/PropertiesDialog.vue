@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { formatLocaleDateTime } from '@core/i18n/index';
 import { i18nState, t, tf } from '../i18n';
 import { useNotebookStore } from '../stores/notebook';
 import { usePropertiesStore } from '../stores/properties';
@@ -28,17 +29,7 @@ watch(
 
 function formatTimestamp(value: string | null | undefined): string {
   if (!value) return t('None');
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const locale = i18nState.value.locale;
-  try {
-    return new Intl.DateTimeFormat(locale === 'en' ? 'en' : locale.replace(/_/gu, '-'), {
-      dateStyle: 'medium',
-      timeStyle: 'short'
-    }).format(date);
-  } catch {
-    return date.toLocaleString();
-  }
+  return formatLocaleDateTime(value, i18nState.value.locale);
 }
 
 async function commitTags(): Promise<void> {

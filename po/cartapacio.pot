@@ -1843,3 +1843,215 @@ msgstr ""
 #, sh-format
 msgid "Open Cartapacio from the application grid or run: %1$s"
 msgstr ""
+
+#: src/renderer
+msgid "Choose how to resolve the save conflict."
+msgstr ""
+
+#: src/renderer
+msgid "The page file was deleted or moved outside Cartapacio. Recreating writes your edits to the original path."
+msgstr ""
+
+#: src/renderer
+msgid "The page path is no longer a valid Cartapacio note. Cartapacio will not overwrite it."
+msgstr ""
+
+#: src/renderer
+msgid "This page was modified outside Cartapacio. Reload the disk version or overwrite it with your edits."
+msgstr ""
+
+#: src/renderer
+msgid "Could not save page"
+msgstr ""
+
+#: src/renderer
+msgid "Your edits have not been saved. Resolve the conflict to continue."
+msgstr ""
+
+#: src/renderer
+msgid "Edit page"
+msgstr ""
+
+#: src/renderer
+msgid "No recovered snapshots remain."
+msgstr ""
+
+#: src/renderer
+msgid "No pages yet"
+msgstr ""
+
+#: src/renderer
+msgid "Create your first page in this notebook."
+msgstr ""
+
+#: src/renderer
+msgid "Open a notebook"
+msgstr ""
+
+#: src/renderer
+msgid "Choose a folder of Markdown pages or create a new local-first notebook."
+msgstr ""
+
+#: src/renderer
+msgid "Today’s Journal"
+msgstr ""
+
+#: src/renderer
+msgid "Journal for Date…"
+msgstr ""
+
+#: src/renderer
+msgid "About Cartapacio"
+msgstr ""
+
+#: src/renderer
+msgid "Completed task"
+msgstr ""
+
+#: src/renderer
+msgid "Pending task"
+msgstr ""
+
+#: src/renderer
+msgid "Image unavailable"
+msgstr ""
+
+#: src/renderer
+msgid "%1$s — Open draft"
+msgstr ""
+
+#: src/renderer
+msgid "%1$s — Link target not found"
+msgstr ""
+
+#: src/renderer
+msgid "%1$s — Link target is in an ignored folder"
+msgstr ""
+
+#: src/renderer
+msgid "%1$s — Link target escapes the notebook"
+msgstr ""
+
+#: src/renderer
+msgid "%1$s — Link target is unsafe"
+msgstr ""
+
+#: src/renderer
+msgid "%1$s — Unsupported link"
+msgstr ""
+
+#: src/renderer
+msgid "Diagram could not be rendered"
+msgstr ""
+
+#: src/renderer
+msgid "Clear search"
+msgstr ""
+
+#: src/renderer
+msgid "Close search"
+msgstr ""
+
+#: src/renderer
+msgid "Loading Tasks"
+msgstr ""
+
+#: src/renderer
+msgid "Collecting pending tasks…"
+msgstr ""
+
+#: src/renderer
+msgid "Complete task: %1$s"
+msgstr ""
+
+#: src/renderer
+msgid "Open source note: %1$s — %2$s"
+msgstr ""
+
+#: src/renderer
+msgid "Presentation"
+msgstr ""
+
+#: src/renderer
+msgid "Loading Resources"
+msgstr ""
+
+#: src/renderer
+msgid "Reading page resources…"
+msgstr ""
+
+#: src/renderer
+msgid "Add files to this page to keep them alongside its Markdown notes."
+msgstr ""
+
+#: src/renderer
+msgid "Rename %1$s"
+msgstr ""
+
+#: src/renderer
+msgid "Could not list resources"
+msgstr ""
+
+#: src/renderer
+msgid "Could not rename resource"
+msgstr ""
+
+#: src/renderer
+msgid "Could not delete resource"
+msgstr ""
+
+#: src/renderer
+msgid "Could not restore resource"
+msgstr ""
+
+#: src/renderer
+msgid "Name"
+msgstr ""
+
+#: src/renderer
+msgid "Pages"
+msgstr ""
+
+#: src/renderer
+msgid "Page actions"
+msgstr ""
+
+#: src/renderer
+msgid "Dismiss notification"
+msgstr ""
+
+#: src/renderer
+msgid "New Subpage"
+msgstr ""
+
+#: src/renderer
+msgid "Move…"
+msgstr ""
+
+#: src/renderer
+msgid "Destination"
+msgstr ""
+
+#: src/renderer
+msgid "Sidebar"
+msgstr ""
+
+#: src/renderer
+msgid "This notebook has no pages"
+msgstr ""
+
+#: src/renderer
+msgid "Cartapacio found unsaved edits from a previous session."
+msgstr ""
+
+#: src/renderer
+msgid "This surface is implemented in a later milestone"
+msgstr ""
+
+#: src/renderer
+msgid "Loading Trash…"
+msgstr ""
+
+#: src/renderer/src/components/TocPanel.vue
+msgid "%1$s, level %2$d"
+msgstr ""

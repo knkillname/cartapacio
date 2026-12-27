@@ -4,6 +4,7 @@ import { extractLinks, parseMarkdown } from '@core/document/index';
 import type { LinkResolution } from '@core/links/index';
 import MarkdownNode from './MarkdownNode.vue';
 import type { MdNode, ReadContext } from '../read/types';
+import { t } from '../i18n';
 import { useNotebookStore } from '../stores/notebook';
 
 const props = defineProps<{
@@ -64,7 +65,7 @@ const context = computed<ReadContext>(() => ({
 </script>
 
 <template>
-  <article class="cp-read-view" role="document" aria-label="Page content">
+  <article class="cp-read-view" role="document" :aria-label="t('Page content')">
     <MarkdownNode :node="root" :ctx="context" />
   </article>
 </template>

@@ -19,8 +19,8 @@ const items = computed<MenuItem[]>(() => {
   ];
   if (props.journalActive) {
     list.push(
-      { id: 'today-journal', label: 'Today’s Journal', separatorBefore: true },
-      { id: 'journal-date', label: 'Journal for Date…' }
+      { id: 'today-journal', label: t('Today’s Journal'), separatorBefore: true },
+      { id: 'journal-date', label: t('Journal for Date…') }
     );
   }
   list.push(
@@ -31,7 +31,7 @@ const items = computed<MenuItem[]>(() => {
       separatorBefore: true
     },
     { id: 'preferences', label: t('Preferences') },
-    { id: 'about', label: 'About Cartapacio' }
+    { id: 'about', label: t('About Cartapacio') }
   );
   return list;
 });

@@ -6,6 +6,7 @@ import App from '../../src/renderer/src/App.vue';
 import MainMenu from '../../src/renderer/src/components/MainMenu.vue';
 import SearchView from '../../src/renderer/src/components/SearchView.vue';
 import TasksView from '../../src/renderer/src/components/TasksView.vue';
+import MonthCalendar from '../../src/renderer/src/components/MonthCalendar.vue';
 import { useAppStore } from '../../src/renderer/src/stores/app';
 import {
   BUNDLED_CATALOG_LOCALES,
@@ -13,8 +14,10 @@ import {
   initializeRendererI18n,
   setLocaleCatalog,
   t,
+  tf,
   tn
 } from '../../src/renderer/src/i18n';
+import { formatLocaleFileSize } from '../../src/core/i18n/index';
 import type { IpcEvent } from '../../src/core/model/ipc.js';
 import type { SystemAppearance } from '../../src/core/model/types.js';
 
@@ -179,5 +182,24 @@ describe('renderer i18n catalog loading and components', () => {
     const tasks = mount(TasksView);
     expect(tasks.find('h2').text()).toBe('No hay tareas pendientes');
     expect(tasks.text()).toContain('Añade tareas a las páginas con - [ ]');
+
+    // Newly added complete messages and accessible labels translate in the active catalog.
+    expect(t('Page actions')).toBe('Acciones de la página');
+    expect(tf('Rename %1$s', ['foto.png'])).toBe('Cambiar nombre de foto.png');
+    expect(tf('Complete task: %1$s', ['Comprar leche'])).toBe('Completar tarea: Comprar leche');
+    expect(t('Diagram could not be rendered')).toBe('No se pudo renderizar el diagrama');
+    expect(t('Could not save page')).toBe('No se pudo guardar la página');
+    expect(t('Delete %1$s')).toBe('Eliminar %1$s');
+
+    const calendar = mount(MonthCalendar, {
+      props: { year: 2026, month: 12, entries: ['2026-12-14'], selectedDate: null }
+    });
+    expect(calendar.find('.cp-calendar-title').text()).toContain('diciembre');
+    expect(calendar.find('.cp-calendar-weekday').text()).not.toBe('Mon');
+    const markedDay = calendar.find('[data-calendar-day="2026-12-14"]');
+    expect(markedDay.attributes('aria-label')).toContain('2026-12-14');
+    expect(markedDay.attributes('aria-label')).not.toContain('has entry');
+    expect(markedDay.classes()).toContain('cp-calendar-day--entry');
+    expect(formatLocaleFileSize(1536, 'es')).toBe('1,5 kB');
   });
 });

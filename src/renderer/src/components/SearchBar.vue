@@ -37,7 +37,7 @@ function onKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <div class="cp-search-bar" role="search" aria-label="Search pages">
+  <div class="cp-search-bar" role="search" :aria-label="t('Search pages')">
     <span class="cp-search-symbol" aria-hidden="true">⌕</span>
     <input
       ref="input"
@@ -53,8 +53,8 @@ function onKeydown(event: KeyboardEvent): void {
       v-if="search.query !== ''"
       type="button"
       class="cp-icon-button"
-      aria-label="Clear search"
-      title="Clear search"
+      :aria-label="t('Clear search')"
+      :title="t('Clear search')"
       @click="clearQuery"
     >
       <span aria-hidden="true">×</span>
@@ -62,8 +62,8 @@ function onKeydown(event: KeyboardEvent): void {
     <button
       type="button"
       class="cp-icon-button"
-      aria-label="Close search"
-      title="Close search"
+      :aria-label="t('Close search')"
+      :title="t('Close search')"
       @click="search.close()"
     >
       <span aria-hidden="true">✕</span>

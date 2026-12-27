@@ -52,7 +52,7 @@ export const useResourcesStore = defineStore('resources', () => {
     } catch (error) {
       if (token !== loadSequence) return;
       resources.value = [];
-      app.showToast(errorMessage(error, 'Could not list resources'), { kind: 'error' });
+      app.showToast(errorMessage(error, t('Could not list resources')), { kind: 'error' });
     } finally {
       if (token === loadSequence) loading.value = false;
     }
@@ -118,7 +118,7 @@ export const useResourcesStore = defineStore('resources', () => {
       await notebook.refreshActivePage();
       return null;
     } catch (error) {
-      const message = errorMessage(error, 'Could not rename resource');
+      const message = errorMessage(error, t('Could not rename resource'));
       const code = errorCode(error);
       if (code !== 'already-exists' && code !== 'invalid-path') {
         app.showToast(message, { kind: 'error' });
@@ -138,7 +138,7 @@ export const useResourcesStore = defineStore('resources', () => {
       notebook.applySnapshot(snapshot);
       await load();
     } catch (error) {
-      app.showToast(errorMessage(error, 'Could not restore resource'), { kind: 'error' });
+      app.showToast(errorMessage(error, t('Could not restore resource')), { kind: 'error' });
     }
   }
 
@@ -163,7 +163,7 @@ export const useResourcesStore = defineStore('resources', () => {
         }
       });
     } catch (error) {
-      app.showToast(errorMessage(error, 'Could not delete resource'), { kind: 'error' });
+      app.showToast(errorMessage(error, t('Could not delete resource')), { kind: 'error' });
     }
   }
 

@@ -8,6 +8,7 @@ import {
 } from '@core/document/index';
 import type { LinkResolution } from '@core/links/index';
 import type { MdNode, ReadContext } from '../read/types';
+import { t, tf } from '../i18n';
 import MathNode from './MathNode.vue';
 import MermaidNode from './MermaidNode.vue';
 
@@ -51,13 +52,18 @@ const linkDescription = computed(() => {
   const state = linkState.value;
   if (state?.presentation.kind === 'broken') {
     const reason = state.presentation.reason;
-    if (reason === 'pending-page' || reason === 'missing-page')
-      return `${destination} — Open draft`;
-    if (reason === 'missing-asset') return `${destination} — Link target not found`;
-    if (reason === 'ignored') return `${destination} — Link target is in an ignored folder`;
-    if (reason === 'escaping') return `${destination} — Link target escapes the notebook`;
-    if (reason === 'symlink') return `${destination} — Link target is unsafe`;
-    return `${destination} — Unsupported link`;
+    if (reason === 'pending-page' || reason === 'missing-page') {
+      return tf('%1$s — Open draft', [destination]);
+    }
+    if (reason === 'missing-asset') return tf('%1$s — Link target not found', [destination]);
+    if (reason === 'ignored') {
+      return tf('%1$s — Link target is in an ignored folder', [destination]);
+    }
+    if (reason === 'escaping') {
+      return tf('%1$s — Link target escapes the notebook', [destination]);
+    }
+    if (reason === 'symlink') return tf('%1$s — Link target is unsafe', [destination]);
+    return tf('%1$s — Unsupported link', [destination]);
   }
   return destination;
 });
@@ -171,7 +177,7 @@ function onLinkClick(event: MouseEvent): void {
       v-if="node.checked !== null && node.checked !== undefined"
       class="cp-task-marker"
       :class="node.checked ? 'cp-task-marker--done' : 'cp-task-marker--pending'"
-      :aria-label="node.checked ? 'Completed task' : 'Pending task'"
+      :aria-label="node.checked ? t('Completed task') : t('Pending task')"
       role="img"
       >{{ node.checked ? '☑' : '☒' }}</span
     >
@@ -209,7 +215,7 @@ function onLinkClick(event: MouseEvent): void {
       @error="imageFailed = true"
     />
     <span v-else class="cp-image-fallback" role="img" :aria-label="image.alt">
-      {{ image.alt || 'Image unavailable' }}
+      {{ image.alt || t('Image unavailable') }}
     </span>
   </template>
   <hr v-else-if="node.type === 'thematicBreak'" class="cp-rule" />

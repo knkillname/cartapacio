@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n';
 withDefaults(
   defineProps<{
     sidebarCollapsed?: boolean;
@@ -21,7 +22,12 @@ withDefaults(
       <slot name="banners" />
     </div>
     <div class="cp-workspace">
-      <aside class="cp-sidebar" role="navigation" aria-label="Notebook" :hidden="sidebarCollapsed">
+      <aside
+        class="cp-sidebar"
+        role="navigation"
+        :aria-label="t('Notebook')"
+        :hidden="sidebarCollapsed"
+      >
         <slot name="sidebar" />
       </aside>
       <main class="cp-content" role="main">
@@ -30,7 +36,7 @@ withDefaults(
         </div>
         <slot />
       </main>
-      <aside v-if="$slots.contents && tocOpen" class="cp-contents" aria-label="Contents">
+      <aside v-if="$slots.contents && tocOpen" class="cp-contents" :aria-label="t('Contents')">
         <slot name="contents" />
       </aside>
     </div>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { t } from '../i18n';
 
 export interface ContextMenuItem {
   id: string;
@@ -86,7 +87,7 @@ function select(item: ContextMenuItem): void {
       ref="menu"
       class="cp-context-menu"
       role="menu"
-      aria-label="Page actions"
+      :aria-label="t('Page actions')"
       :style="{ left: `${x}px`, top: `${y}px` }"
     >
       <button

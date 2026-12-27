@@ -111,6 +111,6 @@ onBeforeUnmount(() => {
   ></div>
   <div v-else class="cp-mermaid-fallback" role="note">
     <pre class="cp-code-block"><code>{{ fencedSource }}</code></pre>
-    <p class="cp-mermaid-fallback-notice">Diagram could not be rendered</p>
+    <p class="cp-mermaid-fallback-notice">{{ t('Diagram could not be rendered') }}</p>
   </div>
 </template>

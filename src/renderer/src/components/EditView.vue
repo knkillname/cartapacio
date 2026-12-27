@@ -4,6 +4,7 @@ import Banner from './Banner.vue';
 import { createMarkdownEditor, type MarkdownEditorHandle } from '../editor/codemirror';
 import { buildSourceDocument } from '@core/document/index';
 import type { LinkResolution } from '@core/links/index';
+import { t } from '../i18n';
 import { useNotebookStore } from '../stores/notebook';
 
 const store = useNotebookStore();
@@ -131,25 +132,27 @@ async function retrySave(): Promise<void> {
 </script>
 
 <template>
-  <section class="cp-edit-view" aria-label="Edit page">
+  <section class="cp-edit-view" :aria-label="t('Edit page')">
     <Banner
       v-if="store.saveError"
       kind="error"
-      title="Could not save page"
+      :title="t('Could not save page')"
       :message="store.saveError"
     >
       <template #actions>
-        <button type="button" class="cp-button" @click="retrySave">Retry</button>
+        <button type="button" class="cp-button" @click="retrySave">{{ t('Retry') }}</button>
       </template>
     </Banner>
     <Banner
       v-if="store.conflict && !store.conflictModalOpen"
       kind="error"
-      title="Page changed on disk"
-      message="Your edits have not been saved. Resolve the conflict to continue."
+      :title="t('Page changed on disk')"
+      :message="t('Your edits have not been saved. Resolve the conflict to continue.')"
     >
       <template #actions>
-        <button type="button" class="cp-button" @click="store.openConflictDialog">Resolve</button>
+        <button type="button" class="cp-button" @click="store.openConflictDialog">
+          {{ t('Resolve') }}
+        </button>
       </template>
     </Banner>
     <div class="cp-editor-title-wrap">
@@ -157,7 +160,7 @@ async function retrySave(): Promise<void> {
         ref="titleInput"
         class="cp-editor-title"
         type="text"
-        aria-label="Page title"
+        :aria-label="t('Page title')"
         :placeholder="store.titlePlaceholder"
         :value="store.titleDraft"
         :aria-invalid="store.titleError ? 'true' : undefined"

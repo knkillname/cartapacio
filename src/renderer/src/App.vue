@@ -68,24 +68,24 @@ const contextOpen = ref(false);
 const contextX = ref(0);
 const contextY = ref(0);
 const contextNode = ref<PageDto | null>(null);
-const contextItems: ContextMenuItem[] = [
-  { id: 'new-subpage', label: 'New Subpage' },
-  { id: 'rename', label: 'Rename…' },
-  { id: 'move', label: 'Move…' },
-  { id: 'properties', label: 'Properties' },
-  { id: 'delete', label: 'Delete', destructive: true }
-];
+const contextItems = computed<ContextMenuItem[]>(() => [
+  { id: 'new-subpage', label: t('New Subpage') },
+  { id: 'rename', label: t('Rename…') },
+  { id: 'move', label: t('Move…') },
+  { id: 'properties', label: t('Properties') },
+  { id: 'delete', label: t('Delete'), destructive: true }
+]);
 const renameOpen = ref(false);
 const renameTarget = ref<PageDto | null>(null);
 const renameError = ref<string | undefined>(undefined);
 const moveOpen = ref(false);
 const moveTarget = ref<PageDto | null>(null);
 const moveError = ref<string | undefined>(undefined);
-const pageMenuItems = [
-  { id: 'move', label: 'Move…' },
-  { id: 'properties', label: 'Properties' },
-  { id: 'delete', label: 'Delete' }
-];
+const pageMenuItems = computed(() => [
+  { id: 'move', label: t('Move…') },
+  { id: 'properties', label: t('Properties') },
+  { id: 'delete', label: t('Delete') }
+]);
 
 const journalActive = computed(() =>
   (notebook.snapshot?.config.activePlugins ?? []).includes('journal')
@@ -235,7 +235,7 @@ async function onMenuAction(id: string): Promise<void> {
   } else if (id === 'preferences') {
     await settings.openPreferences();
   } else if (id === 'about') {
-    app.showToast('This surface is implemented in a later milestone', { kind: 'info' });
+    app.showToast(t('This surface is implemented in a later milestone'), { kind: 'info' });
   }
 }
 
@@ -393,8 +393,8 @@ defineExpose({ setTheme });
       <button
         type="button"
         class="cp-icon-button"
-        aria-label="Sidebar"
-        title="Sidebar"
+        :aria-label="t('Sidebar')"
+        :title="t('Sidebar')"
         @click="sidebarCollapsed = !sidebarCollapsed"
       >
         <span aria-hidden="true">☰</span>
@@ -569,7 +569,9 @@ defineExpose({ setTheme });
         @toggle="notebook.toggleBranch"
         @context="onPageContext"
       />
-      <p v-else-if="notebook.hasNotebook" class="cp-row-description">This notebook has no pages</p>
+      <p v-else-if="notebook.hasNotebook" class="cp-row-description">
+        {{ t('This notebook has no pages') }}
+      </p>
     </template>
 
     <template #banners>
@@ -577,7 +579,7 @@ defineExpose({ setTheme });
         v-if="notebook.recoverySnapshots.length > 0"
         kind="warning"
         :title="t('Unsaved changes recovered')"
-        message="Cartapacio found unsaved edits from a previous session."
+        :message="t('Cartapacio found unsaved edits from a previous session.')"
       >
         <template #actions>
           <button

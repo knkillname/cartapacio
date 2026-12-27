@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '../i18n';
+import { t, tf } from '../i18n';
 import { useTocStore } from '../stores/toc';
 
 const toc = useTocStore();
@@ -18,7 +18,7 @@ const toc = useTocStore();
         <button
           type="button"
           class="cp-toc-entry"
-          :aria-label="`${entry.text}, level ${entry.level}`"
+          :aria-label="tf('%1$s, level %2$d', [entry.text, entry.level])"
           @click="toc.navigate(entry.ordinal)"
         >
           {{ entry.text }}

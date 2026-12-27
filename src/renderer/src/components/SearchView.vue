@@ -62,19 +62,27 @@ function onOptionKeydown(event: KeyboardEvent, index: number): void {
 </script>
 
 <template>
-  <section v-if="showGuide" class="cp-placeholder cp-status-page" aria-label="Search">
+  <section v-if="showGuide" class="cp-placeholder cp-status-page" :aria-label="t('Search Pages')">
     <span class="cp-status-symbolic" aria-hidden="true">⌕</span>
     <h2>{{ t('Search Pages') }}</h2>
     <p class="cp-row-description">
       {{ t('Type to search titles and content in this notebook') }}
     </p>
   </section>
-  <section v-else-if="showSearching" class="cp-placeholder cp-status-page" aria-label="Searching">
+  <section
+    v-else-if="showSearching"
+    class="cp-placeholder cp-status-page"
+    :aria-label="t('Searching…')"
+  >
     <span class="cp-status-symbolic" aria-hidden="true">⌕</span>
     <h2>{{ t('Searching…') }}</h2>
     <p class="cp-row-description" role="status">{{ t('Searching…') }}</p>
   </section>
-  <section v-else-if="showNoResults" class="cp-placeholder cp-status-page" aria-label="No Results">
+  <section
+    v-else-if="showNoResults"
+    class="cp-placeholder cp-status-page"
+    :aria-label="t('No Results')"
+  >
     <span class="cp-status-symbolic" aria-hidden="true">∅</span>
     <h2>{{ t('No Results') }}</h2>
     <p class="cp-row-description">{{ t('Try a different search term') }}</p>

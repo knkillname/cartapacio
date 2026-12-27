@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PageDto } from '@core/model/app';
 import SidebarNode from './SidebarNode.vue';
+import { t } from '../i18n';
 
 defineProps<{
   pages: PageDto[];
@@ -16,7 +17,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <ul class="cp-page-list cp-page-tree" role="tree" aria-label="Pages">
+  <ul class="cp-page-list cp-page-tree" role="tree" :aria-label="t('Pages')">
     <SidebarNode
       v-for="page in pages"
       :key="page.basePath"

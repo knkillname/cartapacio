@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import ModalDialog from './ModalDialog.vue';
 import type { RecoverySnapshotDto } from '@core/model/app';
-import { t } from '../i18n';
+import { formatLocaleDateTime } from '@core/i18n/index';
+import { i18nState, t } from '../i18n';
 
 defineProps<{
   open: boolean;
@@ -17,7 +18,9 @@ const emit = defineEmits<{
 
 <template>
   <ModalDialog :open="open" :title="t('Unsaved changes recovered')" @close="emit('close')">
-    <p v-if="snapshots.length === 0" class="cp-empty-state">No recovered snapshots remain.</p>
+    <p v-if="snapshots.length === 0" class="cp-empty-state">
+      {{ t('No recovered snapshots remain.') }}
+    </p>
     <ul v-else class="cp-recovery-list cp-boxed-list">
       <li
         v-for="snapshot in snapshots"
@@ -27,7 +30,9 @@ const emit = defineEmits<{
         <div class="cp-recovery-text">
           <strong>{{ snapshot.title || snapshot.relativePath }}</strong>
           <span class="cp-row-description">{{ snapshot.relativePath }}</span>
-          <span class="cp-row-description">{{ snapshot.capturedAt }}</span>
+          <span class="cp-row-description">{{
+            formatLocaleDateTime(snapshot.capturedAt, i18nState.locale)
+          }}</span>
         </div>
         <div class="cp-recovery-actions">
           <button

@@ -5,13 +5,17 @@ import {
   catalogForLocales,
   createI18n,
   explicitMnemonic,
+  formatCalendarMonth,
+  formatLocaleDateTime,
+  formatLocaleFileSize,
   formatMessage,
   localeCandidates,
   localeCandidatesFromEnvironment,
   parseCatalogJson,
   parsePoCatalog,
   parsePluralForms,
-  stripMnemonicMarkers
+  stripMnemonicMarkers,
+  weekdayLabelsMonday
 } from '../../src/core/i18n/index.js';
 
 describe('i18n format, plurals, runtime, and mnemonics', () => {
@@ -107,6 +111,23 @@ describe('i18n format, plurals, runtime, and mnemonics', () => {
     const real = parsePoCatalog(realText, 'es');
     expect(real.entries.length).toBeGreaterThan(100);
     expect(createI18n(real).t('Search Pages')).toBe('Buscar páginas');
+  });
+
+  it('formats calendar headings, weekdays, timestamps, and file sizes with locale-aware APIs', () => {
+    expect(formatCalendarMonth(2026, 12, 'es')).toContain('diciembre');
+    expect(formatCalendarMonth(2026, 12, 'en')).toContain('December');
+    const frenchDays = weekdayLabelsMonday('fr');
+    expect(frenchDays).toHaveLength(7);
+    expect(frenchDays[0]).toContain('lun');
+    expect(frenchDays[0]).not.toBe('Mon');
+    expect(
+      formatLocaleDateTime('2026-12-26T12:30:00Z', 'en', { dateStyle: 'medium', timeZone: 'UTC' })
+    ).toContain('2026');
+    expect(formatLocaleDateTime('not-a-date', 'en')).toBe('not-a-date');
+    expect(formatLocaleFileSize(1536, 'de')).toMatch(/1,5/);
+    expect(formatLocaleFileSize(1536, 'en')).toMatch(/1\.5/);
+    expect(formatLocaleFileSize(12, 'es')).toMatch(/12/);
+    expect(formatLocaleFileSize(-5, 'en')).toMatch(/^0/);
   });
 
   it('selects catalogs by raw locale lists and environment precedence', () => {

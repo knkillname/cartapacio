@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import type { ResourceEntryDto } from '@core/model/app';
-import { t } from '../i18n';
+import { formatLocaleFileSize } from '@core/i18n/index';
+import { i18nState, t, tf } from '../i18n';
 import { useNotebookStore } from '../stores/notebook';
 import { useResourcesStore } from '../stores/resources';
 import RenameResourceDialog from './RenameResourceDialog.vue';
@@ -57,12 +58,12 @@ function cancelRename(): void {
         >
           {{ t('Add…') }}
         </button>
-        <div class="cp-resources-presentation" role="group" aria-label="Presentation">
+        <div class="cp-resources-presentation" role="group" :aria-label="t('Presentation')">
           <button
             type="button"
             class="cp-icon-button"
-            aria-label="Grid view"
-            title="Grid view"
+            :aria-label="t('Grid View')"
+            :title="t('Grid View')"
             :aria-pressed="resources.presentation === 'grid'"
             @click="resources.setPresentation('grid')"
           >
@@ -71,8 +72,8 @@ function cancelRename(): void {
           <button
             type="button"
             class="cp-icon-button"
-            aria-label="List view"
-            title="List view"
+            :aria-label="t('List View')"
+            :title="t('List View')"
             :aria-pressed="resources.presentation === 'list'"
             @click="resources.setPresentation('list')"
           >
@@ -88,8 +89,8 @@ function cancelRename(): void {
       :aria-label="t('Resources')"
     >
       <span class="cp-status-symbolic" aria-hidden="true">▤</span>
-      <h2>Loading Resources</h2>
-      <p class="cp-row-description" role="status">Reading page resources…</p>
+      <h2>{{ t('Loading Resources') }}</h2>
+      <p class="cp-row-description" role="status">{{ t('Reading page resources…') }}</p>
     </section>
     <section
       v-else-if="resources.resources.length === 0"
@@ -99,7 +100,7 @@ function cancelRename(): void {
       <span class="cp-status-symbolic" aria-hidden="true">▤</span>
       <h2>{{ t('No Resources') }}</h2>
       <p class="cp-row-description">
-        Add files to this page to keep them alongside its Markdown notes.
+        {{ t('Add files to this page to keep them alongside its Markdown notes.') }}
       </p>
       <div class="cp-placeholder-actions">
         <button
@@ -123,7 +124,7 @@ function cancelRename(): void {
         <button
           type="button"
           class="cp-resource-open"
-          :aria-label="`Open ${resource.name}`"
+          :aria-label="tf('Open %1$s', [resource.name])"
           @click="resources.openResource(resource)"
         >
           <span
@@ -143,12 +144,15 @@ function cancelRename(): void {
           }}</span>
           <span class="cp-resource-name">{{ resource.name }}</span>
           <span class="cp-resource-path">{{ resource.relativePath }}</span>
+          <span class="cp-resource-size">{{
+            formatLocaleFileSize(resource.size, i18nState.locale)
+          }}</span>
         </button>
         <div class="cp-resource-actions">
           <button
             type="button"
             class="cp-button cp-button--flat"
-            :aria-label="`Rename ${resource.name}`"
+            :aria-label="tf('Rename %1$s', [resource.name])"
             @click="openRename(resource)"
           >
             {{ t('Rename…') }}
@@ -156,7 +160,7 @@ function cancelRename(): void {
           <button
             type="button"
             class="cp-button cp-button--flat"
-            :aria-label="`Delete ${resource.name}`"
+            :aria-label="tf('Delete %1$s', [resource.name])"
             @click="resources.remove(String(resource.relativePath))"
           >
             {{ t('Delete') }}

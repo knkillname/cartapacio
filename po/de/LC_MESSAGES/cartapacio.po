@@ -1952,3 +1952,215 @@ msgstr "  Starter:   %1$s"
 msgid "Open Cartapacio from the application grid or run: %1$s"
 msgstr ""
 "Öffnen Sie Cartapacio aus dem Anwendungsraster oder führen Sie aus: %1$s"
+
+#: src/renderer
+msgid "Choose how to resolve the save conflict."
+msgstr "Wählen Sie, wie der Speicherkonflikt gelöst werden soll."
+
+#: src/renderer
+msgid "The page file was deleted or moved outside Cartapacio. Recreating writes your edits to the original path."
+msgstr "Die Seitendatei wurde außerhalb von Cartapacio gelöscht oder verschoben. Beim Wiederherstellen werden Ihre Änderungen am ursprünglichen Pfad gespeichert."
+
+#: src/renderer
+msgid "The page path is no longer a valid Cartapacio note. Cartapacio will not overwrite it."
+msgstr "Der Seitenpfad ist keine gültige Cartapacio-Notiz mehr. Cartapacio überschreibt ihn nicht."
+
+#: src/renderer
+msgid "This page was modified outside Cartapacio. Reload the disk version or overwrite it with your edits."
+msgstr "Diese Seite wurde außerhalb von Cartapacio geändert. Laden Sie die Datei neu oder überschreiben Sie sie mit Ihren Änderungen."
+
+#: src/renderer
+msgid "Could not save page"
+msgstr "Seite konnte nicht gespeichert werden"
+
+#: src/renderer
+msgid "Your edits have not been saved. Resolve the conflict to continue."
+msgstr "Ihre Änderungen wurden nicht gespeichert. Lösen Sie den Konflikt, um fortzufahren."
+
+#: src/renderer
+msgid "Edit page"
+msgstr "Seite bearbeiten"
+
+#: src/renderer
+msgid "No recovered snapshots remain."
+msgstr "Es sind keine wiederhergestellten Momentaufnahmen mehr vorhanden."
+
+#: src/renderer
+msgid "No pages yet"
+msgstr "Noch keine Seiten"
+
+#: src/renderer
+msgid "Create your first page in this notebook."
+msgstr "Erstellen Sie Ihre erste Seite in diesem Notizbuch."
+
+#: src/renderer
+msgid "Open a notebook"
+msgstr "Notizbuch öffnen"
+
+#: src/renderer
+msgid "Choose a folder of Markdown pages or create a new local-first notebook."
+msgstr "Wählen Sie einen Ordner mit Markdown-Seiten oder erstellen Sie ein neues lokales Notizbuch."
+
+#: src/renderer
+msgid "Today’s Journal"
+msgstr "Heutiges Tagebuch"
+
+#: src/renderer
+msgid "Journal for Date…"
+msgstr "Tagebuch für Datum…"
+
+#: src/renderer
+msgid "About Cartapacio"
+msgstr "Über Cartapacio"
+
+#: src/renderer
+msgid "Completed task"
+msgstr "Abgeschlossene Aufgabe"
+
+#: src/renderer
+msgid "Pending task"
+msgstr "Offene Aufgabe"
+
+#: src/renderer
+msgid "Image unavailable"
+msgstr "Bild nicht verfügbar"
+
+#: src/renderer
+msgid "%1$s — Open draft"
+msgstr "%1$s — Entwurf öffnen"
+
+#: src/renderer
+msgid "%1$s — Link target not found"
+msgstr "%1$s — Linkziel nicht gefunden"
+
+#: src/renderer
+msgid "%1$s — Link target is in an ignored folder"
+msgstr "%1$s — Linkziel liegt in einem ignorierten Ordner"
+
+#: src/renderer
+msgid "%1$s — Link target escapes the notebook"
+msgstr "%1$s — Linkziel verlässt das Notizbuch"
+
+#: src/renderer
+msgid "%1$s — Link target is unsafe"
+msgstr "%1$s — Linkziel ist unsicher"
+
+#: src/renderer
+msgid "%1$s — Unsupported link"
+msgstr "%1$s — Nicht unterstützter Link"
+
+#: src/renderer
+msgid "Diagram could not be rendered"
+msgstr "Diagramm konnte nicht gerendert werden"
+
+#: src/renderer
+msgid "Clear search"
+msgstr "Suche löschen"
+
+#: src/renderer
+msgid "Close search"
+msgstr "Suche schließen"
+
+#: src/renderer
+msgid "Loading Tasks"
+msgstr "Aufgaben werden geladen"
+
+#: src/renderer
+msgid "Collecting pending tasks…"
+msgstr "Offene Aufgaben werden gesammelt…"
+
+#: src/renderer
+msgid "Complete task: %1$s"
+msgstr "Aufgabe abschließen: %1$s"
+
+#: src/renderer
+msgid "Open source note: %1$s — %2$s"
+msgstr "Quellnotiz öffnen: %1$s — %2$s"
+
+#: src/renderer
+msgid "Presentation"
+msgstr "Darstellung"
+
+#: src/renderer
+msgid "Loading Resources"
+msgstr "Ressourcen werden geladen"
+
+#: src/renderer
+msgid "Reading page resources…"
+msgstr "Seitenressourcen werden gelesen…"
+
+#: src/renderer
+msgid "Add files to this page to keep them alongside its Markdown notes."
+msgstr "Fügen Sie dieser Seite Dateien hinzu, um sie zusammen mit ihren Markdown-Notizen zu aufzubewahren."
+
+#: src/renderer
+msgid "Rename %1$s"
+msgstr "%1$s umbenennen"
+
+#: src/renderer
+msgid "Could not list resources"
+msgstr "Ressourcen konnten nicht aufgelistet werden"
+
+#: src/renderer
+msgid "Could not rename resource"
+msgstr "Ressource konnte nicht umbenannt werden"
+
+#: src/renderer
+msgid "Could not delete resource"
+msgstr "Ressource konnte nicht gelöscht werden"
+
+#: src/renderer
+msgid "Could not restore resource"
+msgstr "Ressource konnte nicht wiederhergestellt werden"
+
+#: src/renderer
+msgid "Name"
+msgstr "Name"
+
+#: src/renderer
+msgid "Pages"
+msgstr "Seiten"
+
+#: src/renderer
+msgid "Page actions"
+msgstr "Seitenaktionen"
+
+#: src/renderer
+msgid "Dismiss notification"
+msgstr "Benachrichtigung schließen"
+
+#: src/renderer
+msgid "New Subpage"
+msgstr "Neue Unterseite"
+
+#: src/renderer
+msgid "Move…"
+msgstr "Verschieben…"
+
+#: src/renderer
+msgid "Destination"
+msgstr "Ziel"
+
+#: src/renderer
+msgid "Sidebar"
+msgstr "Seitenleiste"
+
+#: src/renderer
+msgid "This notebook has no pages"
+msgstr "Dieses Notizbuch hat keine Seiten"
+
+#: src/renderer
+msgid "Cartapacio found unsaved edits from a previous session."
+msgstr "Cartapacio hat ungespeicherte Änderungen aus einer früheren Sitzung gefunden."
+
+#: src/renderer
+msgid "This surface is implemented in a later milestone"
+msgstr "Diese Oberfläche wird in einem späteren Meilenstein umgesetzt"
+
+#: src/renderer
+msgid "Loading Trash…"
+msgstr "Papierkorb wird geladen…"
+
+#: src/renderer/src/components/TocPanel.vue
+msgid "%1$s, level %2$d"
+msgstr "%1$s, Ebene %2$d"

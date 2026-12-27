@@ -305,7 +305,7 @@ describe('resource explorer UI integration', () => {
     expect(wrapper.find('img.cp-resource-thumb').attributes('src')).toBe(
       'cartapacio-asset://ws-res/Current/diagram.png'
     );
-    await wrapper.find('button[aria-label="List view"]').trigger('click');
+    await wrapper.find('button[aria-label="List View"]').trigger('click');
     expect(wrapper.find('.cp-resources-list').exists()).toBe(true);
 
     // Open via system handler and show failure toast.

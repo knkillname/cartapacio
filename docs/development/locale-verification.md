@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Locale Verification
 created: 2026-12-18T23:50:00+00:00
-updated: 2026-12-19T14:20:00+00:00
+updated: 2026-12-27T00:35:00+00:00
 tags:
   - documentation
   - development
@@ -69,6 +69,17 @@ cargo test --test docs_cartapacio
 ```
 
 Record any manual locale verification that could not be completed because a target locale was unavailable on the host, and complete it on a host with the required locale data before announcing the release.
+
+## TypeScript/Vue verification record
+
+For the Electron + Vue implementation, run the shared verification gate and compile development catalogs before locale checks:
+
+```bash
+bash scripts/verify.sh
+node scripts/i18n.mjs compile target/locale
+```
+
+Automated coverage now includes source PO parsing and compiled JSON catalog loading (`CARTAPACIO_LOCALEDIR` override plus `LANGUAGE`/`LC_ALL`/`LC_MESSAGES`/`LANG` precedence with English fallback), renderer bundle loading before mount, complete-message and positional/plural runtime checks, locale-aware `Intl` calendar month/weekday/date-time/file-size formatting, translated dialog/menu/search/tasks/resources/properties/settings/location strings and accessible labels, and component tests for Spanish UI/calendar/file-size rendering plus English fallback. Manual locale verification still follows the checklist above (using the Electron dev command instead of `cargo run` and setting `CARTAPACIO_LOCALEDIR` for host native strings), and any locale unavailable on the verification host is recorded in the release checklist.
 
 See also: [Translation Glossary](translation-glossary.md), [Internationalization](internationalization.md), [Manual UI Verification](manual-ui-verification.md), and [Verification](verification.md).
 

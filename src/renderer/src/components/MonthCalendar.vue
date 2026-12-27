@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
 import { monthGrid, type DateParts } from '@core/notebook/index';
+import { formatCalendarMonth, weekdayLabelsMonday } from '@core/i18n/index';
 import { i18nState, t } from '../i18n';
 
 const props = defineProps<{
@@ -20,30 +21,10 @@ const emit = defineEmits<{
 
 const grid = computed(() => monthGrid(props.year, props.month));
 const entrySet = computed(() => new Set(props.entries));
-const localeTag = computed(() => {
-  const locale = i18nState.value.locale;
-  return locale === 'en' ? 'en' : locale.replace(/_/gu, '-');
-});
-const monthLabel = computed(() => {
-  try {
-    return new Intl.DateTimeFormat(localeTag.value, {
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'UTC'
-    }).format(new Date(Date.UTC(props.year, props.month - 1, 1)));
-  } catch {
-    return `${props.year}-${String(props.month).padStart(2, '0')}`;
-  }
-});
-const weekdayLabels = computed(() => {
-  const formatter = new Intl.DateTimeFormat(localeTag.value, {
-    weekday: 'short',
-    timeZone: 'UTC'
-  });
-  return Array.from({ length: 7 }, (_, index) =>
-    formatter.format(new Date(Date.UTC(2024, 0, 1 + index)))
-  );
-});
+const monthLabel = computed(() =>
+  formatCalendarMonth(props.year, props.month, i18nState.value.locale)
+);
+const weekdayLabels = computed(() => weekdayLabelsMonday(i18nState.value.locale));
 const days = computed(() => grid.value.filter((cell): cell is DateParts => cell !== null));
 
 function pad(value: number): string {

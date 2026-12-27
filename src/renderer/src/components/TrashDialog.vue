@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { TrashEntryDto } from '@core/model/app';
-import { t } from '../i18n';
+import { formatLocaleDateTime } from '@core/i18n/index';
+import { i18nState, t } from '../i18n';
 import { useTrashStore } from '../stores/trash';
 import ConfirmDialog from './ConfirmDialog.vue';
 import ModalDialog from './ModalDialog.vue';
@@ -46,15 +47,7 @@ function entryPath(entry: TrashEntryDto): string {
 }
 
 function formatDeletedAt(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  try {
-    return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
-      date
-    );
-  } catch {
-    return date.toLocaleString();
-  }
+  return formatLocaleDateTime(value, i18nState.value.locale);
 }
 
 function entryLabel(entry: TrashEntryDto): string {
@@ -67,7 +60,7 @@ function entryLabel(entry: TrashEntryDto): string {
   <ModalDialog :open="trash.dialogOpen" :title="t('Trash')" @close="trash.close()">
     <p v-if="trash.error" class="cp-field-error cp-trash-error" role="alert">{{ trash.error }}</p>
     <p v-if="trash.loading && trash.entries.length === 0" class="cp-empty-state" role="status">
-      Loading Trash…
+      {{ t('Loading Trash…') }}
     </p>
     <section
       v-else-if="trash.entries.length === 0"

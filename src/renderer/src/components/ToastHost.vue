@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useAppStore } from '../stores/app';
+import { t } from '../i18n';
 
 const app = useAppStore();
 </script>
@@ -28,7 +29,7 @@ const app = useAppStore();
       <button
         type="button"
         class="cp-icon-button"
-        aria-label="Dismiss notification"
+        :aria-label="t('Dismiss notification')"
         @click="app.dismissToast(toast.id)"
       >
         ×

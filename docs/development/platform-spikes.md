@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-27T00:25:00+00:00
+updated: 2026-12-27T00:35:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Localization completeness and accessibility implementation
+
+- Decision: Added pure locale-aware formatting helpers in core i18n (`intlLocaleTag`, `formatLocaleDateTime`, `formatCalendarMonth`, `weekdayLabelsMonday`, `formatLocaleFileSize`) backed by `Intl` and wired them into MonthCalendar, Trash/Properties/Recovery timestamps, and Resources file sizes. Expanded PO/POT/compiled-JSON catalogs with complete translations in `es`/`fr`/`de`/`pt_BR`/`it` for all newly introduced UI messages (dialogs, task/resource/search accessible labels, placeholders, settings/content toasts) and localized remaining Vue shell/dialog/sidebar/context-menu/markdown/task/resource strings with existing or added complete messages; POTFILES now inventories renderer Vue/TS sources with gettext calls and `scripts/i18n.mjs check` validates template/catalog format, plurals, headers, source-only rules, and coverage. Locale-aware calendar/list/task/properties/location UI now renders month and weekday names, timestamps, and file sizes from active locale, with plural/placeholder/mnemonic runtime checks and multi-locale Spanish component tests covering translated accessible labels, fallback, and locale data. Documented TypeScript/Vue locale verification record in `docs/development/locale-verification.md`; keyboard/focus/aria/reduced-motion/high-contrast CSS invariants retained across new dialogs/views.
 
 ## Header location entry and Breadcrumbs plugin implementation
 

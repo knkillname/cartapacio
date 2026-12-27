@@ -1942,3 +1942,215 @@ msgstr "  Lanzador:  %1$s"
 #, sh-format
 msgid "Open Cartapacio from the application grid or run: %1$s"
 msgstr "Abre Cartapacio desde la cuadrícula de aplicaciones o ejecuta: %1$s"
+
+#: src/renderer
+msgid "Choose how to resolve the save conflict."
+msgstr "Elige cómo resolver el conflicto al guardar."
+
+#: src/renderer
+msgid "The page file was deleted or moved outside Cartapacio. Recreating writes your edits to the original path."
+msgstr "El archivo de la página se eliminó o movió fuera de Cartapacio. Volver a crearlo escribe tus cambios en la ruta original."
+
+#: src/renderer
+msgid "The page path is no longer a valid Cartapacio note. Cartapacio will not overwrite it."
+msgstr "La ruta de la página ya no es una nota válida de Cartapacio. Cartapacio no la sobrescribirá."
+
+#: src/renderer
+msgid "This page was modified outside Cartapacio. Reload the disk version or overwrite it with your edits."
+msgstr "Esta página se modificó fuera de Cartapacio. Recarga la versión del disco o sobrescríbela con tus cambios."
+
+#: src/renderer
+msgid "Could not save page"
+msgstr "No se pudo guardar la página"
+
+#: src/renderer
+msgid "Your edits have not been saved. Resolve the conflict to continue."
+msgstr "Tus cambios no se han guardado. Resuelve el conflicto para continuar."
+
+#: src/renderer
+msgid "Edit page"
+msgstr "Editar página"
+
+#: src/renderer
+msgid "No recovered snapshots remain."
+msgstr "No quedan instantáneas recuperadas."
+
+#: src/renderer
+msgid "No pages yet"
+msgstr "Aún no hay páginas"
+
+#: src/renderer
+msgid "Create your first page in this notebook."
+msgstr "Crea tu primera página en este cuaderno."
+
+#: src/renderer
+msgid "Open a notebook"
+msgstr "Abrir un cuaderno"
+
+#: src/renderer
+msgid "Choose a folder of Markdown pages or create a new local-first notebook."
+msgstr "Elige una carpeta de páginas Markdown o crea un nuevo cuaderno local."
+
+#: src/renderer
+msgid "Today’s Journal"
+msgstr "Diario de hoy"
+
+#: src/renderer
+msgid "Journal for Date…"
+msgstr "Diario para una fecha…"
+
+#: src/renderer
+msgid "About Cartapacio"
+msgstr "Acerca de Cartapacio"
+
+#: src/renderer
+msgid "Completed task"
+msgstr "Tarea completada"
+
+#: src/renderer
+msgid "Pending task"
+msgstr "Tarea pendiente"
+
+#: src/renderer
+msgid "Image unavailable"
+msgstr "Imagen no disponible"
+
+#: src/renderer
+msgid "%1$s — Open draft"
+msgstr "%1$s — Abrir borrador"
+
+#: src/renderer
+msgid "%1$s — Link target not found"
+msgstr "%1$s — Destino del enlace no encontrado"
+
+#: src/renderer
+msgid "%1$s — Link target is in an ignored folder"
+msgstr "%1$s — El destino está en una carpeta ignorada"
+
+#: src/renderer
+msgid "%1$s — Link target escapes the notebook"
+msgstr "%1$s — El destino sale del cuaderno"
+
+#: src/renderer
+msgid "%1$s — Link target is unsafe"
+msgstr "%1$s — El destino no es seguro"
+
+#: src/renderer
+msgid "%1$s — Unsupported link"
+msgstr "%1$s — Enlace no compatible"
+
+#: src/renderer
+msgid "Diagram could not be rendered"
+msgstr "No se pudo renderizar el diagrama"
+
+#: src/renderer
+msgid "Clear search"
+msgstr "Borrar búsqueda"
+
+#: src/renderer
+msgid "Close search"
+msgstr "Cerrar búsqueda"
+
+#: src/renderer
+msgid "Loading Tasks"
+msgstr "Cargando tareas"
+
+#: src/renderer
+msgid "Collecting pending tasks…"
+msgstr "Recopilando tareas pendientes…"
+
+#: src/renderer
+msgid "Complete task: %1$s"
+msgstr "Completar tarea: %1$s"
+
+#: src/renderer
+msgid "Open source note: %1$s — %2$s"
+msgstr "Abrir nota de origen: %1$s — %2$s"
+
+#: src/renderer
+msgid "Presentation"
+msgstr "Presentación"
+
+#: src/renderer
+msgid "Loading Resources"
+msgstr "Cargando recursos"
+
+#: src/renderer
+msgid "Reading page resources…"
+msgstr "Leyendo recursos de la página…"
+
+#: src/renderer
+msgid "Add files to this page to keep them alongside its Markdown notes."
+msgstr "Añade archivos a esta página para conservarlos junto a sus notas Markdown."
+
+#: src/renderer
+msgid "Rename %1$s"
+msgstr "Cambiar nombre de %1$s"
+
+#: src/renderer
+msgid "Could not list resources"
+msgstr "No se pudieron listar los recursos"
+
+#: src/renderer
+msgid "Could not rename resource"
+msgstr "No se pudo cambiar el nombre del recurso"
+
+#: src/renderer
+msgid "Could not delete resource"
+msgstr "No se pudo eliminar el recurso"
+
+#: src/renderer
+msgid "Could not restore resource"
+msgstr "No se pudo restaurar el recurso"
+
+#: src/renderer
+msgid "Name"
+msgstr "Nombre"
+
+#: src/renderer
+msgid "Pages"
+msgstr "Páginas"
+
+#: src/renderer
+msgid "Page actions"
+msgstr "Acciones de la página"
+
+#: src/renderer
+msgid "Dismiss notification"
+msgstr "Descartar notificación"
+
+#: src/renderer
+msgid "New Subpage"
+msgstr "Nueva subpágina"
+
+#: src/renderer
+msgid "Move…"
+msgstr "Mover…"
+
+#: src/renderer
+msgid "Destination"
+msgstr "Destino"
+
+#: src/renderer
+msgid "Sidebar"
+msgstr "Barra lateral"
+
+#: src/renderer
+msgid "This notebook has no pages"
+msgstr "Este cuaderno no tiene páginas"
+
+#: src/renderer
+msgid "Cartapacio found unsaved edits from a previous session."
+msgstr "Cartapacio encontró cambios sin guardar de una sesión anterior."
+
+#: src/renderer
+msgid "This surface is implemented in a later milestone"
+msgstr "Esta superficie se implementará en un hito posterior"
+
+#: src/renderer
+msgid "Loading Trash…"
+msgstr "Cargando papelera…"
+
+#: src/renderer/src/components/TocPanel.vue
+msgid "%1$s, level %2$d"
+msgstr "%1$s, nivel %2$d"

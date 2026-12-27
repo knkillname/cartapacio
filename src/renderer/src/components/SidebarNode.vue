@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PageDto } from '@core/model/app';
+import { tf } from '../i18n';
 
 defineOptions({ name: 'SidebarNode' });
 
@@ -50,9 +51,17 @@ function onKeydown(event: KeyboardEvent): void {
         v-if="node.subpages.length > 0"
         type="button"
         class="cp-disclosure"
-        :aria-label="`${node.title} ${expanded.has(node.basePath) ? 'expanded' : 'collapsed'}`"
+        :aria-label="
+          tf(expanded.has(node.basePath) ? 'Collapse %1$s, expanded' : 'Expand %1$s, collapsed', [
+            node.title
+          ])
+        "
         :aria-expanded="expanded.has(node.basePath)"
-        :title="`${node.title} ${expanded.has(node.basePath) ? 'Collapsed' : 'Expanded'}`"
+        :title="
+          tf(expanded.has(node.basePath) ? 'Collapse %1$s, expanded' : 'Expand %1$s, collapsed', [
+            node.title
+          ])
+        "
         @click="toggle"
       >
         <span aria-hidden="true">{{ expanded.has(node.basePath) ? '▾' : '▸' }}</span>

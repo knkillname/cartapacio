@@ -20,6 +20,10 @@ afterEach(() => {
 describe('i18n tooling', () => {
   it('checks shipped catalogs and compiles MO plus JSON into an ignored output directory', () => {
     execFileSync('node', ['scripts/i18n.mjs', 'check'], { cwd: ROOT });
+    const potfiles = readFileSync(join(ROOT, 'POTFILES'), 'utf8');
+    expect(potfiles).toContain('src/renderer/src/App.vue');
+    expect(potfiles).toContain('src/electron/main/index.ts');
+    expect(potfiles).toContain('src/renderer/src/components/ResourcesView.vue');
     const out = tempDir('locale');
     execFileSync('node', ['scripts/i18n.mjs', 'compile', out], { cwd: ROOT });
     for (const locale of ['es', 'fr', 'de', 'pt_BR', 'it']) {

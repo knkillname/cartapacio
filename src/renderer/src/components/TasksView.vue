@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PendingTaskDto } from '@core/model/app';
 import { useTasksStore } from '../stores/tasks';
-import { t } from '../i18n';
+import { t, tf } from '../i18n';
 
 const tasks = useTasksStore();
 
@@ -28,16 +28,16 @@ function onRowClick(task: PendingTaskDto, event: MouseEvent): void {
   <section
     v-if="tasks.loading && tasks.tasks.length === 0"
     class="cp-placeholder cp-status-page"
-    aria-label="Tasks"
+    :aria-label="t('Tasks')"
   >
     <span class="cp-status-symbolic" aria-hidden="true">☑</span>
-    <h2>Loading Tasks</h2>
-    <p class="cp-row-description" role="status">Collecting pending tasks…</p>
+    <h2>{{ t('Loading Tasks') }}</h2>
+    <p class="cp-row-description" role="status">{{ t('Collecting pending tasks…') }}</p>
   </section>
   <section
     v-else-if="tasks.tasks.length === 0"
     class="cp-placeholder cp-status-page"
-    aria-label="Tasks"
+    :aria-label="t('Tasks')"
   >
     <span class="cp-status-symbolic" aria-hidden="true">☑</span>
     <h2>{{ t('No Pending Tasks') }}</h2>
@@ -55,14 +55,14 @@ function onRowClick(task: PendingTaskDto, event: MouseEvent): void {
         class="cp-task-checkbox"
         :checked="false"
         :disabled="tasks.completing.has(taskKey(task))"
-        :aria-label="`Complete task: ${task.text}`"
+        :aria-label="tf('Complete task: %1$s', [task.text])"
         @click.stop
         @change="onCheckboxChange(task, $event)"
       />
       <button
         type="button"
         class="cp-task-open"
-        :aria-label="`Open source note: ${task.text} — ${task.noteTitle}`"
+        :aria-label="tf('Open source note: %1$s — %2$s', [task.text, task.noteTitle])"
         @click.stop="tasks.openTask(task)"
       >
         <span class="cp-task-text">{{ task.text }}</span>

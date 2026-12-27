@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import ModalDialog from './ModalDialog.vue';
+import { t } from '../i18n';
 
 const props = defineProps<{
   open: boolean;
@@ -25,9 +26,9 @@ function submit(): void {
 </script>
 
 <template>
-  <ModalDialog :open="open" title="Rename Page" @close="emit('cancel')">
+  <ModalDialog :open="open" :title="t('Rename Page')" @close="emit('cancel')">
     <form class="cp-dialog-form" @submit.prevent="submit">
-      <label class="cp-field-label" for="rename-page-title">Title</label>
+      <label class="cp-field-label" for="rename-page-title">{{ t('Title') }}</label>
       <input
         id="rename-page-title"
         v-model="title"
@@ -41,8 +42,10 @@ function submit(): void {
       <p v-if="error" id="rename-page-error" class="cp-field-error" role="alert">{{ error }}</p>
     </form>
     <template #footer>
-      <button type="button" class="cp-button" @click="emit('cancel')">Cancel</button>
-      <button type="button" class="cp-button cp-button--suggested" @click="submit">Rename</button>
+      <button type="button" class="cp-button" @click="emit('cancel')">{{ t('Cancel') }}</button>
+      <button type="button" class="cp-button cp-button--suggested" @click="submit">
+        {{ t('Rename') }}
+      </button>
     </template>
   </ModalDialog>
 </template>

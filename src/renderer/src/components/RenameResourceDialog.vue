@@ -28,7 +28,7 @@ function submit(): void {
 <template>
   <ModalDialog :open="open" :title="t('Rename Resource')" @close="emit('cancel')">
     <form class="cp-dialog-form" @submit.prevent="submit">
-      <label class="cp-field-label" for="rename-resource-name">Name</label>
+      <label class="cp-field-label" for="rename-resource-name">{{ t('Name') }}</label>
       <input
         id="rename-resource-name"
         v-model="name"
