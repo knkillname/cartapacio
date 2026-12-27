@@ -376,7 +376,7 @@ export const useNotebookStore = defineStore('notebook', () => {
   });
 
   async function applyPageMutation(result: PageMutationResult): Promise<void> {
-    applySnapshot(result.snapshot);
+    applySnapshot(result.snapshot, { preserveMissingPage: true });
     if (!result.change) return;
     const { oldBase, newBase } = result.change;
     history.remapForPageMove(oldBase, newBase);
@@ -452,7 +452,7 @@ export const useNotebookStore = defineStore('notebook', () => {
         { basePath },
         snapshot.value.workspaceId
       );
-      applySnapshot(result.snapshot);
+      applySnapshot(result.snapshot, { preserveMissingPage: true });
       if (
         activeBasePath.value &&
         (activeBasePath.value === basePath || activeBasePath.value.startsWith(`${basePath}/`))
@@ -553,14 +553,15 @@ export const useNotebookStore = defineStore('notebook', () => {
     return openContentPath(noteRelativePath);
   }
 
-  function applySnapshot(next: NotebookSnapshotDto): void {
+  function applySnapshot(
+    next: NotebookSnapshotDto,
+    options: { preserveMissingPage?: boolean } = {}
+  ): void {
     const workspaceChanged = snapshot.value?.workspaceId !== next.workspaceId;
     snapshot.value = next;
     if (workspaceChanged) {
       contentView.value = 'content';
       searchReturnView.value = 'content';
-    }
-    if (workspaceChanged) {
       activeBasePath.value = null;
       activeContentPath.value = null;
       activePage.value = null;
@@ -568,6 +569,23 @@ export const useNotebookStore = defineStore('notebook', () => {
       expanded.value = new Set();
       canGoBack.value = false;
       canGoForward.value = false;
+      return;
+    }
+    if (
+      !options.preserveMissingPage &&
+      activeBasePath.value &&
+      findPageNode(next.pages, activeBasePath.value) === null
+    ) {
+      activeBasePath.value = null;
+      activeContentPath.value = null;
+      activePage.value = null;
+      openInEdit.value = false;
+      savedTitle.value = '';
+      savedBody.value = '';
+      titleDraft.value = '';
+      bodyDraft.value = '';
+      baseline.value = null;
+      if (contentView.value === 'resources') contentView.value = 'content';
     }
   }
 

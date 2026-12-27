@@ -129,7 +129,7 @@ export const SHELL_PLUGINS: readonly ShellPluginDescriptor[] = [
   {
     id: 'tasks-explorer',
     label: 'Tasks Explorer',
-    description: 'Show pending tasks across the notebook in a dedicated view',
+    description: 'Show pending Markdown tasks from every page in the header bar',
     defaultEnabled: true,
     scope: 'notebook',
     availability: { kind: 'available' }

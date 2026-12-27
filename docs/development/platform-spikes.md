@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-27T00:05:00+00:00
+updated: 2026-12-27T00:15:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Preferences and Notebook Settings live gating implementation
+
+- Decision: Added `useSettingsStore` managing stored preferences, dialog state, saving/errors, immediate color-theme application, notebook snapshot refresh after global plugin preference changes, and config edit application/rollback via `config:update`. `PreferencesDialog` exposes an accessible alphabetical Color Theme select using localized labels and only global shell plugin switches (Breadcrumbs) with descriptions, stored state, availability reasons, immediate persistence, failure reset, Esc/Close. `NotebookSettingsDialog` provides journal folder and page template inputs with in-notebook chooser buttons/lists, Set/Clear edits, ignored-folder add/remove with candidates and validation toasts, generated capability and notebook-scoped plugin override SwitchRows showing effective state, inherited-global-default hints, unavailable reasons, explicit override writes, and `Use Global Default` reset buttons; compact action-row controls are centered in rows and state revisions re-sync failed toggle DOM. Main menu actions open dialogs; startup initializes stored preferences/theme. Notebook snapshot application now drops active page/editor state when a page disappears from refreshed pages (e.g. newly ignored folder) and exits Resources mode; existing Tasks/Journal/Read capability watchers react live to feature/plugin changes. Registry Tasks description aligned with existing catalog text; settings CSS/POTFILES/tests added for alphabetical themes, global plugin gating, folder/template pickers, ignored folders and live open-page close, override/reset flows, Notebook Settings omitting global plugins, and save-failure rollback.
 
 ## Edit and Read styling implementation
 

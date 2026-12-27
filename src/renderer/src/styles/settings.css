@@ -1,0 +1,102 @@
+/* Preferences and Notebook Settings dialog layout and compact action-row controls. */
+.cp-settings-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-3);
+}
+
+.cp-settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-1);
+}
+
+.cp-settings-heading {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.cp-settings-select {
+  width: 100%;
+  min-width: 220px;
+}
+
+.cp-settings-action-row {
+  display: flex;
+  align-items: center;
+  gap: var(--cp-space-1);
+  flex-wrap: wrap;
+}
+
+.cp-settings-action-row .cp-input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.cp-settings-action-row .cp-button {
+  flex: none;
+  align-self: center;
+  min-height: 28px;
+}
+
+.cp-settings-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-1);
+}
+
+.cp-settings-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cp-space-2);
+  padding: var(--cp-space-1) var(--cp-space-2);
+  border: 1px solid var(--cp-chrome-border);
+  border-radius: var(--cp-radius-sm);
+}
+
+.cp-settings-choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 150px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--cp-chrome-border);
+  border-radius: var(--cp-radius-sm);
+  padding: var(--cp-space-1);
+}
+
+.cp-settings-choice {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: var(--cp-space-1) var(--cp-space-2);
+  border-radius: var(--cp-radius-sm);
+  cursor: pointer;
+}
+
+.cp-settings-choice:hover {
+  background: var(--cp-hover-bg, rgba(127, 127, 127, 0.12));
+}
+
+.cp-settings-override {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--cp-space-1) 0;
+  border-bottom: 1px solid var(--cp-chrome-border);
+}
+
+.cp-settings-reset {
+  align-self: flex-start;
+  min-height: 26px;
+}

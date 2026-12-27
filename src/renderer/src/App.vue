@@ -25,6 +25,8 @@ import JournalCalendar from './components/JournalCalendar.vue';
 import JournalDateDialog from './components/JournalDateDialog.vue';
 import PropertiesDialog from './components/PropertiesDialog.vue';
 import TocPanel from './components/TocPanel.vue';
+import PreferencesDialog from './components/PreferencesDialog.vue';
+import NotebookSettingsDialog from './components/NotebookSettingsDialog.vue';
 import { parentPath } from '@core/model/index';
 import { actionForKeyboardEvent } from './composables/useShortcuts';
 import { t } from './i18n';
@@ -37,6 +39,7 @@ import { useTrashStore } from './stores/trash';
 import { useJournalStore } from './stores/journal';
 import { usePropertiesStore } from './stores/properties';
 import { useTocStore } from './stores/toc';
+import { useSettingsStore } from './stores/settings';
 import type { DateParts } from '@core/notebook/index';
 import type { ColorThemeId } from '@core/theme/themes';
 import type { SystemAppearance } from '@core/model/types';
@@ -53,6 +56,7 @@ const trash = useTrashStore();
 const journal = useJournalStore();
 const properties = usePropertiesStore();
 const toc = useTocStore();
+const settings = useSettingsStore();
 const sidebarCollapsed = ref(false);
 const recentOpen = ref(false);
 const journalDateOpen = ref(false);
@@ -136,6 +140,7 @@ onMounted(async () => {
   });
   void app.initializeAppearance(bridge);
   void toc.initialize();
+  void settings.initialize();
   void bridge
     .request<Record<string, unknown>>('app:get-platform-capabilities')
     .then((caps) => {
@@ -207,7 +212,11 @@ async function onMenuAction(id: string): Promise<void> {
     if (journalActive.value) await journal.openToday();
   } else if (id === 'journal-date') {
     if (journalActive.value) journalDateOpen.value = true;
-  } else if (id === 'notebook-settings' || id === 'preferences' || id === 'about') {
+  } else if (id === 'notebook-settings') {
+    await settings.openNotebookSettings();
+  } else if (id === 'preferences') {
+    await settings.openPreferences();
+  } else if (id === 'about') {
     app.showToast('This surface is implemented in a later milestone', { kind: 'info' });
   }
 }
@@ -620,6 +629,8 @@ defineExpose({ setTheme });
         @open="onJournalDateOpen"
       />
       <PropertiesDialog />
+      <PreferencesDialog />
+      <NotebookSettingsDialog />
       <ToastHost />
     </template>
   </AppShell>
