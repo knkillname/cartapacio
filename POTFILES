@@ -16,3 +16,6 @@ src/renderer/src/components/ConfirmDialog.vue
 src/renderer/src/components/TrashDialog.vue
 src/renderer/src/components/RecoveryDialog.vue
 src/renderer/src/stores/trash.ts
+src/renderer/src/components/MonthCalendar.vue
+src/renderer/src/components/JournalCalendar.vue
+src/renderer/src/components/JournalDateDialog.vue

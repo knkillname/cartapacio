@@ -21,6 +21,8 @@ import SearchView from './components/SearchView.vue';
 import TasksView from './components/TasksView.vue';
 import ResourcesView from './components/ResourcesView.vue';
 import TrashDialog from './components/TrashDialog.vue';
+import JournalCalendar from './components/JournalCalendar.vue';
+import JournalDateDialog from './components/JournalDateDialog.vue';
 import { parentPath } from '@core/model/index';
 import { actionForKeyboardEvent } from './composables/useShortcuts';
 import { t } from './i18n';
@@ -30,6 +32,8 @@ import { useSearchStore } from './stores/search';
 import { useTasksStore } from './stores/tasks';
 import { useResourcesStore } from './stores/resources';
 import { useTrashStore } from './stores/trash';
+import { useJournalStore } from './stores/journal';
+import type { DateParts } from '@core/notebook/index';
 import type { ColorThemeId } from '@core/theme/themes';
 import type { SystemAppearance } from '@core/model/types';
 import type { IpcEvent } from '@core/model/ipc';
@@ -42,8 +46,10 @@ const search = useSearchStore();
 const tasks = useTasksStore();
 const resources = useResourcesStore();
 const trash = useTrashStore();
+const journal = useJournalStore();
 const sidebarCollapsed = ref(false);
 const recentOpen = ref(false);
+const journalDateOpen = ref(false);
 const contextOpen = ref(false);
 const contextX = ref(0);
 const contextY = ref(0);
@@ -165,6 +171,9 @@ function onWindowKeydown(event: KeyboardEvent): void {
   } else if (action === 'search' && notebook.hasNotebook) {
     event.preventDefault();
     void search.open();
+  } else if (action === 'journal-today' && notebook.hasNotebook && journalActive.value) {
+    event.preventDefault();
+    void journal.openToday();
   } else if (action === 'close-window' || action === 'quit') {
     event.preventDefault();
     window.close();
@@ -184,13 +193,11 @@ async function onMenuAction(id: string): Promise<void> {
     recentOpen.value = true;
   } else if (id === 'trash') {
     await trash.open();
-  } else if (
-    id === 'notebook-settings' ||
-    id === 'preferences' ||
-    id === 'about' ||
-    id === 'today-journal' ||
-    id === 'journal-date'
-  ) {
+  } else if (id === 'today-journal') {
+    if (journalActive.value) await journal.openToday();
+  } else if (id === 'journal-date') {
+    if (journalActive.value) journalDateOpen.value = true;
+  } else if (id === 'notebook-settings' || id === 'preferences' || id === 'about') {
     app.showToast('This surface is implemented in a later milestone', { kind: 'info' });
   }
 }
@@ -324,6 +331,11 @@ async function newPage(): Promise<void> {
     parent = parentRel ? String(parentRel) : null;
   }
   await notebook.createUntitled(parent);
+}
+
+function onJournalDateOpen(parts: DateParts): void {
+  journalDateOpen.value = false;
+  void journal.openDate(parts);
 }
 
 function setTheme(theme: ColorThemeId): void {
@@ -463,9 +475,23 @@ defineExpose({ setTheme });
         <span v-if="notebook.snapshot" class="cp-sidebar-title">{{
           notebook.snapshot.rootName
         }}</span>
+        <button
+          v-if="journalActive && notebook.hasNotebook"
+          type="button"
+          class="cp-icon-button"
+          :aria-label="t('Journal Calendar')"
+          :title="t('Journal Calendar')"
+          :aria-pressed="journal.sidebarCalendarOpen"
+          @click="journal.toggleCalendar()"
+        >
+          <span aria-hidden="true">▦</span>
+        </button>
       </div>
+      <JournalCalendar
+        v-if="journalActive && notebook.hasNotebook && journal.sidebarCalendarOpen"
+      />
       <SidebarTree
-        v-if="notebook.hasNotebook && notebook.hasPages"
+        v-else-if="notebook.hasNotebook && notebook.hasPages"
         :pages="notebook.snapshot?.pages ?? []"
         :active-base-path="notebook.activeBasePath"
         :expanded="notebook.expanded"
@@ -563,6 +589,11 @@ defineExpose({ setTheme });
         @close="closeContextMenu"
       />
       <TrashDialog />
+      <JournalDateDialog
+        :open="journalDateOpen"
+        @cancel="journalDateOpen = false"
+        @open="onJournalDateOpen"
+      />
       <ToastHost />
     </template>
   </AppShell>

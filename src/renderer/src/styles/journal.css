@@ -1,0 +1,91 @@
+/* Sidebar journal calendar and Journal for Date dialog styles. */
+.cp-sidebar-calendar {
+  padding: var(--cp-space-1) var(--cp-space-1) var(--cp-space-3);
+}
+
+.cp-calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-2);
+}
+
+.cp-calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cp-space-1);
+}
+
+.cp-calendar-title {
+  margin: 0;
+  font-size: 0.95rem;
+  text-align: center;
+  flex: 1;
+}
+
+.cp-calendar-weekdays,
+.cp-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.cp-calendar-weekday {
+  text-align: center;
+  font-size: 0.75em;
+  color: var(--cp-chrome-muted);
+  padding: 2px 0;
+}
+
+.cp-calendar-blank {
+  min-height: 34px;
+}
+
+.cp-calendar-day {
+  position: relative;
+  min-width: 34px;
+  min-height: 34px;
+  border: 1px solid transparent;
+  border-radius: var(--cp-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cp-calendar-day:hover {
+  background: var(--cp-hover-bg, rgba(127, 127, 127, 0.12));
+}
+
+.cp-calendar-day--selected,
+.cp-calendar-day[aria-pressed='true'] {
+  border-color: var(--cp-accent);
+  outline: 2px solid var(--cp-accent);
+  outline-offset: 1px;
+}
+
+.cp-calendar-day--entry {
+  font-weight: 700;
+}
+
+.cp-calendar-mark {
+  position: absolute;
+  bottom: 1px;
+  right: 4px;
+  font-size: 0.55em;
+  line-height: 1;
+}
+
+.cp-journal-date-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-2);
+}
+
+.cp-journal-date-dialog .cp-calendar-day {
+  min-width: 40px;
+  min-height: 40px;
+}

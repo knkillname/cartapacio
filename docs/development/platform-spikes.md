@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T23:05:00+00:00
+updated: 2026-12-26T23:15:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Journal UI and sidebar calendar implementation
+
+- Decision: `useJournalStore` owns sidebar calendar view/month/marks state, resets on workspace switch or journal plugin disable, refreshes marks on notebook generation changes, and opens/creates journal entries through `journal:open` after flushing pending edits. Existing notes open in Read, newly created notes open in Edit with date title/managed front matter; successes apply snapshots/open through normal navigation while failures toast and keep the current page; invalid/ignored configured journal folders show a brief toast and fall back to `Journal` via service settings. Added reusable locale-aware Monday-start `MonthCalendar` (Intl month/weekday labels from active locale, previous/next navigation, entry marks with non-color `●` + bold + `has entry`/`no entry` accessible labels, selected state, arrow/Home/End focus navigation), sidebar `JournalCalendar` replacing the page tree while keeping calendar view after opening days, and `JournalDateDialog` (initial focus on selected calendar day, Cancel before Open, Esc cancel, Return on a calendar day opens selected date, marks loaded from `journal:calendar`). App wires Today’s Journal (`Ctrl+J` gated by plugin), Journal for Date dialog, sidebar header toggle, and restores page tree when plugin disabled; MainMenu journal entries stay plugin-gated. Tests cover configured and ignored folder fallback service behavior, existing-entry unchanged opening, today create/edit/read flows, calendar marks/month nav/day selection, dialog focus/Esc/Cancel/Return, plugin disable, and failure toast/state retention.
 
 ## Trash and recovery dialog implementation
 

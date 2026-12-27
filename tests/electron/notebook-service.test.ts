@@ -306,6 +306,47 @@ describe('NotebookService open/new/restore and page operations', () => {
     expect((await service.collectTasks(ws)).tasks).toHaveLength(0);
   });
 
+  it('uses configured journal folders, opens existing entries unchanged, and falls back for ignored folders', async () => {
+    const base = tempDir();
+    const root = join(base, 'JournalConfig');
+    mkdirSync(root);
+    writeFileSync(
+      join(root, 'cartapacio.toml'),
+      'ignored_folders = ["Archive"]\n[journal]\nfolder = "Diario"\n'
+    );
+    writeFileSync(join(root, 'Home.md'), note('Home', '# Home\n'));
+    const service = makeService(base);
+    await service.init();
+    const opened = await service.openNotebookPath(root, 'open');
+    const ws = service.requireWorkspace(opened.snapshot.workspaceId);
+    const created = await service.openJournal(ws, 2026, 12, 14);
+    expect(created.created).toBe(true);
+    expect(created.relativePath).toBe('Diario/2026/12/2026-12-14.md');
+    const existingText = readFileSync(join(root, created.relativePath), 'utf8');
+    expect(existingText).toContain('title: 2026-12-14');
+    expect(existingText).toContain('# 2026-12-14');
+    const existing = await service.openJournal(ws, 2026, 12, 14);
+    expect(existing.created).toBe(false);
+    expect(readFileSync(join(root, created.relativePath), 'utf8')).toBe(existingText);
+    expect(await service.journalCalendar(ws, 2026, 12)).toEqual(['2026-12-14']);
+
+    const fallbackRoot = join(base, 'JournalFallback');
+    mkdirSync(fallbackRoot);
+    writeFileSync(
+      join(fallbackRoot, 'cartapacio.toml'),
+      'ignored_folders = ["Archive"]\n[journal]\nfolder = "Archive/Daily"\n'
+    );
+    writeFileSync(join(fallbackRoot, 'Home.md'), note('Home', '# Home\n'));
+    const fallbackOpened = await service.openNotebookPath(fallbackRoot, 'open');
+    expect(
+      fallbackOpened.snapshot.config.diagnostics.some((item) => item.key === 'journal.folder')
+    ).toBe(true);
+    const fallbackWs = service.requireWorkspace(fallbackOpened.snapshot.workspaceId);
+    const fallback = await service.openJournal(fallbackWs, 2026, 12, 15);
+    expect(fallback.relativePath).toBe('Journal/2026/12/2026-12-15.md');
+    expect(existsSync(join(fallbackRoot, 'Journal/2026/12/2026-12-15.md'))).toBe(true);
+  });
+
   it('lists/manages page resources with pending materialization, link rewrites, trash undo, and collisions', async () => {
     const base = tempDir();
     const root = join(base, 'Resources');
