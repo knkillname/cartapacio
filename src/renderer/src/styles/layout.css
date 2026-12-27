@@ -1,0 +1,6 @@
+/* Additional layout-specific overrides can live here; base tokens are in styles.css. */
+.cp-app-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}

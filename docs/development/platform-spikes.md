@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T21:35:00+00:00
+updated: 2026-12-26T21:45:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Vue shell and HIG primitives implementation
+
+- Decision: renderer uses Adwaita-inspired CSS tokens/layout/responsive breakpoints/high-contrast overrides; reusable Vue primitives (`AppShell`, `ModalDialog` with focus trap/Esc/focus restore/ARIA, `Banner`, `ToastHost` live region/actions, `SwitchRow`, `TextField`, `PopoverMenu`) provide consistent HIG behavior. Pinia app store holds toasts/modals/appearance/capabilities/spinner; theme adapter applies shared core palette/typography CSS vars and polarity/high-contrast attributes locally; i18n runtime imports shared core catalogs directly with no IPC; shortcut map and access-key allocator live in renderer composables. Happy-dom component tests verify modal focus/escape/restore, toasts/actions, banners, switches/fields, menus, shortcuts, and theme variables.
 
 ## Host platform adapters implementation
 

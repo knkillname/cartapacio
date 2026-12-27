@@ -1,0 +1,35 @@
+<script setup lang="ts">
+withDefaults(
+  defineProps<{
+    sidebarCollapsed?: boolean;
+    tocOpen?: boolean;
+  }>(),
+  { sidebarCollapsed: false, tocOpen: false }
+);
+</script>
+
+<template>
+  <div class="cp-app" :class="{ 'cp-app--sidebar-collapsed': sidebarCollapsed }">
+    <header class="cp-header" role="banner">
+      <slot name="header" />
+    </header>
+    <div v-if="$slots.banners" class="cp-banners">
+      <slot name="banners" />
+    </div>
+    <div class="cp-workspace">
+      <aside class="cp-sidebar" role="navigation" aria-label="Notebook" :hidden="sidebarCollapsed">
+        <slot name="sidebar" />
+      </aside>
+      <main class="cp-content" role="main">
+        <div v-if="$slots.search" class="cp-search-region">
+          <slot name="search" />
+        </div>
+        <slot />
+      </main>
+      <aside v-if="$slots.contents && tocOpen" class="cp-contents" aria-label="Contents">
+        <slot name="contents" />
+      </aside>
+    </div>
+    <slot name="overlays" />
+  </div>
+</template>
