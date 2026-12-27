@@ -13,11 +13,22 @@ const props = defineProps<{
 
 const store = useNotebookStore();
 const linkStates = ref<Record<string, LinkResolution>>({});
+function annotateHeadings(node: MdNode, state: { ordinal: number }): MdNode {
+  const children = node.children?.map((child) => annotateHeadings(child, state));
+  if (node.type === 'heading') {
+    const ordinal = state.ordinal;
+    state.ordinal += 1;
+    return { ...node, headingOrdinal: ordinal, ...(children ? { children } : {}) };
+  }
+  return children ? { ...node, children } : node;
+}
+
 const root = computed(() => {
   const features = store.snapshot?.config.activeFeatures ?? [];
-  return parseMarkdown(props.body, {
+  const parsed = parseMarkdown(props.body, {
     tables: features.includes('tables')
   }) as unknown as MdNode;
+  return annotateHeadings(parsed, { ordinal: 0 });
 });
 
 watch(

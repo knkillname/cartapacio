@@ -24,6 +24,7 @@ import TrashDialog from './components/TrashDialog.vue';
 import JournalCalendar from './components/JournalCalendar.vue';
 import JournalDateDialog from './components/JournalDateDialog.vue';
 import PropertiesDialog from './components/PropertiesDialog.vue';
+import TocPanel from './components/TocPanel.vue';
 import { parentPath } from '@core/model/index';
 import { actionForKeyboardEvent } from './composables/useShortcuts';
 import { t } from './i18n';
@@ -35,6 +36,7 @@ import { useResourcesStore } from './stores/resources';
 import { useTrashStore } from './stores/trash';
 import { useJournalStore } from './stores/journal';
 import { usePropertiesStore } from './stores/properties';
+import { useTocStore } from './stores/toc';
 import type { DateParts } from '@core/notebook/index';
 import type { ColorThemeId } from '@core/theme/themes';
 import type { SystemAppearance } from '@core/model/types';
@@ -50,6 +52,7 @@ const resources = useResourcesStore();
 const trash = useTrashStore();
 const journal = useJournalStore();
 const properties = usePropertiesStore();
+const toc = useTocStore();
 const sidebarCollapsed = ref(false);
 const recentOpen = ref(false);
 const journalDateOpen = ref(false);
@@ -132,6 +135,7 @@ onMounted(async () => {
     }
   });
   void app.initializeAppearance(bridge);
+  void toc.initialize();
   void bridge
     .request<Record<string, unknown>>('app:get-platform-capabilities')
     .then((caps) => {
@@ -177,6 +181,9 @@ function onWindowKeydown(event: KeyboardEvent): void {
   } else if (action === 'journal-today' && notebook.hasNotebook && journalActive.value) {
     event.preventDefault();
     void journal.openToday();
+  } else if (action === 'toggle-toc' && toc.available) {
+    event.preventDefault();
+    void toc.toggle();
   } else if (action === 'close-window' || action === 'quit') {
     event.preventDefault();
     window.close();
@@ -351,7 +358,7 @@ defineExpose({ setTheme });
 <template>
   <AppShell
     :sidebar-collapsed="sidebarCollapsed"
-    :toc-open="false"
+    :toc-open="toc.panelVisible"
     @keydown.esc="sidebarCollapsed = true"
   >
     <template #header>
@@ -425,6 +432,17 @@ defineExpose({ setTheme });
         <span aria-hidden="true">☑</span>
       </button>
       <button
+        v-if="toc.available"
+        type="button"
+        class="cp-icon-button"
+        :aria-label="t('Table of Contents')"
+        :title="`${t('Table of Contents')} (F9)`"
+        :aria-pressed="toc.tocOpen"
+        @click="toc.toggle()"
+      >
+        <span aria-hidden="true">☷</span>
+      </button>
+      <button
         v-if="showResourcesToggle"
         type="button"
         class="cp-icon-button"
@@ -466,6 +484,10 @@ defineExpose({ setTheme });
 
     <template #search>
       <SearchBar v-if="notebook.contentView === 'search'" />
+    </template>
+
+    <template #contents>
+      <TocPanel />
     </template>
 
     <template #sidebar>

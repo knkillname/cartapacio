@@ -79,7 +79,10 @@ function onLinkClick(event: MouseEvent): void {
     :is="`h${node.depth ?? 1}`"
     v-else-if="node.type === 'heading'"
     class="cp-heading"
+    tabindex="-1"
     :data-heading-level="node.depth ?? 1"
+    :data-heading-ordinal="node.headingOrdinal"
+    :id="node.headingOrdinal !== undefined ? `heading-${node.headingOrdinal}` : undefined"
   >
     <MarkdownNode
       v-for="(child, index) in node.children ?? []"
@@ -206,32 +209,34 @@ function onLinkClick(event: MouseEvent): void {
   <template v-else-if="node.type === 'html'">
     <span class="cp-raw-html">{{ node.value ?? '' }}</span>
   </template>
-  <table v-else-if="node.type === 'table'" class="cp-table">
-    <thead>
-      <tr>
-        <th v-for="(cell, index) in node.children?.[0]?.children ?? []" :key="index" scope="col">
-          <MarkdownNode
-            v-for="(child, childIndex) in cell.children ?? []"
-            :key="childIndex"
-            :node="child"
-            :ctx="ctx"
-          />
-        </th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr v-for="(row, rowIndex) in (node.children ?? []).slice(1)" :key="rowIndex">
-        <td v-for="(cell, cellIndex) in row.children ?? []" :key="cellIndex">
-          <MarkdownNode
-            v-for="(child, childIndex) in cell.children ?? []"
-            :key="childIndex"
-            :node="child"
-            :ctx="ctx"
-          />
-        </td>
-      </tr>
-    </tbody>
-  </table>
+  <div v-else-if="node.type === 'table'" class="cp-table-wrap">
+    <table class="cp-table">
+      <thead>
+        <tr>
+          <th v-for="(cell, index) in node.children?.[0]?.children ?? []" :key="index" scope="col">
+            <MarkdownNode
+              v-for="(child, childIndex) in cell.children ?? []"
+              :key="childIndex"
+              :node="child"
+              :ctx="ctx"
+            />
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="(row, rowIndex) in (node.children ?? []).slice(1)" :key="rowIndex">
+          <td v-for="(cell, cellIndex) in row.children ?? []" :key="cellIndex">
+            <MarkdownNode
+              v-for="(child, childIndex) in cell.children ?? []"
+              :key="childIndex"
+              :node="child"
+              :ctx="ctx"
+            />
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
   <template v-else>
     <MarkdownNode
       v-for="(child, index) in node.children ?? []"

@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T23:25:00+00:00
+updated: 2026-12-26T23:35:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Tables and Table of Contents capability implementation
+
+- Decision: Markdown rendering now wraps GFM table AST nodes in `.cp-table-wrap` horizontal-scroll containers with semantic `table`/`thead`/`th scope=col`/`tbody`/`td` cells and recursive inline Markdown; the existing active-feature `tables` parser gate leaves pipe syntax as plain paragraph text when disabled. Added `useTocStore` deriving non-empty headings from the active Read-view body (respecting active table parsing), computing `available`/`panelVisible` transiently from capability/Read-view/headings while storing user visibility in persisted `tocOpen`, and loading/persisting through new `app:get-toc-open`/`app:set-toc-open` handlers backed by the shared app state file (default visible, immediate writes). `ReadView` annotates heading ordinals matching core `collectHeadings` so duplicate headings get distinct `data-heading-ordinal`/id focus targets; `TocPanel` lists entries with level indentation and accessible `${text}, level ${n}` labels, activating scroll/focus on the matching heading without changing selection/history. Header toggle exposes `Table of Contents`, `(F9)` tooltip, pressed state; AppShell contents slot renders the independently scrolling panel with existing ≤900px overlay/≤720px compact behavior. TOC is hidden and F9 inert in Edit, Resources, Tasks, pages without headings, or when `toc` is disabled, restoring stored visibility automatically; tests cover table layout/gating, duplicate heading navigation/focus, F9 persistence, startup persisted state, and transient hiding.
 
 ## Properties dialog and Page Information implementation
 

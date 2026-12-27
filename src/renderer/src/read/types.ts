@@ -13,6 +13,7 @@ export interface MdNode {
   title?: string | null;
   lang?: string | null;
   alt?: string | null;
+  headingOrdinal?: number;
   children?: MdNode[];
 }
 

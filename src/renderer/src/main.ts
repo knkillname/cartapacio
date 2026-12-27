@@ -10,6 +10,7 @@ import './styles/resources.css';
 import './styles/trash.css';
 import './styles/journal.css';
 import './styles/properties.css';
+import './styles/capabilities.css';
 
 async function bootstrap(): Promise<void> {
   await initializeRendererI18n();

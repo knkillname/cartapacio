@@ -21,3 +21,4 @@ src/renderer/src/components/JournalCalendar.vue
 src/renderer/src/components/JournalDateDialog.vue
 src/renderer/src/components/PropertiesDialog.vue
 src/renderer/src/stores/properties.ts
+src/renderer/src/components/TocPanel.vue

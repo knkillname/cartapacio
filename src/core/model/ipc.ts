@@ -9,6 +9,8 @@ export const IPC_CHANNELS = [
   'app:get-appearance',
   'app:get-platform-capabilities',
   'app:get-locale',
+  'app:get-toc-open',
+  'app:set-toc-open',
   'notebook:open-dialog',
   'notebook:open-new-dialog',
   'notebook:open-path',

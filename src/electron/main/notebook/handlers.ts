@@ -373,6 +373,25 @@ export function registerNotebookHandlers(
     }
   });
 
+  router.register('app:get-toc-open', {
+    handler: async () => ({ open: (await service.readState()).tocOpen })
+  });
+
+  router.register('app:set-toc-open', {
+    validate: (payload) => {
+      if (requireObject(payload)) return 'payload must be an object';
+      return typeof (payload as Record<string, unknown>).open === 'boolean'
+        ? null
+        : 'open must be a boolean';
+    },
+    handler: async (payload) => {
+      const state = await service.readState();
+      state.tocOpen = (payload as { open: boolean }).open;
+      await service.writeState(state);
+      return { open: state.tocOpen };
+    }
+  });
+
   router.register('pages:properties', {
     authorizeWorkspace: true,
     validate: (payload) => requireStringField(payload, 'basePath'),

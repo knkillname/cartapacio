@@ -1,0 +1,53 @@
+/* Table grid overflow and Contents side panel styles. */
+.cp-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 0 0 1em;
+}
+
+.cp-table-wrap .cp-table {
+  margin: 0;
+}
+
+.cp-toc-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-2);
+}
+
+.cp-toc-title {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--cp-chrome-muted);
+}
+
+.cp-toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cp-toc-entry {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: var(--cp-space-1) var(--cp-space-2);
+  border-radius: var(--cp-radius-sm);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.cp-toc-entry:hover {
+  background: var(--cp-hover-bg, rgba(127, 127, 127, 0.12));
+}
+
+.cp-read-view [data-heading-ordinal]:focus {
+  outline: var(--cp-focus-ring);
+  outline-offset: 2px;
+}
