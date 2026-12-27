@@ -92,8 +92,8 @@ textarea {
 }
 
 .cp-app {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   height: 100vh;
   overflow: hidden;
   background: var(--cp-chrome-bg);
@@ -121,6 +121,7 @@ textarea {
 }
 
 .cp-workspace {
+  flex: 1;
   display: grid;
   grid-template-columns: minmax(200px, 300px) minmax(0, 1fr) auto;
   min-height: 0;

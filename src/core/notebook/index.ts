@@ -2,6 +2,7 @@
 export * from './calendar.js';
 export * from './initial-page.js';
 export * from './journal.js';
+export * from './location.js';
 export * from './manage.js';
 export * from './reconcile.js';
 export * from './page-info.js';

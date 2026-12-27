@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-27T00:15:00+00:00
+updated: 2026-12-27T00:25:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Header location entry and Breadcrumbs plugin implementation
+
+- Decision: Added `useLocationStore` deriving `LocationTarget`s from snapshot pages, prefilled/focused session state, core `suggestLocations` ranked suggestions (limit 10) with selected-index semantics, accent/case-tolerant `resolveLocationInput` confirmation, unresolved-input error toast, target opening through normal `openContentPath` with pending drafts routed to Edit/no file creation and flush behavior, and cancellation on workspace/notebook loss. `LocationEntry` renders an accessible combobox/listbox with option labels `Title — path`, autofocus/select, ArrowDown/ArrowUp selection, Enter confirmation, pointer activation, and Escape cancel that stops propagation; header title becomes a clickable `Enter Location` button with `Enter Location (Ctrl+L)` tooltip when a notebook is open and Ctrl+L opens/focuses the entry, while no-notebook keeps plain title and ignores shortcut. Added `BreadcrumbsBar` deriving the page-tree ancestor trail with ancestor navigation buttons through normal `openBasePath` (pending pages open Edit drafts without files) and a non-link current label; AppShell now supports a `breadcrumbsOpen` prop/slot beneath the header with flex-column layout so hidden bars reserve no space. Bar visibility follows global `breadcrumbs` snapshot activation and Read/Resources page surfaces, hides in Edit/Tasks/Search/disabled, remains independent while location entry replaces only the header title, and appears immediately when Preferences toggles the global plugin. Added location styles, POTFILES, and component tests for title/Ctrl+L opening, prefilled/accent-tolerant suggestions, keyboard/pointer activation, Escape restoration, pending/read navigation, no-notebook behavior, Preferences live enable, ancestor trail, visibility rules, and location independence.
 
 ## Preferences and Notebook Settings live gating implementation
 

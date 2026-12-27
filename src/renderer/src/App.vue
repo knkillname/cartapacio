@@ -27,6 +27,8 @@ import PropertiesDialog from './components/PropertiesDialog.vue';
 import TocPanel from './components/TocPanel.vue';
 import PreferencesDialog from './components/PreferencesDialog.vue';
 import NotebookSettingsDialog from './components/NotebookSettingsDialog.vue';
+import LocationEntry from './components/LocationEntry.vue';
+import BreadcrumbsBar from './components/BreadcrumbsBar.vue';
 import { parentPath } from '@core/model/index';
 import { actionForKeyboardEvent } from './composables/useShortcuts';
 import { t } from './i18n';
@@ -40,6 +42,7 @@ import { useJournalStore } from './stores/journal';
 import { usePropertiesStore } from './stores/properties';
 import { useTocStore } from './stores/toc';
 import { useSettingsStore } from './stores/settings';
+import { useLocationStore } from './stores/location';
 import type { DateParts } from '@core/notebook/index';
 import type { ColorThemeId } from '@core/theme/themes';
 import type { SystemAppearance } from '@core/model/types';
@@ -57,6 +60,7 @@ const journal = useJournalStore();
 const properties = usePropertiesStore();
 const toc = useTocStore();
 const settings = useSettingsStore();
+const location = useLocationStore();
 const sidebarCollapsed = ref(false);
 const recentOpen = ref(false);
 const journalDateOpen = ref(false);
@@ -102,6 +106,17 @@ const showEditButton = computed(
     notebook.activePage !== null &&
     (notebook.contentView === 'resources' ||
       (notebook.contentView === 'content' && !notebook.openInEdit))
+);
+const breadcrumbsActive = computed(() =>
+  (notebook.snapshot?.config.activePlugins ?? []).includes('breadcrumbs')
+);
+const breadcrumbsVisible = computed(
+  () =>
+    breadcrumbsActive.value &&
+    notebook.activePage !== null &&
+    notebook.activeBasePath !== null &&
+    ((notebook.contentView === 'content' && !notebook.openInEdit) ||
+      notebook.contentView === 'resources')
 );
 const showResourcesToggle = computed(
   () =>
@@ -183,6 +198,9 @@ function onWindowKeydown(event: KeyboardEvent): void {
   } else if (action === 'search' && notebook.hasNotebook) {
     event.preventDefault();
     void search.open();
+  } else if (action === 'location' && notebook.hasNotebook) {
+    event.preventDefault();
+    location.open();
   } else if (action === 'journal-today' && notebook.hasNotebook && journalActive.value) {
     event.preventDefault();
     void journal.openToday();
@@ -368,6 +386,7 @@ defineExpose({ setTheme });
   <AppShell
     :sidebar-collapsed="sidebarCollapsed"
     :toc-open="toc.panelVisible"
+    :breadcrumbs-open="breadcrumbsVisible"
     @keydown.esc="sidebarCollapsed = true"
   >
     <template #header>
@@ -411,7 +430,20 @@ defineExpose({ setTheme });
         {{ t('New Page') }}
       </button>
       <div class="cp-header-spacer"></div>
-      <h1 class="cp-app-title">{{ notebook.activeTitle }}</h1>
+      <div class="cp-title-area">
+        <LocationEntry v-if="location.active" />
+        <button
+          v-else-if="notebook.hasNotebook"
+          type="button"
+          class="cp-title-button"
+          :aria-label="t('Enter Location')"
+          :title="t('Enter Location (Ctrl+L)')"
+          @click="location.open()"
+        >
+          <h1 class="cp-app-title">{{ notebook.activeTitle }}</h1>
+        </button>
+        <h1 v-else class="cp-app-title">{{ notebook.activeTitle }}</h1>
+      </div>
       <div class="cp-header-spacer"></div>
       <button
         v-if="notebook.hasNotebook && !editMode"
@@ -489,6 +521,10 @@ defineExpose({ setTheme });
         :items="pageMenuItems"
         @select="onPageMenuSelect"
       />
+    </template>
+
+    <template #breadcrumbs>
+      <BreadcrumbsBar />
     </template>
 
     <template #search>

@@ -27,3 +27,6 @@ src/renderer/src/components/MermaidNode.vue
 src/renderer/src/components/PreferencesDialog.vue
 src/renderer/src/components/NotebookSettingsDialog.vue
 src/renderer/src/stores/settings.ts
+src/renderer/src/components/LocationEntry.vue
+src/renderer/src/components/BreadcrumbsBar.vue
+src/renderer/src/stores/location.ts
