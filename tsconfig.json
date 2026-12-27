@@ -15,13 +15,11 @@
     "isolatedModules": true,
     "moduleDetection": "force",
     "resolveJsonModule": true,
-    "esModuleInterop": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "baseUrl": ".",
     "paths": {
-      "@core/*": ["src/core/*"],
-      "@renderer/*": ["src/renderer/src/*"]
+      "@core/*": ["./src/core/*"],
+      "@renderer/*": ["./src/renderer/src/*"]
     }
   },
   "include": [
