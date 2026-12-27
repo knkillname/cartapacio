@@ -1,0 +1,179 @@
+/**
+ * Strict CommonMark parsing and document model helpers.
+ *
+ * Baseline parsing enables CommonMark plus task-list markers. Table and math
+ * extensions are enabled only when the caller's active capability features
+ * request them, so disabled syntax stays ordinary Markdown.
+ */
+
+import type {
+  Code,
+  Heading,
+  Image,
+  Link,
+  ListItem,
+  Parent,
+  Root,
+  RootContent,
+  PhrasingContent
+} from 'mdast';
+import { fromMarkdown } from 'mdast-util-from-markdown';
+import { gfmTaskListItemFromMarkdown } from 'mdast-util-gfm-task-list-item';
+import { gfmTableFromMarkdown } from 'mdast-util-gfm-table';
+import { mathFromMarkdown } from 'mdast-util-math';
+import { gfmTaskListItem } from 'micromark-extension-gfm-task-list-item';
+import { gfmTable } from 'micromark-extension-gfm-table';
+import { math } from 'micromark-extension-math';
+import type { Extension } from 'micromark-util-types';
+
+/** Capability-driven parser switches. */
+export interface MarkdownFeatures {
+  tables?: boolean;
+  math?: boolean;
+}
+
+/** Heading metadata used for TOC entries and heading navigation. */
+export interface HeadingEntry {
+  level: number;
+  text: string;
+  ordinal: number;
+  offset: number;
+}
+
+/** Extracted link or image destination with source position. */
+export interface LinkEntry {
+  kind: 'link' | 'image';
+  destination: string;
+  title: string | null;
+  start: number;
+  end: number;
+}
+
+/** Task list marker found in a Markdown body. */
+export interface TaskEntry {
+  markerStart: number;
+  markerEnd: number;
+  checked: boolean;
+  text: string;
+}
+
+/** Parse a note body with strict CommonMark and gated extensions. */
+export function parseMarkdown(body: string, features: MarkdownFeatures = {}): Root {
+  const micromarkExtensions: Extension[] = [gfmTaskListItem()];
+  const mdastExtensions: unknown[] = [gfmTaskListItemFromMarkdown()];
+  if (features.tables) {
+    micromarkExtensions.push(gfmTable());
+    mdastExtensions.push(gfmTableFromMarkdown());
+  }
+  if (features.math) {
+    micromarkExtensions.push(math());
+    mdastExtensions.push(mathFromMarkdown());
+  }
+  return fromMarkdown(body, {
+    extensions: micromarkExtensions,
+    mdastExtensions: mdastExtensions as never
+  });
+}
+
+/** Recursively visit mdast nodes depth-first. */
+interface AstNode {
+  type: string;
+  children?: AstNode[];
+  position?: { start: { offset?: number }; end: { offset?: number } };
+  [key: string]: unknown;
+}
+
+function visit(node: AstNode, callback: (node: AstNode) => void): void {
+  callback(node);
+  for (const child of node.children ?? []) visit(child, callback);
+}
+
+/** Read plain textual content from one mdast node. */
+export function nodeText(node: unknown): string {
+  if (!node || typeof node !== 'object') return '';
+  const candidate = node as AstNode;
+  if (typeof candidate.value === 'string') return candidate.value;
+  return (candidate.children ?? []).map(nodeText).join('');
+}
+
+/** Collect headings with text, level, document-order ordinal, and offset. */
+export function collectHeadings(root: Root): HeadingEntry[] {
+  const headings: HeadingEntry[] = [];
+  visit(root as unknown as AstNode, (node) => {
+    if (node.type !== 'heading') return;
+    const heading = node as unknown as Heading;
+    const text = nodeText(heading).replace(/\s+/gu, ' ').trim();
+    headings.push({
+      level: heading.depth,
+      text,
+      ordinal: headings.length,
+      offset: heading.position?.start.offset ?? 0
+    });
+  });
+  return headings;
+}
+
+/** Collect link and image destinations with source ranges. */
+export function extractLinks(root: Root): LinkEntry[] {
+  const links: LinkEntry[] = [];
+  visit(root as unknown as AstNode, (node) => {
+    if (node.type !== 'link' && node.type !== 'image') return;
+    const entry = node as unknown as Link | Image;
+    links.push({
+      kind: node.type === 'link' ? 'link' : 'image',
+      destination: entry.url ?? '',
+      title: entry.title ?? null,
+      start: entry.position?.start.offset ?? 0,
+      end: entry.position?.end.offset ?? 0
+    });
+  });
+  return links;
+}
+
+/** Extract task markers from parsed list items; code blocks are naturally ignored. */
+export function extractTasks(body: string, root?: Root): TaskEntry[] {
+  const document = root ?? parseMarkdown(body);
+  const tasks: TaskEntry[] = [];
+  visit(document as unknown as AstNode, (node) => {
+    if (node.type !== 'listItem') return;
+    const item = node as unknown as ListItem;
+    if (item.checked === null || item.checked === undefined) return;
+    const start = item.position?.start.offset ?? 0;
+    const end = item.position?.end.offset ?? body.length;
+    const slice = body.slice(start, end);
+    const match = /\[[ xX]\]/u.exec(slice);
+    if (!match || match.index === undefined) return;
+    const markerStart = start + match.index;
+    const markerEnd = markerStart + 3;
+    const lineEnd = body.indexOf('\n', markerEnd);
+    const text = body.slice(markerEnd, lineEnd < 0 ? body.length : lineEnd).trim();
+    tasks.push({ markerStart, markerEnd, checked: item.checked, text });
+  });
+  return tasks;
+}
+
+/** Walk top-level block children, exported for preview/source renderers. */
+export function blockChildren(root: Root): RootContent[] {
+  return root.children;
+}
+
+/** Return whether an mdast node is a parent with children. */
+export function isParent(node: unknown): node is Parent {
+  return Boolean(node && typeof node === 'object' && Array.isArray((node as Parent).children));
+}
+
+/** Return phrasing text plain content for a node list. */
+export function inlineText(nodes: PhrasingContent[]): string {
+  return nodes.map(nodeText).join('');
+}
+
+/** Extract fenced/indented code blocks with language info. */
+export function extractCodeBlocks(root: Root): { value: string; language: string | null }[] {
+  const blocks: { value: string; language: string | null }[] = [];
+  visit(root as unknown as AstNode, (node) => {
+    if (node.type !== 'code') return;
+    const code = node as unknown as Code;
+    blocks.push({ value: code.value, language: code.lang ?? null });
+  });
+  return blocks;
+}

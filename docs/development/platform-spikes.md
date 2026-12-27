@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T19:15:00+00:00
+updated: 2026-12-26T19:25:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Document model implementation
+
+- Decision: `src/core/document` now implements the pure note codec (YAML Document API, 64 KiB header cap, marker/managed validation, tags, baseline conflict classification), strict CommonMark mdast parsing with baseline task lists and gated table/math extensions, preview/source models, and lossless syntax tokenization. Golden fixture and parser tests run in Vitest.
 
 ## Core foundation and contract harness
 

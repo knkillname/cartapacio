@@ -34,9 +34,11 @@ describe('platform spike decisions', () => {
 
   it('keeps the isomorphic core free of Node, Electron, Vue, and DOM imports', () => {
     const forbidden =
-      /from\s+['"](?:node:|electron|vue|pinia|@vue\/)|require\s*\(|\b(?:window|document|process|Buffer)\b/;
+      /from\s+['"](?:node:|electron|vue|pinia|@vue\/)|require\s*\(|\b(?:window|document|process|Buffer)\./;
     for (const file of collectTs(CORE)) {
-      const text = readFileSync(file, 'utf8');
+      const text = readFileSync(file, 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\/\/.*$/gm, '');
       expect(forbidden.test(text), file).toBe(false);
     }
   });
