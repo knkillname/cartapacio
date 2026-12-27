@@ -23,6 +23,7 @@ import ResourcesView from './components/ResourcesView.vue';
 import TrashDialog from './components/TrashDialog.vue';
 import JournalCalendar from './components/JournalCalendar.vue';
 import JournalDateDialog from './components/JournalDateDialog.vue';
+import PropertiesDialog from './components/PropertiesDialog.vue';
 import { parentPath } from '@core/model/index';
 import { actionForKeyboardEvent } from './composables/useShortcuts';
 import { t } from './i18n';
@@ -33,6 +34,7 @@ import { useTasksStore } from './stores/tasks';
 import { useResourcesStore } from './stores/resources';
 import { useTrashStore } from './stores/trash';
 import { useJournalStore } from './stores/journal';
+import { usePropertiesStore } from './stores/properties';
 import type { DateParts } from '@core/notebook/index';
 import type { ColorThemeId } from '@core/theme/themes';
 import type { SystemAppearance } from '@core/model/types';
@@ -47,6 +49,7 @@ const tasks = useTasksStore();
 const resources = useResourcesStore();
 const trash = useTrashStore();
 const journal = useJournalStore();
+const properties = usePropertiesStore();
 const sidebarCollapsed = ref(false);
 const recentOpen = ref(false);
 const journalDateOpen = ref(false);
@@ -249,7 +252,7 @@ async function onContextSelect(id: string): Promise<void> {
     moveError.value = undefined;
     moveOpen.value = true;
   } else if (id === 'properties') {
-    app.showToast('Page properties are implemented in a later milestone', { kind: 'info' });
+    await properties.openProperties(String(node.basePath));
   } else if (id === 'delete') {
     await deletePageAction(node);
   }
@@ -276,7 +279,7 @@ async function onPageMenuSelect(id: string): Promise<void> {
     moveError.value = undefined;
     moveOpen.value = true;
   } else if (id === 'properties') {
-    app.showToast('Page properties are implemented in a later milestone', { kind: 'info' });
+    await properties.openProperties(String(node.basePath));
   } else if (id === 'delete') {
     await deletePageAction(node);
   }
@@ -594,6 +597,7 @@ defineExpose({ setTheme });
         @cancel="journalDateOpen = false"
         @open="onJournalDateOpen"
       />
+      <PropertiesDialog />
       <ToastHost />
     </template>
   </AppShell>

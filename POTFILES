@@ -19,3 +19,5 @@ src/renderer/src/stores/trash.ts
 src/renderer/src/components/MonthCalendar.vue
 src/renderer/src/components/JournalCalendar.vue
 src/renderer/src/components/JournalDateDialog.vue
+src/renderer/src/components/PropertiesDialog.vue
+src/renderer/src/stores/properties.ts

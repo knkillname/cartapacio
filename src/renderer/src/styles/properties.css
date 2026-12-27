@@ -1,0 +1,131 @@
+/* Properties dialog tags editor, timestamp rows, and collapsible Page Information. */
+.cp-properties-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-3);
+}
+
+.cp-properties-tags {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-1);
+}
+
+.cp-tag-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cp-space-1);
+}
+
+.cp-tag-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--cp-chrome-border);
+  border-radius: 999px;
+  background: var(--cp-code-surface, rgba(127, 127, 127, 0.12));
+}
+
+.cp-tag-remove {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  min-width: 22px;
+  min-height: 22px;
+  border-radius: 999px;
+  padding: 0;
+}
+
+.cp-tag-remove:hover {
+  background: var(--cp-hover-bg, rgba(127, 127, 127, 0.18));
+}
+
+.cp-tags-immutable {
+  margin: 0;
+}
+
+.cp-properties-timestamps,
+.cp-facts-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-1);
+}
+
+.cp-property-row,
+.cp-fact-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--cp-space-3);
+  padding: var(--cp-space-1) 0;
+  border-bottom: 1px solid var(--cp-chrome-border);
+}
+
+.cp-property-row dt,
+.cp-fact-row dt {
+  font-weight: 600;
+}
+
+.cp-property-row dd,
+.cp-fact-row dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.cp-page-information {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-2);
+}
+
+.cp-info-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--cp-space-1);
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  padding: var(--cp-space-1) 0;
+  cursor: pointer;
+}
+
+.cp-info-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-3);
+}
+
+.cp-info-section h3 {
+  margin: 0 0 var(--cp-space-1);
+  font-size: 0.95rem;
+}
+
+.cp-info-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cp-info-link {
+  border: 0;
+  background: transparent;
+  color: var(--cp-link, var(--cp-accent));
+  font: inherit;
+  text-align: left;
+  padding: var(--cp-space-1) 2px;
+  text-decoration: underline;
+  cursor: pointer;
+}

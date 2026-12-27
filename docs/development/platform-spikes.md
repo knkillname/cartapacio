@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T23:15:00+00:00
+updated: 2026-12-26T23:25:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Properties dialog and Page Information implementation
+
+- Decision: Pure core `computePageInformation` derives Page Information in memory from current page files: distinct backlinks sorted by case-insensitive title/path using shared link classification (including implicit pending-directory links, excluding self/external/broken/escaping/images/invalid notes), outgoing See Also targets in first-appearance order, Related Pages ranked by shared distinct tag count then title ignoring bad tag shapes, and structured facts (title/path/tags/created/updated/headings/word count from body whitespace). Core `updatePageTags` normalizes trimmed unique tags, preserves body/unknown metadata/created on atomic save with refreshed `updated`, refuses non-list tag shapes untouched, and materializes pending pages on first tag add with managed front matter/mime. Host operations `pages:properties`/`pages:save-tags` compute without writing, suppress watcher echoes, refresh snapshots/permissions errors, and return updated properties; `PropertiesDto`/`PageInformationDto` models added to shared app types. Renderer `usePropertiesStore` flushes edits before load, manages dialog/error/saving state, saves/removes tokens, refreshes active page/snapshot, and activates link entries through normal navigation; `PropertiesDialog` provides focused tag entry with Enter/comma commit, removable token chips with accessible labels, disabled immutable state for unsupported tags, read-only Created/Updated rows, capability-gated collapsible Page Information group/sections/facts/empty states, inline save errors, and Esc/Close dismissal. Header Page Menu and sidebar context Properties open the dialog for the targeted page without changing selection; tests cover core derivation/tags/pending/malformed handling, service persistence/shape safety, and component focus/keyboard/collapse/add-remove/errors/navigation.
 
 ## Journal UI and sidebar calendar implementation
 

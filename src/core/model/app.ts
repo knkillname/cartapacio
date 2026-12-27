@@ -136,6 +136,52 @@ export interface ResourceDeleteResultDto extends ResourceMutationResultDto {
   relativePath: RelPath;
 }
 
+/** Navigable page reference for Page Information sections. */
+export interface PageLinkDto {
+  basePath: RelPath;
+  contentPath: RelPath;
+  title: string;
+}
+
+/** Read-only Page Facts values. */
+export interface PageFactsDto {
+  title: string;
+  path: string;
+  tags: string[];
+  tagsSupported: boolean;
+  created: string | null;
+  updated: string | null;
+  headingCount: number;
+  wordCount: number;
+}
+
+/** Derived Page Information sections for the Properties dialog. */
+export interface PageInformationDto {
+  backlinks: PageLinkDto[];
+  seeAlso: PageLinkDto[];
+  related: PageLinkDto[];
+  facts: PageFactsDto;
+}
+
+/** Complete page properties payload for the Properties dialog. */
+export interface PagePropertiesDto {
+  basePath: RelPath;
+  contentPath: RelPath;
+  displayTitle: string;
+  tags: string[];
+  tagsEditable: boolean;
+  created: string | null;
+  updated: string | null;
+  pending: boolean;
+  pageInformation: PageInformationDto;
+}
+
+/** Save tags result including refreshed properties and snapshot. */
+export interface SavePageTagsResultDto {
+  properties: PagePropertiesDto;
+  snapshot: NotebookSnapshotDto;
+}
+
 /** Pending task DTO returned by host task collection. */
 export interface PendingTaskDto {
   noteRelativePath: RelPath;

@@ -4,6 +4,7 @@ export * from './initial-page.js';
 export * from './journal.js';
 export * from './manage.js';
 export * from './reconcile.js';
+export * from './page-info.js';
 export * from './resources.js';
 export * from './scan.js';
 export * from './slug.js';

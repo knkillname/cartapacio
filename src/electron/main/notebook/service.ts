@@ -27,6 +27,8 @@ import type {
   NotebookOpenResult,
   NotebookSnapshotDto,
   OpenPageTarget,
+  PagePropertiesDto,
+  SavePageTagsResultDto,
   PageMutationResult,
   PageReadResult,
   PendingTasksDto,
@@ -71,6 +73,7 @@ import { TrashStore } from '../adapters/trash-store.js';
 import { RecoveryStore } from '../adapters/recovery-store.js';
 import { AppStateStore } from './state-store.js';
 import { savePageOperation } from './save-page.js';
+import { getPropertiesOperation, savePageTagsOperation } from './properties.js';
 import {
   addResourcesOperation,
   deleteResourceOperation,
@@ -804,6 +807,22 @@ export class NotebookService {
     relativePath: string
   ): Promise<ResourceDeleteResultDto> {
     return deleteResourceOperation(ws, this.trashStore, basePath, relativePath, nowIso(), {
+      suppress: (...paths) => this.suppress(ws, ...paths),
+      refresh: () => this.refreshWorkspace(ws),
+      snapshot: () => this.snapshot(ws)
+    });
+  }
+
+  async pageProperties(ws: ActiveWorkspace, basePath: string): Promise<PagePropertiesDto> {
+    return getPropertiesOperation(ws, basePath);
+  }
+
+  async savePageTags(
+    ws: ActiveWorkspace,
+    basePath: string,
+    tags: readonly string[]
+  ): Promise<SavePageTagsResultDto> {
+    return savePageTagsOperation(ws, basePath, tags, nowIso(), {
       suppress: (...paths) => this.suppress(ws, ...paths),
       refresh: () => this.refreshWorkspace(ws),
       snapshot: () => this.snapshot(ws)

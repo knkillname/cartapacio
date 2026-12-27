@@ -24,6 +24,8 @@ export const IPC_CHANNELS = [
   'pages:move',
   'pages:delete',
   'pages:restore-deleted',
+  'pages:properties',
+  'pages:save-tags',
   'links:classify',
   'search:start',
   'search:cancel',

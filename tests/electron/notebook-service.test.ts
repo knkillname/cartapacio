@@ -347,6 +347,83 @@ describe('NotebookService open/new/restore and page operations', () => {
     expect(existsSync(join(fallbackRoot, 'Journal/2026/12/2026-12-15.md'))).toBe(true);
   });
 
+  it('reads page properties with page information and saves tags safely including pending pages', async () => {
+    const base = tempDir();
+    const root = join(base, 'Properties');
+    mkdirSync(join(root, 'Pending'), { recursive: true });
+    writeFileSync(
+      join(root, 'Target.md'),
+      note('Target', '# Target\n\n[Other](Other.md)\n').replace(
+        'updated: 2026-12-26T00:00:00+00:00',
+        'tags:\n  - alpha\n  - beta\nupdated: 2026-12-26T00:00:00+00:00'
+      )
+    );
+    writeFileSync(
+      join(root, 'Other.md'),
+      note('Other', '# Other\n\n[Target](Target.md)\n').replace(
+        'updated: 2026-12-26T00:00:00+00:00',
+        'tags:\n  - alpha\nupdated: 2026-12-26T00:00:00+00:00'
+      )
+    );
+    writeFileSync(
+      join(root, 'Odd.md'),
+      note('Odd', '# Odd\n').replace(
+        'updated: 2026-12-26T00:00:00+00:00',
+        'tags: not-a-list\nupdated: 2026-12-26T00:00:00+00:00'
+      )
+    );
+    writeFileSync(join(root, 'Pending', 'Child.md'), note('Child', '# Child\n'));
+    const service = makeService(base);
+    await service.init();
+    const opened = await service.openNotebookPath(root, 'open');
+    const ws = service.requireWorkspace(opened.snapshot.workspaceId);
+
+    const props = await service.pageProperties(ws, 'Target');
+    expect(props.displayTitle).toBe('Target');
+    expect(props.tags).toEqual(['alpha', 'beta']);
+    expect(props.tagsEditable).toBe(true);
+    expect(props.created).not.toBeNull();
+    expect(props.pending).toBe(false);
+    expect(props.pageInformation.backlinks.map((link) => link.title)).toEqual(['Other']);
+    expect(props.pageInformation.seeAlso.map((link) => link.title)).toEqual(['Other']);
+    expect(props.pageInformation.related.map((link) => link.title)).toEqual(['Other']);
+    expect(props.pageInformation.facts).toMatchObject({
+      title: 'Target',
+      path: 'Target.md',
+      tags: ['alpha', 'beta'],
+      headingCount: 1
+    });
+
+    const saved = await service.savePageTags(ws, 'Target', ['gamma']);
+    expect(saved.properties.tags).toEqual(['gamma']);
+    expect(saved.properties.pageInformation.related).toEqual([]);
+    expect(saved.properties.pageInformation.facts.tags).toEqual(['gamma']);
+    expect(saved.properties.updated).not.toBe(props.updated);
+    const savedText = readFileSync(join(root, 'Target.md'), 'utf8');
+    expect(savedText).toContain('gamma');
+    expect(savedText).toContain('# Target');
+    expect(savedText).toContain('created: 2026-12-26T00:00:00+00:00');
+
+    const odd = await service.pageProperties(ws, 'Odd');
+    expect(odd.tagsEditable).toBe(false);
+    expect(odd.pageInformation.facts.tagsSupported).toBe(false);
+    const oddBefore = readFileSync(join(root, 'Odd.md'), 'utf8');
+    await expect(service.savePageTags(ws, 'Odd', ['new'])).rejects.toThrow(/not a list/i);
+    expect(readFileSync(join(root, 'Odd.md'), 'utf8')).toBe(oddBefore);
+
+    const pending = await service.pageProperties(ws, 'Pending');
+    expect(pending.pending).toBe(true);
+    expect(pending.tags).toEqual([]);
+    expect(pending.created).toBeNull();
+    const materialized = await service.savePageTags(ws, 'Pending', ['first']);
+    expect(materialized.properties.pending).toBe(false);
+    expect(materialized.properties.tags).toEqual(['first']);
+    expect(
+      materialized.snapshot.pages.some((page) => page.basePath === 'Pending' && page.hasContentFile)
+    ).toBe(true);
+    expect(readFileSync(join(root, 'Pending.md'), 'utf8')).toContain(`mime: ${NOTE_MIME}`);
+  });
+
   it('lists/manages page resources with pending materialization, link rewrites, trash undo, and collisions', async () => {
     const base = tempDir();
     const root = join(base, 'Resources');

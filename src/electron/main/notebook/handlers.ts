@@ -373,6 +373,33 @@ export function registerNotebookHandlers(
     }
   });
 
+  router.register('pages:properties', {
+    authorizeWorkspace: true,
+    validate: (payload) => requireStringField(payload, 'basePath'),
+    handler: async (payload, context) => {
+      const ws = service.requireWorkspace(context.workspaceId);
+      return service.pageProperties(ws, (payload as { basePath: string }).basePath);
+    }
+  });
+
+  router.register('pages:save-tags', {
+    authorizeWorkspace: true,
+    validate: (payload) => {
+      const basePath = requireStringField(payload, 'basePath');
+      if (basePath) return basePath;
+      if (requireObject(payload)) return 'payload must be an object';
+      const tags = (payload as Record<string, unknown>).tags;
+      return Array.isArray(tags) && tags.every((item) => typeof item === 'string')
+        ? null
+        : 'tags must be a string array';
+    },
+    handler: async (payload, context) => {
+      const ws = service.requireWorkspace(context.workspaceId);
+      const data = payload as { basePath: string; tags: string[] };
+      return service.savePageTags(ws, data.basePath, data.tags);
+    }
+  });
+
   router.register('resources:list', {
     authorizeWorkspace: true,
     validate: (payload) => requireStringField(payload, 'basePath'),
