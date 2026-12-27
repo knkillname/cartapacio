@@ -1,0 +1,161 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+
+const ROOT = process.cwd();
+const temps: string[] = [];
+
+function tempDir(label: string): string {
+  const dir = mkdtempSync(join(tmpdir(), `cartapacio-${label}-`));
+  temps.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function metadataFixture(version = '1.0.0'): string {
+  const dir = tempDir('metadata');
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'cartapacio', version }));
+  writeFileSync(
+    join(dir, 'CHANGELOG.md'),
+    `# Changelog\n\n## [Unreleased]\n\n## [${version}] - 2026-12-19\n\n- Added.\n\n[Unreleased]: https://example.com/compare/v${version}...HEAD\n[${version}]: https://example.com/compare/v0.3.0...v${version}\n`
+  );
+  return dir;
+}
+
+function runMetadata(root: string, tag?: string): string {
+  const args = ['scripts/check-release-metadata.sh', '--root', root];
+  if (tag) args.push(tag);
+  return execFileSync('bash', args, { cwd: ROOT, encoding: 'utf8' });
+}
+
+describe('release metadata validation', () => {
+  it('accepts matching package version, tag, dated changelog section, and comparison links', () => {
+    const root = metadataFixture();
+    expect(runMetadata(root, 'v1.0.0')).toContain('version 1.0.0');
+    expect(runMetadata(root)).toContain('version 1.0.0');
+  });
+
+  it('rejects tag mismatch, malformed semver, missing dated section, and missing comparison links', () => {
+    const root = metadataFixture();
+    expect(() => runMetadata(root, 'v1.0.1')).toThrow();
+    expect(() => runMetadata(root, 'v')).toThrow();
+    const missingSection = metadataFixture();
+    writeFileSync(
+      join(missingSection, 'CHANGELOG.md'),
+      '# Changelog\n\n## [Unreleased]\n\n[Unreleased]: x\n[1.0.0]: y\n'
+    );
+    expect(() => runMetadata(missingSection)).toThrow();
+    const missingLink = metadataFixture();
+    writeFileSync(
+      join(missingLink, 'CHANGELOG.md'),
+      '# Changelog\n\n## [Unreleased]\n\n## [1.0.0] - 2026-12-19\n\n[Unreleased]: x\n'
+    );
+    expect(() => runMetadata(missingLink)).toThrow();
+    const missingUnreleased = metadataFixture();
+    writeFileSync(
+      join(missingUnreleased, 'CHANGELOG.md'),
+      '# Changelog\n\n## [Unreleased]\n\n## [1.0.0] - 2026-12-19\n\n[1.0.0]: y\n'
+    );
+    expect(() => runMetadata(missingUnreleased)).toThrow();
+    const badSemver = tempDir('bad-semver');
+    writeFileSync(join(badSemver, 'package.json'), JSON.stringify({ version: 'one' }));
+    writeFileSync(join(badSemver, 'CHANGELOG.md'), '## [Unreleased]\n');
+    expect(() => runMetadata(badSemver)).toThrow();
+    // Current repository metadata is valid for its package version.
+    expect(runMetadata(ROOT, 'v1.0.0')).toContain('Release metadata valid');
+  });
+});
+
+describe('CI workflows and devcontainer', () => {
+  it('wires strict verification on push/PR and tag release quality gates for both architectures', () => {
+    const verify = parse(readFileSync(join(ROOT, '.github/workflows/verify.yml'), 'utf8')) as {
+      on: Record<string, unknown>;
+      jobs: { verify: { steps: { name?: string; run?: string; uses?: string }[] } };
+    };
+    expect(verify.on).toHaveProperty('push');
+    expect(verify.on).toHaveProperty('pull_request');
+    expect(verify.on).toHaveProperty('workflow_call');
+    const verifySteps = verify.jobs.verify.steps;
+    expect(verifySteps.some((step) => step.uses?.startsWith('actions/setup-node'))).toBe(true);
+    const verifyText = verifySteps.map((step) => step.run ?? '').join('\n');
+    expect(verifyText).toContain('scripts/verify.sh');
+    expect(verifyText).toContain('gettext');
+    expect(verifyText).toContain('dpkg-dev');
+    expect(verifyText).toContain('npm ci');
+    expect(verifyText).toContain('openspec');
+    expect(verifyText).toContain('xvfb-run');
+    expect(verifyText).toContain('playwright');
+
+    const release = parse(readFileSync(join(ROOT, '.github/workflows/release.yml'), 'utf8')) as {
+      on: { push: { tags: string[] } };
+      jobs: Record<
+        string,
+        {
+          uses?: string;
+          needs?: string[];
+          runs_on?: string;
+          strategy?: { matrix: { include: { runner: string; arch: string }[] } };
+          steps: { name?: string; run?: string; uses?: string }[];
+        }
+      >;
+    };
+    expect(release.on.push.tags).toContain('v*');
+    expect(release.jobs.verify?.uses).toBe('./.github/workflows/verify.yml');
+    expect(release.jobs.build!.needs).toEqual(expect.arrayContaining(['verify', 'metadata']));
+    expect(release.jobs.publish!.needs).toEqual(
+      expect.arrayContaining(['verify', 'metadata', 'build'])
+    );
+    const matrix = release.jobs.build!.strategy?.matrix.include ?? [];
+    expect(matrix).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ runner: 'ubuntu-26.04', arch: 'x86_64' }),
+        expect.objectContaining({ runner: 'ubuntu-26.04-arm', arch: 'aarch64' })
+      ])
+    );
+    const releaseText = Object.values(release.jobs)
+      .flatMap((job) => job.steps ?? [])
+      .map((step) => step.run ?? '')
+      .join('\n');
+    expect(releaseText).toContain('check-release-metadata.sh');
+    expect(releaseText).toContain('package-release.sh');
+    expect(releaseText).toContain('cartapacio-locale-');
+    expect(releaseText).toContain('sha256sum -c');
+    expect(releaseText).toContain('dpkg-deb --info');
+    expect(releaseText).toContain('gh release');
+    expect(releaseText).toContain('x86_64');
+    expect(releaseText).toContain('aarch64');
+  });
+
+  it('devcontainer provides Node, Electron runtime libraries, Playwright display, gettext, and dpkg tooling', () => {
+    const config = JSON.parse(
+      readFileSync(join(ROOT, '.devcontainer/devcontainer.json'), 'utf8')
+    ) as { features: Record<string, unknown>; remoteUser: string };
+    expect(Object.keys(config.features)).toEqual(
+      expect.arrayContaining([
+        'ghcr.io/devcontainers/features/node:1',
+        'ghcr.io/devcontainers/features/github-cli:1'
+      ])
+    );
+    expect(config.remoteUser).toBe('vscode');
+    const dockerfile = readFileSync(join(ROOT, '.devcontainer/Dockerfile'), 'utf8');
+    for (const token of [
+      'gettext',
+      'dpkg-dev',
+      'fakeroot',
+      'xvfb',
+      'libgtk-4-1',
+      'libadwaita-1-0',
+      'libnss3',
+      'fonts-cantarell',
+      'openspec'
+    ]) {
+      expect(dockerfile).toContain(token);
+    }
+  });
+});

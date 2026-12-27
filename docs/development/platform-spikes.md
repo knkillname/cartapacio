@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-27T00:55:00+00:00
+updated: 2026-12-27T01:05:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## CI and devcontainer implementation
+
+- Decision: Added `scripts/check-release-metadata.sh` reading `package.json` version (optional release tag match) and requiring dated `CHANGELOG.md` section plus `[Unreleased]:` and `[version]:` comparison links. `.github/workflows/verify.yml` runs on push/pull_request/workflow_call, installs Node 24, OpenSpec CLI, gettext/dpkg-dev/Electron runtime libraries/Xvfb, runs `npm ci` and `scripts/verify.sh`, and conditionally runs Playwright Electron tests under `xvfb-run`. `.github/workflows/release.yml` gates tag builds on reusable verify + metadata jobs, builds `x86_64`/`aarch64` Electron tarballs/debs via `scripts/package-release.sh` on Ubuntu 26.04 runners, compiles/publishes five locale `.mo` assets, validates checksums/dpkg info/contents before upload, and publication re-validates the complete asset set before `gh release create/upload`. Devcontainer updated for Ubuntu 26.04 + Node 24 feature with Electron runtime libs, gettext, dpkg-dev/fakeroot, Xvfb, fonts, OpenSpec CLI, and strict JSON config. Release checklist docs updated to package.json/npm/Vue commands and timestamp. Tests validate workflows/devcontainer/metadata script behaviors.
 
 ## Linux Electron release packaging implementation
 

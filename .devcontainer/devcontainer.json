@@ -1,0 +1,17 @@
+{
+  "name": "Cartapacio (Ubuntu 26.04 + Electron + Vue)",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "24"
+    },
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "remoteUser": "vscode",
+  "containerEnv": {
+    "ELECTRON_DISABLE_SANDBOX": "0"
+  }
+}
