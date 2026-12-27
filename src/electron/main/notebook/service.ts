@@ -27,6 +27,7 @@ import type {
   OpenPageTarget,
   PageMutationResult,
   PageReadResult,
+  PendingTasksDto,
   RecoverySnapshotDto,
   SavePageRequest,
   SavePageResult,
@@ -840,7 +841,7 @@ export class NotebookService {
     await this.recoveryStore.discard(notebookRoot, relativePath);
   }
 
-  async collectTasks(ws: ActiveWorkspace): Promise<{ tasks: unknown[]; skippedNotes: string[] }> {
+  async collectTasks(ws: ActiveWorkspace): Promise<PendingTasksDto> {
     const pages = await scanNotebook(ws.storage, ws.ignoredFolders);
     const result = await collectPendingTasks(ws.storage, pages);
     return {

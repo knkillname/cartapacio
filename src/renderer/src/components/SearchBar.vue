@@ -1,0 +1,71 @@
+<script setup lang="ts">
+import { nextTick, onMounted, ref, watch } from 'vue';
+import { useSearchStore } from '../stores/search';
+
+const search = useSearchStore();
+const input = ref<HTMLInputElement | null>(null);
+
+function focusInput(): void {
+  void nextTick(() => {
+    input.value?.focus();
+    input.value?.select();
+  });
+}
+
+onMounted(focusInput);
+watch(
+  () => search.focusRequest,
+  () => focusInput()
+);
+
+function onInput(event: Event): void {
+  search.query = (event.target as HTMLInputElement).value;
+}
+
+function clearQuery(): void {
+  search.query = '';
+  focusInput();
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    search.close();
+  }
+}
+</script>
+
+<template>
+  <div class="cp-search-bar" role="search" aria-label="Search pages">
+    <span class="cp-search-symbol" aria-hidden="true">⌕</span>
+    <input
+      ref="input"
+      class="cp-search-entry"
+      type="search"
+      aria-label="Search pages"
+      placeholder="Search pages"
+      :value="search.query"
+      @input="onInput"
+      @keydown="onKeydown"
+    />
+    <button
+      v-if="search.query !== ''"
+      type="button"
+      class="cp-icon-button"
+      aria-label="Clear search"
+      title="Clear search"
+      @click="clearQuery"
+    >
+      <span aria-hidden="true">×</span>
+    </button>
+    <button
+      type="button"
+      class="cp-icon-button"
+      aria-label="Close search"
+      title="Close search"
+      @click="search.close()"
+    >
+      <span aria-hidden="true">✕</span>
+    </button>
+  </div>
+</template>

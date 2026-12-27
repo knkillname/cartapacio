@@ -114,6 +114,39 @@ export interface PageMutationResult {
   rewriteErrors?: { notePath: string; message: string }[];
 }
 
+/** Pending task DTO returned by host task collection. */
+export interface PendingTaskDto {
+  noteRelativePath: RelPath;
+  noteTitle: string;
+  text: string;
+  markerStart: number;
+  markerEnd: number;
+}
+
+/** Aggregated pending tasks DTO. */
+export interface PendingTasksDto {
+  tasks: PendingTaskDto[];
+  skippedNotes: string[];
+}
+
+/** Search result DTO matching the core search shape. */
+export interface SearchResultDto {
+  basePath: RelPath;
+  contentPath: RelPath;
+  relativePath: RelPath;
+  title: string;
+  snippet: string;
+  rank: 'title-exact' | 'title-prefix' | 'title-substring' | 'body' | 'approximate';
+  pending: boolean;
+}
+
+/** Incremental search batch DTO streamed to the renderer. */
+export interface SearchBatchDto {
+  generation: number;
+  results: SearchResultDto[];
+  isFinal: boolean;
+}
+
 /** Serializable page deletion snapshot for toast undo. */
 export interface DeletedPageDto {
   basePath: RelPath;

@@ -7,6 +7,7 @@ import { WorkspaceRegistry } from '../../src/electron/main/ipc/router.js';
 import { NodePlatformPaths } from '../../src/electron/main/adapters/platform-paths.js';
 import { InlineJobRunner } from '../../src/electron/main/jobs/inline-runner.js';
 import { NotebookService } from '../../src/electron/main/notebook/service.js';
+import type { SearchBatch } from '../../src/core/search/index.js';
 
 const NOW = '2026-12-26T00:00:00+00:00';
 const temps: string[] = [];
@@ -252,5 +253,56 @@ describe('NotebookService open/new/restore and page operations', () => {
     expect(sourceAfterMove).toContain(
       '[Target](Page/renamed.md) and [Child](Page/renamed/Child.md).'
     );
+  });
+
+  it('streams search batches, collects pending tasks excluding ignored folders, and completes tasks safely', async () => {
+    const base = tempDir();
+    const root = join(base, 'SearchTasks');
+    mkdirSync(join(root, 'Ignored'), { recursive: true });
+    writeFileSync(join(root, 'cartapacio.toml'), 'ignored_folders = ["Ignored"]\n');
+    writeFileSync(
+      join(root, 'Page.md'),
+      note('Page', '# Page\n\n- [ ] Alpha task\n- [x] Done task\n\n```md\n- [ ] Fenced task\n```\n')
+    );
+    writeFileSync(join(root, 'Other.md'), note('Other', '# Other\n\nAlpha body match\n'));
+    writeFileSync(
+      join(root, 'Ignored', 'Hidden.md'),
+      note('Hidden', '# Hidden\n\n- [ ] Hidden task\n')
+    );
+    const service = makeService(base);
+    await service.init();
+    const opened = await service.openNotebookPath(root, 'open');
+    const ws = service.requireWorkspace(opened.snapshot.workspaceId);
+
+    const collected = await service.collectTasks(ws);
+    expect(collected.tasks.map((task) => task.text)).toEqual(['Alpha task']);
+    const task = collected.tasks[0]!;
+
+    let resolveDone: (() => void) | undefined;
+    const done = new Promise<void>((resolve) => {
+      resolveDone = resolve;
+    });
+    const batches: SearchBatch[] = [];
+    let errorMessage: string | undefined;
+    service.startSearch(ws, 'req-search-test', 'alpha', 1, {
+      onBatch: (batch) => batches.push(batch as SearchBatch),
+      onDone: (info) => {
+        errorMessage = info.error;
+        resolveDone?.();
+      },
+      registerCancel: () => undefined
+    });
+    await done;
+    expect(errorMessage).toBeUndefined();
+    const results = batches.flatMap((batch) => batch.results);
+    expect(results.map((result) => result.title).sort()).toEqual(['Other', 'Page']);
+    expect(results.find((result) => result.title === 'Other')?.snippet).toContain('Alpha');
+
+    await service.completeTask(ws, String(task.noteRelativePath), task.markerStart, task.markerEnd);
+    const text = readFileSync(join(root, 'Page.md'), 'utf8');
+    expect(text).toContain('- [x] Alpha task');
+    expect(text).toContain('- [x] Done task');
+    expect(text).toContain('- [ ] Fenced task');
+    expect((await service.collectTasks(ws)).tasks).toHaveLength(0);
   });
 });

@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T22:25:00+00:00
+updated: 2026-12-26T22:35:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## MVP search and tasks UI implementation
+
+- Decision: Notebook store adds `contentView` (`content`/`search`/`tasks`) with pre-search return view and automatic leave-from-Tasks when `tasks-explorer` is removed from `activePlugins`; opening any page returns to content view. New `useSearchStore` owns debounced (80 ms) queries, monotonic generation/requestId correlation, bridge cancellation of superseded/closed jobs, incremental batch merging sorted by core `compareSearchResults`, snapshot-generation refresh while active, and `open()` that flushes Edit first so failed saves keep Edit open; stale batches/done events and late start responses are discarded/cancelled. `useTasksStore` collects pending tasks via `tasks:collect`, removes rows only after successful `tasks:complete` (failure toasts and resets checkbox), opens source notes through normal navigation, and reloads on snapshot generation changes. Added HIG `SearchBar` (focused entry, clear/close, Escape), `SearchView` guide/searching/`No Results` placeholders plus accessible streaming `listbox` options with Arrow/Home/End/Return activation, `TasksView` accessible checkboxes and source-note rows/empty placeholder, header `Search Pages`/`Tasks` toggles with `aria-pressed`, Ctrl+F policy, and App search event routing. Tests cover streaming ordering, stale/cancel/close restoration, snapshot refresh, Edit-flush safety, task completion/failure/plugin gating, and service search/task collection with ignored folders.
 
 ## MVP page management UI and mutation implementation
 

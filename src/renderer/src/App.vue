@@ -16,10 +16,15 @@ import ContextMenu, { type ContextMenuItem } from './components/ContextMenu.vue'
 import RenamePageDialog from './components/RenamePageDialog.vue';
 import MovePageDialog from './components/MovePageDialog.vue';
 import PopoverMenu from './components/PopoverMenu.vue';
+import SearchBar from './components/SearchBar.vue';
+import SearchView from './components/SearchView.vue';
+import TasksView from './components/TasksView.vue';
 import { parentPath } from '@core/model/index';
 import { actionForKeyboardEvent } from './composables/useShortcuts';
 import { useAppStore } from './stores/app';
 import { useNotebookStore } from './stores/notebook';
+import { useSearchStore } from './stores/search';
+import { useTasksStore } from './stores/tasks';
 import { applyThemeToDocument } from './theme/applyTheme';
 import type { ColorThemeId } from '@core/theme/themes';
 import type { SystemAppearance } from '@core/model/types';
@@ -29,6 +34,8 @@ import type { RelPath } from '@core/model/paths';
 
 const app = useAppStore();
 const notebook = useNotebookStore();
+const search = useSearchStore();
+const tasks = useTasksStore();
 const sidebarCollapsed = ref(false);
 const recentOpen = ref(false);
 const contextOpen = ref(false);
@@ -57,6 +64,9 @@ const pageMenuItems = [
 const journalActive = computed(() =>
   (notebook.snapshot?.config.activePlugins ?? []).includes('journal')
 );
+const tasksExplorerActive = computed(() =>
+  (notebook.snapshot?.config.activePlugins ?? []).includes('tasks-explorer')
+);
 
 function refreshTheme(): void {
   applyThemeToDocument(app.colorTheme, app.appearance);
@@ -83,6 +93,8 @@ onMounted(async () => {
     } else if (event.type === 'notebook:changed' && event.data) {
       const data = event.data as { snapshot?: NotebookSnapshotDto };
       if (data.snapshot) notebook.applyExternalSnapshot(data.snapshot);
+    } else if (event.type === 'search:batch' || event.type === 'search:done') {
+      search.handleEvent(event);
     } else if (event.type === 'toast:error' && event.data) {
       app.showToast((event.data as { message?: string }).message ?? 'Operation failed', {
         kind: 'error'
@@ -113,28 +125,45 @@ onBeforeUnmount(() => {
 function onWindowKeydown(event: KeyboardEvent): void {
   const action = actionForKeyboardEvent(event);
   if (!action) return;
-  if (action === 'history-back') {
+  if (action === 'history-back' && notebook.contentView === 'content') {
     event.preventDefault();
     void notebook.goBack();
-  } else if (action === 'history-forward') {
+  } else if (action === 'history-forward' && notebook.contentView === 'content') {
     event.preventDefault();
     void notebook.goForward();
   } else if (action === 'open-notebook') {
     event.preventDefault();
     void notebook.openNotebookDialog('open');
-  } else if (action === 'new-page' && notebook.hasNotebook && !notebook.openInEdit) {
+  } else if (
+    action === 'new-page' &&
+    notebook.hasNotebook &&
+    notebook.contentView === 'content' &&
+    !notebook.openInEdit
+  ) {
     event.preventDefault();
     void newPage();
-  } else if (action === 'save' && notebook.openInEdit) {
+  } else if (action === 'save' && notebook.contentView === 'content' && notebook.openInEdit) {
     event.preventDefault();
     void notebook.savePage();
-  } else if (action === 'toggle-edit' && notebook.activePage) {
+  } else if (
+    action === 'toggle-edit' &&
+    notebook.contentView === 'content' &&
+    notebook.activePage
+  ) {
     event.preventDefault();
     void notebook.toggleEditMode();
+  } else if (action === 'search' && notebook.hasNotebook) {
+    event.preventDefault();
+    void search.open();
   } else if (action === 'close-window' || action === 'quit') {
     event.preventDefault();
     window.close();
   }
+}
+
+async function toggleTasksFromHeader(): Promise<void> {
+  if (notebook.contentView === 'search') search.close();
+  await tasks.toggle();
 }
 
 async function onMenuAction(id: string): Promise<void> {
@@ -311,7 +340,12 @@ defineExpose({ setTheme });
         <span aria-hidden="true">☰</span>
       </button>
       <button
-        v-if="notebook.hasNotebook && !notebook.openInEdit && notebook.canGoBack"
+        v-if="
+          notebook.hasNotebook &&
+          notebook.contentView === 'content' &&
+          !notebook.openInEdit &&
+          notebook.canGoBack
+        "
         type="button"
         class="cp-icon-button"
         aria-label="Back"
@@ -321,7 +355,12 @@ defineExpose({ setTheme });
         <span aria-hidden="true">←</span>
       </button>
       <button
-        v-if="notebook.hasNotebook && !notebook.openInEdit && notebook.canGoForward"
+        v-if="
+          notebook.hasNotebook &&
+          notebook.contentView === 'content' &&
+          !notebook.openInEdit &&
+          notebook.canGoForward
+        "
         type="button"
         class="cp-icon-button"
         aria-label="Forward"
@@ -331,7 +370,7 @@ defineExpose({ setTheme });
         <span aria-hidden="true">→</span>
       </button>
       <button
-        v-if="notebook.hasNotebook && !notebook.openInEdit"
+        v-if="notebook.hasNotebook && notebook.contentView === 'content' && !notebook.openInEdit"
         type="button"
         class="cp-button"
         aria-label="New Page"
@@ -344,7 +383,43 @@ defineExpose({ setTheme });
       <h1 class="cp-app-title">{{ notebook.activeTitle }}</h1>
       <div class="cp-header-spacer"></div>
       <button
-        v-if="notebook.hasNotebook && notebook.activePage && notebook.openInEdit"
+        v-if="
+          notebook.hasNotebook &&
+          (notebook.contentView === 'search' ||
+            !(notebook.contentView === 'content' && notebook.openInEdit))
+        "
+        type="button"
+        class="cp-icon-button"
+        aria-label="Search Pages"
+        title="Search Pages"
+        :aria-pressed="notebook.contentView === 'search'"
+        @click="search.toggle()"
+      >
+        <span aria-hidden="true">⌕</span>
+      </button>
+      <button
+        v-if="
+          notebook.hasNotebook &&
+          tasksExplorerActive &&
+          (notebook.contentView === 'tasks' ||
+            !(notebook.contentView === 'content' && notebook.openInEdit))
+        "
+        type="button"
+        class="cp-icon-button"
+        aria-label="Tasks"
+        title="Tasks"
+        :aria-pressed="notebook.contentView === 'tasks'"
+        @click="toggleTasksFromHeader"
+      >
+        <span aria-hidden="true">☑</span>
+      </button>
+      <button
+        v-if="
+          notebook.hasNotebook &&
+          notebook.contentView === 'content' &&
+          notebook.activePage &&
+          notebook.openInEdit
+        "
         type="button"
         class="cp-button cp-button--suggested"
         aria-label="Done Editing"
@@ -354,7 +429,9 @@ defineExpose({ setTheme });
         ✓ Done
       </button>
       <button
-        v-else-if="notebook.hasNotebook && notebook.activePage"
+        v-else-if="
+          notebook.hasNotebook && notebook.contentView === 'content' && notebook.activePage
+        "
         type="button"
         class="cp-button"
         aria-label="Edit Page"
@@ -364,12 +441,21 @@ defineExpose({ setTheme });
         ✎ Edit
       </button>
       <PopoverMenu
-        v-if="notebook.hasNotebook && notebook.activePage && !notebook.openInEdit"
+        v-if="
+          notebook.hasNotebook &&
+          notebook.contentView === 'content' &&
+          notebook.activePage &&
+          !notebook.openInEdit
+        "
         label="Page Menu"
         icon="⋯"
         :items="pageMenuItems"
         @select="onPageMenuSelect"
       />
+    </template>
+
+    <template #search>
+      <SearchBar v-if="notebook.contentView === 'search'" />
     </template>
 
     <template #sidebar>
@@ -417,8 +503,10 @@ defineExpose({ setTheme });
       </Banner>
     </template>
 
+    <SearchView v-if="notebook.contentView === 'search'" />
+    <TasksView v-else-if="notebook.contentView === 'tasks'" />
     <NoNotebookPlaceholder
-      v-if="!notebook.hasNotebook"
+      v-else-if="!notebook.hasNotebook"
       @open="notebook.openNotebookDialog('open')"
       @create="notebook.openNotebookDialog('new')"
     />

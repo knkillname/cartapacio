@@ -56,6 +56,8 @@ export const useNotebookStore = defineStore('notebook', () => {
   const activeContentPath = ref<string | null>(null);
   const activePage = ref<PageReadResult | null>(null);
   const openInEdit = ref(false);
+  const contentView = ref<'content' | 'search' | 'tasks'>('content');
+  const searchReturnView = ref<'content' | 'tasks'>('content');
   const expanded = ref<Set<string>>(new Set());
   const recent = ref<{ root: string; name: string }[]>([]);
   const loading = ref(false);
@@ -112,13 +114,6 @@ export const useNotebookStore = defineStore('notebook', () => {
 
   function isExpanded(basePath: string): boolean {
     return expanded.value.has(basePath);
-  }
-
-  function toggleBranch(basePath: string): void {
-    const next = new Set(expanded.value);
-    if (next.has(basePath)) next.delete(basePath);
-    else next.add(basePath);
-    expanded.value = next;
   }
 
   function collapseAll(): void {
@@ -494,9 +489,47 @@ export const useNotebookStore = defineStore('notebook', () => {
     }
   }
 
+  function openSearchView(): void {
+    if (contentView.value !== 'search') {
+      searchReturnView.value = contentView.value === 'tasks' ? 'tasks' : 'content';
+      contentView.value = 'search';
+    }
+  }
+
+  function closeSearchView(): void {
+    if (contentView.value === 'search') contentView.value = searchReturnView.value;
+  }
+
+  function openTasksView(): void {
+    if (contentView.value === 'search') searchReturnView.value = 'content';
+    contentView.value = 'tasks';
+  }
+
+  function closeTasksView(): void {
+    if (contentView.value === 'tasks') contentView.value = 'content';
+  }
+
+  function toggleBranch(basePath: string): void {
+    if (contentView.value !== 'content') contentView.value = 'content';
+    const next = new Set(expanded.value);
+    if (next.has(basePath)) next.delete(basePath);
+    else next.add(basePath);
+    expanded.value = next;
+  }
+
+  function openTaskPage(noteRelativePath: string): Promise<boolean> {
+    closeTasksView();
+    closeSearchView();
+    return openContentPath(noteRelativePath);
+  }
+
   function applySnapshot(next: NotebookSnapshotDto): void {
     const workspaceChanged = snapshot.value?.workspaceId !== next.workspaceId;
     snapshot.value = next;
+    if (workspaceChanged) {
+      contentView.value = 'content';
+      searchReturnView.value = 'content';
+    }
     if (workspaceChanged) {
       activeBasePath.value = null;
       activeContentPath.value = null;
@@ -529,6 +562,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     activeContentPath.value = target.contentPath;
     activePage.value = result;
     loadEditorFromPage(result);
+    contentView.value = 'content';
     const editMode = edit || result.kind === 'draft';
     openInEdit.value = editMode;
     if (editMode && result.displayTitle !== '') focusTitleRequest.value += 1;
@@ -784,12 +818,22 @@ export const useNotebookStore = defineStore('notebook', () => {
     applySnapshot(next);
   }
 
+  watch(
+    () => snapshot.value?.config.activePlugins,
+    (plugins) => {
+      if (contentView.value === 'tasks' && !(plugins ?? []).includes('tasks-explorer')) {
+        contentView.value = 'content';
+      }
+    }
+  );
+
   return {
     snapshot,
     activeBasePath,
     activeContentPath,
     activePage,
     openInEdit,
+    contentView,
     expanded,
     recent,
     loading,
@@ -820,6 +864,11 @@ export const useNotebookStore = defineStore('notebook', () => {
     loadRecent,
     openNotebookDialog,
     openPath,
+    openSearchView,
+    closeSearchView,
+    openTasksView,
+    closeTasksView,
+    openTaskPage,
     openPage,
     openBasePath,
     openContentPath,
