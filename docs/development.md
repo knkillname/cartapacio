@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Development
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-26T18:50:00+00:00
+updated: 2026-12-26T19:05:00+00:00
 tags:
   - documentation
   - development
@@ -25,6 +25,7 @@ Linux on Ubuntu 26.04 is the primary release target. macOS runs the same Electro
 - [Locale Verification](development/locale-verification.md) — per-locale release checks.
 - [Adding a Markdown Capability](development/adding-a-markdown-capability.md) — extending the internal capability registry.
 - [Adding a Shell Plugin](development/adding-a-shell-plugin.md) — extending the internal feature registry.
+- [Platform Spikes and ADRs](development/platform-spikes.md) — architecture decisions for adapters, security, concurrency, indexing, and portability.
 - [OpenSpec Workflow](development/openspec-workflow.md) — proposals, specs, tasks, and validation.
 
 See [Note Format](note-format.md) for the file format, [Installation](installation.md) for prerequisites, and [Collaborating](collaborating.md) for contribution expectations.

@@ -1,0 +1,52 @@
+---
+mime: application/x-cartapacio-note
+title: Platform Spikes and ADRs
+created: 2026-12-26T19:05:00+00:00
+updated: 2026-12-26T19:05:00+00:00
+tags:
+  - documentation
+  - development
+  - architecture
+---
+
+# Platform Spikes and ADRs
+
+This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Storage, atomic writes, and containment
+
+- Decision: Electron uses a Node `StorageAdapter` rooted at the notebook folder and platform app directories. Linux keeps XDG paths and file formats; macOS uses `app.getPath` roots; future browser/Android adapters map platform handles to virtual relative paths.
+- Writes use sibling temp files, exclusive creation, mode preservation for overwrites, file fsync, atomic rename, parent-directory fsync, and failure cleanup. Existing-note overwrites first compare a SHA-256 baseline plus size/mtime and reject symlink or non-note targets.
+- Capability flags declare `atomicRename`, `fsyncFile`, `fsyncDir`, `preserveMode`, `symlinks`, `exclusiveCreate`, `moveDirectory`, and `contentHash`. Browser and SAF providers are expected to declare missing guarantees; the core never assumes them.
+
+## Watcher, reconcile, and persistent index
+
+- Decision: Electron uses a debounced recursive watcher with own-write echo suppression and overflow fallback to full reconcile. External changes update the page tree/index/search and reload clean open pages; dirty editor content is preserved and conflicts appear only on explicit save.
+- A versioned disposable index snapshot lives in the platform cache directory outside notebooks. It stores compact page metadata and normalized search text, is atomically flushed, validated on load, and rebuilt when corrupt or incompatible. It is never the source of truth.
+
+## Job isolation, cancellation, and serialization
+
+- Decision: Electron runs long-lived index/search/scan/tasks work in `utilityProcess` with a `worker_threads` fallback; the renderer uses Web Workers for parsing. Jobs carry `requestId`, support cancellation, emit compact batches, and retain index state in the job process to minimize structured-clone traffic.
+- Workers are trusted compute for bundled first-party code. They are not a security boundary for third-party plugins; Cartapacio has no third-party plugin runtime.
+
+## Electron lifecycle, security, protocol, and sandbox
+
+- Decision: Single-instance lock forwards argv folder paths; `before-quit`/window-close performs a renderer flush handshake and blocks close on failure; window state saves size/maximized only. Appearance events flow `nativeTheme` (plus optional Linux-only `gsettings`) through the host adapter and preload bridge to Pinia.
+- Security baseline: `contextIsolation`, `sandbox`, no `nodeIntegration`, typed preload IPC with schema and workspace authorization, CSP with `connect-src 'none'`, navigation/window-open/permission denial, hardened fuses, no local HTTP loopback server.
+- External openers allow `http`, `https`, and `mailto` only; `openPath` accepts canonical regular non-symlink assets and denies executables/launchers. Custom asset protocol resolves canonical roots, rejects hidden/traversal/symlink components, and serves supported images only.
+- Ubuntu 26.04 Electron sandbox packaging may need an AppArmor profile or root-owned setuid helper; release packaging must test and declare it. macOS is a development target first; no Linux `gsettings` subprocess runs on macOS.
+
+## Markdown, editor, TOML, YAML, and rendering performance
+
+- Decision: strict micromark/mdast with selective task/table/math extensions; no full GFM autolink/strikethrough. Link rewrite uses source offsets and byte-preserving reverse replacements verified by golden fixtures.
+- CodeMirror 6 decorations are derived from the shared source model without rewriting text; Read view parses in a Web Worker, memoizes blocks, and lazy-renders sanitized MathJax SVG and Mermaid with `securityLevel: 'strict'` under strict CSP.
+- YAML uses the Document API with strict managed-field validation and golden serialization comparisons. TOML parsing/edit plans preserve comments, formatting, unknown keys, and atomic write behavior verified by golden tests.
+
+## Browser and Android capability limits
+
+- The browser adapter (File System Access + IndexedDB + matchMedia + polling) cannot guarantee POSIX atomic rename/fsync/mode/symlink behavior or reliable background watchers.
+- Android Capacitor/SAF has provider-dependent rename/atomicity and no POSIX symlink semantics. Both adapters are future degraded modes behind the same ports and require separate OpenSpec changes before implementation.
+
+See also: [Development](../development.md), [Verification](verification.md), and [OpenSpec Workflow](openspec-workflow.md).
+
+Back to [Development](../development.md) or [Cartapacio Documentation](../home.md).
