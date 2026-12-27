@@ -1,0 +1,3 @@
+# Files containing translatable strings for the TypeScript rewrite.
+packaging/io.github.cartapacio.Cartapacio.desktop.in
+install.sh

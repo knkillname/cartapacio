@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T19:55:00+00:00
+updated: 2026-12-26T20:05:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## i18n runtime and catalog tooling implementation
+
+- Decision: `src/core/i18n` implements safe gettext lookup/fallback, positional printf formatting, a non-eval plural-forms evaluator (including multi-category rules), locale normalization, and mnemonic stripping/allocation. `scripts/i18n.mjs`/`scripts/i18n.sh` implement check/extract/compile/desktop for TS/Vue/shell/desktop sources with source-only catalog rules and compiled output only in ignored directories.
 
 ## Theme and typography implementation
 
