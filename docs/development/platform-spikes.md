@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T19:45:00+00:00
+updated: 2026-12-26T19:55:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Theme and typography implementation
+
+- Decision: `src/core/theme` ports RGB/WCAG contrast math, fifteen theme specs/aliases/polarity, Automatic/named/high-contrast palette derivation, broken-link/task/syntax role contrast enforcement, typography scales/spacing, and pure CSS custom-property generation (`--cp-*`). Renderer imports these tokens directly with no IPC.
 
 ## Storage formats implementation
 
