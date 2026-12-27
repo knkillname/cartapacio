@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Verification
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-27T05:50:00+00:00
+updated: 2026-12-27T07:30:00+00:00
 tags:
   - documentation
   - development
@@ -19,7 +19,7 @@ scripts/verify.sh
 The script runs, in order:
 
 1. `npm run format:check` — Prettier formatting check.
-2. `npm run lint` — ESLint with TypeScript, Vue, and core/renderer import-purity rules.
+2. `npm run lint` — ESLint with TypeScript, Vue, and core/renderer import-purity rules, followed by `scripts/check-tsconfig.mjs`, which rejects deprecated/removed compiler options and deprecation-marked option values in `tsconfig*`/`jsconfig*` files using the pinned latest TypeScript configuration schema.
 3. `npm run typecheck` — `vue-tsc --noEmit` strict type checking.
 4. `npm run check:limits` — every source file must stay at or below 1,000 lines.
 5. `npm test` — Vitest unit, contract, store, component, and docs-notebook tests.
