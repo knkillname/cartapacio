@@ -8,6 +8,9 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { app, BrowserWindow, ipcMain } from 'electron';
+import type { IpcRequest } from '../../core/model/ipc.js';
+import { IpcRouter, requireObject } from './ipc/router.js';
+import { lockdownBrowserWindow } from './security.js';
 import {
   loadAppState,
   serializeAppState,
@@ -60,6 +63,32 @@ let currentState = loadState();
 const openQueue = new OpenPathQueue();
 const closeCoordinator = new CloseCoordinator();
 let stateTracker: WindowStateTracker;
+const ipcRouter = new IpcRouter({
+  emit: (type, data, requestId, workspaceId) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      const event: { type: string; data?: unknown; requestId?: string; workspaceId?: string } = {
+        type
+      };
+      if (data !== undefined) event.data = data;
+      if (requestId !== undefined) event.requestId = requestId;
+      if (workspaceId !== undefined) event.workspaceId = workspaceId;
+      mainWindow.webContents.send('cartapacio:event', event);
+    }
+  }
+});
+
+ipcRouter.register('app:get-info', {
+  handler: () => ({
+    name: 'Cartapacio',
+    version: app.getVersion(),
+    platform: process.platform,
+    appId: APP_ID
+  })
+});
+ipcRouter.register('debug:echo', {
+  validate: requireObject,
+  handler: (payload) => payload
+});
 
 function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
@@ -79,6 +108,10 @@ function createWindow(): BrowserWindow {
   });
   if (currentState.maximized) window.maximize();
   window.once('ready-to-show', () => window.show());
+  const devUrl = process.env.ELECTRON_RENDERER_URL;
+  const appUrl = devUrl ?? `file://${join(__dirname, '../renderer/index.html')}`;
+  lockdownBrowserWindow(window, appUrl);
+  window.webContents.on('did-fail-load', () => undefined);
 
   const onBounds = (): void => {
     if (!window.isDestroyed() && !window.isMaximized()) {
@@ -173,6 +206,11 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.on('lifecycle:resolve-close', (_event, allowed: boolean) => {
     closeCoordinator.resolveClose(allowed === true);
   });
+
+  ipcMain.handle('cartapacio:invoke', (event, request: IpcRequest) =>
+    ipcRouter.handle(request, event.sender.id)
+  );
+  ipcMain.handle('cartapacio:cancel', (_event, requestId: string) => ipcRouter.cancel(requestId));
 
   openQueue.setListener((path) => {
     if (mainWindow && !mainWindow.isDestroyed()) {

@@ -1,0 +1,118 @@
+/** Shared IPC envelopes, channel names, and typed bridge contracts. */
+
+import type { CoreError } from './types.js';
+import type { WorkspaceId } from './types.js';
+
+/** All main-process IPC invoke channels. */
+export const IPC_CHANNELS = [
+  'app:get-info',
+  'app:get-appearance',
+  'notebook:open-dialog',
+  'notebook:open-new-dialog',
+  'notebook:open-path',
+  'notebook:get-snapshot',
+  'notebook:refresh',
+  'notebook:close',
+  'pages:read',
+  'pages:save',
+  'pages:create-untitled',
+  'pages:create-named',
+  'pages:rename',
+  'pages:move',
+  'pages:delete',
+  'pages:restore-deleted',
+  'links:classify',
+  'search:start',
+  'search:cancel',
+  'tasks:collect',
+  'tasks:complete',
+  'config:load',
+  'config:update',
+  'preferences:load',
+  'preferences:save',
+  'journal:open',
+  'journal:calendar',
+  'resources:list',
+  'resources:add',
+  'resources:rename',
+  'resources:delete',
+  'trash:list',
+  'trash:restore',
+  'trash:delete',
+  'trash:empty',
+  'recovery:list',
+  'recovery:capture',
+  'recovery:discard',
+  'opener:open-external',
+  'opener:open-asset',
+  'debug:echo'
+] as const;
+
+/** One allowed IPC invoke channel name. */
+export type IpcChannel = (typeof IPC_CHANNELS)[number];
+
+/** Allowed main-to-renderer event types. */
+export const IPC_EVENTS = [
+  'appearance:changed',
+  'notebook:changed',
+  'search:batch',
+  'search:done',
+  'tasks:batch',
+  'lifecycle:before-close',
+  'lifecycle:open-path',
+  'lifecycle:open-path-error',
+  'toast:error'
+] as const;
+
+/** One allowed event type. */
+export type IpcEventType = (typeof IPC_EVENTS)[number];
+
+/** Request envelope sent from renderer to main. */
+export interface IpcRequest {
+  requestId: string;
+  channel: IpcChannel;
+  workspaceId?: WorkspaceId;
+  payload?: unknown;
+}
+
+/** Successful response envelope. */
+export interface IpcSuccessResponse {
+  requestId: string;
+  ok: true;
+  value: unknown;
+}
+
+/** Failed response envelope. */
+export interface IpcFailureResponse {
+  requestId: string;
+  ok: false;
+  error: CoreError;
+}
+
+/** Response envelope returned by the main IPC router. */
+export type IpcResponse = IpcSuccessResponse | IpcFailureResponse;
+
+/** Event envelope sent from main to renderer. */
+export interface IpcEvent {
+  type: IpcEventType;
+  requestId?: string;
+  workspaceId?: WorkspaceId;
+  data?: unknown;
+}
+
+/** Typed bridge exposed as `window.cartapacio` in the renderer. */
+export interface CartapacioBridge {
+  readonly platform: string;
+  appReady(): void;
+  request<T = unknown>(
+    channel: IpcChannel,
+    payload?: unknown,
+    workspaceId?: WorkspaceId
+  ): Promise<T>;
+  cancel(requestId: string): Promise<boolean>;
+  onEvent(listener: (event: IpcEvent) => void): () => void;
+  resolveClose(allowed: boolean): void;
+  onBeforeClose(listener: () => void): () => void;
+  onOpenPath(listener: (path: string) => void): () => void;
+  onOpenPathError(listener: (reason: string) => void): () => void;
+}

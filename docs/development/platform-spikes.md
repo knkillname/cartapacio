@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T20:45:00+00:00
+updated: 2026-12-26T20:55:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## IPC, preload, and security boundary implementation
+
+- Decision: shared `core/model/ipc.ts` defines allowed invoke channels, event types, request/response envelopes, and `CartapacioBridge`. `IpcRouter` validates payloads per channel, authorizes opaque workspace IDs via `WorkspaceRegistry`, returns correlated structured errors, routes cancellation hooks, and emits typed events. Preload exposes an allowlisted contextBridge API (`request`, `cancel`, `onEvent`, lifecycle hooks) only. `security.ts` validates external URLs to http/https/mailto without control/whitespace/credentials, and denies navigation, window-open, webview attachment, and permission requests on windows/sessions.
 
 ## Electron lifecycle and window implementation
 
