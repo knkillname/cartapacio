@@ -33,9 +33,11 @@ export function validateOpenPath(raw: string): OpenPathResult {
 /** Parse the first notebook folder path from argv entries (skipping executable and flags). */
 export function parseOpenPathArg(
   argv: readonly string[],
-  cwd: string = process.cwd()
+  cwd: string = process.cwd(),
+  defaultApp: boolean = false
 ): OpenPathResult {
-  const args = argv.slice(1).filter((arg) => !arg.startsWith('-'));
+  // Unpackaged Electron starts as `electron <app-path> [args...]`; skip the app path too.
+  const args = argv.slice(defaultApp ? 2 : 1).filter((arg) => !arg.startsWith('-'));
   if (args.length === 0) return { kind: 'none' };
   const raw = args[0]!;
   const absolute = isAbsolute(raw) ? raw : resolve(cwd, raw);

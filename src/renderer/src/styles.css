@@ -396,6 +396,7 @@ textarea {
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
+  max-width: calc(100vw - 2 * var(--cp-space-3));
   z-index: 50;
   min-width: 220px;
   padding: var(--cp-space-1);
@@ -405,6 +406,11 @@ textarea {
   box-shadow: var(--cp-shadow);
   display: flex;
   flex-direction: column;
+}
+
+.cp-menu-popover--right {
+  right: 0;
+  left: auto;
 }
 
 .cp-menu-item {

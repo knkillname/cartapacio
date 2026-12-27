@@ -32,6 +32,11 @@ describe('Electron lifecycle helpers', () => {
     const link = join(root, 'link');
     symlinkSync(notebook, link);
     expect(parseOpenPathArg(['electron', '.'], root)).toEqual({ kind: 'ok', path: root });
+    expect(parseOpenPathArg(['electron', '.'], root, true)).toEqual({ kind: 'none' });
+    expect(parseOpenPathArg(['electron', '.', 'notebook'], root, true)).toEqual({
+      kind: 'ok',
+      path: notebook
+    });
     expect(parseOpenPathArg(['electron', '--flag', 'notebook'], root)).toEqual({
       kind: 'ok',
       path: notebook

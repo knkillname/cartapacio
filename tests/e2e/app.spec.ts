@@ -4,7 +4,6 @@ import { join, resolve } from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication } from 'playwright/test';
 
 const ROOT = process.cwd();
-const MAIN_ENTRY = resolve(ROOT, 'out/main/index.js');
 
 interface Fixture {
   appDir: string;
@@ -17,10 +16,6 @@ function createFixture(): Fixture {
   mkdirSync(appDir, { recursive: true });
   const home = join(base, 'home');
   mkdirSync(join(home, '.config'), { recursive: true });
-  writeFileSync(
-    join(appDir, 'package.json'),
-    JSON.stringify({ name: 'cartapacio-e2e', version: '1.0.0', type: 'module', main: MAIN_ENTRY })
-  );
   writeFileSync(join(appDir, 'cartapacio.toml'), 'initial_page = "Welcome.md"\n');
   writeFileSync(
     join(appDir, 'Welcome.md'),
@@ -54,7 +49,7 @@ async function launchFixture(appDir: string): Promise<ElectronApplication> {
   const base = resolve(appDir, '..');
   const home = join(base, 'home');
   return electron.launch({
-    args: [appDir, '--no-sandbox', '--disable-gpu'],
+    args: [ROOT, appDir, '--no-sandbox', '--disable-gpu'],
     env: {
       ...process.env,
       HOME: home,
@@ -81,6 +76,7 @@ test.describe('Cartapacio Electron shell', () => {
       const document = page.getByRole('document', { name: 'Page content' });
       await expect(document.getByRole('heading', { name: 'Welcome' })).toBeVisible();
       await expect(document.getByText('Hello from Cartapacio E2E.')).toBeVisible();
+      await expect(page.getByText('Workspace is not authorized or not open')).toHaveCount(0);
       await expect(page.getByText('Sample task')).toBeVisible();
       expect(await page.title()).toBe('Cartapacio');
       expect(await page.getByRole('table').count()).toBe(1);
@@ -105,6 +101,16 @@ test.describe('Cartapacio Electron shell', () => {
       await expect(page.locator('.cm-content')).toContainText('Hello from **Cartapacio** E2E.');
       await page.getByRole('button', { name: 'Done Editing' }).click({ force: true });
       await expect(document.getByRole('heading', { name: 'Welcome' })).toBeVisible();
+
+      await page.getByRole('button', { name: 'Page Menu' }).click({ force: true });
+      const menu = page.getByRole('menu', { name: 'Page Menu' });
+      await expect(menu).toBeVisible();
+      const menuBox = await menu.boundingBox();
+      const viewport = page.viewportSize() ?? { width, height: 680 };
+      expect(menuBox).not.toBeNull();
+      expect((menuBox?.x ?? 0) + (menuBox?.width ?? 0)).toBeLessThanOrEqual(viewport.width + 1);
+      expect(menuBox?.x ?? 0).toBeGreaterThanOrEqual(0);
+      await page.keyboard.press('Escape');
 
       await page.getByRole('button', { name: 'Main Menu' }).click({ force: true });
       await page.getByRole('menuitem', { name: 'Preferences' }).click({ force: true });

@@ -131,6 +131,18 @@ describe('Vue HIG primitives', () => {
     expect(field.find('[role="alert"]').text()).toBe('Already exists');
   });
 
+  it('right-aligns header popover menus to stay inside the window', async () => {
+    const wrapper = mount(PopoverMenu, {
+      props: {
+        label: 'Page Menu',
+        align: 'right',
+        items: [{ id: 'move', label: 'Move…' }]
+      }
+    });
+    await wrapper.find('button').trigger('click');
+    expect(wrapper.find('[role="menu"]').classes()).toContain('cp-menu-popover--right');
+  });
+
   it('opens popover menu items, skips disabled items, and handles selection', async () => {
     const menu = mount(PopoverMenu, {
       props: {

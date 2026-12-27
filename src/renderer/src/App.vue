@@ -129,7 +129,6 @@ const showResourcesToggle = computed(
 onMounted(async () => {
   const bridge = window.cartapacio;
   if (!bridge) return;
-  bridge.appReady();
   bridge.onBeforeClose(() => {
     void notebook.flushPending().then((ok) => bridge.resolveClose(ok));
   });
@@ -164,6 +163,8 @@ onMounted(async () => {
     .catch(() => undefined);
   await notebook.initialize();
   window.addEventListener('keydown', onWindowKeydown);
+  // Signal readiness only after initial restore so startup folder paths cannot race it.
+  bridge.appReady();
 });
 
 onBeforeUnmount(() => {
@@ -518,6 +519,7 @@ defineExpose({ setTheme });
         v-if="notebook.hasNotebook && notebook.activePage && pageSurface && !editMode"
         :label="t('Page Menu')"
         icon="⋯"
+        align="right"
         :items="pageMenuItems"
         @select="onPageMenuSelect"
       />

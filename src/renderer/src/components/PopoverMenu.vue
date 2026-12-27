@@ -12,6 +12,7 @@ const props = defineProps<{
   label: string;
   items: MenuItem[];
   icon?: string;
+  align?: 'left' | 'right';
 }>();
 
 const emit = defineEmits<{ select: [id: string] }>();
@@ -26,6 +27,12 @@ function choose(item: MenuItem): void {
   if (item.disabled) return;
   open.value = false;
   emit('select', item.id);
+}
+
+function closeOnEscape(event: KeyboardEvent): void {
+  if (!open.value) return;
+  open.value = false;
+  event.stopPropagation();
 }
 
 function onDocumentPointer(event: Event): void {
@@ -50,7 +57,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="cp-menu">
+  <div ref="root" class="cp-menu" @keydown.esc="closeOnEscape">
     <button
       type="button"
       class="cp-icon-button"
@@ -62,7 +69,13 @@ onBeforeUnmount(() => {
     >
       <span aria-hidden="true">{{ icon ?? '☰' }}</span>
     </button>
-    <div v-if="open" class="cp-menu-popover" role="menu" :aria-label="label">
+    <div
+      v-if="open"
+      class="cp-menu-popover"
+      :class="{ 'cp-menu-popover--right': props.align === 'right' }"
+      role="menu"
+      :aria-label="label"
+    >
       <template v-for="item in props.items" :key="item.id">
         <hr v-if="item.separatorBefore" class="cp-menu-separator" />
         <button

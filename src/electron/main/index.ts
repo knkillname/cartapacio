@@ -333,7 +333,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', (_event, argv) => {
     mainWindow?.show();
     mainWindow?.focus();
-    const parsed = parseOpenPathArg(argv);
+    const parsed = parseOpenPathArg(argv, process.cwd(), process.defaultApp === true);
     if (parsed.kind === 'ok') openQueue.submit(parsed.path);
     else if (parsed.kind === 'invalid') {
       mainWindow?.webContents.send('lifecycle:open-path-error', parsed.reason);
@@ -343,7 +343,7 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.on('app:renderer-ready', (event) => {
     rendererReady = true;
     openQueue.setReady(true);
-    const parsed = parseOpenPathArg(process.argv);
+    const parsed = parseOpenPathArg(process.argv, process.cwd(), process.defaultApp === true);
     if (parsed.kind === 'ok') openQueue.submit(parsed.path);
     else if (parsed.kind === 'invalid') {
       event.sender.send('lifecycle:open-path-error', parsed.reason);
