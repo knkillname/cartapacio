@@ -378,4 +378,25 @@ describe('NotebookService open/new/restore and page operations', () => {
     expect(cancelled.cancelled).toBe(true);
     expect(existsSync(join(root, 'Cancel.md'))).toBe(false);
   });
+
+  it('rejects page trash restore collisions without overwriting and keeps the entry', async () => {
+    const base = tempDir();
+    const root = join(base, 'TrashCollision');
+    mkdirSync(root);
+    writeFileSync(join(root, 'Keep.md'), note('Keep', '# Keep\n'));
+    writeFileSync(join(root, 'Other.md'), note('Other', '# Other\n'));
+    const service = makeService(base);
+    await service.init();
+    const opened = await service.openNotebookPath(root, 'open');
+    const ws = service.requireWorkspace(opened.snapshot.workspaceId);
+    const deleted = await service.deletePage(ws, 'Keep');
+    writeFileSync(join(root, 'Keep.md'), note('Keep', '# Occupying\n'));
+    await expect(service.restoreTrashEntry(ws, deleted.trashId)).rejects.toMatchObject({
+      code: 'already-exists'
+    });
+    expect(readFileSync(join(root, 'Keep.md'), 'utf8')).toContain('# Occupying');
+    expect(await service.listTrash()).toHaveLength(1);
+    await service.deleteTrash(deleted.trashId);
+    expect(await service.listTrash()).toHaveLength(0);
+  });
 });

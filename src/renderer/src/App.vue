@@ -20,6 +20,7 @@ import SearchBar from './components/SearchBar.vue';
 import SearchView from './components/SearchView.vue';
 import TasksView from './components/TasksView.vue';
 import ResourcesView from './components/ResourcesView.vue';
+import TrashDialog from './components/TrashDialog.vue';
 import { parentPath } from '@core/model/index';
 import { actionForKeyboardEvent } from './composables/useShortcuts';
 import { t } from './i18n';
@@ -28,6 +29,7 @@ import { useNotebookStore } from './stores/notebook';
 import { useSearchStore } from './stores/search';
 import { useTasksStore } from './stores/tasks';
 import { useResourcesStore } from './stores/resources';
+import { useTrashStore } from './stores/trash';
 import type { ColorThemeId } from '@core/theme/themes';
 import type { SystemAppearance } from '@core/model/types';
 import type { IpcEvent } from '@core/model/ipc';
@@ -39,6 +41,7 @@ const notebook = useNotebookStore();
 const search = useSearchStore();
 const tasks = useTasksStore();
 const resources = useResourcesStore();
+const trash = useTrashStore();
 const sidebarCollapsed = ref(false);
 const recentOpen = ref(false);
 const contextOpen = ref(false);
@@ -179,10 +182,11 @@ async function onMenuAction(id: string): Promise<void> {
   else if (id === 'recent-notebooks') {
     await notebook.loadRecent();
     recentOpen.value = true;
+  } else if (id === 'trash') {
+    await trash.open();
   } else if (
     id === 'notebook-settings' ||
     id === 'preferences' ||
-    id === 'trash' ||
     id === 'about' ||
     id === 'today-journal' ||
     id === 'journal-date'
@@ -558,6 +562,7 @@ defineExpose({ setTheme });
         @select="onContextSelect"
         @close="closeContextMenu"
       />
+      <TrashDialog />
       <ToastHost />
     </template>
   </AppShell>

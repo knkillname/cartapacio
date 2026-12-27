@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ModalDialog from './ModalDialog.vue';
 import type { RecoverySnapshotDto } from '@core/model/app';
+import { t } from '../i18n';
 
 defineProps<{
   open: boolean;
@@ -15,7 +16,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <ModalDialog :open="open" title="Unsaved Changes Recovered" @close="emit('close')">
+  <ModalDialog :open="open" :title="t('Unsaved changes recovered')" @close="emit('close')">
     <p v-if="snapshots.length === 0" class="cp-empty-state">No recovered snapshots remain.</p>
     <ul v-else class="cp-recovery-list cp-boxed-list">
       <li
@@ -35,10 +36,10 @@ const emit = defineEmits<{
             data-autofocus
             @click="emit('restore', snapshot)"
           >
-            Restore
+            {{ t('Restore') }}
           </button>
           <button type="button" class="cp-button" @click="emit('discard', snapshot)">
-            Discard
+            {{ t('Discard') }}
           </button>
         </div>
       </li>

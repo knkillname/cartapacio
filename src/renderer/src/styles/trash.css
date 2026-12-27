@@ -1,0 +1,33 @@
+/* Trash dialog rows, empty state, and recovery actions. */
+.cp-trash-list {
+  gap: var(--cp-space-2);
+}
+
+.cp-trash-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--cp-space-3);
+  padding: var(--cp-space-2) var(--cp-space-3);
+  border: 1px solid var(--cp-chrome-border);
+  border-radius: var(--cp-radius-sm);
+}
+
+.cp-trash-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cp-trash-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--cp-space-1);
+  flex: none;
+}
+
+.cp-trash-error {
+  margin: 0 0 var(--cp-space-2);
+}

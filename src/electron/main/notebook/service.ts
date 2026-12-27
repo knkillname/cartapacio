@@ -55,6 +55,7 @@ import {
   snapshotPage,
   movePage
 } from '../../../core/notebook/index.js';
+import { NotebookError } from '../../../core/notebook/types.js';
 import { entryDays } from '../../../core/notebook/calendar.js';
 import { collectPendingTasks, completeTask } from '../../../core/tasks/index.js';
 import { loadIndexSnapshot, saveIndexSnapshot } from '../../../core/search/index-cache.js';
@@ -745,12 +746,20 @@ export class NotebookService {
       if (file === contentRel) contentBytes = bytes;
       else files.push({ relativePath: asRelPath(file), bytes });
     }
-    await restoreDeletedPage(ws.storage, {
-      basePath: pageBase,
-      contentBytes,
-      directories: stored.directories.map((d) => asRelPath(d)),
-      files
-    });
+    this.suppress(ws, String(pageBase), String(contentRel), ...stored.files);
+    try {
+      await restoreDeletedPage(ws.storage, {
+        basePath: pageBase,
+        contentBytes,
+        directories: stored.directories.map((d) => asRelPath(d)),
+        files
+      });
+    } catch (error) {
+      if (error instanceof NotebookError && error.code === 'already-exists') {
+        throw new RouterError('already-exists', error.message, error.path);
+      }
+      throw error;
+    }
     await this.trashStore.remove(id);
     await this.refreshWorkspace(ws);
     return this.snapshot(ws);

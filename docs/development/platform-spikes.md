@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T22:55:00+00:00
+updated: 2026-12-26T23:05:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Trash and recovery dialog implementation
+
+- Decision: `useTrashStore` loads `trash:list` into deterministic newest-first entries, manages dialog/error/loading state, restores through `trash:restore` applying refreshed snapshots and surfacing collision errors without dropping entries, and permanently deletes/empties via IPC. `TrashDialog` lists kind/label/notebook/path/deletion time with accessible row labels and Restore/Delete actions, empty/loading/error states, Close and Empty Trash footer, while `ConfirmDialog` enforces HIG destructive confirmation (Cancel first with autofocus, destructive specific verb not Return-bound, Esc cancel). Main menu Trash opens the dialog; RecoveryDialog localizes title/actions and continues to integrate with the startup recovery banner Review flow. Host `restoreTrashEntry` suppresses watcher paths and maps page restore collisions to structured `already-exists` errors while keeping the occupying file and trash entry intact; tests cover trash ordering, collision rejection, confirm/cancel/Esc flows, permanent delete/empty, and recovery banner restore/discard integration.
 
 ## Resource Explorer and resource trash implementation
 
