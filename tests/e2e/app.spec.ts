@@ -79,6 +79,7 @@ test.describe('Cartapacio Electron shell', () => {
       await expect(page.getByText('Workspace is not authorized or not open')).toHaveCount(0);
       await expect(page.getByText('Sample task')).toBeVisible();
       expect(await page.title()).toBe('Cartapacio');
+      expect(await app.evaluate(({ Menu }) => Menu.getApplicationMenu())).toBeNull();
       expect(await page.getByRole('table').count()).toBe(1);
 
       const security = await page.evaluate(() => ({

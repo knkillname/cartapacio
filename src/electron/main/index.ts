@@ -13,6 +13,7 @@ import {
   BrowserWindow,
   dialog,
   ipcMain,
+  Menu,
   nativeTheme,
   protocol,
   shell,
@@ -253,6 +254,7 @@ function createWindow(): BrowserWindow {
     minHeight: 600,
     show: false,
     title: 'Cartapacio',
+    autoHideMenuBar: process.platform !== 'darwin',
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       contextIsolation: true,
@@ -366,6 +368,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(async () => {
+    if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
     hostLocale = loadHostLocale({
       env: process.env,
       cwd: process.cwd(),
