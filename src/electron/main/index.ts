@@ -7,10 +7,34 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { execFileSync } from 'node:child_process';
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  nativeTheme,
+  protocol,
+  shell,
+  utilityProcess
+} from 'electron';
 import type { IpcRequest } from '../../core/model/ipc.js';
-import { IpcRouter, requireObject } from './ipc/router.js';
+import { asRelPath } from '../../core/model/paths.js';
+import type { WorkspaceId } from '../../core/model/types.js';
+import { IpcRouter, requireObject, requireStringField } from './ipc/router.js';
 import { lockdownBrowserWindow } from './security.js';
+import { ElectronThemeProvider } from './adapters/appearance.js';
+import { ElectronOpener } from './adapters/opener.js';
+import { assetProtocolResponse, resolveAssetProtocolRequest } from './adapters/asset-protocol.js';
+import { getPlatformCapabilities } from './adapters/platform-capabilities.js';
+import { ElectronJobRunner } from './jobs/worker-runner.js';
+import { NodePlatformPaths } from './adapters/platform-paths.js';
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'cartapacio-asset',
+    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true }
+  }
+]);
 import {
   loadAppState,
   serializeAppState,
@@ -63,6 +87,12 @@ let currentState = loadState();
 const openQueue = new OpenPathQueue();
 const closeCoordinator = new CloseCoordinator();
 let stateTracker: WindowStateTracker;
+const platformPaths = new NodePlatformPaths();
+const jobRunner = new ElectronJobRunner({
+  workerScript: join(__dirname, 'worker.js'),
+  mode: 'auto',
+  forkUtility: (script) => utilityProcess.fork(script) as never
+});
 const ipcRouter = new IpcRouter({
   emit: (type, data, requestId, workspaceId) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -88,6 +118,32 @@ ipcRouter.register('app:get-info', {
 ipcRouter.register('debug:echo', {
   validate: requireObject,
   handler: (payload) => payload
+});
+ipcRouter.register('app:get-platform-capabilities', {
+  handler: () => ({ ...getPlatformCapabilities(), paths: platformPaths.paths })
+});
+const opener = new ElectronOpener({
+  rootFor: (workspace) => ipcRouter.registry.get(workspace)?.root ?? null,
+  openExternal: async (url) => {
+    await shell.openExternal(url);
+  },
+  openPath: async (absolute) => shell.openPath(absolute)
+});
+ipcRouter.register('opener:open-external', {
+  validate: (payload) => requireStringField(payload, 'url'),
+  handler: async (payload) => {
+    await opener.openExternal((payload as { url: string }).url);
+    return { opened: true };
+  }
+});
+ipcRouter.register('opener:open-asset', {
+  authorizeWorkspace: true,
+  validate: (payload) => requireStringField(payload, 'path'),
+  handler: async (payload, context) => {
+    const workspaceId = context.workspaceId as WorkspaceId;
+    await opener.openNotebookAsset(workspaceId, asRelPath((payload as { path: string }).path));
+    return { opened: true };
+  }
 });
 
 function createWindow(): BrowserWindow {
@@ -219,6 +275,32 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    jobRunner.setUtilityAvailable(true);
+    const appearance = new ElectronThemeProvider({
+      nativeTheme: nativeTheme as never,
+      readTextScale: () => {
+        try {
+          const output = execFileSync(
+            'gsettings',
+            ['get', 'org.gnome.desktop.interface', 'text-scaling-factor'],
+            { encoding: 'utf8', timeout: 1000 }
+          );
+          const value = Number.parseFloat(output.trim().replace(/^['"]|['"]$/gu, ''));
+          return Number.isFinite(value) && value > 0.25 && value < 4 ? value : 1;
+        } catch {
+          return 1;
+        }
+      }
+    });
+    ipcRouter.register('app:get-appearance', { handler: () => appearance.get() });
+    appearance.subscribe((value) => ipcRouter.emit('appearance:changed', value));
+    protocol.handle('cartapacio-asset', (request) => {
+      const response = resolveAssetProtocolRequest(
+        request.url,
+        (workspaceId) => ipcRouter.registry.get(workspaceId)?.root ?? null
+      );
+      return assetProtocolResponse(response);
+    });
     mainWindow = createWindow();
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow();

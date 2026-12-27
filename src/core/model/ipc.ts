@@ -7,6 +7,7 @@ import type { WorkspaceId } from './types.js';
 export const IPC_CHANNELS = [
   'app:get-info',
   'app:get-appearance',
+  'app:get-platform-capabilities',
   'notebook:open-dialog',
   'notebook:open-new-dialog',
   'notebook:open-path',

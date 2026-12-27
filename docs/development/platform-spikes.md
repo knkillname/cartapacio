@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T21:25:00+00:00
+updated: 2026-12-26T21:35:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Host platform adapters implementation
+
+- Decision: `ElectronThemeProvider` wraps nativeTheme get/subscribe with themeSource polarity mapping and optional Linux-only gsettings text-scale/monitor (never off Linux); `ElectronDialogProvider` maps native folder selections to issued workspace ids; `ElectronOpener` validates external URLs to http/https/mailto and canonical regular non-symlink non-executable notebook assets; `resolveAssetProtocolRequest` serves only workspace-bound image types with raw traversal/encoding checks, canonical containment, nosniff/CSP headers, and no loopback server; platform capabilities report XDG/XDG-cache/app-data and security/theme support. Main wires appearance events, opener IPC routes, utilityProcess runner availability, privileged cartapacio-asset protocol, and capabilities.
 
 ## Job runner and persistent index cache implementation
 
