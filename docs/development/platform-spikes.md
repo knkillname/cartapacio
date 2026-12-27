@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T19:35:00+00:00
+updated: 2026-12-26T19:45:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Storage formats implementation
+
+- Decision: `src/core/storage` owns pure percent path/byte codec, FNV-1a snapshot keys, preferences v1→v2 migration/serialization, state v1→v2/recent/prune helpers, recovery snapshot v1 bytes, and trash metadata v1/planning. Golden fixture round-trips verify Linux XDG compatibility formats.
 
 ## Config and feature registry implementation
 

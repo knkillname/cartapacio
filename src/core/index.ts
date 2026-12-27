@@ -14,3 +14,4 @@ export * from './document/index.js';
 export * from './features/index.js';
 export * from './model/index.js';
 export * from './ports/index.js';
+export * from './storage/index.js';
