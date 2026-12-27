@@ -7,10 +7,10 @@ Lets Cartapacio present interface text, formatting, and desktop metadata in the 
 ## Requirements
 
 ### Requirement: Runtime localization and locale directory resolution
-The application MUST initialize the process locale and gettext bindings before constructing the user interface, and MUST resolve compiled message catalogs from the explicit `CARTAPACIO_LOCALEDIR` environment variable when set, otherwise from the installed prefix locale directory or the local development output directory. When a locale or message is unavailable, the application MUST fall back to the untranslated English source string without failing.
+The application MUST initialize localization before rendering the Vue interface, load compiled message catalogs through the shared TypeScript i18n runtime, and resolve catalog directories from the explicit `CARTAPACIO_LOCALEDIR` environment variable when set, otherwise from installed or development catalog locations. When a locale or message is unavailable, both renderer and host MUST fall back to the untranslated English source string without failing.
 
 #### Scenario: Translated message is displayed
-- **WHEN** the application runs with a supported locale whose compiled catalog contains a translated message
+- **WHEN** the application runs with a supported locale whose bundled or compiled catalog contains a translated message
 - **THEN** the user interface displays the translated message instead of the English source string
 
 #### Scenario: Missing translation falls back to English
@@ -19,7 +19,7 @@ The application MUST initialize the process locale and gettext bindings before c
 
 #### Scenario: Explicit locale directory is honored
 - **WHEN** `CARTAPACIO_LOCALEDIR` points to a directory containing compiled message catalogs
-- **THEN** the application loads translations from that directory before considering the installed or development fallbacks
+- **THEN** the application loads translations from that directory before considering installed or development fallbacks
 
 ### Requirement: Translatable interface text
 All user-visible interface text MUST be translatable, including labels, buttons, headings, menu items, tooltips, accessible names, dialog text, toasts, error messages, and capability or plugin display metadata. Every user-facing message MUST be a complete translatable string rather than a sentence assembled from independently translated fragments.
@@ -103,11 +103,11 @@ The repository MUST provide a `.desktop.in` source template, and release packagi
 - **THEN** the generated desktop entry retains the source English `Name`, `Comment`, and `Keywords` values
 
 ### Requirement: Catalog extraction and validation workflow
-Repository tooling MUST extract translatable strings from the inventory of documented sources, including the shell installer, maintain the gettext template and catalogs as text, verify template freshness and catalog syntax and headers, and enforce repository binary-free rules. `po/LINGUAS` MUST define the complete shipped-locale set; unlisted work-in-progress catalogs MAY be partial and MUST NOT be shipped.
+Repository tooling MUST extract translatable strings from the documented TypeScript, Vue, desktop-template, and shell-installer sources, maintain the gettext template and catalogs as text, verify template freshness, catalog syntax and headers, and enforce repository binary-free rules. `po/LINGUAS` MUST define the complete shipped-locale set; unlisted work-in-progress catalogs MAY be partial and MUST NOT be shipped.
 
 #### Scenario: Extraction covers translatable sources
 - **WHEN** the extraction check runs against the source tree
-- **THEN** it discovers the translatable strings from all listed source files, including Rust sources, the desktop template, and the shell installer, and fails when a listed file or extraction keyword is missing
+- **THEN** it discovers translatable strings from all listed TypeScript, Vue, desktop-template, and shell-installer sources and fails when a listed file or extraction call is missing
 
 #### Scenario: Invalid catalog is rejected
 - **WHEN** a `.po` catalog contains malformed gettext syntax

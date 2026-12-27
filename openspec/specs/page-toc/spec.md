@@ -68,7 +68,7 @@ Activating an entry in the Contents side panel with a pointer click or keyboard 
 - **THEN** the current page remains selected and Back or Forward history is unchanged
 
 ### Requirement: Table of contents placement and accessibility
-The Contents side panel MUST be shown on the right side of the Read view beside the Markdown content in a native libadwaita split view, be collapsible through the header toggle control exposing its pressed state and accessible name, scroll independently from the Markdown document, keep entries in logical focus order, and distinguish levels with indentation or text rather than color alone. At compact widths the side panel MUST overlay the content instead of squeezing it.
+The Contents side panel MUST be shown on the right side of the Read view beside the Markdown content in a CSS layout matching the native split-view behavior, be collapsible through the header toggle control exposing its pressed state and accessible name, scroll independently from the Markdown document, keep entries in logical focus order, and distinguish levels with indentation or text rather than color alone. At compact widths the side panel MUST overlay the content instead of squeezing it.
 
 #### Scenario: Section collapses and expands
 - **WHEN** the user activates the header `Table of Contents` toggle

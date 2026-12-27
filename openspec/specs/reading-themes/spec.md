@@ -60,14 +60,14 @@ Preferences MUST provide one accessible Color Theme choice ordered alphabeticall
 - **THEN** the selection is persisted app-wide, restored on restart, and no file inside the notebook folder is created or modified
 
 ### Requirement: Automatic theme follows system Adwaita
-The `Automatic` color theme MUST follow the system light or dark style and derive its page background, foreground ink, and accent from the active runtime Adwaita colors while preserving colorblind-safe semantic roles.
+The `Automatic` color theme MUST follow the system light or dark appearance reported by Electron `nativeTheme` (with optional Linux appearance-adapter support where available) and derive its page background, foreground ink, and accent from active runtime system colors while preserving colorblind-safe semantic roles.
 
 #### Scenario: Automatic follows system changes
 - **WHEN** the system switches between light and dark style while `Automatic` is active
-- **THEN** the application and Read view immediately update to the corresponding Adwaita colors and high-contrast flattening still applies
+- **THEN** the application and Read view immediately update to the corresponding system colors and high-contrast flattening still applies
 
 #### Scenario: Automatic respects runtime system colors and accent
-- **WHEN** `Automatic` renders Read view under a system theme or accent color different from standard Adwaita defaults
+- **WHEN** `Automatic` renders Read view under a system theme or accent color different from standard defaults
 - **THEN** the page background, body ink, and link accent match the active system colors and semantic colors still meet contrast requirements
 
 #### Scenario: Automatic keeps colorblind-safe roles
@@ -75,19 +75,19 @@ The `Automatic` color theme MUST follow the system light or dark style and deriv
 - **THEN** headings use colorblind-safe blue tints, syntax roles remain distinct and contrast-checked, pending tasks keep red crosses, and completed tasks keep green checks
 
 ### Requirement: Color theme polarity controls application style
-Each named color theme MUST declare a fixed light or dark polarity that controls the application-wide Adwaita style, while application chrome, dialogs, sidebar, and Edit view continue using native Adwaita colors for that polarity.
+Each named color theme MUST declare a fixed light or dark polarity that controls the application-wide appearance polarity through Electron `nativeTheme.themeSource` and shared renderer tokens, while application chrome, dialogs, sidebar, and Edit view continue using neutral Adwaita-inspired colors for that polarity.
 
 #### Scenario: Named dark theme switches whole application dark
 - **WHEN** the user selects Monokai, Dracula, GitHub Dark, IDLE Dark, Solarized Dark, Gruvbox Dark, One Dark, or Zim Dark while the application is light
-- **THEN** the application window, dialogs, sidebar, and Edit view switch immediately to the dark Adwaita style and the Read view uses the named theme palette
+- **THEN** the application window, dialogs, sidebar, and Edit view switch immediately to the dark chrome style and the Read view uses the named theme palette
 
 #### Scenario: Named light theme switches whole application light
 - **WHEN** the user selects GitHub Light, IDLE New, Solarized Light, Gruvbox Light, One Light, or Zim Light while the application is dark
-- **THEN** the application window, dialogs, sidebar, and Edit view switch immediately to the light Adwaita style and the Read view uses the named theme palette
+- **THEN** the application window, dialogs, sidebar, and Edit view switch immediately to the light chrome style and the Read view uses the named theme palette
 
 #### Scenario: Application chrome keeps native Adwaita styling
 - **WHEN** any named color theme is active
-- **THEN** sidebar, header bar, dialogs, and Edit view keep standard Adwaita styling for the active polarity instead of using the named theme's accent or syntax colors
+- **THEN** sidebar, header bar, dialogs, and Edit view keep neutral Adwaita-inspired chrome styling for the active polarity instead of using the named theme's accent or syntax colors
 
 ### Requirement: Named color themes style complete Read-view content
 Each named color theme MUST define a complete Read-view palette covering page background, body and secondary ink, links, rules, inline-code and code-block surfaces, headings, task markers, syntax roles, and table cell ink and borders, applying the page background to the full rendered Read-view area.
