@@ -1,0 +1,97 @@
+---
+mime: application/x-cartapacio-note
+title: Installation
+created: 2026-12-16T05:11:14+00:00
+updated: 2026-12-19T14:20:00+00:00
+tags:
+  - documentation
+  - installation
+---
+
+# Installation
+
+Cartapacio targets Ubuntu 26.04. You can install a published release with one command or build and run it from source.
+
+## Install a release
+
+### Install a Debian package
+
+Every release publishes native Ubuntu 26.04 packages for `amd64` and `arm64`. Download the package matching your architecture (for example `cartapacio_<version>_amd64.deb` or `cartapacio_<version>_arm64.deb`) and install it with `apt`:
+
+```bash
+sudo apt install ./cartapacio_<version>_amd64.deb
+```
+
+`apt` resolves runtime dependencies such as GTK4, libadwaita, GLib, Cairo, Pango, and libc from Ubuntu repositories; use the `arm64` package on `aarch64` machines. The package installs `/usr/bin/cartapacio`, the localized desktop entry with its `%f` folder argument, the scalable icon, compiled translation catalogs under `/usr/share/locale/`, and license/copyright documentation under `/usr/share/doc/cartapacio/`.
+
+To upgrade, install a newer `.deb` over the existing package with the same `sudo apt install ./cartapacio_<newer-version>_<arch>.deb` command. To remove Cartapacio, run `sudo apt remove cartapacio`; removal preserves your notebooks, preferences, window/recent state, and Trash outside the package. The one-line user-local installer below remains available as an alternative.
+
+### Install with the one-line installer
+
+Install the latest Cartapacio release on Ubuntu 26.04 with one command:
+
+```bash
+wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
+```
+
+Or with `curl`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
+```
+
+The installer detects `x86_64` or `aarch64`, installs missing GTK 4/libadwaita runtime packages when needed, downloads the matching `cartapacio-linux-<arch>.tar.gz` archive and its SHA-256 checksum from the latest GitHub release, verifies the archive, and installs the binary under `~/.local/bin`, the generated localized desktop launcher and icon in the user's XDG data directories, and any compiled translation catalogs under `~/.local/share/locale/<locale>/LC_MESSAGES/cartapacio.mo`. It adds `~/.local/bin` to your shell configuration when needed. The installed desktop entry preserves `Exec="<installed-binary>" %f` and `MimeType=inode/directory;`, so opening a notebook folder from the file manager or desktop launcher passes that folder to the same path-opening flow as running `cartapacio /path/to/notebook` in a terminal; forwarding to an already running window uses single-instance activation.
+
+The installer itself supports localized help, diagnostics, progress, update, and success output in Spanish (`es`), French (`fr`), German (`de`), Brazilian Portuguese (`pt_BR`), and Italian (`it`). When the system `gettext` command is available, it resolves the active locale from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, and `LANG`, normalizes regional identifiers such as `pt-BR` to `pt_BR`, and downloads the matching `cartapacio-locale-<locale>.mo` asset from the selected release. If `gettext` is unavailable, no matching or valid catalog exists, the locale is unsupported or English, or the asset cannot be downloaded, the installer silently continues in English with identical output flow, file handling, and safety guarantees. `gettext` is optional and is not added as a required Cartapacio runtime dependency.
+
+Running the same install command again updates or reinstalls an existing Cartapacio installation in place, even when the requested version is already installed, so it can repair a damaged or incomplete installation. The binary, desktop launcher, icon, and compiled translation catalogs are replaced atomically while your notebooks, preferences, saved state, and shell configuration stay untouched; a failed dependency check, download, or checksum verification leaves the existing installation unchanged.
+
+Pass installer options after `bash -s --`:
+
+```bash
+# Install a specific release tag
+wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash -s -- --version 0.1.0
+
+# Install under a custom prefix without changing shell configuration
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash -s -- --prefix "$HOME/apps/cartapacio" --no-modify-path
+```
+
+Supported options:
+
+- `--version VERSION` — install a specific release (`0.1.0` or `v0.1.0`) instead of the latest release.
+- `--prefix DIR` — install under `DIR` (default: `$HOME/.local`).
+- `--no-modify-path` — do not update your shell rc file with `DIR/bin`.
+- `--no-install-deps` — fail with the manual apt command instead of automatically installing missing runtime packages.
+
+Cartapacio needs GTK 4.22 and libadwaita 1.9 runtime libraries, included by default on Ubuntu 26.04. If `libgtk-4.so.1` or `libadwaita-1.so.0` is missing, the installer runs `apt-get` (through `sudo` when needed) to install `libgtk-4-1` and `libadwaita-1-0`, then re-checks the libraries before continuing.
+
+## Publish releases
+
+Releases are published by pushing a version tag that matches `Cargo.toml`:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The `.github/workflows/release.yml` workflow builds Ubuntu 26.04 release binaries for `x86_64` and `aarch64`, validates shipped translation catalogs and headers before building, generates the localized desktop entry from `packaging/io.github.cartapacio.Cartapacio.desktop.in`, compiles `.po` sources for the locales listed in `po/LINGUAS` into staged `.mo` catalogs, packages everything with checksums, and creates the GitHub Release. Each release publishes `cartapacio-linux-x86_64.tar.gz`, `cartapacio-linux-aarch64.tar.gz`, `cartapacio_<version>_amd64.deb`, `cartapacio_<version>_arm64.deb`, their `.sha256` checksum files, and one small locale asset per shipped locale: `cartapacio-locale-es.mo`, `cartapacio-locale-fr.mo`, `cartapacio-locale-de.mo`, `cartapacio-locale-pt_BR.mo`, and `cartapacio-locale-it.mo`. Release archives contain the compiled catalogs for all shipped locales under `share/locale/`. Only `.pot`/`.po` text sources are stored in the repository; compiled catalogs are generated during release packaging. See [CHANGELOG.md](https://github.com/knkillname/cartapacio/blob/main/CHANGELOG.md) for the release history and the [Release Checklist](development/release-checklist.md) for the pre-release verification steps.
+
+## Prerequisites for running from source
+
+- Ubuntu 26.04 (or a similar GNOME/Linux desktop)
+- Rust toolchain
+- GTK4 and libadwaita development libraries (for example, `sudo apt install libgtk-4-dev libadwaita-1-dev libglib2.0-dev`)
+
+## Run Cartapacio from source
+
+From the project root:
+
+```bash
+cargo run
+```
+
+`cargo run` builds the app and opens Cartapacio on your desktop. If the window does not render (for example, without `/dev/dri`), try:
+
+```bash
+GSK_RENDERER=cairo cargo run
+```

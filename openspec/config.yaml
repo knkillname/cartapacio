@@ -1,32 +1,48 @@
 schema: spec-driven
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+context: |
+  Write all repository content in English: code, identifiers, comments,
+  documentation, specs, OpenSpec artifacts, configuration, and user-facing strings.
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+  Cartapacio is one TypeScript codebase: an isomorphic core under `src/core/`
+  with zero `node:*`, `electron`, Vue, or DOM imports; an Electron host under
+  `src/electron/`; and a Vue 3 renderer under `src/renderer/`. Linux (Ubuntu
+  26.04) is the primary release target, macOS is a secondary Electron dev
+  target, and browser/Android adapters are future degraded-capability ports.
+  No Rust backend, no third-party plugin execution, no local HTTP loopback
+  server, and no network fetches for content or assets.
 
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+  Keep each source file at or below 1,000 lines. Document modules with
+  overviews, exported core APIs with TSDoc, and non-obvious algorithms,
+  accessibility, and security invariants with concise comments. Preserve
+  Linux XDG persistence formats from the reference implementation.
+
+  Every implementation checklist item in `tmp/masterplan.md` §10 maps
+  one-to-one to one OpenSpec change.
+
+rules:
+  design:
+    - "Include Mermaid UML diagrams showcasing a SOLID, DRY, and KISS
+      principles-based design in the design document."
+  tasks:
+    - "End every task list with a refactoring task that simplifies the code
+      changed by the change without altering specified behavior, verified by the
+      strict checks."
+    - "Include a final documentation update task before the refactoring task
+      that updates the relevant pages under `docs/` (refreshing `updated`
+      timestamps and relative links) or explicitly records that no
+      documentation page update is required."
+
+operations:
+  apply:
+    guidance:
+      - "Update the project documentation cartapacio under `docs/` in the
+        change's final documentation task, or record why no documentation page
+        change is needed, keeping front matter `updated` timestamps and
+        relative links current."
+      - "Before finishing a change, refactor the code changed by the change to
+        simplify it without altering specified behavior, then re-run the strict
+        checks and archive the change."
+      - "Run the project's strict verification commands before completing a
+        change: `scripts/verify.sh` and `openspec validate --all --strict`."
+skillsScope: project

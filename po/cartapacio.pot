@@ -1,0 +1,1845 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 03:10+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: src/capabilities/toc/mod.rs:22 src/app/widgets.rs:194
+#: src/app/toc_panel.rs:55
+msgid "Table of Contents"
+msgstr ""
+
+#: src/capabilities/toc/mod.rs:23
+msgid "Show a collapsible table of contents side panel beside the page"
+msgstr ""
+
+#: src/capabilities/toc/mod.rs:45 src/app/toc_panel.rs:43
+msgid "Contents"
+msgstr ""
+
+#: src/capabilities/math/mod.rs:153
+msgid "LaTeX Math"
+msgstr ""
+
+#: src/capabilities/math/mod.rs:154
+msgid "Render inline $...$ and display $$...$$ LaTeX formulas in Read view"
+msgstr ""
+
+#: src/capabilities/math/mod.rs:198
+#, c-format
+msgid "LaTeX formula: %1$s"
+msgstr ""
+
+#: src/capabilities/math/mod.rs:212
+#, c-format
+msgid "$$%1$s$$ — Formula could not be rendered"
+msgstr ""
+
+#: src/capabilities/math/mod.rs:214
+#, c-format
+msgid "$%1$s$ — Formula could not be rendered"
+msgstr ""
+
+#: src/capabilities/mermaid/mod.rs:125
+msgid "Mermaid Diagrams"
+msgstr ""
+
+#: src/capabilities/mermaid/mod.rs:126
+msgid "Render fenced mermaid code blocks as diagrams in Read view"
+msgstr ""
+
+#: src/capabilities/mermaid/mod.rs:170
+msgid "Mermaid diagram"
+msgstr ""
+
+#: src/capabilities/mermaid/mod.rs:172
+#, c-format
+msgid "Mermaid diagram: %1$s"
+msgstr ""
+
+#: src/capabilities/mermaid/mod.rs:187
+#, c-format
+msgid ""
+"```mermaid\n"
+"%1$s\n"
+"```\n"
+"Diagram could not be rendered"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:63
+#: src/capabilities/page_information/mod.rs:422
+msgid "Page Information"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:64
+msgid "Show backlinks, related pages, and page facts in page properties"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:253
+#: src/capabilities/page_information/mod.rs:275
+msgid "None"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:255
+msgid "Unsupported format"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:262 src/app/manage.rs:302
+msgid "Title"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:263
+msgid "Path"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:264
+#: src/app/dialogs/properties/mod.rs:46 src/app/dialogs/properties/mod.rs:280
+msgid "Tags"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:265
+#: src/app/dialogs/properties/mod.rs:373
+msgid "Created"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:266
+#: src/app/dialogs/properties/mod.rs:374
+msgid "Updated"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:267
+msgid "Headings"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:268
+msgid "Words"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:427
+msgid "What Links Here"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:429
+msgid "No pages link here yet"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:431
+msgid "See Also"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:431
+msgid "No outgoing links yet"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:433
+msgid "Related Pages"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:435
+msgid "No related pages yet"
+msgstr ""
+
+#: src/capabilities/page_information/mod.rs:438
+msgid "Page Facts"
+msgstr ""
+
+#: src/capabilities/tables/mod.rs:27
+msgid "Tables"
+msgstr ""
+
+#: src/capabilities/tables/mod.rs:28
+msgid "Render GitHub-style pipe tables in Read view"
+msgstr ""
+
+#: src/plugins/breadcrumbs/mod.rs:68
+msgid "Breadcrumbs"
+msgstr ""
+
+#: src/plugins/breadcrumbs/mod.rs:69
+msgid "Show clickable page hierarchy breadcrumbs below the header"
+msgstr ""
+
+#: src/plugins/journal/mod.rs:25
+msgid "Journal"
+msgstr ""
+
+#: src/plugins/journal/mod.rs:26
+msgid "Open daily journal entries and show a calendar view in the sidebar"
+msgstr ""
+
+#: src/plugins/tasks_explorer/mod.rs:20
+msgid "Tasks Explorer"
+msgstr ""
+
+#: src/plugins/tasks_explorer/mod.rs:21
+msgid "Show pending Markdown tasks from every page in the header bar"
+msgstr ""
+
+#: src/notebook/config/mod.rs:242
+#, c-format
+msgid ""
+"Notebook configuration: invalid `%1$s`: expected an array of relative folder "
+"paths"
+msgstr ""
+
+#: src/notebook/config/mod.rs:246
+#, c-format
+msgid ""
+"Notebook configuration: invalid `%1$s` entry %2$d: expected a string folder "
+"path"
+msgstr ""
+
+#: src/notebook/config/mod.rs:253
+#, c-format
+msgid "Notebook configuration: invalid `%1$s`: expected a string path"
+msgstr ""
+
+#: src/notebook/config/mod.rs:257
+#, c-format
+msgid "Notebook configuration: invalid `%1$s`: expected a string folder path"
+msgstr ""
+
+#: src/notebook/config/mod.rs:261
+#, c-format
+msgid ""
+"Notebook configuration: invalid `%1$s`: path is inside an ignored folder"
+msgstr ""
+
+#: src/notebook/config/mod.rs:265
+#, c-format
+msgid ""
+"Notebook configuration: invalid `%1$s`: folder is inside an ignored folder"
+msgstr ""
+
+#: src/notebook/config/mod.rs:270
+#, c-format
+msgid "Notebook configuration: invalid `%1$s`: expected a table"
+msgstr ""
+
+#: src/notebook/config/mod.rs:274
+#, c-format
+msgid "Notebook configuration: invalid `%1$s`: expected a boolean"
+msgstr ""
+
+#: src/notebook/config/mod.rs:289
+#, c-format
+msgid "Notebook configuration: invalid `%1$s` entry %2$d: path cannot be empty"
+msgstr ""
+
+#: src/notebook/config/mod.rs:293
+#, c-format
+msgid ""
+"Notebook configuration: invalid `%1$s` entry %2$d: path must be relative to "
+"the notebook root"
+msgstr ""
+
+#: src/notebook/config/mod.rs:297
+#, c-format
+msgid ""
+"Notebook configuration: invalid `%1$s` entry %2$d: path cannot include "
+"hidden components"
+msgstr ""
+
+#: src/notebook/config/mod.rs:301
+#, c-format
+msgid ""
+"Notebook configuration: invalid `%1$s` entry %2$d: path must stay inside the "
+"notebook"
+msgstr ""
+
+#: src/notebook/config/mod.rs:305
+#, c-format
+msgid ""
+"Notebook configuration: invalid `%1$s` entry %2$d: path must point to a "
+"Markdown `.md` page"
+msgstr ""
+
+#: src/notebook/config/mod.rs:309
+#, c-format
+msgid "Notebook configuration: invalid `%1$s`: path cannot be empty"
+msgstr ""
+
+#: src/notebook/config/mod.rs:313
+#, c-format
+msgid ""
+"Notebook configuration: invalid `%1$s`: path must be relative to the "
+"notebook root"
+msgstr ""
+
+#: src/notebook/config/mod.rs:317
+#, c-format
+msgid ""
+"Notebook configuration: invalid `%1$s`: path cannot include hidden components"
+msgstr ""
+
+#: src/notebook/config/mod.rs:321
+#, c-format
+msgid ""
+"Notebook configuration: invalid `%1$s`: path must stay inside the notebook"
+msgstr ""
+
+#: src/notebook/config/mod.rs:325
+#, c-format
+msgid ""
+"Notebook configuration: invalid `%1$s`: path must point to a Markdown `.md` "
+"page"
+msgstr ""
+
+#: src/notebook/initial_page.rs:212
+#, c-format
+msgid "%1$s (and 1 more)"
+msgid_plural "%1$s (and %2$d more)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/notebook/links/classify.rs:65
+msgid "Open draft"
+msgstr ""
+
+#: src/notebook/links/classify.rs:66 src/app/pages/mod.rs:426
+msgid "Link target not found"
+msgstr ""
+
+#: src/notebook/links/classify.rs:67
+msgid "Link target is in an ignored folder"
+msgstr ""
+
+#: src/notebook/links/classify.rs:68
+msgid "Link target escapes the notebook"
+msgstr ""
+
+#: src/notebook/links/classify.rs:69
+msgid "Link target is unsafe"
+msgstr ""
+
+#: src/notebook/links/classify.rs:70
+msgid "Unsupported link"
+msgstr ""
+
+#: src/theme/themes.rs:133
+msgid "Automatic"
+msgstr ""
+
+#: src/theme/themes.rs:134
+msgid "Monokai"
+msgstr ""
+
+#: src/theme/themes.rs:135
+msgid "Dracula"
+msgstr ""
+
+#: src/theme/themes.rs:136
+msgid "GitHub Light"
+msgstr ""
+
+#: src/theme/themes.rs:137
+msgid "GitHub Dark"
+msgstr ""
+
+#: src/theme/themes.rs:138
+msgid "IDLE New"
+msgstr ""
+
+#: src/theme/themes.rs:139
+msgid "IDLE Dark"
+msgstr ""
+
+#: src/theme/themes.rs:140
+msgid "Solarized Light"
+msgstr ""
+
+#: src/theme/themes.rs:141
+msgid "Solarized Dark"
+msgstr ""
+
+#: src/theme/themes.rs:142
+msgid "Gruvbox Light"
+msgstr ""
+
+#: src/theme/themes.rs:143
+msgid "Gruvbox Dark"
+msgstr ""
+
+#: src/theme/themes.rs:144
+msgid "One Light"
+msgstr ""
+
+#: src/theme/themes.rs:145
+msgid "One Dark"
+msgstr ""
+
+#: src/theme/themes.rs:146
+msgid "Zim Light"
+msgstr ""
+
+#: src/theme/themes.rs:147
+msgid "Zim Dark"
+msgstr ""
+
+#: src/app/mod.rs:170
+msgid "Open Notebook"
+msgstr ""
+
+#: src/app/mod.rs:171
+msgid "New Notebook"
+msgstr ""
+
+#: src/app/mod.rs:177 src/app/resources/mod.rs:680
+#: src/app/plugins/journal/mod.rs:239
+msgid "Open"
+msgstr ""
+
+#: src/app/mod.rs:178 src/app/dialogs/notebook_settings/controls.rs:173
+msgid "Select"
+msgstr ""
+
+#: src/app/mod.rs:185
+msgid "Table of Contents (F9)"
+msgstr ""
+
+#: src/app/mod.rs:191
+msgid "_Move…"
+msgstr ""
+
+#: src/app/mod.rs:192
+msgid "_Properties"
+msgstr ""
+
+#: src/app/mod.rs:193
+msgid "_Delete"
+msgstr ""
+
+#: src/app/mod.rs:194
+msgid "_New Subpage"
+msgstr ""
+
+#: src/app/mod.rs:195
+msgid "_Rename…"
+msgstr ""
+
+#: src/app/mod.rs:196
+msgid "_Open Notebook…"
+msgstr ""
+
+#: src/app/mod.rs:197
+msgid "_New Notebook…"
+msgstr ""
+
+#: src/app/mod.rs:198
+msgid "_Recent Notebooks…"
+msgstr ""
+
+#: src/app/mod.rs:199
+msgid "Tras_h"
+msgstr ""
+
+#: src/app/mod.rs:200
+msgid "_Today’s Journal"
+msgstr ""
+
+#: src/app/mod.rs:201
+msgid "_Journal for Date…"
+msgstr ""
+
+#: src/app/mod.rs:202
+msgid "Notebook _Settings"
+msgstr ""
+
+#: src/app/mod.rs:203
+msgid "_Preferences"
+msgstr ""
+
+#: src/app/mod.rs:204
+msgid "_About Cartapacio"
+msgstr ""
+
+#: src/app/widgets.rs:81 src/app/widgets.rs:83
+msgid "Main Menu"
+msgstr ""
+
+#: src/app/widgets.rs:125 src/app/widgets.rs:126
+msgid "Journal Calendar"
+msgstr ""
+
+#: src/app/widgets.rs:138
+msgid "Notebooks"
+msgstr ""
+
+#: src/app/widgets.rs:148 src/app/shell.rs:534
+msgid "Edit"
+msgstr ""
+
+#: src/app/widgets.rs:154 src/app/shell.rs:539
+msgid "Edit Markdown"
+msgstr ""
+
+#: src/app/widgets.rs:155 src/app/shell.rs:540
+msgid "Edit Page"
+msgstr ""
+
+#: src/app/widgets.rs:160 src/app/widgets.rs:161 src/app/widgets.rs:583
+msgid "New Page"
+msgstr ""
+
+#: src/app/widgets.rs:168 src/app/widgets.rs:170
+msgid "Page Menu"
+msgstr ""
+
+#: src/app/widgets.rs:175 src/app/widgets.rs:176
+msgid "Back"
+msgstr ""
+
+#: src/app/widgets.rs:181 src/app/widgets.rs:182
+msgid "Forward"
+msgstr ""
+
+#: src/app/widgets.rs:187 src/app/widgets.rs:188
+msgid "Tasks"
+msgstr ""
+
+#: src/app/widgets.rs:199 src/app/widgets.rs:200 src/app/resources/mod.rs:80
+msgid "Resources"
+msgstr ""
+
+#: src/app/widgets.rs:205 src/app/widgets.rs:206 src/app/search.rs:50
+#: src/app/search.rs:203
+msgid "Search Pages"
+msgstr ""
+
+#: src/app/widgets.rs:210 src/app/widgets.rs:211
+msgid "Loading notebook"
+msgstr ""
+
+#: src/app/widgets.rs:328
+msgid "Page content"
+msgstr ""
+
+#: src/app/widgets.rs:393 src/app/manage.rs:303 src/app/pages/mod.rs:633
+#: src/app/pages/mod.rs:641
+msgid "Page Title"
+msgstr ""
+
+#: src/app/widgets.rs:399
+msgid "Page title"
+msgstr ""
+
+#: src/app/widgets.rs:418
+msgid "Changes couldn’t be saved"
+msgstr ""
+
+#: src/app/widgets.rs:419
+msgid "Retry"
+msgstr ""
+
+#: src/app/widgets.rs:426 src/app/dialogs/conflict.rs:36
+msgid "Page changed on disk"
+msgstr ""
+
+#: src/app/widgets.rs:427
+msgid "Resolve"
+msgstr ""
+
+#: src/app/widgets.rs:434
+msgid "Unsaved changes recovered"
+msgstr ""
+
+#: src/app/widgets.rs:435
+msgid "Review"
+msgstr ""
+
+#: src/app/widgets.rs:461 src/app/pages/mod.rs:588 src/app/pages/drafts.rs:68
+#: src/app/pages/drafts.rs:80 src/app/location.rs:410
+msgid "Couldn’t open page"
+msgstr ""
+
+#: src/app/widgets.rs:522
+msgid "Search pages…"
+msgstr ""
+
+#: src/app/widgets.rs:523
+msgid "Search pages"
+msgstr ""
+
+#: src/app/widgets.rs:553
+msgid "No Notebook Open"
+msgstr ""
+
+#: src/app/widgets.rs:555
+msgid ""
+"Open an existing notebook folder or create a new one to start writing pages"
+msgstr ""
+
+#: src/app/widgets.rs:564
+msgid "Open Notebook…"
+msgstr ""
+
+#: src/app/widgets.rs:565
+msgid "New Notebook…"
+msgstr ""
+
+#: src/app/widgets.rs:581
+msgid "No Pages"
+msgstr ""
+
+#: src/app/widgets.rs:582
+msgid "Create a page to start writing in this notebook"
+msgstr ""
+
+#: src/app/widgets.rs:596
+msgid "Select a Page"
+msgstr ""
+
+#: src/app/widgets.rs:597
+msgid "Choose a page from the sidebar"
+msgstr ""
+
+#: src/app/shell.rs:199
+#, c-format
+msgid "Couldn’t read %1$s: %2$s"
+msgstr ""
+
+#: src/app/shell.rs:202
+#, c-format
+msgid "Couldn’t save %1$s: %2$s"
+msgstr ""
+
+#: src/app/shell.rs:204
+msgid "This page is not valid UTF-8"
+msgstr ""
+
+#: src/app/shell.rs:205
+#, c-format
+msgid "Malformed page metadata: %1$s"
+msgstr ""
+
+#: src/app/shell.rs:206
+msgid "Page metadata must be a mapping"
+msgstr ""
+
+#: src/app/shell.rs:207
+msgid "This file is not a Cartapacio page"
+msgstr ""
+
+#: src/app/shell.rs:208
+#, c-format
+msgid "Invalid page field: %1$s"
+msgstr ""
+
+#: src/app/shell.rs:210
+#, c-format
+msgid "Invalid timestamp in %1$s: %2$s"
+msgstr ""
+
+#: src/app/shell.rs:212
+#, c-format
+msgid "Couldn’t save page metadata: %1$s"
+msgstr ""
+
+#: src/app/shell.rs:243 src/app/dialogs/properties/mod.rs:635
+msgid "Couldn’t determine the notebook folder"
+msgstr ""
+
+#: src/app/shell.rs:247 src/app/dialogs/properties/mod.rs:640
+msgid "The draft path is outside the notebook"
+msgstr ""
+
+#: src/app/shell.rs:256 src/app/dialogs/properties/mod.rs:650
+#: src/app/safety.rs:202
+msgid "The page is inside an ignored folder"
+msgstr ""
+
+#: src/app/shell.rs:543
+msgid "Done"
+msgstr ""
+
+#: src/app/shell.rs:549
+msgid "Finish Editing"
+msgstr ""
+
+#: src/app/shell.rs:550
+msgid "Done Editing"
+msgstr ""
+
+#: src/app/shell.rs:592 src/app/pages/mod.rs:59
+msgid "Page template unavailable; created page with heading only"
+msgstr ""
+
+#: src/app/shell.rs:622
+msgid "Couldn’t refresh notebook"
+msgstr ""
+
+#: src/app/shell.rs:745
+msgid "Cartapacio Contributors"
+msgstr ""
+
+#: src/app/shell.rs:747
+msgid "A native GNOME notebook for Markdown pages"
+msgstr ""
+
+#: src/app/manage.rs:66 src/app/resources/mod.rs:462
+#: src/app/dialogs/conflict.rs:55 src/app/trash.rs:261
+msgid "Cancel"
+msgstr ""
+
+#: src/app/manage.rs:235 src/app/pages/mod.rs:61
+msgid "Couldn’t create page"
+msgstr ""
+
+#: src/app/manage.rs:300
+msgid "Rename Page"
+msgstr ""
+
+#: src/app/manage.rs:301 src/app/resources/mod.rs:463
+msgid "Rename"
+msgstr ""
+
+#: src/app/manage.rs:333 src/app/manage.rs:481 src/app/pages/mod.rs:780
+#: src/app/resources/mod.rs:562
+#, c-format
+msgid "Couldn’t update links in %1$s"
+msgstr ""
+
+#: src/app/manage.rs:413
+msgid "Move Page"
+msgstr ""
+
+#: src/app/manage.rs:414
+msgid "Move"
+msgstr ""
+
+#: src/app/manage.rs:423
+msgid "Notebook Root"
+msgstr ""
+
+#: src/app/manage.rs:455 src/app/manage.rs:460
+msgid "Choose a destination page"
+msgstr ""
+
+#: src/app/manage.rs:525 src/app/manage.rs:535
+msgid "Couldn’t move page to Trash"
+msgstr ""
+
+#: src/app/manage.rs:567
+msgid "Page deleted"
+msgstr ""
+
+#: src/app/manage.rs:568 src/app/resources/mod.rs:607
+msgid "Undo"
+msgstr ""
+
+#: src/app/manage.rs:576 src/app/manage.rs:585
+msgid "Couldn’t restore page"
+msgstr ""
+
+#: src/app/manage.rs:677
+msgid "Enter a title"
+msgstr ""
+
+#: src/app/manage.rs:678
+msgid "Enter a name"
+msgstr ""
+
+#: src/app/manage.rs:679
+msgid "A page with that name already exists"
+msgstr ""
+
+#: src/app/manage.rs:680
+msgid "The selected page no longer exists"
+msgstr ""
+
+#: src/app/manage.rs:681
+msgid "The page is already at that location"
+msgstr ""
+
+#: src/app/manage.rs:683
+msgid "Cannot move a page into itself or its subpages"
+msgstr ""
+
+#: src/app/manage.rs:686
+msgid "This page contains an entry that cannot be managed"
+msgstr ""
+
+#: src/app/manage.rs:688 src/app/manage.rs:718
+msgid "The page no longer exists"
+msgstr ""
+
+#: src/app/manage.rs:690 src/app/manage.rs:691
+#, c-format
+msgid "Couldn’t write the page: %1$s"
+msgstr ""
+
+#: src/app/manage.rs:699
+msgid "A page name cannot contain hidden entries"
+msgstr ""
+
+#: src/app/manage.rs:702
+msgid "A page path cannot contain symbolic links"
+msgstr ""
+
+#: src/app/manage.rs:705
+msgid "Choose a relative page location"
+msgstr ""
+
+#: src/app/manage.rs:708
+#, c-format
+msgid "A page must use the .md extension: %1$s"
+msgstr ""
+
+#: src/app/manage.rs:711
+msgid "That page or title cannot be used"
+msgstr ""
+
+#: src/app/manage.rs:719
+msgid "This page cannot be deleted safely"
+msgstr ""
+
+#: src/app/manage.rs:720
+msgid "Couldn’t delete page"
+msgstr ""
+
+#: src/app/sidebar.rs:211
+#, c-format
+msgid "Collapse %1$s, expanded"
+msgstr ""
+
+#: src/app/sidebar.rs:213
+#, c-format
+msgid "Expand %1$s, collapsed"
+msgstr ""
+
+#: src/app/toc_panel.rs:146
+#, c-format
+msgid "%1$s (heading level %2$d)"
+msgstr ""
+
+#: src/app/pages/mod.rs:54
+msgid "Invalid notebook configuration; using defaults"
+msgstr ""
+
+#: src/app/pages/mod.rs:57
+msgid "Initial page not found; using defaults"
+msgstr ""
+
+#: src/app/pages/mod.rs:69
+#, c-format
+msgid "Couldn’t read notebook configuration %1$s: %2$s"
+msgstr ""
+
+#: src/app/pages/mod.rs:73
+#, c-format
+msgid "Couldn’t write notebook configuration %1$s: %2$s"
+msgstr ""
+
+#: src/app/pages/mod.rs:77
+#, c-format
+msgid "Notebook configuration has invalid TOML: %1$s"
+msgstr ""
+
+#: src/app/pages/mod.rs:80
+#, c-format
+msgid "Notebook configuration has an invalid value for `%1$s`"
+msgstr ""
+
+#: src/app/pages/mod.rs:174 src/app/pages/mod.rs:179 src/app/pages/mod.rs:191
+#: src/app/recent.rs:122 src/app/launch.rs:122 src/app/launch.rs:131
+msgid "Couldn’t open notebook"
+msgstr ""
+
+#: src/app/pages/mod.rs:198 src/app/safety.rs:180 src/app/safety.rs:184
+msgid "Couldn’t reopen notebook"
+msgstr ""
+
+#: src/app/pages/mod.rs:409 src/app/resources/mod.rs:363
+msgid "Couldn’t open resource"
+msgstr ""
+
+#: src/app/pages/mod.rs:419
+msgid "Couldn’t open link"
+msgstr ""
+
+#: src/app/pages/mod.rs:494
+msgid "Couldn’t open previous page"
+msgstr ""
+
+#: src/app/pages/mod.rs:495
+msgid "Couldn’t open next page"
+msgstr ""
+
+#: src/app/pages/mod.rs:563
+#, c-format
+msgid "Couldn’t open %1$s: %2$s. Fix the file and try again"
+msgstr ""
+
+#: src/app/pages/mod.rs:573 src/app/pages/drafts.rs:24
+#: src/app/pages/drafts.rs:37 src/document/note/mod.rs:435
+#: src/notebook/mod.rs:786 src/notebook/resources/mod.rs:396
+#: src/app/dialogs/recovery.rs:113
+msgid "Untitled"
+msgstr ""
+
+#: src/app/resources/mod.rs:89 src/app/resources/mod.rs:90
+msgid "Grid View"
+msgstr ""
+
+#: src/app/resources/mod.rs:96 src/app/resources/mod.rs:97
+msgid "List View"
+msgstr ""
+
+#: src/app/resources/mod.rs:101 src/app/resources/mod.rs:189
+#: src/app/dialogs/notebook_settings/controls.rs:443
+msgid "Add…"
+msgstr ""
+
+#: src/app/resources/mod.rs:102 src/app/resources/mod.rs:104
+#: src/app/resources/mod.rs:191 src/app/resources/mod.rs:195
+#: src/app/resources/mod.rs:371
+msgid "Add Resources"
+msgstr ""
+
+#: src/app/resources/mod.rs:128
+msgid "Resources Grid"
+msgstr ""
+
+#: src/app/resources/mod.rs:144
+msgid "Resources List"
+msgstr ""
+
+#: src/app/resources/mod.rs:184
+msgid "No Resources"
+msgstr ""
+
+#: src/app/resources/mod.rs:186
+msgid "Add images or files to this page’s bundle to see them here"
+msgstr ""
+
+#: src/app/resources/mod.rs:397
+msgid "Couldn’t add resources"
+msgstr ""
+
+#: src/app/resources/mod.rs:456 src/app/resources/mod.rs:685
+msgid "Rename Resource"
+msgstr ""
+
+#: src/app/resources/mod.rs:480
+msgid "New resource name"
+msgstr ""
+
+#: src/app/resources/mod.rs:533
+msgid "The page is no longer open"
+msgstr ""
+
+#: src/app/resources/mod.rs:581 src/app/resources/mod.rs:589
+msgid "Couldn’t move resource to Trash"
+msgstr ""
+
+#: src/app/resources/mod.rs:606
+msgid "Resource deleted"
+msgstr ""
+
+#: src/app/resources/mod.rs:615 src/app/resources/mod.rs:625
+msgid "Couldn’t restore resource"
+msgstr ""
+
+#: src/app/resources/mod.rs:682 src/app/resources/view.rs:61
+#: src/app/resources/view.rs:94 src/app/dialogs/properties/mod.rs:899
+#, c-format
+msgid "Open %1$s"
+msgstr ""
+
+#: src/app/resources/mod.rs:683
+msgid "Rename…"
+msgstr ""
+
+#: src/app/resources/mod.rs:686 src/app/trash.rs:187
+msgid "Delete"
+msgstr ""
+
+#: src/app/resources/mod.rs:688
+msgid "Delete Resource"
+msgstr ""
+
+#: src/app/resources/mod.rs:727 src/app/resources/mod.rs:815
+msgid "A resource with that name already exists"
+msgstr ""
+
+#: src/app/resources/mod.rs:728 src/app/resources/mod.rs:819
+msgid "The resource no longer exists"
+msgstr ""
+
+#: src/app/resources/mod.rs:729
+msgid "The destination folder no longer exists"
+msgstr ""
+
+#: src/app/resources/mod.rs:733 src/app/resources/mod.rs:734
+#, c-format
+msgid "Couldn’t update resource: %1$s"
+msgstr ""
+
+#: src/app/resources/mod.rs:736 src/app/resources/mod.rs:769
+msgid "Enter a resource name"
+msgstr ""
+
+#: src/app/resources/mod.rs:738
+msgid "The resource is already there"
+msgstr ""
+
+#: src/app/resources/mod.rs:739
+msgid "Cannot move a resource into itself"
+msgstr ""
+
+#: src/app/resources/mod.rs:740
+msgid "This resource cannot be managed"
+msgstr ""
+
+#: src/app/resources/mod.rs:759
+msgid "Invalid resource name: hidden entries are not allowed"
+msgstr ""
+
+#: src/app/resources/mod.rs:763
+msgid "Invalid resource name: symbolic links are not allowed"
+msgstr ""
+
+#: src/app/resources/mod.rs:775
+msgid "Invalid resource name: only regular files are allowed"
+msgstr ""
+
+#: src/app/resources/mod.rs:777
+msgid "Invalid resource name: the file name is missing"
+msgstr ""
+
+#: src/app/resources/mod.rs:782
+msgid "The resource bundle is not a folder"
+msgstr ""
+
+#: src/app/resources/mod.rs:783
+msgid "Invalid resource name"
+msgstr ""
+
+#: src/app/resources/mod.rs:787
+msgid "Invalid name: hidden entries are not allowed"
+msgstr ""
+
+#: src/app/resources/mod.rs:791
+msgid "Invalid name: symbolic links are not allowed"
+msgstr ""
+
+#: src/app/resources/mod.rs:797
+msgid "Invalid name: only regular files are allowed"
+msgstr ""
+
+#: src/app/resources/mod.rs:798
+msgid "Invalid name"
+msgstr ""
+
+#: src/app/resources/mod.rs:820
+msgid "The destination folder does not exist"
+msgstr ""
+
+#: src/app/resources/view.rs:28
+msgid "Image"
+msgstr ""
+
+#: src/app/resources/view.rs:30
+msgid "File"
+msgstr ""
+
+#: src/app/resources/view.rs:42
+#, c-format
+msgid "%1$s · %2$s"
+msgstr ""
+
+#: src/app/read_view/mod.rs:413
+msgid "Thematic break"
+msgstr ""
+
+#: src/app/read_view/link.rs:24
+#, c-format
+msgid "%1$s — broken link"
+msgstr ""
+
+#: src/app/read_view/link.rs:33
+#, c-format
+msgid "Broken link to %1$s"
+msgstr ""
+
+#: src/app/read_view/link.rs:35
+#, c-format
+msgid "Link to %1$s"
+msgstr ""
+
+#: src/app/plugins/breadcrumbs/mod.rs:61
+msgid "Page breadcrumbs"
+msgstr ""
+
+#: src/app/plugins/breadcrumbs/mod.rs:123
+#, c-format
+msgid "Go to %1$s"
+msgstr ""
+
+#: src/app/plugins/journal/mod.rs:94
+msgid "Open a notebook first"
+msgstr ""
+
+#: src/app/plugins/journal/mod.rs:238
+msgid "Journal for Date"
+msgstr ""
+
+#: src/app/plugins/journal/mod.rs:242
+msgid "Journal Date"
+msgstr ""
+
+#: src/app/plugins/journal/mod.rs:253
+msgid "Choose a valid date"
+msgstr ""
+
+#: src/app/plugins/journal/mod.rs:284 src/app/plugins/journal/mod.rs:318
+msgid "Couldn’t open journal"
+msgstr ""
+
+#: src/app/plugins/journal/calendar.rs:54
+msgid "Previous Month"
+msgstr ""
+
+#: src/app/plugins/journal/calendar.rs:55
+msgid "Next Month"
+msgstr ""
+
+#: src/app/plugins/journal/calendar.rs:124
+msgid "has entry"
+msgstr ""
+
+#: src/app/plugins/journal/calendar.rs:126
+msgid "no entry"
+msgstr ""
+
+#: src/app/plugins/journal/calendar.rs:129
+#, c-format
+msgid "%1$s %2$d, %3$d, %4$s"
+msgstr ""
+
+#: src/app/plugins/tasks_explorer/mod.rs:58
+msgid "No Pending Tasks"
+msgstr ""
+
+#: src/app/plugins/tasks_explorer/mod.rs:59
+msgid "Add tasks to pages with - [ ]"
+msgstr ""
+
+#: src/app/plugins/tasks_explorer/mod.rs:232
+#, c-format
+msgid "Mark \"%1$s\" as done"
+msgstr ""
+
+#: src/app/plugins/tasks_explorer/mod.rs:393
+msgid "Couldn’t complete task"
+msgstr ""
+
+#: src/app/dialogs/preferences.rs:105
+msgid "Appearance"
+msgstr ""
+
+#: src/app/dialogs/preferences.rs:107
+msgid ""
+"Use Automatic to follow system colors, or choose a color theme for the whole "
+"app and Read view"
+msgstr ""
+
+#: src/app/dialogs/preferences.rs:113
+msgid "Color Theme"
+msgstr ""
+
+#: src/app/dialogs/preferences.rs:118
+msgid "Named themes also set the application light or dark style"
+msgstr ""
+
+#: src/app/dialogs/preferences.rs:151
+#: src/app/dialogs/notebook_settings/model.rs:34
+msgid "Plugins"
+msgstr ""
+
+#: src/app/dialogs/preferences.rs:152
+msgid "App-wide shell plugins apply to every notebook"
+msgstr ""
+
+#: src/app/dialogs/preferences.rs:175
+msgid "Preferences"
+msgstr ""
+
+#: src/app/dialogs/preferences.rs:178
+msgid "General"
+msgstr ""
+
+#: src/app/dialogs/preferences.rs:204 src/app/dialogs/preferences.rs:223
+msgid "Couldn’t save preferences"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/mod.rs:68
+msgid "Override app-wide Markdown capabilities for this notebook"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/mod.rs:84
+msgid "Override app-wide shell plugins for this notebook"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/mod.rs:96
+msgid "Folders hidden from the sidebar, searches, links, and tasks"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/mod.rs:125
+msgid "Couldn’t save notebook settings"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/model.rs:14
+msgid "Notebook Settings"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/model.rs:18
+#: src/app/dialogs/notebook_settings/model.rs:22
+msgid "Notebook"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/model.rs:26
+msgid "Ignored Folders"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/model.rs:30
+msgid "Capabilities"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:35
+#: src/app/dialogs/notebook_settings/controls.rs:241
+#: src/app/dialogs/notebook_settings/controls.rs:318
+msgid "Choose…"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:50
+#, c-format
+msgid "%1$s — Notebook override"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:52
+#, c-format
+msgid "%1$s — Inherits Global Default"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:103
+#, c-format
+msgid "Use Global Default for %1$s"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:104
+msgid "Use Global Default"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:212
+#: src/app/dialogs/notebook_settings/controls.rs:217
+msgid "Choose a path"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:240
+#: src/app/dialogs/notebook_settings/controls.rs:269
+#: src/app/dialogs/notebook_settings/controls.rs:391
+msgid "Journal Folder"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:248
+msgid "Choose Journal Folder"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:262
+msgid "No folders available"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:317
+#: src/app/dialogs/notebook_settings/controls.rs:361
+#: src/app/dialogs/notebook_settings/controls.rs:402
+msgid "Page Template"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:325
+msgid "Choose Page Template"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:328
+#: src/app/dialogs/notebook_settings/controls.rs:404
+msgid "Clear"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:333
+msgid "Clear Page Template"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:353
+msgid "No readable pages available"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:389
+msgid "Own settings saved in this notebook’s cartapacio.toml"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:436
+#: src/app/dialogs/notebook_settings/controls.rs:448
+msgid "Add Ignored Folder"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:438
+msgid "Hide an existing folder and its subtree without deleting files"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:470
+msgid "No folders available to ignore"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:478
+msgid "Ignored Folder"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:496
+msgid "Remove"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/controls.rs:501
+#, c-format
+msgid "Remove %1$s from Ignored Folders"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/paths.rs:114
+#, c-format
+msgid "%1$s (default)"
+msgstr ""
+
+#: src/app/dialogs/notebook_settings/paths.rs:121
+msgid "None (heading only)"
+msgstr ""
+
+#: src/app/dialogs/properties/mod.rs:45 src/app/dialogs/properties/mod.rs:353
+#: src/app/dialogs/recovery.rs:38 src/app/trash.rs:35 src/app/recent.rs:57
+msgid "Close"
+msgstr ""
+
+#: src/app/dialogs/properties/mod.rs:139
+#, c-format
+msgid "Remove tag %1$s"
+msgstr ""
+
+#: src/app/dialogs/properties/mod.rs:291 src/app/dialogs/properties/mod.rs:294
+msgid "Add tag"
+msgstr ""
+
+#: src/app/dialogs/properties/mod.rs:298 src/app/dialogs/properties/mod.rs:625
+msgid "This page’s tags use an unsupported format and are kept unchanged"
+msgstr ""
+
+#: src/app/dialogs/properties/mod.rs:314
+msgid "Tags cannot be edited"
+msgstr ""
+
+#: src/app/dialogs/properties/mod.rs:362 src/app/dialogs/properties/mod.rs:513
+msgid "Properties"
+msgstr ""
+
+#: src/app/dialogs/properties/mod.rs:465
+msgid "Couldn’t open page properties"
+msgstr ""
+
+#: src/app/dialogs/properties/mod.rs:900
+#, c-format
+msgid "Open %1$s from %2$s"
+msgstr ""
+
+#: src/document/preview/mod.rs:564
+msgid "Table"
+msgstr ""
+
+#: src/notebook/mod.rs:787
+#, c-format
+msgid "Unnamed Page %1$d"
+msgstr ""
+
+#: src/app/safety.rs:85
+#, c-format
+msgid "Couldn’t discard recovery snapshot: %1$s"
+msgstr ""
+
+#: src/app/safety.rs:174 src/app/safety.rs:193 src/app/safety.rs:212
+#: src/app/safety.rs:216
+msgid "Couldn’t recover page"
+msgstr ""
+
+#: src/app/safety.rs:207
+msgid "A page already exists at that path"
+msgstr ""
+
+#: src/app/safety.rs:325
+msgid "Couldn’t read the page from disk"
+msgstr ""
+
+#: src/app/dialogs/conflict.rs:38
+msgid ""
+"This page was changed outside Cartapacio. Reload the disk version or "
+"overwrite it with your edits."
+msgstr ""
+
+#: src/app/dialogs/conflict.rs:42
+msgid "Page was removed on disk"
+msgstr ""
+
+#: src/app/dialogs/conflict.rs:44
+msgid ""
+"This page no longer exists on disk. Recreate it with your edits or cancel to "
+"keep editing without saving."
+msgstr ""
+
+#: src/app/dialogs/conflict.rs:48
+msgid "Path is no longer a page"
+msgstr ""
+
+#: src/app/dialogs/conflict.rs:50
+msgid ""
+"This path was replaced by something that is not a Cartapacio page. "
+"Cartapacio will not overwrite it."
+msgstr ""
+
+#: src/app/dialogs/conflict.rs:58
+msgid "Reload from Disk"
+msgstr ""
+
+#: src/app/dialogs/conflict.rs:59
+msgid "Overwrite"
+msgstr ""
+
+#: src/app/dialogs/conflict.rs:63
+msgid "Recreate"
+msgstr ""
+
+#: src/app/dialogs/recovery.rs:32
+msgid "Recover Unsaved Changes"
+msgstr ""
+
+#: src/app/dialogs/recovery.rs:39
+msgid "Close recovery list"
+msgstr ""
+
+#: src/app/dialogs/recovery.rs:48
+msgid "Unsaved Changes"
+msgstr ""
+
+#: src/app/dialogs/recovery.rs:55
+msgid ""
+"Choose a recovered page to restore into Edit view or discard its snapshot."
+msgstr ""
+
+#: src/app/dialogs/recovery.rs:122 src/app/search.rs:112
+#, c-format
+msgid "%1$s — %2$s"
+msgstr ""
+
+#: src/app/dialogs/recovery.rs:133 src/app/trash.rs:185
+msgid "Restore"
+msgstr ""
+
+#: src/app/dialogs/recovery.rs:134 src/app/trash.rs:186
+#, c-format
+msgid "Restore %1$s"
+msgstr ""
+
+#: src/app/dialogs/recovery.rs:135
+msgid "Discard"
+msgstr ""
+
+#: src/app/dialogs/recovery.rs:136
+#, c-format
+msgid "Discard %1$s"
+msgstr ""
+
+#: src/app/search.rs:52 src/app/search.rs:204
+msgid "Type to search titles and content in this notebook"
+msgstr ""
+
+#: src/app/search.rs:83
+msgid "Search Results"
+msgstr ""
+
+#: src/app/search.rs:115
+#, c-format
+msgid "%1$s — %2$s — %3$s"
+msgstr ""
+
+#: src/app/search.rs:207
+msgid "No Results"
+msgstr ""
+
+#: src/app/search.rs:207
+msgid "Try a different search term"
+msgstr ""
+
+#: src/app/search.rs:209
+msgid "Searching…"
+msgstr ""
+
+#: src/app/search.rs:209
+msgid "Looking through pages in this notebook"
+msgstr ""
+
+#: src/app/search.rs:445
+msgid "Couldn’t search notebook"
+msgstr ""
+
+#: src/app/trash.rs:21
+msgid "Trash is unavailable"
+msgstr ""
+
+#: src/app/trash.rs:25
+msgid "Couldn’t load Trash"
+msgstr ""
+
+#: src/app/trash.rs:29 src/app/trash.rs:107
+msgid "Trash"
+msgstr ""
+
+#: src/app/trash.rs:36 src/app/trash.rs:37 src/app/trash.rs:60
+msgid "Empty Trash"
+msgstr ""
+
+#: src/app/trash.rs:58
+msgid "Empty Trash?"
+msgstr ""
+
+#: src/app/trash.rs:59
+msgid ""
+"This permanently removes every stored copy in Trash. It cannot be undone."
+msgstr ""
+
+#: src/app/trash.rs:69
+msgid "Trash emptied"
+msgstr ""
+
+#: src/app/trash.rs:117
+msgid "Trash is Empty"
+msgstr ""
+
+#: src/app/trash.rs:118
+msgid "Deleted pages and resources will appear here"
+msgstr ""
+
+#: src/app/trash.rs:124
+msgid ""
+"Deleted pages and resources stay here until you permanently remove them."
+msgstr ""
+
+#: src/app/trash.rs:170
+#, c-format
+msgid "%1$s · %2$s · %3$s"
+msgstr ""
+
+#: src/app/trash.rs:188
+#, c-format
+msgid "Delete %1$s"
+msgstr ""
+
+#: src/app/trash.rs:212
+msgid "Page restored"
+msgstr ""
+
+#: src/app/trash.rs:213
+msgid "Resource restored"
+msgstr ""
+
+#: src/app/trash.rs:231
+msgid "Delete Permanently?"
+msgstr ""
+
+#: src/app/trash.rs:232
+msgid "This permanently removes the stored copy. It cannot be undone."
+msgstr ""
+
+#: src/app/trash.rs:233
+msgid "Delete Permanently"
+msgstr ""
+
+#: src/app/trash.rs:238
+msgid "Trash entry deleted"
+msgstr ""
+
+#: src/app/trash.rs:292
+#, c-format
+msgid "A page or resource already exists at %1$s"
+msgstr ""
+
+#: src/app/trash.rs:296
+msgid "The trash entry is no longer available"
+msgstr ""
+
+#: src/app/trash.rs:298
+msgid "Couldn’t access Trash"
+msgstr ""
+
+#: src/app/trash.rs:305
+msgid "Page"
+msgstr ""
+
+#: src/app/trash.rs:306
+msgid "Resource"
+msgstr ""
+
+#: src/app/trash.rs:326
+#, c-format
+msgid "%1$s, %2$s, %3$s"
+msgstr ""
+
+#: src/app/recent.rs:51 src/app/recent.rs:65
+msgid "Recent Notebooks"
+msgstr ""
+
+#: src/app/recent.rs:85
+msgid "No Recent Notebooks"
+msgstr ""
+
+#: src/app/recent.rs:86
+msgid "Open a notebook to see it here"
+msgstr ""
+
+#: src/app/recent.rs:199
+#, c-format
+msgid "Open notebook %1$s"
+msgstr ""
+
+#: src/app/refresh.rs:265
+msgid "Folder already contains pages"
+msgstr ""
+
+#: src/app/refresh.rs:269
+msgid "Couldn’t create notebook configuration"
+msgstr ""
+
+#: src/app/refresh.rs:306
+msgid "Couldn’t refresh tasks"
+msgstr ""
+
+#: src/app/refresh.rs:351
+#, c-format
+msgid "Couldn’t read tasks from %1$s"
+msgstr ""
+
+#: src/app/location.rs:134
+msgid "Enter Location (Ctrl+L)"
+msgstr ""
+
+#: src/app/location.rs:135 src/app/location.rs:142
+msgid "Enter Location"
+msgstr ""
+
+#: src/app/location.rs:139
+msgid "Type a page title or path"
+msgstr ""
+
+#: src/app/location.rs:148
+msgid "Page Suggestions"
+msgstr ""
+
+#: packaging/io.github.cartapacio.Cartapacio.desktop.in:4
+msgid "Cartapacio"
+msgstr ""
+
+#: packaging/io.github.cartapacio.Cartapacio.desktop.in:5
+msgid "Calm, local-first Markdown notebook"
+msgstr ""
+
+#: packaging/io.github.cartapacio.Cartapacio.desktop.in:10
+msgid "notes;markdown;notebook;journal;"
+msgstr ""
+
+#: install.sh:71
+#, sh-format
+msgid ""
+"Install Cartapacio from a GitHub release.\n"
+"\n"
+"Usage:\n"
+"  install.sh [OPTIONS]\n"
+"\n"
+"Options:\n"
+"  --version VERSION     Install a specific release (for example 0.1.0 or "
+"v0.1.0)\n"
+"  --prefix DIR          Install under DIR (default: $HOME/.local)\n"
+"  --no-modify-path      Do not add DIR/bin to your shell rc file\n"
+"  --no-install-deps     Do not install missing GTK/libadwaita packages "
+"automatically\n"
+"  -h, --help            Show this help"
+msgstr ""
+
+#: install.sh:292
+msgid "Error: --version requires a value"
+msgstr ""
+
+#: install.sh:295
+msgid "Error: --prefix requires a value"
+msgstr ""
+
+#: install.sh:298
+#, sh-format
+msgid "Error: unknown option: %1$s (run with --help for usage)"
+msgstr ""
+
+#: install.sh:307
+msgid "Error: --prefix must not be empty"
+msgstr ""
+
+#: install.sh:310
+msgid "Error: --version must not be empty"
+msgstr ""
+
+#: install.sh:315
+#, sh-format
+msgid "Error: Cartapacio only supports Linux (detected %1$s)."
+msgstr ""
+
+#: install.sh:322
+#, sh-format
+msgid "Error: Unsupported CPU architecture: %1$s. Supported: x86_64, aarch64."
+msgstr ""
+
+#: install.sh:327
+msgid "Error: Either curl or wget is required to download Cartapacio."
+msgstr ""
+
+#: install.sh:330
+msgid "Error: tar is required to extract Cartapacio."
+msgstr ""
+
+#: install.sh:338
+msgid "Error: sha256sum or shasum is required to verify the download."
+msgstr ""
+
+#: install.sh:370
+#, sh-format
+msgid "Install them on Ubuntu with: %1$s"
+msgstr ""
+
+#: install.sh:381
+#, sh-format
+msgid "Error: missing runtime libraries: %1$s"
+msgstr ""
+
+#: install.sh:385
+#, sh-format
+msgid ""
+"Error: missing runtime libraries: %1$s (apt-get is required for automatic "
+"installation)"
+msgstr ""
+
+#: install.sh:394
+#, sh-format
+msgid ""
+"Error: missing runtime libraries: %1$s (sudo is required for automatic "
+"installation)"
+msgstr ""
+
+#: install.sh:399
+#, sh-format
+msgid "Installing missing runtime libraries: %1$s"
+msgstr ""
+
+#: install.sh:403
+#, sh-format
+msgid "Error: could not install runtime libraries: %1$s"
+msgstr ""
+
+#: install.sh:409
+#, sh-format
+msgid "Error: runtime libraries are still missing after installation: %1$s"
+msgstr ""
+
+#: install.sh:414
+#, sh-format
+msgid "Downloading Cartapacio (%1$s)..."
+msgstr ""
+
+#: install.sh:417
+#, sh-format
+msgid ""
+"Error: Could not download Cartapacio %1$s. Check that the release exists."
+msgstr ""
+
+#: install.sh:419
+msgid ""
+"Error: Could not download the latest release. Check your connection or "
+"publish a release tag first."
+msgstr ""
+
+#: install.sh:424
+#, sh-format
+msgid "Error: Could not download the checksum for %1$s."
+msgstr ""
+
+#: install.sh:427
+msgid "Verifying SHA-256 checksum..."
+msgstr ""
+
+#: install.sh:430 install.sh:433
+msgid "Error: Checksum verification failed."
+msgstr ""
+
+#: install.sh:444
+#, sh-format
+msgid "Error: Release archive is missing %1$s."
+msgstr ""
+
+#: install.sh:461
+#, sh-format
+msgid "Updating Cartapacio in %1$s..."
+msgstr ""
+
+#: install.sh:463
+#, sh-format
+msgid "Installing Cartapacio in %1$s..."
+msgstr ""
+
+#: install.sh:564 install.sh:580
+#, sh-format
+msgid ""
+"\n"
+"Add %1$s to your PATH to run cartapacio from a terminal:\n"
+"  export PATH=\"%1$s:$PATH\""
+msgstr ""
+
+#: install.sh:578
+#, sh-format
+msgid "Added %1$s to PATH in %2$s (open a new terminal to use it)."
+msgstr ""
+
+#: install.sh:587
+msgid "Cartapacio updated successfully."
+msgstr ""
+
+#: install.sh:589
+msgid "Cartapacio installed successfully."
+msgstr ""
+
+#: install.sh:591
+#, sh-format
+msgid "  Binary:   %1$s"
+msgstr ""
+
+#: install.sh:592
+#, sh-format
+msgid "  Launcher: %1$s"
+msgstr ""
+
+#: install.sh:593
+#, sh-format
+msgid "Open Cartapacio from the application grid or run: %1$s"
+msgstr ""

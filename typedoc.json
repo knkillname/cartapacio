@@ -1,0 +1,13 @@
+{
+  "entryPoints": ["src/core/index.ts"],
+  "out": "out/docs",
+  "tsconfig": "tsconfig.json",
+  "excludePrivate": true,
+  "excludeExternals": true,
+  "validation": {
+    "notExported": false,
+    "invalidLink": true
+  },
+  "treatWarningsAsErrors": true,
+  "disableSources": true
+}

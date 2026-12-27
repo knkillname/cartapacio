@@ -1,0 +1,127 @@
+# notebook-workspace Specification
+
+## Purpose
+Opens and validates a local folder as a notebook and discovers its non-hidden folder hierarchy and Markdown notes for the application.
+
+## Requirements
+
+### Requirement: Open an existing notebook folder
+The application MUST let the user choose an existing local folder and load it as the active notebook.
+
+#### Scenario: Existing folder opens
+- **WHEN** the user selects an existing readable folder as a notebook
+- **THEN** the application loads its pages and subpages as the active notebook
+
+#### Scenario: Unreadable folder is rejected
+- **WHEN** the user selects a folder that cannot be read
+- **THEN** the application shows an error and leaves the previous notebook state unchanged
+
+### Requirement: Start a notebook in an empty folder
+The application MUST accept an existing empty folder as a new notebook, create its default `cartapacio.toml` notebook configuration file, and MUST NOT create any other configuration or manifest files. On activation it MUST open the notebook's initial namesake page, creating a new top-level page titled with the notebook folder name and opening it in Edit view when that page does not exist.
+
+#### Scenario: Empty folder becomes a notebook
+- **WHEN** the user selects an empty folder as a new notebook
+- **THEN** the notebook opens, its initial page behavior runs, and a default `cartapacio.toml` is created in the folder root
+
+#### Scenario: No other configuration or manifest files are created
+- **WHEN** the user selects an empty folder as a new notebook
+- **THEN** the only non-page file created in the folder is `cartapacio.toml`, the only Markdown page file created is the initial page, and no other configuration or manifest file is added
+
+#### Scenario: Existing notebook open leaves folder unchanged
+- **WHEN** the user opens an existing notebook without `cartapacio.toml`
+- **THEN** the notebook opens without creating a `cartapacio.toml` file
+
+### Requirement: Open initial notebook page
+Whenever a notebook becomes active, the application MUST first restore a valid remembered last page when one exists and is not hidden, ignored, or missing; otherwise it MUST open its initial page: a valid configured `initial_page` first, otherwise a namesake page. Namesake resolution prefers the notebook folder name, then its slugified form, then any page or pending page whose name slugifies to the same value; if none exists, create one titled with the folder name in Edit view.
+
+#### Scenario: Configured initial page takes precedence
+- **WHEN** the notebook has a readable configured `initial_page` with a valid Cartapacio marker and also a namesake page
+- **THEN** the application opens the configured page instead of the namesake page
+
+#### Scenario: Existing namesake page opens
+- **WHEN** the user opens a notebook whose folder name matches a top-level page with a valid Cartapacio content file
+- **THEN** the application opens that page in Read view and marks it active in the sidebar
+
+#### Scenario: Slugged namesake page opens
+- **WHEN** the user opens a notebook whose folder name matches a top-level page after slugification
+- **THEN** the application opens that page instead of showing the page-selection placeholder
+
+#### Scenario: Missing namesake page is created and opened in Edit
+- **WHEN** the user opens a notebook that has other pages but no top-level page matching the notebook folder name
+- **THEN** the application creates a new top-level page titled with the notebook folder name, including its leading level-one heading and marker header, and opens it in Edit view with the title field focused
+
+#### Scenario: Matching implicit directory page opens as a draft
+- **WHEN** the notebook contains a top-level directory with descendant pages matching the notebook folder name and no sibling `.md` content file
+- **THEN** the application opens that pending page as an Edit draft without creating its `.md` file
+
+#### Scenario: Matching malformed page is not overwritten
+- **WHEN** a namesake `.md` path exists but does not contain a valid Cartapacio marker header
+- **THEN** the application does not overwrite it or create a duplicate page and reports the failure
+
+#### Scenario: Restored notebook opens its initial page
+- **WHEN** the application restores the last notebook on startup
+- **THEN** the initial namesake page opens using the same existing-or-create behavior
+
+### Requirement: Discover notebook folder hierarchy
+The application MUST discover pages only from non-hidden `.md` files whose YAML header carries the Cartapacio marker. A valid `X.md` page owns sibling folder `X/` as its bundle; valid `.md` files inside bundles become subpages. Intermediate directories containing descendant pages appear as pending pages, while asset-only folders are not pages. Hidden entries, symlinks, files outside bundles, and ignored folders with their subtrees are excluded.
+
+#### Scenario: Folder and sibling file merge into one page
+- **WHEN** the notebook contains a marker-valid `Projects.md` and a `Projects/` folder with a marker-valid `Projects/Plan.md`
+- **THEN** the notebook contains one page `Projects` with content file `Projects.md` and subpage `Plan`, not separate folder and note entries
+
+#### Scenario: Nested folders are discovered
+- **WHEN** the notebook contains nested folders with marker-valid Markdown files
+- **THEN** each marker-valid file is discovered with its nested page hierarchy and base path
+
+#### Scenario: Directory without Markdown file is an implicit page
+- **WHEN** the notebook contains `Journal/2026/12/2026-12-17.md` with a valid marker and none of the intermediate directories have sibling `.md` files
+- **THEN** `Journal`, `2026`, and `12` appear as pending pages containing the valid page beneath them
+
+#### Scenario: Other entries are ignored
+- **WHEN** a notebook folder contains asset-only folders without pages, non-Markdown files outside any page bundle, hidden files, or hidden folders
+- **THEN** none of those entries appear as notebook pages
+
+#### Scenario: Ignored folder and its content are excluded from discovery
+- **WHEN** `cartapacio.toml` lists `Archive` in `ignored_folders` and the notebook contains `Archive.md`, an `Archive/` folder, and nested pages inside it
+- **THEN** the discovered notebook contains no `Archive` page or descendants while those files remain unchanged on disk
+
+#### Scenario: Nested ignored folder is excluded
+- **WHEN** `cartapacio.toml` lists `Projects/Drafts` in `ignored_folders` and `Projects` has other subpages
+- **THEN** `Projects/Drafts` and its descendants are excluded from the discovered page tree while the other `Projects` content and subpages are discovered
+
+### Requirement: Deterministic notebook ordering
+Notebook pages MUST be ordered deterministically at every level of the page tree, sorted alphabetically case-insensitively with a stable tiebreak.
+
+#### Scenario: Sidebar data has stable order
+- **WHEN** a notebook has sibling pages with different letter casing
+- **THEN** pages at each level are returned in a stable case-insensitive alphabetical order
+
+### Requirement: Folder-note page layout
+A page MUST have a `.md` content file carrying the Cartapacio marker, and page identity MUST be keyed by its notebook-relative base path stem rather than by YAML title. A page `X` owns sibling folder `X/` as its bundle for assets and subpages; a pending page owns its directory as its bundle until its content file is created.
+
+#### Scenario: Page content and subpages share a base path
+- **WHEN** page `Projects` has content and assets or subpages
+- **THEN** its content is stored in `Projects.md` and its assets and subpages are stored inside `Projects/`
+
+#### Scenario: Nested page paths extend the parent path
+- **WHEN** page `Plan` is a subpage of page `Projects` or its intermediate directory is pending
+- **THEN** its content path is `Projects/Plan.md` and its own assets and subpages live under `Projects/Plan/`
+
+### Requirement: Open notebook from command line or desktop path
+Cartapacio MUST accept an optional notebook folder path on startup or through a single-instance open request, open that folder as the active notebook, and focus the existing window when a running instance receives the request; invalid or non-folder paths MUST be rejected without changing the active notebook.
+
+#### Scenario: Launch with a notebook folder argument
+- **WHEN** the user runs `cartapacio /path/to/notebook` with an existing folder
+- **THEN** Cartapacio opens that folder as the active notebook using the normal configuration and initial-or-last-page flow
+
+#### Scenario: Running instance receives a folder path
+- **WHEN** Cartapacio is already running and another invocation is started with an existing notebook folder path
+- **THEN** the running window becomes active and opens that notebook instead of starting a second window
+
+#### Scenario: Invalid path leaves the current notebook intact
+- **WHEN** the supplied path is missing, not a directory, hidden, or unreadable
+- **THEN** the application reports a concise error and keeps the previous notebook or placeholder state usable
+
+#### Scenario: Launch without a path keeps existing restore behavior
+- **WHEN** Cartapacio starts with no path argument
+- **THEN** it restores the last notebook and window state as before

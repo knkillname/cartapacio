@@ -1,0 +1,62 @@
+# release-readiness Specification
+
+## Purpose
+Defines continuous integration, mandatory release gating, release metadata consistency, and documented human verification required before publishing Cartapacio releases.
+
+## Requirements
+
+### Requirement: Continuous integration strict verification
+The repository MUST run one reusable verification workflow on every push and pull request on Ubuntu 26.04 that installs the required GTK, gettext, and Rust tooling and runs formatting, strict Clippy, tests, build, warning-free rustdoc, strict OpenSpec validation, and gettext catalog validation.
+
+#### Scenario: Push or pull request runs the full strict suite
+- **WHEN** a commit is pushed or a pull request is opened on any branch
+- **THEN** the continuous integration workflow executes the same strict verification commands required by the project and fails the check if any command exits non-zero
+
+#### Scenario: Shared verification command list stays in one place
+- **WHEN** a contributor runs the local verification script or either GitHub workflow invokes the verification gate
+- **THEN** all entry points run the same ordered strict command list from one repository definition
+
+#### Scenario: Catalog drift fails continuous integration
+- **WHEN** source strings change without a refreshed gettext template or complete shipped catalogs
+- **THEN** the verification job fails before a change can be treated as ready
+
+### Requirement: Mandatory release quality gate
+The tag-triggered release workflow MUST complete the reusable strict verification gate before building archives or packages and MUST NOT publish any release asset when the gate fails.
+
+#### Scenario: Release build waits for verification
+- **WHEN** a matching `v*` tag is pushed
+- **THEN** the verification job runs first and all build and publish jobs depend on its success
+
+#### Scenario: Failed gate stops publication
+- **WHEN** formatting, Clippy, tests, build, docs, OpenSpec validation, or catalog validation fails for a release tag
+- **THEN** no release asset is uploaded or published and the workflow exits non-zero
+
+#### Scenario: Tag version guard remains mandatory
+- **WHEN** a pushed release tag does not match the `Cargo.toml` version
+- **THEN** the release workflow fails before building or publishing assets
+
+### Requirement: Release metadata consistency
+The release workflow or its metadata check MUST reject a release when `Cargo.toml` has no matching dated `CHANGELOG.md` section for the tag version or when the changelog comparison links for that version are missing.
+
+#### Scenario: Matching version and changelog section pass
+- **WHEN** `Cargo.toml` declares version `1.0.0`, the tag is `v1.0.0`, and `CHANGELOG.md` contains a dated `1.0.0` section with a comparison link
+- **THEN** release metadata validation succeeds before publication
+
+#### Scenario: Missing or mismatched changelog section fails
+- **WHEN** a release tag matches `Cargo.toml` but `CHANGELOG.md` has no dated section for that version or lacks its comparison link
+- **THEN** the release workflow fails before building or publishing assets
+
+### Requirement: Release readiness checklist and manual verification record
+Project documentation MUST include a release-readiness checklist page that lists version and changelog updates, the pre-1.0 string freeze and catalog checks, the full verification suite, completed manual UI verification, per-locale verification with any host-locale limitations recorded, archival of completed OpenSpec changes, and release asset verification.
+
+#### Scenario: Contributor follows one checklist before tagging
+- **WHEN** a contributor prepares a release
+- **THEN** the checklist page names every required automated command, manual UI and locale verification step, metadata update, and asset smoke check in order
+
+#### Scenario: Manual verification evidence is recorded before release
+- **WHEN** manual UI or locale checks cannot be completed on the development host or are completed before tagging
+- **THEN** the release record documents what was verified, on which host or desktop, and any limitation that must be completed before announcement
+
+#### Scenario: Documentation links remain valid
+- **WHEN** the checklist and verification documentation are updated
+- **THEN** the documentation notebook validation test passes with valid front matter timestamps and relative links
