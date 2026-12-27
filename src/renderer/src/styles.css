@@ -127,6 +127,10 @@ textarea {
   min-height: 0;
 }
 
+.cp-app--sidebar-collapsed .cp-workspace {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .cp-sidebar {
   min-width: 200px;
   max-width: 300px;

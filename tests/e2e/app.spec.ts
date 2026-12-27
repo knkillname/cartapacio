@@ -96,6 +96,16 @@ test.describe('Cartapacio Electron shell', () => {
       const width = await page.evaluate(() => window.innerWidth);
       expect(width).toBeGreaterThanOrEqual(1024);
 
+      const content = page.locator('main[role="main"]');
+      const collapsedSidebarWidth = (await content.boundingBox())?.width ?? 0;
+      await page.getByRole('button', { name: 'Sidebar' }).click({ force: true });
+      await expect(page.getByRole('navigation', { name: 'Notebook' })).toBeHidden();
+      const expandedContent = await content.boundingBox();
+      expect(expandedContent?.x ?? width).toBeLessThanOrEqual(1);
+      expect(expandedContent?.width ?? 0).toBeGreaterThan(collapsedSidebarWidth + 200);
+      await page.getByRole('button', { name: 'Sidebar' }).click({ force: true });
+      await expect(page.getByRole('navigation', { name: 'Notebook' })).toBeVisible();
+
       await page.getByRole('button', { name: 'Edit Page' }).click({ force: true });
       await expect(page.locator('.cm-content')).toBeVisible();
       await expect(page.locator('.cm-content')).toContainText('Hello from **Cartapacio** E2E.');
