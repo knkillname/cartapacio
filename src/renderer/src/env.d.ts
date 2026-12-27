@@ -8,6 +8,11 @@ declare module '*.vue' {
   export default component;
 }
 
+declare module '*.po?raw' {
+  const content: string;
+  export default content;
+}
+
 declare global {
   interface Window {
     cartapacio?: CartapacioBridge;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import PopoverMenu, { type MenuItem } from './PopoverMenu.vue';
 import { computed } from 'vue';
+import { t } from '../i18n';
 
 const props = defineProps<{
   hasNotebook: boolean;
@@ -11,10 +12,10 @@ const emit = defineEmits<{ action: [id: string] }>();
 
 const items = computed<MenuItem[]>(() => {
   const list: MenuItem[] = [
-    { id: 'open-notebook', label: 'Open Notebook…' },
-    { id: 'new-notebook', label: 'New Notebook…' },
-    { id: 'recent-notebooks', label: 'Recent Notebooks…' },
-    { id: 'trash', label: 'Trash', separatorBefore: true }
+    { id: 'open-notebook', label: t('Open Notebook…') },
+    { id: 'new-notebook', label: t('New Notebook…') },
+    { id: 'recent-notebooks', label: t('Recent Notebooks') },
+    { id: 'trash', label: t('Trash'), separatorBefore: true }
   ];
   if (props.journalActive) {
     list.push(
@@ -25,11 +26,11 @@ const items = computed<MenuItem[]>(() => {
   list.push(
     {
       id: 'notebook-settings',
-      label: 'Notebook Settings',
+      label: t('Notebook Settings'),
       disabled: !props.hasNotebook,
       separatorBefore: true
     },
-    { id: 'preferences', label: 'Preferences' },
+    { id: 'preferences', label: t('Preferences') },
     { id: 'about', label: 'About Cartapacio' }
   );
   return list;
@@ -37,5 +38,5 @@ const items = computed<MenuItem[]>(() => {
 </script>
 
 <template>
-  <PopoverMenu label="Main Menu" :items="items" icon="☰" @select="emit('action', $event)" />
+  <PopoverMenu :label="t('Main Menu')" :items="items" icon="☰" @select="emit('action', $event)" />
 </template>

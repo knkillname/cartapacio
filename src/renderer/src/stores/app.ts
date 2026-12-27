@@ -3,7 +3,9 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { SystemAppearance } from '@core/model/types';
+import type { CartapacioBridge } from '@core/model/ipc';
 import type { ColorThemeId } from '@core/theme/themes';
+import { applyThemeToDocument } from '../theme/applyTheme';
 
 export interface ToastItem {
   id: string;
@@ -62,12 +64,35 @@ export const useAppStore = defineStore('app', () => {
     modals.value = modals.value.filter((modal) => modal.id !== id);
   }
 
+  function applyCurrentTheme(root?: HTMLElement): void {
+    applyThemeToDocument(colorTheme.value, appearance.value, root);
+  }
+
   function setAppearance(next: SystemAppearance): void {
     appearance.value = next;
   }
 
+  function handleAppearanceChanged(next: SystemAppearance): void {
+    appearance.value = next;
+    applyCurrentTheme();
+  }
+
   function setColorTheme(theme: ColorThemeId): void {
     colorTheme.value = theme;
+    applyCurrentTheme();
+  }
+
+  async function initializeAppearance(bridge?: CartapacioBridge | null): Promise<void> {
+    const api = bridge ?? (typeof window !== 'undefined' ? (window.cartapacio ?? null) : null);
+    if (api) {
+      try {
+        const next = await api.request<SystemAppearance>('app:get-appearance');
+        if (next && typeof next === 'object') appearance.value = next;
+      } catch {
+        // default light appearance remains active
+      }
+    }
+    applyCurrentTheme();
   }
 
   function setSpinner(visible: boolean): void {
@@ -86,8 +111,11 @@ export const useAppStore = defineStore('app', () => {
     dismissToast,
     openModal,
     closeModal,
+    applyCurrentTheme,
     setAppearance,
+    handleAppearanceChanged,
     setColorTheme,
+    initializeAppearance,
     setSpinner
   };
 });

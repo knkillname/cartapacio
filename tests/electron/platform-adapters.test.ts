@@ -59,6 +59,21 @@ describe('appearance adapter', () => {
       readTextScale: macReader
     });
     expect(await mac.get()).toEqual({ dark: true, highContrast: false, textScale: 1 });
+    const accented = new ElectronThemeProvider({
+      platform: 'darwin',
+      nativeTheme: native,
+      accent: '#ff6600',
+      foreground: '#eeeeee',
+      background: '#101010'
+    });
+    expect(await accented.get()).toEqual({
+      dark: true,
+      highContrast: false,
+      textScale: 1,
+      accent: '#ff6600',
+      foreground: '#eeeeee',
+      background: '#101010'
+    });
     expect(macReader).not.toHaveBeenCalled();
     mac.subscribe(() => undefined)();
     expect(native.listeners).toEqual([]);

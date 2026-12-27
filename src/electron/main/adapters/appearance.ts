@@ -29,6 +29,8 @@ export interface AppearanceOptions {
   platform?: NodeJS.Platform;
   nativeTheme: NativeThemeLike;
   accent?: string;
+  foreground?: string;
+  background?: string;
   readTextScale?: () => number;
   monitorSpawn?: MonitorSpawn;
 }
@@ -84,11 +86,15 @@ export class ElectronThemeProvider implements ThemeProvider {
   private monitor: { kill(): void } | null = null;
   private cachedTextScale = 1;
   private accent?: string;
+  private foreground?: string;
+  private background?: string;
 
   constructor(private readonly options: AppearanceOptions) {
     this.platform = options.platform ?? process.platform;
     if (options.readTextScale) this.textScaleReader = options.readTextScale;
     if (options.accent !== undefined) this.accent = options.accent;
+    if (options.foreground !== undefined) this.foreground = options.foreground;
+    if (options.background !== undefined) this.background = options.background;
     if (this.platform === 'linux') {
       this.cachedTextScale = (this.textScaleReader ?? defaultReadTextScale)();
     }
@@ -107,6 +113,8 @@ export class ElectronThemeProvider implements ThemeProvider {
       textScale: this.platform === 'linux' ? this.cachedTextScale : 1
     };
     if (this.accent !== undefined) appearance.accent = this.accent;
+    if (this.foreground !== undefined) appearance.foreground = this.foreground;
+    if (this.background !== undefined) appearance.background = this.background;
     return appearance;
   }
 

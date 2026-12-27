@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref, watch } from 'vue';
 import { useSearchStore } from '../stores/search';
+import { t } from '../i18n';
 
 const search = useSearchStore();
 const input = ref<HTMLInputElement | null>(null);
@@ -42,8 +43,8 @@ function onKeydown(event: KeyboardEvent): void {
       ref="input"
       class="cp-search-entry"
       type="search"
-      aria-label="Search pages"
-      placeholder="Search pages"
+      :aria-label="t('Search pages')"
+      :placeholder="t('Search pages')"
       :value="search.query"
       @input="onInput"
       @keydown="onKeydown"

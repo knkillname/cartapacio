@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PendingTaskDto } from '@core/model/app';
 import { useTasksStore } from '../stores/tasks';
+import { t } from '../i18n';
 
 const tasks = useTasksStore();
 
@@ -39,12 +40,10 @@ function onRowClick(task: PendingTaskDto, event: MouseEvent): void {
     aria-label="Tasks"
   >
     <span class="cp-status-symbolic" aria-hidden="true">☑</span>
-    <h2>No Pending Tasks</h2>
-    <p class="cp-row-description">
-      There are no unchecked task list items in the visible pages of this notebook.
-    </p>
+    <h2>{{ t('No Pending Tasks') }}</h2>
+    <p class="cp-row-description">{{ t('Add tasks to pages with - [ ]') }}</p>
   </section>
-  <ul v-else class="cp-tasks-list" role="list" aria-label="Pending tasks">
+  <ul v-else class="cp-tasks-list" role="list" :aria-label="t('Tasks')">
     <li
       v-for="task in tasks.tasks"
       :key="taskKey(task)"

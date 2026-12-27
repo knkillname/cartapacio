@@ -459,7 +459,7 @@ describe('search and tasks components', () => {
     });
     await flushPromises();
     expect(wrapper.find('h2').text()).toBe('No Results');
-    expect(wrapper.text()).toContain('No pages match your search');
+    expect(wrapper.text()).toContain('Try a different search term');
 
     search.handleEvent({
       type: 'search:batch',

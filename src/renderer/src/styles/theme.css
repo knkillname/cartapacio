@@ -1,0 +1,8 @@
+/* Full Read-view page background coverage for active color theme. */
+.cp-content:has(> .cp-read-view) {
+  background: var(--cp-page-bg, transparent);
+}
+
+.cp-read-view {
+  min-height: 100%;
+}

@@ -1,10 +1,15 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   allocateMnemonics,
+  catalogForLocales,
   createI18n,
   explicitMnemonic,
   formatMessage,
   localeCandidates,
+  localeCandidatesFromEnvironment,
+  parseCatalogJson,
+  parsePoCatalog,
   parsePluralForms,
   stripMnemonicMarkers
 } from '../../src/core/i18n/index.js';
@@ -75,5 +80,50 @@ describe('i18n format, plurals, runtime, and mnemonics', () => {
     expect(new Set(dup.filter((key) => key !== null)).size).toBe(
       dup.filter((key) => key !== null).length
     );
+  });
+
+  it('parses PO catalogs and compiled JSON catalogs with headers, plurals, contexts, and fuzzy skipping', () => {
+    const sample = `msgid ""\nmsgstr ""\n"Language: es\\n"\n"Content-Type: text/plain; charset=UTF-8\\n"\n"Plural-Forms: nplurals=2; plural=(n != 1);\\n"\n\n# comment\nmsgid "Open Notebook"\nmsgstr "Abrir cuaderno"\n\n#, fuzzy\nmsgid "Fuzzy"\nmsgstr "Borrador"\n\nmsgctxt "menu"\nmsgid "Close"\nmsgstr "Cerrar menú"\n\nmsgid "One page"\nmsgid_plural "%d pages"\nmsgstr[0] "Una página"\nmsgstr[1] "%d páginas"\n\nmsgid ""\n"Multi "\n"line"\nmsgstr ""\n"Multi "\n"línea"\n`;
+    const parsed = parsePoCatalog(sample, 'es');
+    expect(parsed.headers.Language).toBe('es');
+    expect(parsed.headers['Plural-Forms']).toContain('nplurals=2');
+    expect(parsed.entries.find((entry) => entry.msgid === 'Open Notebook')?.msgstr[0]).toBe(
+      'Abrir cuaderno'
+    );
+    expect(parsed.entries.some((entry) => entry.msgid === 'Fuzzy')).toBe(false);
+    expect(parsed.entries.find((entry) => entry.msgctxt === 'menu')?.msgstr[0]).toBe('Cerrar menú');
+    expect(parsed.entries.find((entry) => entry.msgid === 'Multi line')?.msgstr[0]).toBe(
+      'Multi línea'
+    );
+    const ctx = createI18n(parsed);
+    expect(ctx.t('One page')).toBe('Una página');
+    expect(ctx.tn('One page', '%d pages', 2)).toBe('%d páginas');
+    const json = parseCatalogJson(parsed);
+    expect(json?.entries.length).toBe(parsed.entries.length);
+    expect(parseCatalogJson({ locale: 'es', entries: [{ msgid: 1 }] })).toBeNull();
+    expect(parseCatalogJson(null)).toBeNull();
+
+    const realText = readFileSync('po/es/LC_MESSAGES/cartapacio.po', 'utf8');
+    const real = parsePoCatalog(realText, 'es');
+    expect(real.entries.length).toBeGreaterThan(100);
+    expect(createI18n(real).t('Search Pages')).toBe('Buscar páginas');
+  });
+
+  it('selects catalogs by raw locale lists and environment precedence', () => {
+    const es = parsePoCatalog('msgid "A"\nmsgstr "ES"\n', 'es');
+    const fr = parsePoCatalog('msgid "A"\nmsgstr "FR"\n', 'fr');
+    const catalogs = { es, fr };
+    expect(catalogForLocales(catalogs, ['pt_BR', 'fr_FR.UTF-8'])).toBe(fr);
+    expect(catalogForLocales(catalogs, ['en_US', 'xx'])).toBeNull();
+    expect(catalogForLocales(catalogs, ['es_ES'])).toBe(es);
+    expect(
+      localeCandidatesFromEnvironment({
+        LANGUAGE: 'de:fr_FR',
+        LC_ALL: 'es_ES.UTF-8',
+        LC_MESSAGES: 'it_IT',
+        LANG: 'pt_BR.UTF-8'
+      })
+    ).toEqual(['de', 'fr_FR', 'fr', 'es_ES', 'es', 'it_IT', 'it', 'pt_BR', 'pt']);
+    expect(localeCandidatesFromEnvironment({ LANG: 'en_US.UTF-8' })).toEqual([]);
   });
 });

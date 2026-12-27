@@ -24,6 +24,7 @@ import type { WorkspaceId } from '../../core/model/types.js';
 import { IpcRouter, requireObject, requireStringField } from './ipc/router.js';
 import { lockdownBrowserWindow } from './security.js';
 import { ElectronThemeProvider } from './adapters/appearance.js';
+import { loadHostLocale } from './adapters/locale.js';
 import { ElectronOpener } from './adapters/opener.js';
 import { assetProtocolResponse, resolveAssetProtocolRequest } from './adapters/asset-protocol.js';
 import { getPlatformCapabilities } from './adapters/platform-capabilities.js';
@@ -113,6 +114,7 @@ const openQueue = new OpenPathQueue();
 const closeCoordinator = new CloseCoordinator();
 let stateTracker: WindowStateTracker;
 const platformPaths = new NodePlatformPaths();
+let hostLocale = loadHostLocale({ env: process.env, cwd: process.cwd() });
 const jobRunner = new ElectronJobRunner({
   workerScript: join(__dirname, 'worker.js'),
   mode: 'auto',
@@ -146,6 +148,14 @@ ipcRouter.register('debug:echo', {
 });
 ipcRouter.register('app:get-platform-capabilities', {
   handler: () => ({ ...getPlatformCapabilities(), paths: platformPaths.paths })
+});
+ipcRouter.register('app:get-locale', {
+  handler: () => ({
+    locale: hostLocale.locale,
+    catalog: hostLocale.catalog,
+    directory: hostLocale.directory,
+    preferred: hostLocale.preferred
+  })
 });
 const opener = new ElectronOpener({
   rootFor: (workspace) => ipcRouter.registry.get(workspace)?.root ?? null,
@@ -192,6 +202,8 @@ registerNotebookHandlers(ipcRouter, notebookService);
 ipcRouter.register('notebook:open-dialog', {
   handler: async () => {
     const options = {
+      title: hostLocale.i18n.t('Open Notebook'),
+      buttonLabel: hostLocale.i18n.t('Open'),
       properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[]
     };
     const result = mainWindow
@@ -205,6 +217,8 @@ ipcRouter.register('notebook:open-dialog', {
 ipcRouter.register('notebook:open-new-dialog', {
   handler: async () => {
     const options = {
+      title: hostLocale.i18n.t('New Notebook'),
+      buttonLabel: hostLocale.i18n.t('Select'),
       properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[]
     };
     const result = mainWindow
@@ -337,6 +351,13 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(async () => {
+    hostLocale = loadHostLocale({
+      env: process.env,
+      cwd: process.cwd(),
+      isPackaged: app.isPackaged,
+      resourcesPath: process.resourcesPath,
+      execPath: process.execPath
+    });
     jobRunner.setUtilityAvailable(true);
     const appearance = new ElectronThemeProvider({
       nativeTheme: nativeTheme as never,

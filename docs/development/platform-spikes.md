@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T22:35:00+00:00
+updated: 2026-12-26T22:45:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## MVP theme/appearance and i18n wiring implementation
+
+- Decision: Pinia app store owns color-theme/system-appearance state: `initializeAppearance` requests `app:get-appearance` and applies tokens, `handleAppearanceChanged` consumes preload `appearance:changed` events, and `setColorTheme` applies immediately. `applyThemeToDocument` derives named theme polarity independent of system appearance so named dark/light themes switch chrome polarity, honors optional runtime foreground/background/accent colors for Automatic, applies shared core palette/typography CSS variables, and sets `data-theme`/`data-polarity`/`data-high-contrast` plus `color-scheme`; Read view content area receives the active page background. Appearance adapter now carries optional accent/foreground/background. Renderer i18n runtime initializes before Vue mount via async bootstrap: bundled source PO catalogs are parsed by pure core `parsePoCatalog` for direct renderer imports (no per-label IPC), while host `app:get-locale` returns compiled JSON catalog/override loaded from `CARTAPACIO_LOCALEDIR` (when set) or development/packaged locale directories, with ordered `LANGUAGE`/`LC_ALL`/`LC_MESSAGES`/`LANG` locale candidates and English fallback. Main loads the same locale adapter for native dialog title/button strings, and renderer shell/search/tasks/menu strings already present in catalogs use reactive `t`/`tn` helpers. Added locale directory/catalog adapter tests, PO/JSON/runtime tests, appearance event tests, and translated component tests.
 
 ## MVP search and tasks UI implementation
 

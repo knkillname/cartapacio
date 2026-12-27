@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import type { SearchResultDto } from '@core/model/app';
 import { useSearchStore } from '../stores/search';
+import { t } from '../i18n';
 
 const search = useSearchStore();
 const activeIndex = ref(0);
@@ -63,26 +64,31 @@ function onOptionKeydown(event: KeyboardEvent, index: number): void {
 <template>
   <section v-if="showGuide" class="cp-placeholder cp-status-page" aria-label="Search">
     <span class="cp-status-symbolic" aria-hidden="true">⌕</span>
-    <h2>Search Pages</h2>
+    <h2>{{ t('Search Pages') }}</h2>
     <p class="cp-row-description">
-      Search page titles and content across this notebook. Results update as you type.
+      {{ t('Type to search titles and content in this notebook') }}
     </p>
   </section>
   <section v-else-if="showSearching" class="cp-placeholder cp-status-page" aria-label="Searching">
     <span class="cp-status-symbolic" aria-hidden="true">⌕</span>
-    <h2>Searching…</h2>
-    <p class="cp-row-description" role="status">Looking for matching pages…</p>
+    <h2>{{ t('Searching…') }}</h2>
+    <p class="cp-row-description" role="status">{{ t('Searching…') }}</p>
   </section>
   <section v-else-if="showNoResults" class="cp-placeholder cp-status-page" aria-label="No Results">
     <span class="cp-status-symbolic" aria-hidden="true">∅</span>
-    <h2>No Results</h2>
-    <p class="cp-row-description">
-      No pages match your search. Try a different word or check the spelling.
-    </p>
+    <h2>{{ t('No Results') }}</h2>
+    <p class="cp-row-description">{{ t('Try a different search term') }}</p>
   </section>
-  <section v-else class="cp-search-results-view" aria-label="Search results">
-    <p v-if="search.busy" class="cp-row-description cp-search-status" role="status">Searching…</p>
-    <ul ref="listElement" class="cp-search-results" role="listbox" aria-label="Search results">
+  <section v-else class="cp-search-results-view" :aria-label="t('Search Results')">
+    <p v-if="search.busy" class="cp-row-description cp-search-status" role="status">
+      {{ t('Searching…') }}
+    </p>
+    <ul
+      ref="listElement"
+      class="cp-search-results"
+      role="listbox"
+      :aria-label="t('Search Results')"
+    >
       <li
         v-for="(result, index) in search.results"
         :key="`${result.basePath}|${result.contentPath}`"

@@ -21,11 +21,11 @@ import SearchView from './components/SearchView.vue';
 import TasksView from './components/TasksView.vue';
 import { parentPath } from '@core/model/index';
 import { actionForKeyboardEvent } from './composables/useShortcuts';
+import { t } from './i18n';
 import { useAppStore } from './stores/app';
 import { useNotebookStore } from './stores/notebook';
 import { useSearchStore } from './stores/search';
 import { useTasksStore } from './stores/tasks';
-import { applyThemeToDocument } from './theme/applyTheme';
 import type { ColorThemeId } from '@core/theme/themes';
 import type { SystemAppearance } from '@core/model/types';
 import type { IpcEvent } from '@core/model/ipc';
@@ -68,12 +68,7 @@ const tasksExplorerActive = computed(() =>
   (notebook.snapshot?.config.activePlugins ?? []).includes('tasks-explorer')
 );
 
-function refreshTheme(): void {
-  applyThemeToDocument(app.colorTheme, app.appearance);
-}
-
 onMounted(async () => {
-  refreshTheme();
   const bridge = window.cartapacio;
   if (!bridge) return;
   bridge.appReady();
@@ -88,8 +83,7 @@ onMounted(async () => {
   });
   bridge.onEvent((event: IpcEvent) => {
     if (event.type === 'appearance:changed' && event.data) {
-      app.setAppearance(event.data as SystemAppearance);
-      refreshTheme();
+      app.handleAppearanceChanged(event.data as SystemAppearance);
     } else if (event.type === 'notebook:changed' && event.data) {
       const data = event.data as { snapshot?: NotebookSnapshotDto };
       if (data.snapshot) notebook.applyExternalSnapshot(data.snapshot);
@@ -101,13 +95,7 @@ onMounted(async () => {
       });
     }
   });
-  void bridge
-    .request<SystemAppearance>('app:get-appearance')
-    .then((appearance) => {
-      app.setAppearance(appearance);
-      refreshTheme();
-    })
-    .catch(() => undefined);
+  void app.initializeAppearance(bridge);
   void bridge
     .request<Record<string, unknown>>('app:get-platform-capabilities')
     .then((caps) => {
@@ -317,7 +305,6 @@ async function newPage(): Promise<void> {
 
 function setTheme(theme: ColorThemeId): void {
   app.setColorTheme(theme);
-  refreshTheme();
 }
 
 defineExpose({ setTheme });
@@ -348,8 +335,8 @@ defineExpose({ setTheme });
         "
         type="button"
         class="cp-icon-button"
-        aria-label="Back"
-        title="Back"
+        :aria-label="t('Back')"
+        :title="t('Back')"
         @click="notebook.goBack"
       >
         <span aria-hidden="true">←</span>
@@ -363,8 +350,8 @@ defineExpose({ setTheme });
         "
         type="button"
         class="cp-icon-button"
-        aria-label="Forward"
-        title="Forward"
+        :aria-label="t('Forward')"
+        :title="t('Forward')"
         @click="notebook.goForward"
       >
         <span aria-hidden="true">→</span>
@@ -373,11 +360,11 @@ defineExpose({ setTheme });
         v-if="notebook.hasNotebook && notebook.contentView === 'content' && !notebook.openInEdit"
         type="button"
         class="cp-button"
-        aria-label="New Page"
-        title="New Page"
+        :aria-label="t('New Page')"
+        :title="t('New Page')"
         @click="newPage"
       >
-        New Page
+        {{ t('New Page') }}
       </button>
       <div class="cp-header-spacer"></div>
       <h1 class="cp-app-title">{{ notebook.activeTitle }}</h1>
@@ -390,8 +377,8 @@ defineExpose({ setTheme });
         "
         type="button"
         class="cp-icon-button"
-        aria-label="Search Pages"
-        title="Search Pages"
+        :aria-label="t('Search Pages')"
+        :title="t('Search Pages')"
         :aria-pressed="notebook.contentView === 'search'"
         @click="search.toggle()"
       >
@@ -406,8 +393,8 @@ defineExpose({ setTheme });
         "
         type="button"
         class="cp-icon-button"
-        aria-label="Tasks"
-        title="Tasks"
+        :aria-label="t('Tasks')"
+        :title="t('Tasks')"
         :aria-pressed="notebook.contentView === 'tasks'"
         @click="toggleTasksFromHeader"
       >
@@ -422,11 +409,11 @@ defineExpose({ setTheme });
         "
         type="button"
         class="cp-button cp-button--suggested"
-        aria-label="Done Editing"
-        title="Finish Editing"
+        :aria-label="t('Done Editing')"
+        :title="t('Finish Editing')"
         @click="notebook.toggleEditMode"
       >
-        ✓ Done
+        ✓ {{ t('Done') }}
       </button>
       <button
         v-else-if="
@@ -434,11 +421,11 @@ defineExpose({ setTheme });
         "
         type="button"
         class="cp-button"
-        aria-label="Edit Page"
-        title="Edit Markdown"
+        :aria-label="t('Edit Page')"
+        :title="t('Edit Markdown')"
         @click="notebook.toggleEditMode"
       >
-        ✎ Edit
+        ✎ {{ t('Edit') }}
       </button>
       <PopoverMenu
         v-if="
@@ -447,7 +434,7 @@ defineExpose({ setTheme });
           notebook.activePage &&
           !notebook.openInEdit
         "
-        label="Page Menu"
+        :label="t('Page Menu')"
         icon="⋯"
         :items="pageMenuItems"
         @select="onPageMenuSelect"
@@ -485,7 +472,7 @@ defineExpose({ setTheme });
       <Banner
         v-if="notebook.recoverySnapshots.length > 0"
         kind="warning"
-        title="Unsaved changes recovered"
+        :title="t('Unsaved changes recovered')"
         message="Cartapacio found unsaved edits from a previous session."
       >
         <template #actions>
@@ -497,7 +484,7 @@ defineExpose({ setTheme });
               notebook.recoveryDialogOpen = true;
             "
           >
-            Review
+            {{ t('Review') }}
           </button>
         </template>
       </Banner>
@@ -518,8 +505,8 @@ defineExpose({ setTheme });
       :content-path="notebook.activePage.contentPath"
     />
     <section v-else class="cp-placeholder">
-      <h2>Select a page</h2>
-      <p class="cp-row-description">Choose a page from the sidebar.</p>
+      <h2>{{ t('Select a Page') }}</h2>
+      <p class="cp-row-description">{{ t('Choose a page from the sidebar') }}</p>
     </section>
 
     <template #overlays>

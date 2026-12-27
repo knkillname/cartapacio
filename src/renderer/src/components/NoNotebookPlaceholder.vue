@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import illustration from '../assets/notebook-illustration.svg';
+import { t } from '../i18n';
 
 defineEmits<{ open: []; create: [] }>();
 </script>
@@ -13,9 +14,11 @@ defineEmits<{ open: []; create: [] }>();
     </p>
     <div class="cp-placeholder-actions">
       <button type="button" class="cp-button cp-button--suggested" @click="$emit('open')">
-        Open Notebook…
+        {{ t('Open Notebook…') }}
       </button>
-      <button type="button" class="cp-button" @click="$emit('create')">New Notebook…</button>
+      <button type="button" class="cp-button" @click="$emit('create')">
+        {{ t('New Notebook…') }}
+      </button>
     </div>
   </section>
 </template>

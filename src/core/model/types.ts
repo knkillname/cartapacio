@@ -87,6 +87,8 @@ export interface SystemAppearance {
   dark: boolean;
   highContrast: boolean;
   accent?: string;
+  foreground?: string;
+  background?: string;
   textScale: number;
   monospaceFont?: string;
 }
