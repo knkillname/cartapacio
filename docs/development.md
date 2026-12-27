@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Development
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-26T19:05:00+00:00
+updated: 2026-12-27T01:30:00+00:00
 tags:
   - documentation
   - development
@@ -12,7 +12,27 @@ tags:
 
 Cartapacio is implemented as one TypeScript codebase with an isomorphic core under `src/core/`, an Electron host under `src/electron/`, and a Vue 3 renderer under `src/renderer/`. UI-independent document, notebook, link, task, search, config, theme, i18n, and feature-registry logic lives in the core; the Electron host owns filesystem, watcher, IPC, security, and platform adapters; Vue owns the GNOME HIG / Adwaita-inspired interface.
 
-Linux on Ubuntu 26.04 is the primary release target. macOS runs the same Electron codebase for development, while browser and Android ports are future degraded-capability adapters behind the same core ports. There is no Rust backend, no third-party plugin runtime, no local HTTP loopback server, and no network fetching for content or assets.
+## Repository layout
+
+- `src/core/` — pure TypeScript modules with zero `node:*`, Electron, Vue, or DOM imports: markdown/note/source parsing, notebook scanning and management, links, tasks, search, properties, resources, themes, i18n, config, features, storage models, and portable port interfaces.
+- `src/electron/main/` — Electron main-process host: Node `StorageAdapter`, platform paths, watcher, lifecycle, security/CSP/network guard, asset protocol, typed IPC router and handlers, notebook service, trash/recovery stores, and trusted utility-process/worker-thread job runner.
+- `src/electron/preload/` — minimal typed context-bridge exposing `window.cartapacio.request`, cancellation, and host events.
+- `src/renderer/src/` — sandboxed Vue 3 + Pinia application: components, stores, CodeMirror 6 editor integration, Read-view rendering (including bundled KaTeX and the offline Mermaid SVG renderer), i18n runtime, and CSS design tokens/styles.
+- `tests/` — Vitest unit, contract, component, Electron host, packaging, docs-notebook, and platform-spike suites. Playwright Electron E2E tests run separately with `npm run test:e2e` when configured.
+- `docs/` — this Cartapacio documentation notebook, validated by `tests/docs.test.ts`.
+- `packaging/` and `scripts/` — desktop/AppArmor/fuses templates, deterministic tarball/`.deb` release packaging, installer, strict verification, gettext tooling, and release metadata checks.
+
+## Running and building
+
+Use Node.js 22+ (Node 24 in CI) and install dependencies with `npm ci`. Electron is a dev dependency and is downloaded by its install script; the repository does not commit Electron binaries. Run the development application with `npm run dev`, build production main/preload/renderer output with `npm run build`, and run the strict verification gate with `bash scripts/verify.sh`. Packaging is documented in [Installation](installation.md) and [Verification](development/verification.md).
+
+The core is deliberately portable: Electron adapters implement the ports in `src/core/ports/`, and the Vue renderer imports pure core modules directly for theme, i18n, markdown, search, and model logic while privileged operations go through typed preload IPC. There is no Rust backend, no third-party plugin runtime, no local HTTP loopback server, and no network fetching for content or assets.
+
+## Platform and degraded-support notes
+
+- **Ubuntu 26.04 (primary release target):** full XDG storage roots, Electron sandbox/AppArmor or setuid `chrome-sandbox` handling, native folder chooser/opener, file watcher, and packaged `.deb`/tarball releases with complete locale catalogs.
+- **macOS (secondary development target):** runs the same Electron + Vue + TypeScript codebase, maps app storage through Electron `app.getPath` roots instead of XDG, and runs no Linux `gsettings` subprocess. macOS release signing/notarization and host UI smoke checks are manual development limitations until a macOS release is planned.
+- **Browser and Android (future degraded adapters, post-1.0):** conditional OpenSpec changes are required before implementation. Browser File System Access + IndexedDB + `matchMedia` + polling and Android Capacitor/SAF can use the same core ports, but cannot promise POSIX atomic rename, fsync, permission-bit preservation, symlink semantics, or reliable background watchers. The UI negotiates capability flags and must surface those degraded guarantees instead of silently relaxing storage safety.
 
 ## Contributor guides
 
@@ -20,7 +40,7 @@ Linux on Ubuntu 26.04 is the primary release target. macOS runs the same Electro
 - [Verification](development/verification.md) — strict formatting, lint, typecheck, tests, build, documentation, OpenSpec, and packaging checks.
 - [API Documentation](development/api-documentation.md) — TSDoc comments, TypeDoc checks, and examples.
 - [Manual UI Verification](development/manual-ui-verification.md) — host desktop checks.
-- [Internationalization](development/internationalization.md) — gettext catalogs, supported languages, and source-only rules.
+- [Internationalization](development/internationalization.md) — gettext/JSON catalogs, supported languages, and source-only rules.
 - [Translation Glossary](development/translation-glossary.md) — canonical product terms and translations.
 - [Locale Verification](development/locale-verification.md) — per-locale release checks.
 - [Adding a Markdown Capability](development/adding-a-markdown-capability.md) — extending the internal capability registry.

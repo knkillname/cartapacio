@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: LaTeX Math
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-17T12:00:00+00:00
+updated: 2026-12-27T01:30:00+00:00
 tags:
   - documentation
   - user-guide
@@ -10,7 +10,7 @@ tags:
 
 # LaTeX Math
 
-- **LaTeX Math** is enabled by default and typesets inline `$...$` and display `$$...$$` formulas in Read view; disable it for the active notebook in **Notebook Settings** to treat the delimiters as ordinary text. Formulas are rendered entirely offline in-process with pure-Rust typesetting and SVG rasterization; no browser, Node.js, or external TeX installation is needed.
+- **LaTeX Math** is enabled by default and typesets inline `$...$` and display `$$...$$` formulas in Read view; disable it for the active notebook in **Notebook Settings** to treat the delimiters as ordinary text. Formulas are rendered entirely offline in-process by the bundled KaTeX renderer with opaque math output (trust disabled); no network access or external TeX installation is needed.
 - Inline formulas flow with surrounding text and display formulas appear centered between blocks without dollar delimiters. Formulas use the active Read-view foreground, inherit the active page background—including named color theme backgrounds—and refresh when the color theme, contrast setting, display scale, page content, or capability toggle changes.
 - Supported formulas cover common mathematical TeX syntax (fractions, roots, scripts, sums/integrals, Greek symbols, delimiters, matrices, and standard operators). Full LaTeX document compilation, packages, equation numbering, cross-references, and MathML/HTML export are not supported.
 - Math delimiters inside code spans or fenced/indented code blocks stay literal code, and escaped dollars such as `\$5` remain text. With the capability disabled, `$...$` and `$$...$$` remain ordinary Markdown text.

@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Cartapacio Documentation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-19T03:11:00+00:00
+updated: 2026-12-27T01:30:00+00:00
 tags:
   - documentation
   - index
@@ -10,9 +10,9 @@ tags:
 
 # Cartapacio Documentation
 
-Welcome to **Cartapacio** — a calm, local-first notebook for your Markdown pages, built with Rust, GTK4, and libadwaita for Ubuntu 26.04.
+Welcome to **Cartapacio** — a calm, local-first notebook for your Markdown pages, built with Electron, Vue 3, and TypeScript for Ubuntu 26.04 with a GNOME HIG / Adwaita-inspired interface.
 
-Cartapacio treats an ordinary folder on your disk as a notebook. There is no database, no proprietary format, and no manifest file: your pages are plain UTF-8 `.md` files you can read, sync, version, and edit with any other tool. Cartapacio simply gives them a thoughtful GNOME desktop home.
+Cartapacio treats an ordinary folder on your disk as a notebook. There is no database, no proprietary format, and no manifest file: your pages are plain UTF-8 `.md` files you can read, sync, version, and edit with any other tool. Cartapacio simply gives them a thoughtful desktop home.
 
 This `docs/` folder is itself a Cartapacio notebook: open it in Cartapacio to browse these pages, or read them on GitHub.
 
@@ -21,7 +21,7 @@ This `docs/` folder is itself a Cartapacio notebook: open it in Cartapacio to br
 - [Installation](installation.md) — install a release, configure the installer, or run from source.
 - [User Guide](user-guide.md) — read, edit, organize, link, manage resources, and customize notebooks.
 - [Note Format](note-format.md) — YAML front matter, managed fields, tags, and Markdown rules.
-- [Development](development.md) — repository layout, verification, API docs, and contributor workflows.
+- [Development](development.md) — TypeScript architecture, platform support, verification, TSDoc, and contributor workflows.
 - [Collaborating](collaborating.md) — contribution expectations and license information.
 
 ## Highlights
@@ -33,6 +33,8 @@ This `docs/` folder is itself a Cartapacio notebook: open it in Cartapacio to br
 - **Pending tasks** — see every open `- [ ]` task across the notebook and mark it done from one place through the enabled-by-default Tasks Explorer plugin.
 - **Journal** — jump to today's entry or pick a date; entries are stored as normal pages under `Journal/YYYY/MM/`.
 - **Internal links and resources** — follow relative `.md` links, open missing links and pending pages as drafts, render supported images inline, browse page assets in Resources mode, and keep asset and page paths updated when pages or assets are renamed or moved.
-- **Optional Markdown capabilities and shell plugins** — a right-hand table of contents side panel, Tables, LaTeX math, Mermaid diagrams, page information in Properties, and the Tasks Explorer are enabled by default and can be overridden per notebook from generated Notebook Settings controls without changing note files.
-- **Multilingual experience** — complete interface and installer catalogs for Spanish, French, German, Brazilian Portuguese, and Italian alongside the English source, with localized desktop metadata and English fallback.
-- **Native GNOME experience** — libadwaita styling, accessible controls, light/dark and high-contrast support, and host file-chooser integration.
+- **Optional Markdown capabilities and shell plugins** — a right-hand table of contents side panel, Tables, bundled KaTeX LaTeX math, offline Mermaid diagrams, page information in Properties, and the Tasks Explorer are enabled by default and can be overridden per notebook from generated Notebook Settings controls without changing note files.
+- **Multilingual experience** — complete interface and installer catalogs for Spanish, French, German, Brazilian Portuguese, and Italian alongside the English source, with localized desktop metadata, locale-aware dates and file sizes, and English fallback.
+- **GNOME-inspired desktop experience** — Adwaita-inspired CSS design tokens, accessible Vue controls, light/dark and high-contrast support, keyboard shortcuts, and native folder/file dialogs.
+
+Cartapacio runs natively on Ubuntu 26.04; macOS uses the same Electron codebase for development. Future browser and Android adapters are planned as degraded-capability ports behind the isomorphic TypeScript core rather than alternative application backends.

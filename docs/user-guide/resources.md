@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Resources
 created: 2026-12-17T12:00:00+00:00
-updated: 2026-12-19T13:00:00+00:00
+updated: 2026-12-27T01:30:00+00:00
 tags:
   - documentation
   - user-guide

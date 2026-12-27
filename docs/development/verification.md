@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Verification
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-27T00:45:00+00:00
+updated: 2026-12-27T01:30:00+00:00
 tags:
   - documentation
   - development
@@ -28,7 +28,7 @@ The script runs, in order:
 8. `openspec validate --all --strict` — strict OpenSpec change and spec validation.
 9. `scripts/i18n.sh check` — gettext catalog syntax, format, and shipped-locale completeness.
 
-Playwright Electron E2E tests run separately with `npm run test:e2e`; packaging and installer tests run from the release scripts. Golden compatibility fixtures captured from the Rust reference live under `tests/fixtures/` and are validated by `npm test`. Manual host checks are recorded in the [Release Checklist](release-checklist.md).
+Vitest includes packaging/installer fixture tests (`tests/electron/release-packaging.test.ts`), release metadata/workflow/devcontainer tests (`tests/electron/release-readiness.test.ts`), and TypeScript documentation-notebook validation (`tests/docs.test.ts`) covering front matter/H1 headings, relative links, config, live feature examples, and Electron/Vue/TypeScript stack guidance. Playwright Electron E2E tests run separately with `npm run test:e2e` when configured. Golden compatibility fixtures derived from the original Cartapacio reference live under `tests/fixtures/` and are validated by `npm test`. Manual host checks are recorded in the [Release Checklist](release-checklist.md).
 
 ## Performance and security verification baseline
 

@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Translation Glossary
 created: 2026-12-18T23:50:00+00:00
-updated: 2026-12-19T03:11:00+00:00
+updated: 2026-12-27T01:30:00+00:00
 tags:
   - documentation
   - development
@@ -64,7 +64,7 @@ Use this glossary to keep Cartapacio terminology consistent across Spanish (`es`
 - **Page:** A Markdown file managed as a Cartapacio note. Use the same noun for pages in the sidebar, links, dialogs, and properties; do not switch to "document" or "note" in interface text unless the source string does.
 - **Read view / Edit view:** The rendered reading surface and the raw Markdown editing surface. Keep capitalization consistent with the glossary and translate `Read view` and `Edit view` as complete interface labels.
 - **Resource:** A managed non-page file or image inside a page bundle. Translate the singular and plural consistently with the Resource Explorer and page resource actions.
-- **Capability:** An optional Markdown feature controlled by the capability registry (for example Table of Contents, LaTeX Math, Mermaid Diagrams, and Page Information). **Plugin:** A shell-level integration controlled by the plugin registry (for example Journal and Tasks Explorer). Do not swap these two concepts in translations.
+- **Capability:** An optional Markdown feature controlled by the TypeScript capability registry (for example Table of Contents, LaTeX Math, Mermaid Diagrams, and Page Information). **Plugin:** A shell-level integration controlled by the plugin registry (for example Journal and Tasks Explorer). Do not swap these two concepts in translations.
 - **Task:** A Markdown task-list item shown in the Tasks Explorer. **Journal:** Daily pages kept in the journal folder and shown in the journal calendar.
 - **Properties:** The page-properties dialog containing tags, timestamps, and capability-enabled page details. **Page Information:** The capability that supplies backlinks, related pages, and page facts within Properties.
 - **Title / Tags / Created / Updated:** Stable metadata labels. Keep date labels concise and do not add trailing punctuation to labels or headings.
@@ -75,7 +75,7 @@ Use this glossary to keep Cartapacio terminology consistent across Spanish (`es`
 
 Keep the following source content unchanged unless a source string explicitly includes a translatable word around it:
 
-- Product and format names: `Cartapacio`, `GNOME`, `Markdown`, `LaTeX`, `Mermaid`, `GitHub`, `IDLE`, `Monokai`, `Dracula`, `Solarized`, `Gruvbox`, `One`, and `Zim`.
+- Product and format names: `Cartapacio`, `Electron`, `Vue`, `TypeScript`, `GNOME`, `Markdown`, `LaTeX`, `KaTeX`, `Mermaid`, `GitHub`, `IDLE`, `Monokai`, `Dracula`, `Solarized`, `Gruvbox`, `One`, and `Zim`.
 - Literal syntax and technical tokens: `md`, `.md`, `cartapacio.toml`, `mermaid`, `F9`, file names, shell commands, environment variables, URLs, and code spans.
 - Placeholder tokens such as `%1$s`, `%2$d`, and positional formatting markers. Never translate, remove, reorder by changing their index, or alter their conversion type.
 - Mnemonic markers: a single `_` before a letter in a UI label is an access-key marker, not literal text. Use `__` only when a literal underscore is intended.

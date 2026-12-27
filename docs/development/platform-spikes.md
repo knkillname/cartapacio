@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-27T01:05:00+00:00
+updated: 2026-12-27T01:30:00+00:00
 tags:
   - documentation
   - development
@@ -11,7 +11,11 @@ tags:
 
 # Platform Spikes and ADRs
 
-This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+This page records the platform decisions that bound the Electron + Vue + TypeScript implementation. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Documentation notebook rewrite
+
+- Decision: Rewrote the Cartapacio documentation notebook for the Electron 45 / Vue 3 / TypeScript architecture (pure `src/core` domain, `src/electron` host adapters and typed preload IPC, sandboxed Vue renderer, CodeMirror 6, bundled KaTeX, offline TypeScript Mermaid SVG renderer) and removed stale native-toolchain instructions. Documented primary Ubuntu 26.04 support, macOS development limitations, and future degraded browser/Android adapter constraints, plus current gettext/JSON i18n commands, TSDoc/TypeDoc validation, release packaging/checklist verification, and contributor registry workflows. Updated feature pages with live examples (tables, math, Mermaid, tasks, links, resources, code highlighting), refreshed front-matter timestamps, and expanded `tests/docs.test.ts` to validate config, required pages/links, live feature examples, and absence of legacy toolchain guidance.
 
 ## CI and devcontainer implementation
 
@@ -183,7 +187,7 @@ This page records the Phase 0 platform decisions that bound the TypeScript rewri
 ## Markdown, editor, TOML, YAML, and rendering performance
 
 - Decision: strict micromark/mdast with selective task/table/math extensions; no full GFM autolink/strikethrough. Link rewrite uses source offsets and byte-preserving reverse replacements verified by golden fixtures.
-- CodeMirror 6 decorations are derived from the shared source model without rewriting text; Read view parses in a Web Worker, memoizes blocks, and lazy-renders sanitized MathJax SVG and Mermaid with `securityLevel: 'strict'` under strict CSP.
+- CodeMirror 6 decorations are derived from the shared source model without rewriting text; Read view parses through the shared core Markdown model, memoizes/reuses rendered blocks, renders math with bundled KaTeX (opaque output, trust disabled) and Mermaid with the in-repo pure TypeScript SVG renderer under the strict CSP.
 - YAML uses the Document API with strict managed-field validation and golden serialization comparisons. TOML parsing/edit plans preserve comments, formatting, unknown keys, and atomic write behavior verified by golden tests.
 
 ## Browser and Android capability limits

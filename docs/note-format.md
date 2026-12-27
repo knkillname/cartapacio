@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Note Format
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-19T03:11:00+00:00
+updated: 2026-12-27T01:30:00+00:00
 tags:
   - documentation
   - note-format

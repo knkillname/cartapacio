@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Release Checklist
 created: 2026-12-19T14:20:00+00:00
-updated: 2026-12-27T01:05:00+00:00
+updated: 2026-12-27T01:30:00+00:00
 tags:
   - documentation
   - development
@@ -23,10 +23,10 @@ Use this checklist before tagging a Cartapacio release. Complete each step in or
 
 ## 1.0.0 verification record
 
-- **Automated verification (2026-12-19):** strict formatting, ESLint, vue-tsc, Vitest unit/component/electron/packaging tests, build, warning-free TypeDoc, OpenSpec strict validation, gettext catalog checks, Debian packaging tests, large-notebook stress timing, and release metadata validation are run from the Ubuntu 26.04 development container; `.github/workflows/verify.yml` runs the same gate on pushes/pull requests and `release.yml` gates tag publication on it. Re-run `scripts/verify.sh` on the exact release commit before tagging.
+- **Automated verification (2026-12-27):** strict formatting, ESLint, vue-tsc, source line limits, Vitest unit/component/electron/packaging/docs-notebook tests, Electron/Vue production build, warning-free TypeDoc, OpenSpec strict validation, gettext catalog checks, Debian packaging fixture tests, large-notebook stress timing, and release metadata validation are run from the Ubuntu 26.04 development container; `.github/workflows/verify.yml` runs the same gate on pushes/pull requests and `release.yml` gates tag publication on it. Re-run `scripts/verify.sh` on the exact release commit before tagging.
 - **Host manual UI verification:** pending host Ubuntu 26.04 GNOME compositor run; the headless development container cannot exercise host desktop focus, compositor, screen-reader, or launcher integration. Complete [Manual UI Verification](manual-ui-verification.md) on the host before announcement.
 - **Per-locale verification:** automated catalogs for `es`, `fr`, `de`, `pt_BR`, and `it` are complete and validated by `scripts/i18n.sh check` and the i18n Vitest/tooling tests. Manual host-locale checks are unavailable in this container and must be recorded from a host with the required locales before announcement.
-- **Release housekeeping:** completed OpenSpec changes, including `add-zim-color-themes`, are archived under `openspec/changes/archive/`; verify `openspec list` shows no unarchived completed changes before tagging.
+- **Release housekeeping:** completed OpenSpec changes, including `add-zim-color-themes`, are archived under `openspec/changes/archive/`; verify `openspec list` shows no unarchived completed changes before tagging. Release assets can be dry-run locally with fixture or real Electron dist paths via `scripts/package-release.sh` and verified with `sha256sum -c`, `dpkg-deb --info`, and `dpkg-deb --contents` before the tag workflow runs.
 
 See also: [Verification](verification.md), [Manual UI Verification](manual-ui-verification.md), [Locale Verification](locale-verification.md), and [Internationalization](internationalization.md).
 

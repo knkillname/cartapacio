@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Adding a Shell Plugin
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-19T02:46:00+00:00
+updated: 2026-12-27T01:30:00+00:00
 tags:
   - documentation
   - development
@@ -10,10 +10,11 @@ tags:
 
 # Adding a Shell Plugin
 
-1. Create a UI-independent directory under `src/plugins/<plugin>/` with a documented `mod.rs` implementing the `ShellPlugin` trait and returning a `ShellPluginDescriptor` with a stable kebab-case identifier, label, description, default enabled state, configuration scope, and availability. Use the default notebook scope when the plugin can be overridden per notebook, or `.global()` for an app-wide shell plugin that applies to every notebook or none. Core plugin modules must not depend on GTK.
-2. Declare and re-export the plugin in `src/plugins/mod.rs`, and register exactly one entry in the static `SHELL_PLUGINS` list. Built-in examples include the notebook-scoped `tasks-explorer` and `journal` plugins and the default-disabled global `breadcrumbs` plugin. Notebook-scoped plugins appear in the generated **Plugins** group in Notebook Settings and accept notebook overrides, while global plugins appear as app-wide switches in Preferences and ignore notebook overrides; preference persistence, validation tests, and `ShellPluginSet` activation queries pick both up automatically.
-3. Keep the plugin's shell integration under `src/app/plugins/<plugin>/` gated by the resolved `ShellPluginSet` so disabling it hides entry points and leaves any active view cleanly without modifying notes.
-4. Add unit tests for the descriptor, validation, and activation state, then run the full [verification suite](verification.md) before submitting.
+1. Add one `ShellPluginDescriptor` to `SHELL_PLUGINS` in `src/core/features/registry.ts` with a unique kebab-case `id`, label, description, `defaultEnabled`, `scope` (`'notebook'` for per-notebook overrides or `'global'` for an app-wide switch), and `availability`. Validation tests enforce unique ids and non-empty metadata/reasons.
+2. Resolve plugin state through `src/core/features/preferences.ts` and `src/core/features/settings.ts`: notebook-scoped plugins inherit app defaults and accept `[plugins] <id>` overrides in `cartapacio.toml`, while global plugins are stored in app preferences and ignore notebook overrides. The generated **Notebook Settings** and **Preferences** switch rows pick descriptors up automatically with scope filtering.
+3. Keep shell integration in the Vue renderer (`src/renderer/src/App.vue`, stores under `src/renderer/src/stores/`, and components under `src/renderer/src/components/`) gated by the resolved feature state so disabling the plugin immediately hides its entry points, shortcuts, and active view without changing note files. Built-in examples are the notebook-scoped `tasks-explorer` and `journal` plugins and the default-disabled global `breadcrumbs` plugin.
+4. Add translated UI text through the renderer i18n helpers, list new source files in `POTFILES`, update all shipped catalogs, and add unit/component tests for the descriptor, validation, preference inheritance/overrides, live enable/disable behavior, and keyboard/accessible states.
+5. Update this documentation notebook when the plugin has user-facing behavior and run the full [verification suite](verification.md) before submitting.
 
 See also: [Adding a Markdown Capability](adding-a-markdown-capability.md), [Preferences, Capabilities, and Plugins](../user-guide/preferences-and-plugins.md), and [OpenSpec Workflow](openspec-workflow.md).
 

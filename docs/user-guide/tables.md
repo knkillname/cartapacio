@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Tables
 created: 2026-12-19T03:11:00+00:00
-updated: 2026-12-19T04:50:00+00:00
+updated: 2026-12-27T01:30:00+00:00
 tags:
   - documentation
   - user-guide

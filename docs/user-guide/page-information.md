@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Page Information
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-17T12:00:00+00:00
+updated: 2026-12-27T01:30:00+00:00
 tags:
   - documentation
   - user-guide
@@ -15,7 +15,7 @@ tags:
 - `What Links Here` lists distinct other pages with valid internal links resolving to the targeted page, sorted by display title; self-links, duplicate links, external links, broken links, escaping links, asset links, and non-note Markdown links are ignored. `See Also` lists distinct outgoing internal targets in first-appearance order using the same link classifier, ignoring external, broken, escaping, asset, code-block, inline-code, and image destinations. Pending pages are matched through their logical sibling `.md` path and count as backlinks.
 - `Related Pages` lists distinct other pages sharing at least one string tag, ordered by shared-tag count then display title; pages with unexpected tag shapes are skipped. `Page Facts` shows the display title, notebook-relative path, tags (or a clear missing/unsupported indication), managed created and updated timestamps when present (or a clear missing indication), heading count, and body word count. Pending page drafts show their display title and path with omitted or clearly indicated optional values without creating a file.
 - All page information is derived in memory from the current notebook snapshot each time Properties opens and is refreshed after tag changes inside the dialog, so reopening reflects recent note, link, tag, rename, move, delete, and restore changes. It never creates a manifest, index, cache, or new front matter field and never modifies any note; marker-invalid, malformed, non-note, or unreadable Markdown files are skipped without preventing the dialog or its base properties from rendering.
-- Page entries are keyboard- and pointer-activatable: activating one closes Properties and opens that page in Read view through the normal navigation flow, updating sidebar selection and history. The dialog uses native expander controls with accessible names, expanded-state exposure, logical focus order, and a scrolled content area for long pages.
+- Page entries are keyboard- and pointer-activatable: activating one closes Properties and opens that page in Read view through the normal navigation flow, updating sidebar selection and history. The dialog uses accessible expander controls with accessible names, expanded-state exposure, logical focus order, and a scrolled content area for long pages.
 
 ## Example
 

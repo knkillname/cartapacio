@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Adding a Markdown Capability
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-17T12:00:00+00:00
+updated: 2026-12-27T01:30:00+00:00
 tags:
   - documentation
   - development
@@ -10,12 +10,13 @@ tags:
 
 # Adding a Markdown Capability
 
-Capabilities and shell plugins are compile-time, in-repository modules; there is no dynamic loading, external plugin files, or plugin ABI.
+Capabilities are compile-time, first-party TypeScript declarations bundled with Cartapacio; there is no dynamic loading, external plugin files, network download, or plugin ABI.
 
-1. Create a UI-independent directory under `src/capabilities/<capability>/` with a documented `mod.rs` implementing the `Capability` trait from `src/capabilities/mod.rs`. Keep renderer adapters, helpers, and `tests.rs` in that directory, and keep core capability modules independent from GTK widgets and app code.
-2. Return a `CapabilityDescriptor` with a stable kebab-case identifier, label, description, default state, and availability. Override only the contribution hooks the capability needs: parser options, declarative preview elements with fallback content, structured side-panel content rendered beside the Read view, or structured page-detail sections rendered generically in the Properties dialog.
-3. Declare `pub mod <capability>;` in `src/capabilities/mod.rs` and register exactly one entry in the static `CAPABILITIES` list. The generated Notebook Settings capability rows, preference persistence, feature resolution, and validation tests pick it up automatically.
-4. Keep capability behavior declarative and UI-independent, add unit tests for its descriptors and contributions (including disabled behavior), and document user-facing syntax and fallback behavior in this documentation notebook. Run the full [verification suite](verification.md) before submitting.
+1. Add one `CapabilityDescriptor` to `CAPABILITIES` in `src/core/features/registry.ts` with a unique kebab-case `id`, localized label/description keys or strings, `defaultEnabled`, and `availability`. The descriptor validation, generated Notebook Settings capability rows, preference persistence, and `resolveNotebookSettings` feature resolution pick it up automatically.
+2. Keep document parsing and view-model logic UI-independent in `src/core/document/` (for example the Markdown parser/normalizer or a pure preview helper) with unit tests. Optional syntax must leave raw source text intact and produce explicit fallback content when disabled or malformed.
+3. Add the Read-view renderer component under `src/renderer/src/components/` (or a pure render helper under `src/renderer/src/read/`) and gate it on the resolved capability state so disabling the capability shows the baseline Markdown/text fallback immediately without modifying note bytes. Keep Edit view source unchanged. Add any capability-specific CSS under `src/renderer/src/styles/` and import it from `src/renderer/src/main.ts`.
+4. Use translated messages via the renderer i18n helpers (`t`, `tn`, `tf`, `tnf`) for any new user-facing text, add source files with translatable calls to `POTFILES`, and update `po/cartapacio.pot` plus all shipped `.po` catalogs under `po/<locale>/LC_MESSAGES/` so `scripts/i18n.sh check` stays green.
+5. Document the user-facing syntax, fallback behavior, and a live example in this documentation notebook, and run the full [verification suite](verification.md)—including core/component tests, TypeDoc, and catalog checks—before submitting.
 
 See also: [Adding a Shell Plugin](adding-a-shell-plugin.md), [Preferences, Capabilities, and Plugins](../user-guide/preferences-and-plugins.md), and [OpenSpec Workflow](openspec-workflow.md).
 
