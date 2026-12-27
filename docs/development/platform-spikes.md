@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T22:05:00+00:00
+updated: 2026-12-26T22:15:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## MVP Edit view, explicit save, conflicts, and recovery implementation
+
+- Decision: Edit view uses a CodeMirror 6 adapter with line wrapping, line numbers, per-page state/history (Mod-z/Mod-Shift-z), and CSS-variable monospace styling; inline title field commits on Return/blur via explicit body save + `pages:rename` (preserving body/rewriting links/remapping active/history paths), Escape reverts and suppresses blur, collisions show inline error with focus return, empty title shows placeholder; pending/missing drafts commit titles in memory only and still materialize only on modified save. Notebook store tracks content-based dirty state, explicit `savePage`, flush-before-navigation/Back/Forward/close/quit guard, Retry banner on failures, conflict dialog (Cancel first, Reload from Disk, destructive Overwrite/Recreate, non-note no-overwrite) with persistent conflict banner after Cancel, mode toggle Done/Edit with Done-only editing header, and debounced crash-recovery snapshot capture/list/restore/discard with startup Review banner/dialog. Service save result includes timestamps and supports force recreate with exclusive write; tests cover explicit save, dirty revert, failure blocking navigation/retry, conflict choices, title commit/collision/revert, draft title memory-only, recovery restore/discard, and dialog button variants.
 
 ## MVP Read view, links, images, and history implementation
 

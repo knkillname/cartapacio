@@ -1,15 +1,19 @@
 /** Notebook workspace store: snapshot, active page, sidebar expansion, open flows. */
 
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type {
   NotebookOpenResult,
   NotebookSnapshotDto,
   OpenPageTarget,
   PageDto,
-  PageReadResult
+  PageMutationResult,
+  PageReadResult,
+  RecoverySnapshotDto,
+  SavePageResult
 } from '@core/model/app';
-import type { WorkspaceId } from '@core/model/types';
+import type { FileBaseline, WorkspaceId } from '@core/model/types';
+import { pageDisplayTitle } from '@core/notebook/index';
 import type { IpcChannel } from '@core/model/ipc';
 import { useAppStore } from './app';
 import { NavigationHistory, brokenReasonMessage, type LinkResolution } from '@core/links/index';
@@ -54,6 +58,27 @@ export const useNotebookStore = defineStore('notebook', () => {
   const expanded = ref<Set<string>>(new Set());
   const recent = ref<{ root: string; name: string }[]>([]);
   const loading = ref(false);
+  const savedTitle = ref('');
+  const savedBody = ref('');
+  const titleDraft = ref('');
+  const bodyDraft = ref('');
+  const baseline = ref<FileBaseline | null>(null);
+  const saveError = ref<string | null>(null);
+  const conflict = ref<'modified-note' | 'missing' | 'non-note' | null>(null);
+  const conflictModalOpen = ref(false);
+  const titleError = ref<string | null>(null);
+  const saving = ref(false);
+  const recoverySnapshots = ref<RecoverySnapshotDto[]>([]);
+  const recoveryDialogOpen = ref(false);
+  const focusTitleRequest = ref(0);
+  const dirty = computed(
+    () => titleDraft.value !== savedTitle.value || bodyDraft.value !== savedBody.value
+  );
+  const titlePlaceholder = computed(
+    () =>
+      activePage.value?.displayTitle ??
+      pageDisplayTitle('', (activeBasePath.value ?? 'page') as never)
+  );
   const canGoBack = ref(false);
   const canGoForward = ref(false);
   const history = new NavigationHistory();
@@ -99,6 +124,258 @@ export const useNotebookStore = defineStore('notebook', () => {
     expanded.value = new Set();
   }
 
+  function loadEditorFromPage(result: PageReadResult): void {
+    savedTitle.value = result.kind === 'content' ? result.title : result.displayTitle;
+    savedBody.value = result.body;
+    titleDraft.value = savedTitle.value;
+    bodyDraft.value = result.body;
+    baseline.value = result.kind === 'content' ? result.baseline : null;
+    saveError.value = null;
+    conflict.value = null;
+    conflictModalOpen.value = false;
+    titleError.value = null;
+  }
+
+  async function flushPending(): Promise<boolean> {
+    if (!openInEdit.value || !dirty.value || !activeContentPath.value || !activePage.value) {
+      return true;
+    }
+    return savePage();
+  }
+
+  async function savePage(force = false): Promise<boolean> {
+    if (!snapshot.value || !activeContentPath.value || !activePage.value) return false;
+    if (!dirty.value && !force) return true;
+    saving.value = true;
+    saveError.value = null;
+    try {
+      const result = await call<SavePageResult>(
+        'pages:save',
+        {
+          contentPath: activeContentPath.value,
+          title: titleDraft.value,
+          body: bodyDraft.value,
+          baseline: baseline.value,
+          force
+        },
+        snapshot.value.workspaceId
+      );
+      if (result.status === 'conflict') {
+        conflict.value = result.conflict;
+        conflictModalOpen.value = true;
+        return false;
+      }
+      savedTitle.value = result.title;
+      savedBody.value = result.body;
+      titleDraft.value = result.title;
+      bodyDraft.value = result.body;
+      baseline.value = result.baseline;
+      activePage.value = {
+        kind: 'content',
+        contentPath: result.contentPath,
+        basePath: result.basePath,
+        title: result.title,
+        displayTitle: result.displayTitle,
+        body: result.body,
+        created: result.createdTimestamp,
+        updated: result.updatedTimestamp,
+        baseline: result.baseline
+      };
+      conflict.value = null;
+      conflictModalOpen.value = false;
+      titleError.value = null;
+      await discardRecoveryFor(String(result.contentPath));
+      return true;
+    } catch (error) {
+      saveError.value = error instanceof Error ? error.message : 'Could not save page';
+      return false;
+    } finally {
+      saving.value = false;
+    }
+  }
+
+  async function toggleEditMode(): Promise<void> {
+    if (openInEdit.value) {
+      if (await flushPending()) openInEdit.value = false;
+    } else if (activePage.value) {
+      openInEdit.value = true;
+    }
+  }
+
+  function revertTitle(): void {
+    titleDraft.value = savedTitle.value;
+    titleError.value = null;
+  }
+
+  async function commitTitle(): Promise<boolean> {
+    if (!activePage.value || !activeBasePath.value || !activeContentPath.value) return false;
+    titleError.value = null;
+    if (titleDraft.value === savedTitle.value) return true;
+    const newTitle = titleDraft.value;
+    if (baseline.value === null) {
+      savedTitle.value = newTitle;
+      titleDraft.value = newTitle;
+      const displayTitle = pageDisplayTitle(newTitle, activeBasePath.value as never);
+      activePage.value = { ...activePage.value, title: newTitle, displayTitle };
+      return true;
+    }
+    try {
+      if (bodyDraft.value !== savedBody.value) {
+        const bodySave = await call<SavePageResult>(
+          'pages:save',
+          {
+            contentPath: activeContentPath.value,
+            title: savedTitle.value,
+            body: bodyDraft.value,
+            baseline: baseline.value
+          },
+          snapshot.value!.workspaceId
+        );
+        if (bodySave.status === 'conflict') {
+          conflict.value = bodySave.conflict;
+          conflictModalOpen.value = true;
+          return false;
+        }
+        savedBody.value = bodySave.body;
+        baseline.value = bodySave.baseline;
+      }
+      const oldContentPath = activeContentPath.value;
+      const result = await call<PageMutationResult>(
+        'pages:rename',
+        { basePath: activeBasePath.value, newTitle },
+        snapshot.value!.workspaceId
+      );
+      applySnapshot(result.snapshot);
+      if (result.change) {
+        history.remapForPageMove(result.change.oldBase, result.change.newBase);
+        activeBasePath.value = result.change.newBase;
+        activeContentPath.value = `${result.change.newBase}.md`;
+        expandAncestors(result.change.newBase);
+      }
+      const fresh = await call<PageReadResult>(
+        'pages:read',
+        { contentPath: activeContentPath.value },
+        snapshot.value!.workspaceId
+      );
+      loadEditorFromPage(fresh);
+      activePage.value = fresh;
+      openInEdit.value = true;
+      await discardRecoveryFor(oldContentPath);
+      await discardRecoveryFor(activeContentPath.value);
+      syncHistory();
+      return true;
+    } catch (error) {
+      titleError.value = error instanceof Error ? error.message : 'Could not rename page';
+      return false;
+    }
+  }
+
+  async function reloadFromDisk(): Promise<void> {
+    if (!activeContentPath.value) return;
+    try {
+      const result = await call<PageReadResult>(
+        'pages:read',
+        { contentPath: activeContentPath.value },
+        snapshot.value?.workspaceId
+      );
+      activePage.value = result;
+      loadEditorFromPage(result);
+      openInEdit.value = true;
+    } catch (error) {
+      saveError.value = error instanceof Error ? error.message : 'Could not reload page';
+    }
+  }
+
+  async function resolveConflictOverwrite(): Promise<void> {
+    if (conflict.value === 'non-note') return;
+    await savePage(true);
+  }
+
+  function cancelConflict(): void {
+    conflictModalOpen.value = false;
+  }
+
+  function openConflictDialog(): void {
+    if (conflict.value) conflictModalOpen.value = true;
+  }
+
+  async function discardRecoveryFor(relativePath: string): Promise<void> {
+    if (!snapshot.value) return;
+    try {
+      await call(
+        'recovery:discard',
+        { notebookRoot: snapshot.value.rootDisplayPath, relativePath },
+        null
+      );
+      recoverySnapshots.value = recoverySnapshots.value.filter(
+        (item) => item.relativePath !== relativePath
+      );
+    } catch {
+      // recovery cleanup is best effort
+    }
+  }
+
+  async function captureRecoverySnapshot(): Promise<void> {
+    if (!snapshot.value || !activeContentPath.value || !dirty.value || !openInEdit.value) return;
+    try {
+      await call(
+        'recovery:capture',
+        {
+          notebookRoot: snapshot.value.rootDisplayPath,
+          relativePath: activeContentPath.value,
+          draft: activePage.value?.kind === 'draft',
+          title: titleDraft.value,
+          body: bodyDraft.value,
+          capturedAt: new Date().toISOString()
+        },
+        null
+      );
+    } catch {
+      // best effort
+    }
+  }
+
+  async function loadRecovery(): Promise<void> {
+    try {
+      const result = await call<{ snapshots: RecoverySnapshotDto[] }>(
+        'recovery:list',
+        undefined,
+        null
+      );
+      recoverySnapshots.value = result.snapshots;
+    } catch {
+      recoverySnapshots.value = [];
+    }
+  }
+
+  async function restoreRecovery(snap: RecoverySnapshotDto): Promise<void> {
+    recoveryDialogOpen.value = false;
+    const opened = await openContentPath(snap.relativePath, undefined, true);
+    if (!opened) return;
+    titleDraft.value = snap.title;
+    bodyDraft.value = snap.body;
+  }
+
+  async function discardRecovery(snap: RecoverySnapshotDto): Promise<void> {
+    try {
+      await call(
+        'recovery:discard',
+        { notebookRoot: snap.notebookRoot, relativePath: snap.relativePath },
+        null
+      );
+    } finally {
+      await loadRecovery();
+    }
+  }
+
+  let recoveryTimer: ReturnType<typeof setTimeout> | null = null;
+  watch([titleDraft, bodyDraft, openInEdit, activeContentPath], () => {
+    if (recoveryTimer) clearTimeout(recoveryTimer);
+    recoveryTimer = setTimeout(() => {
+      void captureRecoverySnapshot();
+    }, 350);
+  });
+
   function applySnapshot(next: NotebookSnapshotDto): void {
     const workspaceChanged = snapshot.value?.workspaceId !== next.workspaceId;
     snapshot.value = next;
@@ -121,9 +398,10 @@ export const useNotebookStore = defineStore('notebook', () => {
   async function openPage(
     target: OpenPageTarget,
     edit = target.draft,
-    options: { recordHistory?: boolean; draftTitle?: string } = {}
+    options: { recordHistory?: boolean; draftTitle?: string; skipFlush?: boolean } = {}
   ): Promise<boolean> {
     if (!snapshot.value) return false;
+    if (options.skipFlush !== true && !(await flushPending())) return false;
     const payload: { contentPath: string; draftTitle?: string } = {
       contentPath: target.contentPath
     };
@@ -132,7 +410,10 @@ export const useNotebookStore = defineStore('notebook', () => {
     activeBasePath.value = target.basePath;
     activeContentPath.value = target.contentPath;
     activePage.value = result;
-    openInEdit.value = edit || result.kind === 'draft';
+    loadEditorFromPage(result);
+    const editMode = edit || result.kind === 'draft';
+    openInEdit.value = editMode;
+    if (editMode && result.displayTitle !== '') focusTitleRequest.value += 1;
     expandAncestors(target.basePath);
     if (options.recordHistory !== false) {
       history.push(target.contentPath);
@@ -167,12 +448,14 @@ export const useNotebookStore = defineStore('notebook', () => {
   }
 
   async function goBack(): Promise<void> {
+    if (!(await flushPending())) return;
     const path = history.back();
     syncHistory();
     if (path) await openContentPath(String(path), undefined, undefined, false);
   }
 
   async function goForward(): Promise<void> {
+    if (!(await flushPending())) return;
     const path = history.forward();
     syncHistory();
     if (path) await openContentPath(String(path), undefined, undefined, false);
@@ -321,6 +604,7 @@ export const useNotebookStore = defineStore('notebook', () => {
       );
       await applyOpenResult(result);
       await loadRecent();
+      await loadRecovery();
     } catch (error) {
       app.showToast(error instanceof Error ? error.message : 'Could not restore notebook', {
         kind: 'error'
@@ -339,6 +623,7 @@ export const useNotebookStore = defineStore('notebook', () => {
       );
       await applyOpenResult(result);
       await loadRecent();
+      await loadRecovery();
     } catch (error) {
       app.showToast(error instanceof Error ? error.message : 'Could not open notebook', {
         kind: 'error'
@@ -351,6 +636,7 @@ export const useNotebookStore = defineStore('notebook', () => {
       const result = await call<NotebookOpenResult>('notebook:open-path', { path }, null);
       await applyOpenResult(result);
       await loadRecent();
+      await loadRecovery();
     } catch (error) {
       app.showToast(error instanceof Error ? error.message : 'Could not open notebook', {
         kind: 'error'
@@ -395,6 +681,21 @@ export const useNotebookStore = defineStore('notebook', () => {
     activeWorkspaceId,
     canGoBack,
     canGoForward,
+    savedTitle,
+    savedBody,
+    titleDraft,
+    bodyDraft,
+    baseline,
+    saveError,
+    conflict,
+    conflictModalOpen,
+    titleError,
+    saving,
+    recoverySnapshots,
+    recoveryDialogOpen,
+    focusTitleRequest,
+    dirty,
+    titlePlaceholder,
     call,
     initialize,
     loadRecent,
@@ -412,6 +713,19 @@ export const useNotebookStore = defineStore('notebook', () => {
     applyOpenResult,
     applyExternalSnapshot,
     refresh,
+    savePage,
+    flushPending,
+    toggleEditMode,
+    commitTitle,
+    revertTitle,
+    reloadFromDisk,
+    resolveConflictOverwrite,
+    cancelConflict,
+    openConflictDialog,
+    loadRecovery,
+    restoreRecovery,
+    discardRecovery,
+    captureRecoverySnapshot,
     toggleBranch,
     isExpanded,
     expandAncestors,

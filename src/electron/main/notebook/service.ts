@@ -9,7 +9,7 @@ import { basename, resolve } from 'node:path';
 import { DEFAULT_CONFIG_TEMPLATE, type NotebookConfigLoad } from '../../../core/config/toml.js';
 import { applyConfigEdit, type ConfigEdit } from '../../../core/config/edit.js';
 import { classifyLink, rewriteLinks, type LinkResolution } from '../../../core/links/index.js';
-import { createNote, parseNote, serializeNote } from '../../../core/document/note.js';
+import { parseNote } from '../../../core/document/note.js';
 import {
   asRelPath,
   pageBaseFromContent,
@@ -66,6 +66,7 @@ import type { NodePlatformPaths } from '../adapters/platform-paths.js';
 import { TrashStore } from '../adapters/trash-store.js';
 import { RecoveryStore } from '../adapters/recovery-store.js';
 import { AppStateStore } from './state-store.js';
+import { savePageOperation } from './save-page.js';
 import {
   buildConfigDto,
   buildPageDtos,
@@ -502,114 +503,12 @@ export class NotebookService {
   }
 
   async savePage(ws: ActiveWorkspace, input: SavePageRequest): Promise<SavePageResult> {
-    let rel: RelPath;
-    try {
-      rel = asRelPath(input.contentPath);
-    } catch {
-      throw new RouterError('invalid-path', 'Invalid page path');
-    }
-    const base = pageBaseFromContent(rel);
-    if (!base) throw new RouterError('invalid-path', 'Page path must end in .md');
-    const now = nowIso();
-    const baseline = input.baseline;
-    const exists = baseline?.exists === true;
-    if (!exists) {
-      const currentStat = await ws.storage.stat(rel);
-      if (currentStat) {
-        let conflict: 'modified-note' | 'non-note' = 'non-note';
-        if (currentStat.kind === 'file') {
-          try {
-            if (parseNote(await ws.storage.readText(rel, { maxBytes: 64 * 1024 }), '', now, now)) {
-              conflict = 'modified-note';
-            }
-          } catch {
-            conflict = 'non-note';
-          }
-        }
-        return { status: 'conflict', conflict };
-      }
-      const note = createNote(input.title, input.body, now);
-      const bytes = new TextEncoder().encode(serializeNote(note));
-      ws.suppressUntil = Date.now() + 800;
-      let result;
-      try {
-        result = await ws.storage.writeExclusive(rel, bytes, { createParents: true });
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-          return { status: 'conflict', conflict: 'modified-note' };
-        }
-        throw error;
-      }
-      await this.touchStateForPage(ws, rel);
-      return {
-        status: 'saved',
-        contentPath: rel,
-        basePath: base,
-        title: input.title,
-        displayTitle: pageDisplayTitle(input.title, base),
-        body: input.body,
-        baseline: {
-          hash: result.hash,
-          size: result.stat.size,
-          mtimeMs: result.stat.mtimeMs,
-          exists: true
-        },
-        created: true
-      };
-    }
-    const currentBaseline = await ws.storage.baseline(rel);
-    if (!currentBaseline.exists) return { status: 'conflict', conflict: 'missing' };
-    const unchanged =
-      currentBaseline.hash === baseline!.hash && currentBaseline.size === baseline!.size;
-    if (!unchanged && input.force !== true) {
-      let conflict: 'modified-note' | 'non-note' = 'non-note';
-      try {
-        if (parseNote(await ws.storage.readText(rel), '', now, now)) conflict = 'modified-note';
-      } catch {
-        conflict = 'non-note';
-      }
-      return { status: 'conflict', conflict };
-    }
-    let currentNote;
-    try {
-      currentNote = parseNote(await ws.storage.readText(rel), '', now, now);
-    } catch {
-      currentNote = null;
-    }
-    if (!currentNote) return { status: 'conflict', conflict: 'non-note' };
-    currentNote.title = input.title;
-    currentNote.body = input.body;
-    currentNote.updated = now;
-    const bytes = new TextEncoder().encode(serializeNote(currentNote));
-    ws.suppressUntil = Date.now() + 800;
-    let result;
-    try {
-      result = await ws.storage.writeAtomic(rel, bytes, {
-        expected: currentBaseline,
-        preserveMode: true
-      });
-    } catch (error) {
-      if ((error as Error).message.includes('ECONFLICT')) {
-        return { status: 'conflict', conflict: 'modified-note' };
-      }
-      throw error;
-    }
-    await this.touchStateForPage(ws, rel);
-    return {
-      status: 'saved',
-      contentPath: rel,
-      basePath: base,
-      title: input.title,
-      displayTitle: pageDisplayTitle(input.title, base),
-      body: input.body,
-      baseline: {
-        hash: result.hash,
-        size: result.stat.size,
-        mtimeMs: result.stat.mtimeMs,
-        exists: true
+    return savePageOperation(ws.storage, input, nowIso(), {
+      suppress: () => {
+        ws.suppressUntil = Date.now() + 800;
       },
-      created: false
-    };
+      touch: (contentPath) => this.touchStateForPage(ws, String(contentPath))
+    });
   }
 
   async templateBody(ws: ActiveWorkspace): Promise<string | null> {

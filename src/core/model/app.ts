@@ -99,6 +99,8 @@ export type SavePageResult =
       body: string;
       baseline: FileBaseline;
       created: boolean;
+      createdTimestamp: string;
+      updatedTimestamp: string;
     }
   | {
       status: 'conflict';

@@ -8,6 +8,10 @@ import NoNotebookPlaceholder from './components/NoNotebookPlaceholder.vue';
 import EmptyNotebookPlaceholder from './components/EmptyNotebookPlaceholder.vue';
 import RecentNotebooksDialog from './components/RecentNotebooksDialog.vue';
 import ReadView from './components/ReadView.vue';
+import EditView from './components/EditView.vue';
+import Banner from './components/Banner.vue';
+import ConflictDialog from './components/ConflictDialog.vue';
+import RecoveryDialog from './components/RecoveryDialog.vue';
 import { actionForKeyboardEvent } from './composables/useShortcuts';
 import { useAppStore } from './stores/app';
 import { useNotebookStore } from './stores/notebook';
@@ -35,7 +39,9 @@ onMounted(async () => {
   const bridge = window.cartapacio;
   if (!bridge) return;
   bridge.appReady();
-  bridge.onBeforeClose(() => bridge.resolveClose(true));
+  bridge.onBeforeClose(() => {
+    void notebook.flushPending().then((ok) => bridge.resolveClose(ok));
+  });
   bridge.onOpenPath((path) => {
     void notebook.openPath(path);
   });
@@ -88,9 +94,18 @@ function onWindowKeydown(event: KeyboardEvent): void {
   } else if (action === 'open-notebook') {
     event.preventDefault();
     void notebook.openNotebookDialog('open');
-  } else if (action === 'new-page' && notebook.hasNotebook) {
+  } else if (action === 'new-page' && notebook.hasNotebook && !notebook.openInEdit) {
     event.preventDefault();
     void newPage();
+  } else if (action === 'save' && notebook.openInEdit) {
+    event.preventDefault();
+    void notebook.savePage();
+  } else if (action === 'toggle-edit' && notebook.activePage) {
+    event.preventDefault();
+    void notebook.toggleEditMode();
+  } else if (action === 'close-window' || action === 'quit') {
+    event.preventDefault();
+    window.close();
   }
 }
 
@@ -156,7 +171,7 @@ defineExpose({ setTheme });
         <span aria-hidden="true">☰</span>
       </button>
       <button
-        v-if="notebook.canGoBack"
+        v-if="notebook.hasNotebook && !notebook.openInEdit && notebook.canGoBack"
         type="button"
         class="cp-icon-button"
         aria-label="Back"
@@ -166,7 +181,7 @@ defineExpose({ setTheme });
         <span aria-hidden="true">←</span>
       </button>
       <button
-        v-if="notebook.canGoForward"
+        v-if="notebook.hasNotebook && !notebook.openInEdit && notebook.canGoForward"
         type="button"
         class="cp-icon-button"
         aria-label="Forward"
@@ -176,7 +191,7 @@ defineExpose({ setTheme });
         <span aria-hidden="true">→</span>
       </button>
       <button
-        v-if="notebook.hasNotebook"
+        v-if="notebook.hasNotebook && !notebook.openInEdit"
         type="button"
         class="cp-button"
         aria-label="New Page"
@@ -188,6 +203,26 @@ defineExpose({ setTheme });
       <div class="cp-header-spacer"></div>
       <h1 class="cp-app-title">{{ notebook.activeTitle }}</h1>
       <div class="cp-header-spacer"></div>
+      <button
+        v-if="notebook.hasNotebook && notebook.activePage && notebook.openInEdit"
+        type="button"
+        class="cp-button cp-button--suggested"
+        aria-label="Done Editing"
+        title="Finish Editing"
+        @click="notebook.toggleEditMode"
+      >
+        ✓ Done
+      </button>
+      <button
+        v-else-if="notebook.hasNotebook && notebook.activePage"
+        type="button"
+        class="cp-button"
+        aria-label="Edit Page"
+        title="Edit Markdown"
+        @click="notebook.toggleEditMode"
+      >
+        ✎ Edit
+      </button>
     </template>
 
     <template #sidebar>
@@ -213,7 +248,27 @@ defineExpose({ setTheme });
       <p v-else-if="notebook.hasNotebook" class="cp-row-description">This notebook has no pages</p>
     </template>
 
-    <template #banners />
+    <template #banners>
+      <Banner
+        v-if="notebook.recoverySnapshots.length > 0"
+        kind="warning"
+        title="Unsaved changes recovered"
+        message="Cartapacio found unsaved edits from a previous session."
+      >
+        <template #actions>
+          <button
+            type="button"
+            class="cp-button"
+            @click="
+              notebook.loadRecovery();
+              notebook.recoveryDialogOpen = true;
+            "
+          >
+            Review
+          </button>
+        </template>
+      </Banner>
+    </template>
 
     <NoNotebookPlaceholder
       v-if="!notebook.hasNotebook"
@@ -221,15 +276,12 @@ defineExpose({ setTheme });
       @create="notebook.openNotebookDialog('new')"
     />
     <EmptyNotebookPlaceholder v-else-if="!notebook.hasPages" @create="newPage" />
+    <EditView v-else-if="notebook.activePage && notebook.openInEdit" />
     <ReadView
-      v-else-if="notebook.activePage && !notebook.openInEdit"
+      v-else-if="notebook.activePage"
       :body="notebook.activePage.body"
       :content-path="notebook.activePage.contentPath"
     />
-    <section v-else-if="notebook.activePage" class="cp-read-view">
-      <h2>{{ notebook.activePage.displayTitle }}</h2>
-      <pre class="cp-page-source">{{ notebook.activePage.body }}</pre>
-    </section>
     <section v-else class="cp-placeholder">
       <h2>Select a page</h2>
       <p class="cp-row-description">Choose a page from the sidebar.</p>
@@ -241,6 +293,20 @@ defineExpose({ setTheme });
         :entries="notebook.recent"
         @close="recentOpen = false"
         @select="selectRecent"
+      />
+      <ConflictDialog
+        :open="notebook.conflictModalOpen"
+        :conflict="notebook.conflict"
+        @cancel="notebook.cancelConflict"
+        @reload="notebook.reloadFromDisk"
+        @overwrite="notebook.resolveConflictOverwrite"
+      />
+      <RecoveryDialog
+        :open="notebook.recoveryDialogOpen"
+        :snapshots="notebook.recoverySnapshots"
+        @close="notebook.recoveryDialogOpen = false"
+        @restore="notebook.restoreRecovery"
+        @discard="notebook.discardRecovery"
       />
       <ToastHost />
     </template>
