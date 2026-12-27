@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T20:35:00+00:00
+updated: 2026-12-26T20:45:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Electron lifecycle and window implementation
+
+- Decision: `src/electron/main/lifecycle.ts` provides testable CLI folder path validation (existing non-hidden non-symlink directory), ordered second-instance open queue, close/flush coordinator that blocks close until renderer flush resolution, and debounced/clamped window-state tracker (1024×680 default, 320..16384, maximized only). Main entry uses single-instance lock, sandboxed native-frame BrowserWindow, before-quit/window-close handshake, state.conf read/write preserving app state fields, and preload lifecycle events.
 
 ## Search, index, and job contract implementation
 
