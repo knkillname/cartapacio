@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T20:55:00+00:00
+updated: 2026-12-26T21:05:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Node storage adapter and atomic save implementation
+
+- Decision: `NodeStorageAdapter` implements the shared StorageAdapter contract over a real root: lstat-based entry kinds, bounded reads, strict full reads, SHA-256 baselines, exclusive first save via sibling temp + hard link, atomic overwrite via sibling temp + mode preservation + fsync file/parent + rename, created-parent cleanup on failure, symlink/traversal containment rejection, directory rename/copy/remove-tree. `NodePlatformPaths` preserves Linux XDG config/state/data/cache paths and maps macOS/other roots to userData/cache roots, creating app dirs lazily. Shared storage contract suite passes against the Node adapter.
 
 ## IPC, preload, and security boundary implementation
 
