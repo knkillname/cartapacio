@@ -7,10 +7,10 @@ Defines Cartapacio's compile-time capability registry, generated Notebook Settin
 ## Requirements
 
 ### Requirement: Compile-time capability registry
-The core library MUST provide a static compile-time capability registry whose entries expose a stable kebab-case identifier, display label, description, default enabled state, availability, and optional declarative contributions for parsing, embedded preview elements, structured side-panel content, or structured page-detail sections rendered in the Properties dialog. Contributors MUST add capabilities by adding a module and one registry entry without runtime loading.
+The isomorphic TypeScript core MUST provide a static compile-time capability registry bundled into the application. Each entry exposes a stable kebab-case identifier, label, description, default state, availability, and optional declarative parser, preview, side-panel, or Properties contributions. Contributors add capabilities by adding one core module and one registry entry; runtime loading from user files is forbidden.
 
 #### Scenario: Capability is registered
-- **WHEN** a capability module is added to the static registry
+- **WHEN** a capability module is added to the static TypeScript registry
 - **THEN** its descriptor is available to Notebook Settings row generation, feature resolution, Read-view rendering, side-panel rendering, and Properties dialog detail rendering without additional boilerplate
 
 #### Scenario: Duplicate or invalid identifiers are rejected
@@ -19,7 +19,7 @@ The core library MUST provide a static compile-time capability registry whose en
 
 #### Scenario: Runtime lookups cannot load external code
 - **WHEN** files in the user configuration directory name unknown capability identifiers
-- **THEN** the application ignores those identifiers and only enables capabilities compiled into the registry
+- **THEN** the application ignores those identifiers and only enables capabilities compiled into the bundle
 
 ### Requirement: Generated notebook capability overrides
 The Notebook Settings dialog MUST be generated from the capability registry with an accessible switch row for every registered capability showing its label, description, effective notebook state, and availability reason when unavailable. Toggling MUST write an explicit notebook override and apply immediately without restarting or modifying note files; `Use Global Default` removes an override. Preferences MUST NOT duplicate capability controls.
@@ -64,11 +64,11 @@ App-wide capability defaults MUST persist under `$XDG_CONFIG_HOME/cartapacio/pre
 - **THEN** the notebook's `cartapacio.toml` override is updated, the app preferences file outside the notebook is unchanged, and no note file is modified
 
 ### Requirement: Declarative capability contributions
-Capabilities MUST contribute only through UI-independent declarations—parser or model additions, embedded preview elements, structured side-panel content, or structured page-detail sections for the Properties dialog—rendered by generic front-end widgets. Core capability modules MUST NOT depend on GTK widgets.
+Capabilities MUST contribute only through UI-independent declarations—parser or model additions, embedded preview elements, structured side-panel content, or structured page-detail sections for the Properties dialog—rendered by generic front-end components. Core capability modules MUST NOT depend on Electron, Vue, DOM, or other UI frameworks.
 
 #### Scenario: Page details render generically in Properties
 - **WHEN** an enabled capability contributes structured page-detail sections
-- **THEN** the Properties dialog renders those sections with generic front-end widgets without capability-specific widgets in the core library
+- **THEN** the Properties dialog renders those sections with generic front-end components without capability-specific core UI dependencies
 
 #### Scenario: Preview element renders with fallback
 - **WHEN** an enabled capability contributes an embedded preview element with fallback content
@@ -76,7 +76,7 @@ Capabilities MUST contribute only through UI-independent declarations—parser o
 
 #### Scenario: Side-panel content renders generically
 - **WHEN** an enabled capability contributes structured side-panel content
-- **THEN** the Read view renders it in the right-hand side panel with generic front-end widgets without capability-specific widgets in the core library
+- **THEN** the Read view renders it in the right-hand side panel with generic front-end components without capability-specific core widgets
 
 #### Scenario: Disabled capability is inert
 - **WHEN** a capability is disabled

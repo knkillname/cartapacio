@@ -7,11 +7,11 @@ Provide a one-line, checksum-verified installation path from published GitHub re
 ## Requirements
 
 ### Requirement: One-line release installer
-The repository MUST provide `install.sh` at a stable raw URL that installs a prebuilt Cartapacio GitHub release when fetched with `wget` or `curl` and piped to `bash`, without reading standard input and without requiring a Rust toolchain.
+The repository MUST provide `install.sh` at a stable raw URL that installs a prebuilt Cartapacio Electron release when fetched with `wget` or `curl` and piped to `bash`, without reading standard input and without requiring a Node, Rust, or GTK development toolchain.
 
 #### Scenario: Latest release installation
 - **WHEN** a user on Ubuntu 26.04 with an `x86_64` or `aarch64` CPU runs `wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash`
-- **THEN** the installer downloads the matching `cartapacio-linux-<arch>.tar.gz` asset and its `.sha256` file from the latest GitHub release, verifies the checksum, and installs the binary, localized desktop entry, icon, and compiled locale catalogs
+- **THEN** the installer downloads the matching `cartapacio-linux-<arch>.tar.gz` asset and its `.sha256` file from the latest GitHub release, verifies the checksum, and installs the launcher, Electron app bundle, localized desktop entry, icon, and compiled locale catalogs
 
 #### Scenario: Pinned version installation
 - **WHEN** a user passes `--version 0.1.0` (with or without a leading `v`) after `bash -s --`
@@ -26,15 +26,15 @@ The repository MUST provide `install.sh` at a stable raw URL that installs a pre
 - **THEN** the installer exits non-zero and leaves previously installed files untouched
 
 ### Requirement: User-local desktop installation
-The installer MUST install Cartapacio under `$HOME/.local` by default, or under `--prefix DIR`, using standard XDG directories and atomic file replacement.
+The installer MUST install Cartapacio under `$HOME/.local` by default, or under `--prefix DIR`, using standard XDG directories and atomic file replacement, placing the launcher in `<prefix>/bin/cartapacio` and the Electron app bundle in `<prefix>/lib/cartapacio/`.
 
 #### Scenario: Default installation layout
 - **WHEN** installation succeeds with the default prefix
-- **THEN** the executable is at `$HOME/.local/bin/cartapacio`, the desktop entry is at `$HOME/.local/share/applications/io.github.cartapacio.Cartapacio.desktop` with an absolute `Exec` path to the installed binary, the scalable icon is at `$HOME/.local/share/icons/hicolor/scalable/apps/io.github.cartapacio.Cartapacio.svg`, and each shipped compiled catalog is at `$HOME/.local/share/locale/<locale>/LC_MESSAGES/cartapacio.mo`
+- **THEN** the launcher is at `$HOME/.local/bin/cartapacio`, the Electron app bundle is under `$HOME/.local/lib/cartapacio/`, the desktop entry is at `$HOME/.local/share/applications/io.github.cartapacio.Cartapacio.desktop` with an absolute `Exec` path to the installed launcher and `%f`, the scalable icon is at `$HOME/.local/share/icons/hicolor/scalable/apps/io.github.cartapacio.Cartapacio.svg`, and each shipped compiled catalog is at `$HOME/.local/share/locale/<locale>/LC_MESSAGES/cartapacio.mo`
 
 #### Scenario: Custom prefix
 - **WHEN** the user passes `--prefix /path/to/prefix`
-- **THEN** the binary, XDG data files, and locale catalogs are installed under that prefix instead of `$HOME/.local`
+- **THEN** the launcher, app bundle, XDG data files, and locale catalogs are installed under that prefix instead of `$HOME/.local`
 
 #### Scenario: PATH update without --no-modify-path
 - **WHEN** the binary directory is not on `PATH` and `--no-modify-path` is not passed
@@ -49,18 +49,18 @@ The installer MUST install Cartapacio under `$HOME/.local` by default, or under 
 - **THEN** the shell rc file contains only one Cartapacio marker block
 
 ### Requirement: Release archive packaging and publication
-A GitHub Actions workflow MUST run on `v*` tags, validate the tag against `Cargo.toml`, build release binaries on Ubuntu 26.04 for `x86_64` and `aarch64`, validate shipped catalogs and headers, generate the localized desktop entry, compile shipped catalogs into staging, and publish archives, SHA-256 checksums, and `cartapacio-locale-<locale>.mo` assets for every shipped locale. The 1.0 set MUST include `es`, `fr`, `de`, `pt_BR`, and `it`.
+A GitHub Actions workflow MUST run on `v*` tags, validate the tag against `package.json`, build release Electron bundles on Ubuntu 26.04 for `x86_64` and `aarch64`, validate shipped catalogs and headers, generate the localized desktop entry, compile shipped catalogs into staging, and publish tarballs, SHA-256 checksums, Debian packages, and `cartapacio-locale-<locale>.mo` assets for every shipped locale. The 1.0 set MUST include `es`, `fr`, `de`, `pt_BR`, and `it`.
 
 #### Scenario: Tag release assets
 - **WHEN** a matching version tag such as `v0.1.0` is pushed
-- **THEN** the workflow publishes `cartapacio-linux-x86_64.tar.gz`, `cartapacio-linux-aarch64.tar.gz`, their `.sha256` files, and `cartapacio-locale-es.mo`, `cartapacio-locale-fr.mo`, `cartapacio-locale-de.mo`, `cartapacio-locale-pt_BR.mo`, and `cartapacio-locale-it.mo`, where each archive contains the binary, generated localized desktop entry, icon, `LICENSE`, and compiled catalogs for all shipped locales under one top-level directory
+- **THEN** the workflow publishes `cartapacio-linux-x86_64.tar.gz`, `cartapacio-linux-aarch64.tar.gz`, their `.sha256` files, and `cartapacio-locale-es.mo`, `cartapacio-locale-fr.mo`, `cartapacio-locale-de.mo`, `cartapacio-locale-pt_BR.mo`, and `cartapacio-locale-it.mo`, where each archive contains the launcher, Electron app bundle, generated localized desktop entry, icon, `LICENSE`, and compiled catalogs for all shipped locales under one top-level directory
 
 #### Scenario: No compiled translation artifacts are committed
 - **WHEN** the repository tree is inspected
 - **THEN** it contains only `.pot` and `.po` translation sources and the `.desktop.in` template, with no `.mo` catalogs or generated localized desktop entries stored in version control
 
 #### Scenario: Version mismatch fails
-- **WHEN** a pushed `v*` tag does not match the `Cargo.toml` package version
+- **WHEN** a pushed `v*` tag does not match the `package.json` package version
 - **THEN** the workflow fails before publishing a release
 
 #### Scenario: Invalid shipped catalog fails before publishing

@@ -6,7 +6,7 @@ Defines continuous integration, mandatory release gating, release metadata consi
 ## Requirements
 
 ### Requirement: Continuous integration strict verification
-The repository MUST run one reusable verification workflow on every push and pull request on Ubuntu 26.04 that installs the required GTK, gettext, and Rust tooling and runs formatting, strict Clippy, tests, build, warning-free rustdoc, strict OpenSpec validation, and gettext catalog validation.
+The repository MUST run one reusable verification workflow on every push and pull request on Ubuntu 26.04 that installs Node.js, Electron runtime/Playwright dependencies, gettext, and Debian packaging tooling and runs formatting, ESLint, `vue-tsc`, source line limits, Vitest, build, warning-free TypeDoc, OpenSpec strict validation, gettext catalog validation, and applicable E2E/packaging checks through the shared `scripts/verify.sh` command list.
 
 #### Scenario: Push or pull request runs the full strict suite
 - **WHEN** a commit is pushed or a pull request is opened on any branch
@@ -28,22 +28,22 @@ The tag-triggered release workflow MUST complete the reusable strict verificatio
 - **THEN** the verification job runs first and all build and publish jobs depend on its success
 
 #### Scenario: Failed gate stops publication
-- **WHEN** formatting, Clippy, tests, build, docs, OpenSpec validation, or catalog validation fails for a release tag
+- **WHEN** formatting, lint, typecheck, tests, build, docs, OpenSpec validation, or catalog validation fails for a release tag
 - **THEN** no release asset is uploaded or published and the workflow exits non-zero
 
 #### Scenario: Tag version guard remains mandatory
-- **WHEN** a pushed release tag does not match the `Cargo.toml` version
+- **WHEN** a pushed release tag does not match the `package.json` version
 - **THEN** the release workflow fails before building or publishing assets
 
 ### Requirement: Release metadata consistency
-The release workflow or its metadata check MUST reject a release when `Cargo.toml` has no matching dated `CHANGELOG.md` section for the tag version or when the changelog comparison links for that version are missing.
+The release workflow or its metadata check MUST reject a release when `package.json` has no matching dated `CHANGELOG.md` section for the tag version or when the changelog comparison links for that version are missing.
 
 #### Scenario: Matching version and changelog section pass
-- **WHEN** `Cargo.toml` declares version `1.0.0`, the tag is `v1.0.0`, and `CHANGELOG.md` contains a dated `1.0.0` section with a comparison link
+- **WHEN** `package.json` declares version `1.0.0`, the tag is `v1.0.0`, and `CHANGELOG.md` contains a dated `1.0.0` section with a comparison link
 - **THEN** release metadata validation succeeds before publication
 
 #### Scenario: Missing or mismatched changelog section fails
-- **WHEN** a release tag matches `Cargo.toml` but `CHANGELOG.md` has no dated section for that version or lacks its comparison link
+- **WHEN** a release tag matches `package.json` but `CHANGELOG.md` has no dated section for that version or lacks its comparison link
 - **THEN** the release workflow fails before building or publishing assets
 
 ### Requirement: Release readiness checklist and manual verification record

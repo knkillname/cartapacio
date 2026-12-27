@@ -26,7 +26,7 @@ The compiled shell plugin registry MUST include an available `journal` plugin la
 - **THEN** the journal entry points and sidebar calendar view are hidden for that notebook, the sidebar shows the page tree, and note files remain unchanged
 
 ### Requirement: Compile-time shell plugin registry
-The core library MUST provide a static compile-time registry of optional shell plugins whose descriptors expose a stable kebab-case identifier, label, description, default enabled state, configuration scope, and availability. Core plugin modules MUST NOT depend on GTK, and contributors MUST register plugins by adding a module and one static entry without runtime loading.
+The isomorphic TypeScript core MUST provide a static compile-time registry of optional first-party shell plugins whose descriptors expose a stable kebab-case identifier, label, description, default enabled state, configuration scope, and availability. Core plugin modules MUST NOT depend on Electron, Vue, or DOM APIs, and contributors MUST register plugins by adding a module and one static entry without runtime loading.
 
 #### Scenario: Plugin is registered
 - **WHEN** a plugin module is added to the static shell plugin registry
@@ -66,7 +66,6 @@ Global shell plugins MUST be configured only through app-wide Preferences and MU
 #### Scenario: Global plugin controls are keyboard accessible
 - **WHEN** the user navigates Preferences with Tab, arrow keys, Space, and Esc
 - **THEN** every global plugin switch is reachable with a visible focus indicator and accessible label, and the dialog can be dismissed with Esc
-
 
 ### Requirement: Generated notebook plugin overrides
 The Notebook Settings dialog MUST present an accessible switch row for every registered notebook-scoped shell plugin with its label, description, effective notebook state, and availability reason when unavailable. Toggling MUST write an explicit notebook override and apply immediately; `Use Global Default` removes an override, unavailable rows stay insensitive while retaining state, and Preferences MUST NOT duplicate notebook-scoped plugin controls.
@@ -132,3 +131,14 @@ The shell MUST query plugin activation through a UI-independent feature set reso
 #### Scenario: Global plugin ignores notebook override
 - **WHEN** the active notebook sets a global plugin override while the app-wide preference differs
 - **THEN** plugin activation follows only the app-wide preference and note files remain unchanged
+
+### Requirement: No third-party plugin runtime
+Cartapacio MUST NOT load plugin code from notebooks, user configuration, environment variables, network resources, or worker threads. Shell plugins and Markdown capabilities are first-party modules compiled into the application bundle; workers/utility processes run trusted first-party compute and are not a security boundary for third-party code.
+
+#### Scenario: User-supplied plugin files are ignored
+- **WHEN** plugin-like files or unknown identifiers appear in preferences, notebook configuration, or user data directories
+- **THEN** the application never imports, evaluates, or executes them and uses only bundled first-party features
+
+#### Scenario: Worker processes are not advertised as plugin sandboxes
+- **WHEN** architecture or security documentation describes background workers
+- **THEN** it identifies them as trusted compute for indexing/search/scanning and not as a sandbox for untrusted plugins
