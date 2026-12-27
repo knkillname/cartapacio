@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync
 } from 'node:fs';
@@ -66,6 +67,36 @@ function createFixture() {
   return { base, dist };
 }
 
+/** Recursively collect built JavaScript files under a directory. */
+function collectJs(dir: string): string[] {
+  const files: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...collectJs(full));
+    else if (entry.name.endsWith('.js')) files.push(full);
+  }
+  return files;
+}
+
+describe('production main bundle', () => {
+  it('bundles runtime npm dependencies so packaged resources/app works without node_modules', () => {
+    run('npm', ['run', 'build']);
+    const imports = new Set<string>();
+    for (const file of collectJs(join(ROOT, 'out', 'main'))) {
+      const text = readFileSync(file, 'utf8');
+      const pattern = /^\s*(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/gm;
+      for (const match of text.matchAll(pattern)) {
+        const id = match[1] ?? '';
+        if (!id.startsWith('.') && !id.startsWith('/')) imports.add(id);
+      }
+    }
+    const runtimeImports = [...imports].filter(
+      (id) => !id.startsWith('node:') && id !== 'electron' && !id.startsWith('electron/')
+    );
+    expect(runtimeImports).toEqual([]);
+  });
+});
+
 describe('Linux release packaging', () => {
   it('builds checksummed Electron tarball, localized assets, and Debian package from staged inputs', () => {
     const { base, dist } = createFixture();
@@ -120,6 +151,20 @@ describe('Linux release packaging', () => {
     }
     const postinst = run('dpkg-deb', ['--ctrl-tarfile', deb]);
     expect(Buffer.from(postinst, 'binary').length).toBeGreaterThan(0);
+    const controlDir = join(base, 'control');
+    run('dpkg-deb', ['--control', deb, controlDir]);
+    const md5sums = readFileSync(join(controlDir, 'md5sums'), 'utf8');
+    expect(md5sums).toContain('  usr/bin/cartapacio');
+    expect(md5sums).toContain('  usr/lib/cartapacio/cartapacio');
+    expect(md5sums).toContain('  usr/share/doc/cartapacio/LICENSE');
+    const rootDir = join(base, 'root');
+    run('dpkg-deb', ['--extract', deb, rootDir]);
+    expect(
+      execFileSync('md5sum', ['-c', join(controlDir, 'md5sums')], {
+        cwd: rootDir,
+        encoding: 'utf8'
+      }).trim().length
+    ).toBeGreaterThan(0);
 
     // Installer installs and updates an existing prefix atomically from a local fixture mirror.
     const fakeBin = join(base, 'fakebin');
@@ -175,6 +220,63 @@ describe('Linux release packaging', () => {
       installEnv
     );
     expect(second).toContain('Cartapacio updated successfully.');
+  });
+
+  it('builds an arm64 package and rejects missing staged inputs before writing output', () => {
+    const base = tempDir('arm-release');
+    const stage = join(base, 'stage');
+    mkdirSync(join(stage, 'lib', 'cartapacio', 'resources'), { recursive: true });
+    mkdirSync(join(stage, 'share', 'locale', 'es', 'LC_MESSAGES'), { recursive: true });
+    for (const [file, contents] of [
+      ['cartapacio', '#!/bin/sh\nexit 0\n'],
+      ['lib/cartapacio/cartapacio', '#!/bin/sh\nexit 0\n'],
+      ['io.github.cartapacio.Cartapacio.desktop', '[Desktop Entry]\n'],
+      ['io.github.cartapacio.Cartapacio.svg', '<svg/>\n'],
+      ['LICENSE', 'MIT\n'],
+      ['share/locale/es/LC_MESSAGES/cartapacio.mo', 'catalog']
+    ] as const) {
+      writeFileSync(join(stage, file), contents);
+    }
+    chmodSync(join(stage, 'cartapacio'), 0o755);
+    chmodSync(join(stage, 'lib', 'cartapacio', 'cartapacio'), 0o755);
+    const deb = join(base, 'cartapacio_1.0.0_arm64.deb');
+    run('bash', [
+      'scripts/build-deb.sh',
+      '--stage',
+      stage,
+      '--version',
+      '1.0.0',
+      '--arch',
+      'arm64',
+      '--output',
+      deb
+    ]);
+    const info = run('dpkg-deb', ['--info', deb]);
+    expect(info).toContain('Version: 1.0.0');
+    expect(info).toContain('Architecture: arm64');
+    expect(info).toContain('Package: cartapacio');
+    expect(info).toContain('Section: editors');
+    expect(info).toContain('Priority: optional');
+    expect(info).toContain('Maintainer: Cartapacio Contributors');
+    expect(info).toContain('Homepage: https://github.com/knkillname/cartapacio');
+    expect(info).toContain('Installed-Size:');
+
+    rmSync(join(stage, 'share', 'locale'), { recursive: true, force: true });
+    const bad = join(base, 'bad.deb');
+    expect(() =>
+      run('bash', [
+        'scripts/build-deb.sh',
+        '--stage',
+        stage,
+        '--version',
+        '1.0.0',
+        '--arch',
+        'amd64',
+        '--output',
+        bad
+      ])
+    ).toThrow();
+    expect(existsSync(bad)).toBe(false);
   });
 
   it('keeps Electron fuses, Debian control template, AppArmor profile, and script syntax valid', () => {

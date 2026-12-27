@@ -11,7 +11,13 @@
     "ghcr.io/devcontainers/features/github-cli:1": {}
   },
   "remoteUser": "vscode",
+  "runArgs": ["--env", "DISPLAY", "--env", "WAYLAND_DISPLAY", "--env", "XDG_RUNTIME_DIR"],
+  "mounts": [
+    "source=/tmp/.X11-unix,target=/tmp/.X11-unix,type=bind,consistency=cached",
+    "source=${localEnv:XDG_RUNTIME_DIR:/run/user/1000},target=${localEnv:XDG_RUNTIME_DIR:/run/user/1000},type=bind,consistency=cached"
+  ],
   "containerEnv": {
-    "ELECTRON_DISABLE_SANDBOX": "0"
+    "ELECTRON_DISABLE_SANDBOX": "0",
+    "LIBGL_ALWAYS_SOFTWARE": "1"
   }
 }

@@ -135,7 +135,13 @@ describe('CI workflows and devcontainer', () => {
   it('devcontainer provides Node, Electron runtime libraries, Playwright display, gettext, and dpkg tooling', () => {
     const config = JSON.parse(
       readFileSync(join(ROOT, '.devcontainer/devcontainer.json'), 'utf8')
-    ) as { features: Record<string, unknown>; remoteUser: string };
+    ) as {
+      features: Record<string, unknown>;
+      remoteUser: string;
+      runArgs: string[];
+      mounts: string[];
+      containerEnv: Record<string, string>;
+    };
     expect(Object.keys(config.features)).toEqual(
       expect.arrayContaining([
         'ghcr.io/devcontainers/features/node:1',
@@ -143,6 +149,12 @@ describe('CI workflows and devcontainer', () => {
       ])
     );
     expect(config.remoteUser).toBe('vscode');
+    expect(config.runArgs).toEqual(
+      expect.arrayContaining(['DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR'])
+    );
+    expect(config.mounts.join('\n')).toContain('/tmp/.X11-unix');
+    expect(config.mounts.join('\n')).toContain('XDG_RUNTIME_DIR');
+    expect(config.containerEnv.LIBGL_ALWAYS_SOFTWARE).toBe('1');
     const dockerfile = readFileSync(join(ROOT, '.devcontainer/Dockerfile'), 'utf8');
     for (const token of [
       'gettext',
@@ -151,9 +163,11 @@ describe('CI workflows and devcontainer', () => {
       'xvfb',
       'libgtk-4-1',
       'libadwaita-1-0',
+      'libgtk-3-0t64',
       'libnss3',
       'fonts-cantarell',
-      'openspec'
+      'openspec',
+      'opencode'
     ]) {
       expect(dockerfile).toContain(token);
     }

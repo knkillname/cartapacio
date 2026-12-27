@@ -1,3 +1,4 @@
+/** Electron main/preload/renderer build config; main bundles runtime npm dependencies. */
 import { resolve } from 'node:path';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'electron-vite';
@@ -5,11 +6,13 @@ import { defineConfig } from 'electron-vite';
 export default defineConfig({
   main: {
     build: {
+      externalizeDeps: false,
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/electron/main/index.ts'),
           worker: resolve(__dirname, 'src/electron/main/jobs/worker-entry.ts')
-        }
+        },
+        external: ['electron', /^electron\//, /^node:/]
       }
     },
     resolve: {

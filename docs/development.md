@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Development
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-27T01:30:00+00:00
+updated: 2026-12-27T02:45:00+00:00
 tags:
   - documentation
   - development
@@ -47,6 +47,7 @@ The core is deliberately portable: Electron adapters implement the ports in `src
 - [Adding a Shell Plugin](development/adding-a-shell-plugin.md) — extending the internal feature registry.
 - [Platform Spikes and ADRs](development/platform-spikes.md) — architecture decisions for adapters, security, concurrency, indexing, and portability.
 - [OpenSpec Workflow](development/openspec-workflow.md) — proposals, specs, tasks, and validation.
+- [Spec Parity Audit](development/spec-parity.md) — OS-44 requirement/scenario evidence matrix and manual/platform limitations.
 
 See [Note Format](note-format.md) for the file format, [Installation](installation.md) for prerequisites, and [Collaborating](collaborating.md) for contribution expectations.
 

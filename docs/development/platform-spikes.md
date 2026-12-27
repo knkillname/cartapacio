@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-27T01:30:00+00:00
+updated: 2026-12-27T02:45:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the platform decisions that bound the Electron + Vue + TypeScript implementation. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Final parity audit, packaging fix, and release dry run
+
+- Decision: Added `docs/development/spec-parity.md` and `tests/spec-parity.test.ts` to account for all 29 adapted specifications (271 requirements / 863 scenarios) with per-spec automated evidence and explicit manual/platform limitations. Packaging audit fixed two release blockers: `scripts/build-deb.sh` now generates `DEBIAN/md5sums`, computes `dpkg-shlibdeps` runtime dependencies for the real ELF Electron binary (merged with declared base packages), and rejects missing locale/license inputs; `electron.vite.config.ts` disables main-process dependency externalization so runtime npm packages are bundled into `out/main` for `resources/app` without a packaged `node_modules`. Added Playwright Electron E2E config/smoke (`playwright.config.ts`, `tests/e2e/app.spec.ts`, build-then-run `test:e2e`), devcontainer opencode install plus Wayland/X11/runtime mounts and software rendering, arm64/missing-input/packaged-bundle tests, completed release-checklist evidence, and recorded macOS/host-CI/manual limitations. Tag dry run used the real Electron 45.8.2 dist to build checksummed tarball/.deb, verified md5sums/contents/dependencies/locales, installed under a temporary prefix, and launched the packaged binary under Xvfb.
 
 ## Documentation notebook rewrite
 

@@ -26,9 +26,13 @@ if [ -z "$ARCH" ]; then
     *) printf 'Unsupported Debian architecture: %s\n' "$(uname -m)" >&2; exit 1 ;;
   esac
 fi
-for required in cartapacio lib/cartapacio/cartapacio io.github.cartapacio.Cartapacio.desktop io.github.cartapacio.Cartapacio.svg; do
+for required in cartapacio lib/cartapacio/cartapacio io.github.cartapacio.Cartapacio.desktop io.github.cartapacio.Cartapacio.svg LICENSE; do
   [ -e "$STAGE/$required" ] || { printf 'Staged release is missing %s\n' "$required" >&2; exit 1; }
 done
+if [ ! -d "$STAGE/share/locale" ] || ! find "$STAGE/share/locale" -mindepth 1 -maxdepth 1 -type d | grep -q .; then
+  printf 'Staged release is missing shipped locale catalogs\n' >&2
+  exit 1
+fi
 [ -n "$OUTPUT" ] || OUTPUT="${ROOT}/dist/cartapacio_${VERSION}_${ARCH}.deb"
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/cartapacio-deb.XXXXXX")
@@ -55,8 +59,42 @@ fi
 install -m 0644 "$ROOT/packaging/apparmor/io.github.cartapacio.Cartapacio" \
   "$PKG/etc/apparmor.d/io.github.cartapacio.Cartapacio"
 
+# Compute shared-library dependencies from the real Electron binary when available.
+shlibs_depends() {
+  local binary=$1
+  command -v dpkg-shlibdeps >/dev/null 2>&1 || return 0
+  [ -f "$binary" ] && [ "$(head -c 4 "$binary" 2>/dev/null | od -An -tx1 | tr -d ' \n')" = "7f454c46" ] || return 0
+  mkdir -p "$PKG/debian"
+  printf 'Source: cartapacio\n\nPackage: cartapacio\nArchitecture: any\n' > "$PKG/debian/control"
+  local output
+  output=$(cd "$PKG" && dpkg-shlibdeps -O usr/lib/cartapacio/cartapacio 2>/dev/null || true)
+  rm -rf "$PKG/debian"
+  printf '%s\n' "${output#shlibs:Depends=}"
+}
+
+merge_depends() {
+  local merged=$1
+  local dependencies=$2
+  local name entry
+  while IFS= read -r entry; do
+    entry=$(printf '%s' "$entry" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+    [ -n "$entry" ] || continue
+    name=${entry%% *}
+    case ", $merged," in
+      *", $name, "* | *", $name "*) ;;
+      *) merged="$merged, $entry" ;;
+    esac
+  done < <(printf '%s' "$dependencies" | tr ',' '\n')
+  printf '%s' "$merged"
+}
+
 INSTALLED_SIZE=$(du -sk "$PKG/usr" | cut -f1)
-DEPENDS="libgtk-4-1, libadwaita-1-0, libnss3, libasound2t64, libgbm1, libxss1, libxtst6, libatspi2.0-0"
+BASE_DEPENDS="libgtk-4-1, libadwaita-1-0, libnss3, libasound2t64, libgbm1, libxss1, libxtst6, libatspi2.0-0"
+SHLIBS_DEPENDS=$(shlibs_depends "$PKG/usr/lib/cartapacio/cartapacio")
+DEPENDS=$BASE_DEPENDS
+if [ -n "$SHLIBS_DEPENDS" ]; then
+  DEPENDS=$(merge_depends "$BASE_DEPENDS" "$SHLIBS_DEPENDS")
+fi
 sed \
   -e "s/@VERSION@/${VERSION}/g" \
   -e "s/@ARCHITECTURE@/${ARCH}/g" \
@@ -76,6 +114,10 @@ fi
 exit 0
 POSTINST
 chmod 0755 "$PKG/DEBIAN/postinst"
+
+# Record md5 checksums for every installed regular file.
+(cd "$PKG" && find etc usr -type f -print0 | sort -z | xargs -0 md5sum > DEBIAN/md5sums)
+chmod 0644 "$PKG/DEBIAN/md5sums"
 
 mkdir -p "$(dirname "$OUTPUT")"
 if dpkg-deb --help 2>&1 | grep -q -- '--root-owner-group'; then
