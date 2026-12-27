@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-27T00:45:00+00:00
+updated: 2026-12-27T00:55:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Linux Electron release packaging implementation
+
+- Decision: Added `scripts/package-release.sh` and `scripts/build-deb.sh` to stage Electron app bundles (binary renamed, `resources/app` with built out tree/package.json, compiled locale JSON under resources), top-level launcher resolving archive or prefix app bundle and `CARTAPACIO_LOCALEDIR`, localized desktop entry, icon, LICENSE, MO/JSON catalogs, checksummed `cartapacio-linux-<arch>.tar.gz`, and Debian packages from `packaging/debian/control.in` with dependency metadata, setuid `chrome-sandbox` postinst, AppArmor user-namespace profile, and checksums. Packaging validates catalogs and supports fixture builds via `CARTAPACIO_ELECTRON_DIST`/`CARTAPACIO_OUT_DIR`/`CARTAPACIO_SKIP_BUILD`. Rewrote installer extraction/install for the Electron bundle layout (atomic app-bundle replacement in `<prefix>/lib/cartapacio`, launcher in `<prefix>/bin/cartapacio`, locale catalogs, update/reinstall preservation) while retaining checksum, localization, dependency, and PATH behavior. Added Electron fuses config, README/installation documentation, and fixture packaging/installer tests verifying archive/deb contents, checksums, metadata, fuses/AppArmor config, install/update flows, and preserved user files.
 
 ## Performance hardening and security audit
 

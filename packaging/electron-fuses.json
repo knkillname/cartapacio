@@ -1,0 +1,8 @@
+{
+  "RunAsNode": false,
+  "EnableCookieEncryption": true,
+  "EnableNodeOptionsEnvironmentVariable": false,
+  "EnableNodeCliInspectArguments": false,
+  "EnableEmbeddedAsarIntegrityValidation": true,
+  "OnlyLoadAppFromAsar": false
+}

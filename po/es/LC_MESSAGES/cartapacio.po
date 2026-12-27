@@ -2154,3 +2154,7 @@ msgstr "Cargando papelera…"
 #: src/renderer/src/components/TocPanel.vue
 msgid "%1$s, level %2$d"
 msgstr "%1$s, nivel %2$d"
+
+#: install.sh
+msgid "Error: Could not install the Cartapacio application bundle."
+msgstr "Error: no se pudo instalar el paquete de la aplicación Cartapacio."

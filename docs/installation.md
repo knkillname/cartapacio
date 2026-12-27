@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Installation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-19T14:20:00+00:00
+updated: 2026-12-27T00:55:00+00:00
 tags:
   - documentation
   - installation
@@ -40,7 +40,7 @@ Or with `curl`:
 curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
 ```
 
-The installer detects `x86_64` or `aarch64`, installs missing GTK 4/libadwaita runtime packages when needed, downloads the matching `cartapacio-linux-<arch>.tar.gz` archive and its SHA-256 checksum from the latest GitHub release, verifies the archive, and installs the binary under `~/.local/bin`, the generated localized desktop launcher and icon in the user's XDG data directories, and any compiled translation catalogs under `~/.local/share/locale/<locale>/LC_MESSAGES/cartapacio.mo`. It adds `~/.local/bin` to your shell configuration when needed. The installed desktop entry preserves `Exec="<installed-binary>" %f` and `MimeType=inode/directory;`, so opening a notebook folder from the file manager or desktop launcher passes that folder to the same path-opening flow as running `cartapacio /path/to/notebook` in a terminal; forwarding to an already running window uses single-instance activation.
+The installer detects `x86_64` or `aarch64`, installs missing runtime packages (`libgtk-4-1`, `libadwaita-1-0`) when needed, downloads the matching `cartapacio-linux-<arch>.tar.gz` archive and its SHA-256 checksum from the latest GitHub release, verifies the archive, and installs the launcher under `~/.local/bin/cartapacio`, the Electron app bundle under `~/.local/lib/cartapacio/`, the generated localized desktop launcher and icon in the user's XDG data directories, and compiled translation catalogs under `~/.local/share/locale/<locale>/LC_MESSAGES/cartapacio.mo`. It adds `~/.local/bin` to your shell configuration when needed. The installed desktop entry preserves `Exec="<installed-binary>" %f` and `MimeType=inode/directory;`, so opening a notebook folder from the file manager or desktop launcher passes that folder to the same path-opening flow as running `cartapacio /path/to/notebook` in a terminal; forwarding to an already running window uses single-instance activation.
 
 The installer itself supports localized help, diagnostics, progress, update, and success output in Spanish (`es`), French (`fr`), German (`de`), Brazilian Portuguese (`pt_BR`), and Italian (`it`). When the system `gettext` command is available, it resolves the active locale from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, and `LANG`, normalizes regional identifiers such as `pt-BR` to `pt_BR`, and downloads the matching `cartapacio-locale-<locale>.mo` asset from the selected release. If `gettext` is unavailable, no matching or valid catalog exists, the locale is unsupported or English, or the asset cannot be downloaded, the installer silently continues in English with identical output flow, file handling, and safety guarantees. `gettext` is optional and is not added as a required Cartapacio runtime dependency.
 
@@ -74,24 +74,17 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-The `.github/workflows/release.yml` workflow builds Ubuntu 26.04 release binaries for `x86_64` and `aarch64`, validates shipped translation catalogs and headers before building, generates the localized desktop entry from `packaging/io.github.cartapacio.Cartapacio.desktop.in`, compiles `.po` sources for the locales listed in `po/LINGUAS` into staged `.mo` catalogs, packages everything with checksums, and creates the GitHub Release. Each release publishes `cartapacio-linux-x86_64.tar.gz`, `cartapacio-linux-aarch64.tar.gz`, `cartapacio_<version>_amd64.deb`, `cartapacio_<version>_arm64.deb`, their `.sha256` checksum files, and one small locale asset per shipped locale: `cartapacio-locale-es.mo`, `cartapacio-locale-fr.mo`, `cartapacio-locale-de.mo`, `cartapacio-locale-pt_BR.mo`, and `cartapacio-locale-it.mo`. Release archives contain the compiled catalogs for all shipped locales under `share/locale/`. Only `.pot`/`.po` text sources are stored in the repository; compiled catalogs are generated during release packaging. See [CHANGELOG.md](https://github.com/knkillname/cartapacio/blob/main/CHANGELOG.md) for the release history and the [Release Checklist](development/release-checklist.md) for the pre-release verification steps.
+The `.github/workflows/release.yml` workflow builds Ubuntu 26.04 Electron releases for `x86_64` and `aarch64` using `scripts/package-release.sh` (which stages the Electron app bundle, launcher, icon, LICENSE, localized desktop entry and catalogs, builds the tarball, and delegates `.deb` creation to `scripts/build-deb.sh`), validates shipped translation catalogs and headers before building, compiles `.po` sources for the locales listed in `po/LINGUAS` into staged `.mo`/`.json` catalogs, packages everything with checksums, and creates the GitHub Release. Each release publishes `cartapacio-linux-x86_64.tar.gz`, `cartapacio-linux-aarch64.tar.gz`, `cartapacio_<version>_amd64.deb`, `cartapacio_<version>_arm64.deb`, their `.sha256` checksum files, and one small locale asset per shipped locale: `cartapacio-locale-es.mo`, `cartapacio-locale-fr.mo`, `cartapacio-locale-de.mo`, `cartapacio-locale-pt_BR.mo`, and `cartapacio-locale-it.mo`. Release archives contain the compiled catalogs for all shipped locales under `share/locale/`. Only `.pot`/`.po` text sources are stored in the repository; compiled catalogs are generated during release packaging. See [CHANGELOG.md](https://github.com/knkillname/cartapacio/blob/main/CHANGELOG.md) for the release history and the [Release Checklist](development/release-checklist.md) for the pre-release verification steps.
 
 ## Prerequisites for running from source
 
-- Ubuntu 26.04 (or a similar GNOME/Linux desktop)
-- Rust toolchain
-- GTK4 and libadwaita development libraries (for example, `sudo apt install libgtk-4-dev libadwaita-1-dev libglib2.0-dev`)
-
-## Run Cartapacio from source
-
-From the project root:
+Cartapacio uses Node.js 22+, Electron 45, electron-vite, TypeScript, Vue 3, and the system gettext tools (`msgfmt`, `msgmerge`). Install dependencies with `npm ci`, then run the development app:
 
 ```bash
-cargo run
+npm ci
+npm run dev
 ```
 
-`cargo run` builds the app and opens Cartapacio on your desktop. If the window does not render (for example, without `/dev/dri`), try:
+Run the strict verification gate with `bash scripts/verify.sh`; build a release tarball and `.deb` with `CARTAPACIO_ELECTRON_DIST=/path/to/electron/dist bash scripts/package-release.sh --arch x86_64 --output dist` (the default Electron dist path is `node_modules/electron/dist`). The packaged CLI launcher sets `CARTAPACIO_LOCALEDIR` to the installed `share/locale` directory, and the Debian package installs an AppArmor profile plus a setuid `chrome-sandbox` fallback for Ubuntu 26.04 sandbox support.
 
-```bash
-GSK_RENDERER=cairo cargo run
-```
+Back to [Development](development.md) or [Cartapacio Documentation](home.md).

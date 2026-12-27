@@ -2143,3 +2143,7 @@ msgstr "Carregando lixeira…"
 #: src/renderer/src/components/TocPanel.vue
 msgid "%1$s, level %2$d"
 msgstr "%1$s, nível %2$d"
+
+#: install.sh
+msgid "Error: Could not install the Cartapacio application bundle."
+msgstr "Erro: não foi possível instalar o pacote do aplicativo Cartapacio."

@@ -33,6 +33,8 @@ TEMP_DESKTOP=""
 TEMP_ICON=""
 TEMP_LOCALE=""
 TEMP_MO=""
+TEMP_APP=""
+BACKUP_APP=""
 
 translate() {
   if [ "$LOCALIZATION_ENABLED" -eq 1 ] && command -v gettext >/dev/null 2>&1; then
@@ -282,6 +284,7 @@ cleanup() {
   [ -z "$TEMP_ICON" ] || rm -f "$TEMP_ICON"
   [ -z "$TEMP_MO" ] || rm -f "$TEMP_MO"
   [ -z "$TEMP_LOCALE" ] || rm -rf "$TEMP_LOCALE"
+  [ -z "$TEMP_APP" ] || rm -rf "$TEMP_APP"
 }
 trap cleanup EXIT
 
@@ -443,6 +446,8 @@ for required in cartapacio "$DESKTOP_NAME" "$ICON_NAME"; do
   [ -f "${SOURCE_DIR}/${required}" ] ||
     die "$(translate_format "Error: Release archive is missing %1\$s." "$required")"
 done
+[ -d "${SOURCE_DIR}/lib/cartapacio" ] ||
+  die "$(translate_format "Error: Release archive is missing %1\$s." "lib/cartapacio")"
 
 mkdir -p "$PREFIX"
 PREFIX=$(cd "$PREFIX" && pwd -P)
@@ -452,11 +457,13 @@ ICON_DIR="${PREFIX}/share/icons/hicolor/scalable/apps"
 BINARY_PATH="${BIN_DIR}/cartapacio"
 DESKTOP_PATH="${APPLICATIONS_DIR}/${DESKTOP_NAME}"
 ICON_PATH="${ICON_DIR}/${ICON_NAME}"
+LIB_DIR="${PREFIX}/lib"
+APP_DIR="${LIB_DIR}/cartapacio"
 
 # Always replace existing artifacts, even when the release version is unchanged,
 # so rerunning the installer repairs damaged or partial installations.
 UPDATING=0
-if [ -e "$BINARY_PATH" ] || [ -e "$DESKTOP_PATH" ] || [ -e "$ICON_PATH" ]; then
+if [ -e "$BINARY_PATH" ] || [ -e "$DESKTOP_PATH" ] || [ -e "$ICON_PATH" ] || [ -e "$APP_DIR" ]; then
   UPDATING=1
   printf '%s\n' "$(translate_format "Updating Cartapacio in %1\$s..." "$PREFIX")"
 else
@@ -476,6 +483,28 @@ if [ -d "${SOURCE_DIR}/share/locale" ]; then
     mkdir -p "${TEMP_LOCALE}/${locale_name}/LC_MESSAGES"
     install -m 0644 "$mo_file" "${TEMP_LOCALE}/${locale_name}/LC_MESSAGES/cartapacio.mo"
   done < <(find "${SOURCE_DIR}/share/locale" -type f -name cartapacio.mo -print0 2>/dev/null)
+fi
+
+mkdir -p "$LIB_DIR"
+TEMP_APP="${LIB_DIR}/.cartapacio-app.$$"
+rm -rf "$TEMP_APP"
+mkdir -p "$TEMP_APP"
+cp -a "${SOURCE_DIR}/lib/cartapacio/." "$TEMP_APP/"
+if [ -e "$APP_DIR" ]; then
+  BACKUP_APP="${LIB_DIR}/.cartapacio-old.$$"
+  rm -rf "$BACKUP_APP"
+  mv "$APP_DIR" "$BACKUP_APP"
+fi
+if ! mv "$TEMP_APP" "$APP_DIR"; then
+  if [ -n "$BACKUP_APP" ] && [ -e "$BACKUP_APP" ]; then
+    mv "$BACKUP_APP" "$APP_DIR" || true
+  fi
+  die "$(translate "Error: Could not install the Cartapacio application bundle.")"
+fi
+TEMP_APP=""
+if [ -n "$BACKUP_APP" ]; then
+  rm -rf "$BACKUP_APP"
+  BACKUP_APP=""
 fi
 
 TEMP_BINARY="${BIN_DIR}/.cartapacio.$$"

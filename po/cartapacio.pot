@@ -2055,3 +2055,7 @@ msgstr ""
 #: src/renderer/src/components/TocPanel.vue
 msgid "%1$s, level %2$d"
 msgstr ""
+
+#: install.sh
+msgid "Error: Could not install the Cartapacio application bundle."
+msgstr ""

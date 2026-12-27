@@ -2164,3 +2164,7 @@ msgstr "Papierkorb wird geladen…"
 #: src/renderer/src/components/TocPanel.vue
 msgid "%1$s, level %2$d"
 msgstr "%1$s, Ebene %2$d"
+
+#: install.sh
+msgid "Error: Could not install the Cartapacio application bundle."
+msgstr "Fehler: Das Cartapacio-Anwendungspaket konnte nicht installiert werden."

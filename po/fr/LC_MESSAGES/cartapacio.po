@@ -2159,3 +2159,7 @@ msgstr "Chargement de la corbeille…"
 #: src/renderer/src/components/TocPanel.vue
 msgid "%1$s, level %2$d"
 msgstr "%1$s, niveau %2$d"
+
+#: install.sh
+msgid "Error: Could not install the Cartapacio application bundle."
+msgstr "Erreur : impossible d’installer le paquet de l’application Cartapacio."

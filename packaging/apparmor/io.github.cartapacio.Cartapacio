@@ -1,0 +1,8 @@
+# AppArmor profile allowing Electron's user-namespace sandbox on Ubuntu 24.04+.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile io.github.cartapacio.Cartapacio /usr/lib/cartapacio/cartapacio flags=(unconfined) {
+  userns,
+  include <abstractions/base>
+}
