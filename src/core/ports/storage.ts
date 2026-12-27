@@ -13,11 +13,14 @@ import type {
 } from '../model/types.js';
 import type { RelPath } from '../model/paths.js';
 
+/** Relative path within a storage root; null refers to the root itself. */
+export type StoragePath = RelPath | null;
+
 /** Rooted filesystem abstraction with explicit capability guarantees. */
 export interface StorageAdapter {
   readonly capabilities: StorageCapabilities;
-  listDir(rel: RelPath): Promise<DirEntry[]>;
-  stat(rel: RelPath): Promise<FileStat | null>;
+  listDir(rel: StoragePath): Promise<DirEntry[]>;
+  stat(rel: StoragePath): Promise<FileStat | null>;
   readBytes(rel: RelPath, opts?: { maxBytes?: number }): Promise<Uint8Array>;
   readText(rel: RelPath, opts?: { maxBytes?: number }): Promise<string>;
   writeAtomic(rel: RelPath, bytes: Uint8Array, opts: WriteOptions): Promise<WriteResult>;

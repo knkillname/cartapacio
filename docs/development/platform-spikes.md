@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T20:05:00+00:00
+updated: 2026-12-26T20:15:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Notebook scan and page core implementation
+
+- Decision: `src/core/notebook` implements slug/segment/unnamed/display-title/ordering helpers, cancellable marker-aware scanning through `StorageAdapter` (bundles, pending ancestors, ignored/hidden/symlink exclusion, deterministic sorting), named/untitled/template creation, rename/move/delete snapshot/restore, draft materialization, journal path/open-or-create, Monday-start calendar grids and entry-day checks, and initial-page/namesake/configured-page/template resolution.
 
 ## i18n runtime and catalog tooling implementation
 

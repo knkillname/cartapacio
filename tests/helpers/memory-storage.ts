@@ -7,7 +7,7 @@ import type {
   WriteOptions,
   WriteResult
 } from '../../src/core/model/types.js';
-import type { StorageAdapter } from '../../src/core/ports/storage.js';
+import type { StorageAdapter, StoragePath } from '../../src/core/ports/storage.js';
 
 /** In-memory reference adapter used to validate the storage contract. */
 export class MemoryStorageAdapter implements StorageAdapter {
@@ -25,8 +25,9 @@ export class MemoryStorageAdapter implements StorageAdapter {
   private readonly dirs = new Set<string>();
   private clock = 1;
 
-  listDir(rel: RelPath): Promise<DirEntry[]> {
-    const prefix = `${rel}/`;
+  listDir(rel: StoragePath): Promise<DirEntry[]> {
+    const key = rel === null ? '' : rel;
+    const prefix = key === '' ? '' : `${key}/`;
     const entries = new Map<string, DirEntry>();
     for (const path of [...this.files.keys(), ...this.dirs]) {
       if (!path.startsWith(prefix)) continue;
@@ -119,9 +120,25 @@ export class MemoryStorageAdapter implements StorageAdapter {
       if (!baseline.exists || baseline.hash !== opts.expected.hash) throw new Error('ECONFLICT');
     }
     const file = this.files.get(from);
-    if (!file) throw new Error('ENOENT');
-    this.files.delete(from);
-    this.files.set(to, file);
+    if (file) {
+      this.files.delete(from);
+      this.files.set(to, file);
+      return;
+    }
+    if (!this.dirs.has(from)) throw new Error('ENOENT');
+    const prefix = `${from}/`;
+    for (const key of [...this.dirs]) {
+      if (key === from || key.startsWith(prefix)) {
+        this.dirs.delete(key);
+        this.dirs.add(key === from ? to : `${to}${key.slice(from.length)}`);
+      }
+    }
+    for (const [key, value] of [...this.files]) {
+      if (key.startsWith(prefix)) {
+        this.files.delete(key);
+        this.files.set(`${to}${key.slice(from.length)}`, value);
+      }
+    }
   }
 
   async remove(rel: RelPath): Promise<void> {
@@ -141,6 +158,31 @@ export class MemoryStorageAdapter implements StorageAdapter {
   async copyFile(from: RelPath, to: RelPath, opts?: WriteOptions): Promise<WriteResult> {
     const bytes = await this.readBytes(from);
     return this.write(to, bytes, opts, true);
+  }
+
+  /** Seed a directory directly for tests. */
+  seedDir(rel: RelPath): void {
+    this.dirs.add(rel);
+  }
+
+  /** Seed a file directly for tests. */
+  seedFile(rel: RelPath, contents: string): void {
+    if (asRelPath(rel) !== rel) throw new Error('invalid path');
+    this.seedParents(rel);
+    this.files.set(rel, { bytes: new TextEncoder().encode(contents), mtimeMs: ++this.clock });
+  }
+
+  /** Seed a raw path (including hidden names) for scan exclusion tests. */
+  seedFileRaw(rel: string, contents: string): void {
+    this.files.set(rel, { bytes: new TextEncoder().encode(contents), mtimeMs: ++this.clock });
+  }
+
+  private seedParents(path: string): void {
+    let parent = parentPath(path as RelPath);
+    while (parent) {
+      this.dirs.add(parent);
+      parent = parentPath(parent);
+    }
   }
 
   async hash(rel: RelPath): Promise<string | null> {
