@@ -99,7 +99,9 @@
 }
 
 .cp-resource-icon {
-  font-size: 2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
   color: var(--cp-chrome-muted);
 }

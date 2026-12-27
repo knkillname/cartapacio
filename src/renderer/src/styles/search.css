@@ -14,8 +14,9 @@
 }
 
 .cp-search-symbol {
+  display: inline-flex;
+  align-items: center;
   color: var(--cp-chrome-muted);
-  font-size: 1.1rem;
 }
 
 .cp-search-entry {

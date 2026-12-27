@@ -2,6 +2,7 @@
 import { nextTick, onMounted, ref, watch } from 'vue';
 import { useSearchStore } from '../stores/search';
 import { t } from '../i18n';
+import Icon from './Icon.vue';
 
 const search = useSearchStore();
 const input = ref<HTMLInputElement | null>(null);
@@ -38,7 +39,7 @@ function onKeydown(event: KeyboardEvent): void {
 
 <template>
   <div class="cp-search-bar" role="search" :aria-label="t('Search pages')">
-    <span class="cp-search-symbol" aria-hidden="true">⌕</span>
+    <span class="cp-search-symbol" aria-hidden="true"><Icon name="search" /></span>
     <input
       ref="input"
       class="cp-search-entry"
@@ -57,7 +58,7 @@ function onKeydown(event: KeyboardEvent): void {
       :title="t('Clear search')"
       @click="clearQuery"
     >
-      <span aria-hidden="true">×</span>
+      <Icon name="close" :size="16" />
     </button>
     <button
       type="button"
@@ -66,7 +67,7 @@ function onKeydown(event: KeyboardEvent): void {
       :title="t('Close search')"
       @click="search.close()"
     >
-      <span aria-hidden="true">✕</span>
+      <Icon name="close" :size="16" />
     </button>
   </div>
 </template>

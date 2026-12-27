@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import Icon, { type IconName } from './Icon.vue';
 
 export interface MenuItem {
   id: string;
@@ -11,7 +12,7 @@ export interface MenuItem {
 const props = defineProps<{
   label: string;
   items: MenuItem[];
-  icon?: string;
+  icon?: IconName;
   align?: 'left' | 'right';
 }>();
 
@@ -67,7 +68,7 @@ onBeforeUnmount(() => {
       :aria-expanded="open"
       @click="toggle"
     >
-      <span aria-hidden="true">{{ icon ?? '☰' }}</span>
+      <Icon :name="props.icon ?? 'menu'" />
     </button>
     <div
       v-if="open"

@@ -511,11 +511,26 @@ textarea {
 }
 
 .cp-disclosure {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 22px;
   min-height: 22px;
   border: 0;
   background: transparent;
+  color: var(--cp-chrome-muted);
   cursor: pointer;
+}
+
+.cp-page-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--cp-chrome-muted);
+}
+
+.cp-icon {
+  display: block;
+  flex: none;
 }
 
 .cp-content-body {
@@ -750,7 +765,9 @@ textarea {
 }
 
 .cp-status-symbolic {
-  font-size: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
   color: var(--cp-chrome-muted);
 }

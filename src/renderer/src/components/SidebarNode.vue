@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PageDto } from '@core/model/app';
 import { tf } from '../i18n';
+import Icon from './Icon.vue';
 
 defineOptions({ name: 'SidebarNode' });
 
@@ -64,7 +65,7 @@ function onKeydown(event: KeyboardEvent): void {
         "
         @click="toggle"
       >
-        <span aria-hidden="true">{{ expanded.has(node.basePath) ? '▾' : '▸' }}</span>
+        <Icon :name="expanded.has(node.basePath) ? 'chevron-down' : 'chevron-right'" :size="14" />
       </button>
       <span v-else class="cp-disclosure-spacer" aria-hidden="true"></span>
       <button
@@ -76,7 +77,9 @@ function onKeydown(event: KeyboardEvent): void {
         @contextmenu="onContext"
         @keydown="onKeydown"
       >
-        <span aria-hidden="true" class="cp-page-icon">{{ node.pending ? '◌' : '▤' }}</span>
+        <span aria-hidden="true" class="cp-page-icon"
+          ><Icon :name="node.pending ? 'circle' : 'document'" :size="16"
+        /></span>
         <span class="cp-page-label">{{ node.title }}</span>
       </button>
     </div>

@@ -1,0 +1,140 @@
+<script setup lang="ts">
+/** Inline accessible-hidden SVG icon set used by shell controls. */
+export type IconName =
+  | 'sidebar'
+  | 'menu'
+  | 'arrow-left'
+  | 'arrow-right'
+  | 'search'
+  | 'search-empty'
+  | 'tasks'
+  | 'toc'
+  | 'folder'
+  | 'edit'
+  | 'more'
+  | 'calendar'
+  | 'document'
+  | 'circle'
+  | 'chevron-right'
+  | 'chevron-down'
+  | 'check'
+  | 'close'
+  | 'grid'
+  | 'list'
+  | 'image'
+  | 'file';
+
+withDefaults(defineProps<{ name: IconName; size?: number }>(), { size: 18 });
+</script>
+
+<template>
+  <svg
+    class="cp-icon"
+    :width="size"
+    :height="size"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <g v-if="name === 'sidebar'">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <line x1="9" y1="4" x2="9" y2="20" />
+    </g>
+    <g v-else-if="name === 'menu'">
+      <line x1="4" y1="6" x2="20" y2="6" />
+      <line x1="4" y1="12" x2="20" y2="12" />
+      <line x1="4" y1="18" x2="20" y2="18" />
+    </g>
+    <g v-else-if="name === 'arrow-left'">
+      <line x1="19" y1="12" x2="5" y2="12" />
+      <polyline points="12 19 5 12 12 5" />
+    </g>
+    <g v-else-if="name === 'arrow-right'">
+      <line x1="5" y1="12" x2="19" y2="12" />
+      <polyline points="12 5 19 12 12 19" />
+    </g>
+    <g v-else-if="name === 'search'">
+      <circle cx="11" cy="11" r="7" />
+      <line x1="16.5" y1="16.5" x2="21" y2="21" />
+    </g>
+    <g v-else-if="name === 'search-empty'">
+      <circle cx="11" cy="11" r="7" />
+      <line x1="16.5" y1="16.5" x2="21" y2="21" />
+      <line x1="8" y1="8" x2="14" y2="14" />
+    </g>
+    <g v-else-if="name === 'tasks'">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <polyline points="7 12 10 15 16 9" />
+    </g>
+    <g v-else-if="name === 'toc'">
+      <line x1="8" y1="6" x2="20" y2="6" />
+      <line x1="8" y1="12" x2="20" y2="12" />
+      <line x1="8" y1="18" x2="20" y2="18" />
+      <circle cx="4" cy="6" r="1" fill="currentColor" stroke="none" />
+      <circle cx="4" cy="12" r="1" fill="currentColor" stroke="none" />
+      <circle cx="4" cy="18" r="1" fill="currentColor" stroke="none" />
+    </g>
+    <g v-else-if="name === 'folder'">
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+    </g>
+    <g v-else-if="name === 'edit'">
+      <path d="M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10Z" />
+      <line x1="13.5" y1="7.5" x2="16.5" y2="10.5" />
+    </g>
+    <g v-else-if="name === 'more'">
+      <circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none" />
+    </g>
+    <g v-else-if="name === 'calendar'">
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+      <line x1="8" y1="3" x2="8" y2="7" />
+      <line x1="16" y1="3" x2="16" y2="7" />
+    </g>
+    <g v-else-if="name === 'document' || name === 'file'">
+      <path d="M6 3h8l4 4v14H6Z" />
+      <path d="M14 3v4h4" />
+    </g>
+    <g v-else-if="name === 'circle'">
+      <circle cx="12" cy="12" r="7" stroke-dasharray="3 3" />
+    </g>
+    <g v-else-if="name === 'chevron-right'">
+      <polyline points="9 6 15 12 9 18" />
+    </g>
+    <g v-else-if="name === 'chevron-down'">
+      <polyline points="6 9 12 15 18 9" />
+    </g>
+    <g v-else-if="name === 'check'">
+      <polyline points="5 12 10 17 19 7" />
+    </g>
+    <g v-else-if="name === 'close'">
+      <line x1="6" y1="6" x2="18" y2="18" />
+      <line x1="18" y1="6" x2="6" y2="18" />
+    </g>
+    <g v-else-if="name === 'grid'">
+      <rect x="4" y="4" width="6" height="6" rx="1" />
+      <rect x="14" y="4" width="6" height="6" rx="1" />
+      <rect x="4" y="14" width="6" height="6" rx="1" />
+      <rect x="14" y="14" width="6" height="6" rx="1" />
+    </g>
+    <g v-else-if="name === 'list'">
+      <line x1="8" y1="6" x2="20" y2="6" />
+      <line x1="8" y1="12" x2="20" y2="12" />
+      <line x1="8" y1="18" x2="20" y2="18" />
+      <line x1="4" y1="6" x2="4.01" y2="6" />
+      <line x1="4" y1="12" x2="4.01" y2="12" />
+      <line x1="4" y1="18" x2="4.01" y2="18" />
+    </g>
+    <g v-else-if="name === 'image'">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <circle cx="8.5" cy="10" r="1.5" />
+      <path d="M21 16l-5-5-9 8" />
+    </g>
+  </svg>
+</template>

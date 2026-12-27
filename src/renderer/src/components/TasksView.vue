@@ -2,6 +2,7 @@
 import type { PendingTaskDto } from '@core/model/app';
 import { useTasksStore } from '../stores/tasks';
 import { t, tf } from '../i18n';
+import Icon from './Icon.vue';
 
 const tasks = useTasksStore();
 
@@ -30,7 +31,7 @@ function onRowClick(task: PendingTaskDto, event: MouseEvent): void {
     class="cp-placeholder cp-status-page"
     :aria-label="t('Tasks')"
   >
-    <span class="cp-status-symbolic" aria-hidden="true">☑</span>
+    <span class="cp-status-symbolic" aria-hidden="true"><Icon name="tasks" :size="48" /></span>
     <h2>{{ t('Loading Tasks') }}</h2>
     <p class="cp-row-description" role="status">{{ t('Collecting pending tasks…') }}</p>
   </section>
@@ -39,7 +40,7 @@ function onRowClick(task: PendingTaskDto, event: MouseEvent): void {
     class="cp-placeholder cp-status-page"
     :aria-label="t('Tasks')"
   >
-    <span class="cp-status-symbolic" aria-hidden="true">☑</span>
+    <span class="cp-status-symbolic" aria-hidden="true"><Icon name="tasks" :size="48" /></span>
     <h2>{{ t('No Pending Tasks') }}</h2>
     <p class="cp-row-description">{{ t('Add tasks to pages with - [ ]') }}</p>
   </section>

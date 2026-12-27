@@ -6,6 +6,7 @@ import { i18nState, t, tf } from '../i18n';
 import { useNotebookStore } from '../stores/notebook';
 import { useResourcesStore } from '../stores/resources';
 import RenameResourceDialog from './RenameResourceDialog.vue';
+import Icon from './Icon.vue';
 
 const notebook = useNotebookStore();
 const resources = useResourcesStore();
@@ -67,7 +68,7 @@ function cancelRename(): void {
             :aria-pressed="resources.presentation === 'grid'"
             @click="resources.setPresentation('grid')"
           >
-            <span aria-hidden="true">▦</span>
+            <Icon name="grid" />
           </button>
           <button
             type="button"
@@ -77,7 +78,7 @@ function cancelRename(): void {
             :aria-pressed="resources.presentation === 'list'"
             @click="resources.setPresentation('list')"
           >
-            <span aria-hidden="true">☰</span>
+            <Icon name="list" />
           </button>
         </div>
       </div>
@@ -88,7 +89,7 @@ function cancelRename(): void {
       class="cp-placeholder cp-status-page"
       :aria-label="t('Resources')"
     >
-      <span class="cp-status-symbolic" aria-hidden="true">▤</span>
+      <span class="cp-status-symbolic" aria-hidden="true"><Icon name="folder" :size="48" /></span>
       <h2>{{ t('Loading Resources') }}</h2>
       <p class="cp-row-description" role="status">{{ t('Reading page resources…') }}</p>
     </section>
@@ -97,7 +98,7 @@ function cancelRename(): void {
       class="cp-placeholder cp-status-page"
       :aria-label="t('Resources')"
     >
-      <span class="cp-status-symbolic" aria-hidden="true">▤</span>
+      <span class="cp-status-symbolic" aria-hidden="true"><Icon name="folder" :size="48" /></span>
       <h2>{{ t('No Resources') }}</h2>
       <p class="cp-row-description">
         {{ t('Add files to this page to keep them alongside its Markdown notes.') }}
@@ -139,9 +140,9 @@ function cancelRename(): void {
               @error="imageFailed(String(resource.filePath))"
             />
           </span>
-          <span v-else class="cp-resource-icon" aria-hidden="true">{{
-            resource.kind === 'image' ? '▧' : '▤'
-          }}</span>
+          <span v-else class="cp-resource-icon" aria-hidden="true">
+            <Icon :name="resource.kind === 'image' ? 'image' : 'file'" :size="32" />
+          </span>
           <span class="cp-resource-name">{{ resource.name }}</span>
           <span class="cp-resource-path">{{ resource.relativePath }}</span>
           <span class="cp-resource-size">{{

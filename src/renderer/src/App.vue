@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import AppShell from './components/AppShell.vue';
+import Icon from './components/Icon.vue';
 import ToastHost from './components/ToastHost.vue';
 import SidebarTree from './components/SidebarTree.vue';
 import MainMenu from './components/MainMenu.vue';
@@ -396,9 +397,10 @@ defineExpose({ setTheme });
         class="cp-icon-button"
         :aria-label="t('Sidebar')"
         :title="t('Sidebar')"
+        :aria-expanded="!sidebarCollapsed"
         @click="sidebarCollapsed = !sidebarCollapsed"
       >
-        <span aria-hidden="true">☰</span>
+        <Icon name="sidebar" />
       </button>
       <button
         v-if="globalControlsVisible && notebook.canGoBack"
@@ -408,7 +410,7 @@ defineExpose({ setTheme });
         :title="t('Back')"
         @click="notebook.goBack"
       >
-        <span aria-hidden="true">←</span>
+        <Icon name="arrow-left" />
       </button>
       <button
         v-if="globalControlsVisible && notebook.canGoForward"
@@ -418,7 +420,7 @@ defineExpose({ setTheme });
         :title="t('Forward')"
         @click="notebook.goForward"
       >
-        <span aria-hidden="true">→</span>
+        <Icon name="arrow-right" />
       </button>
       <button
         v-if="globalControlsVisible"
@@ -455,7 +457,7 @@ defineExpose({ setTheme });
         :aria-pressed="notebook.contentView === 'search'"
         @click="search.toggle()"
       >
-        <span aria-hidden="true">⌕</span>
+        <Icon name="search" />
       </button>
       <button
         v-if="
@@ -471,7 +473,7 @@ defineExpose({ setTheme });
         :aria-pressed="notebook.contentView === 'tasks'"
         @click="toggleTasksFromHeader"
       >
-        <span aria-hidden="true">☑</span>
+        <Icon name="tasks" />
       </button>
       <button
         v-if="toc.available"
@@ -482,7 +484,7 @@ defineExpose({ setTheme });
         :aria-pressed="toc.tocOpen"
         @click="toc.toggle()"
       >
-        <span aria-hidden="true">☷</span>
+        <Icon name="toc" />
       </button>
       <button
         v-if="showResourcesToggle"
@@ -493,7 +495,7 @@ defineExpose({ setTheme });
         :aria-pressed="notebook.contentView === 'resources'"
         @click="resources.toggle()"
       >
-        <span aria-hidden="true">▤</span>
+        <Icon name="folder" />
       </button>
       <button
         v-if="notebook.hasNotebook && notebook.activePage && editMode"
@@ -503,7 +505,7 @@ defineExpose({ setTheme });
         :title="t('Finish Editing')"
         @click="notebook.toggleEditMode"
       >
-        ✓ {{ t('Done') }}
+        <Icon name="check" :size="16" /> {{ t('Done') }}
       </button>
       <button
         v-else-if="showEditButton"
@@ -513,12 +515,12 @@ defineExpose({ setTheme });
         :title="t('Edit Markdown')"
         @click="notebook.toggleEditMode"
       >
-        ✎ {{ t('Edit') }}
+        <Icon name="edit" :size="16" /> {{ t('Edit') }}
       </button>
       <PopoverMenu
         v-if="notebook.hasNotebook && notebook.activePage && pageSurface && !editMode"
         :label="t('Page Menu')"
-        icon="⋯"
+        icon="more"
         align="right"
         :items="pageMenuItems"
         @select="onPageMenuSelect"
@@ -556,7 +558,7 @@ defineExpose({ setTheme });
           :aria-pressed="journal.sidebarCalendarOpen"
           @click="journal.toggleCalendar()"
         >
-          <span aria-hidden="true">▦</span>
+          <Icon name="calendar" />
         </button>
       </div>
       <JournalCalendar

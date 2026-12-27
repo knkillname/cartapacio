@@ -1,14 +1,14 @@
 ---
 mime: application/x-cartapacio-note
-title: Cartapacio Documentation
+title: Documentation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-27T01:30:00+00:00
+updated: 2026-12-27T04:10:00+00:00
 tags:
   - documentation
   - index
 ---
 
-# Cartapacio Documentation
+# Documentation
 
 Welcome to **Cartapacio** — a calm, local-first notebook for your Markdown pages, built with Electron, Vue 3, and TypeScript for Ubuntu 26.04 with a GNOME HIG / Adwaita-inspired interface.
 

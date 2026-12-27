@@ -38,5 +38,10 @@ const items = computed<MenuItem[]>(() => {
 </script>
 
 <template>
-  <PopoverMenu :label="t('Main Menu')" :items="items" icon="☰" @select="emit('action', $event)" />
+  <PopoverMenu
+    :label="t('Main Menu')"
+    :items="items"
+    icon="menu"
+    @select="emit('action', $event)"
+  />
 </template>

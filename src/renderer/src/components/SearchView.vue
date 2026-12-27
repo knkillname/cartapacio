@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import type { SearchResultDto } from '@core/model/app';
 import { useSearchStore } from '../stores/search';
 import { t } from '../i18n';
+import Icon from './Icon.vue';
 
 const search = useSearchStore();
 const activeIndex = ref(0);
@@ -63,7 +64,7 @@ function onOptionKeydown(event: KeyboardEvent, index: number): void {
 
 <template>
   <section v-if="showGuide" class="cp-placeholder cp-status-page" :aria-label="t('Search Pages')">
-    <span class="cp-status-symbolic" aria-hidden="true">⌕</span>
+    <span class="cp-status-symbolic" aria-hidden="true"><Icon name="search" :size="48" /></span>
     <h2>{{ t('Search Pages') }}</h2>
     <p class="cp-row-description">
       {{ t('Type to search titles and content in this notebook') }}
@@ -74,7 +75,7 @@ function onOptionKeydown(event: KeyboardEvent, index: number): void {
     class="cp-placeholder cp-status-page"
     :aria-label="t('Searching…')"
   >
-    <span class="cp-status-symbolic" aria-hidden="true">⌕</span>
+    <span class="cp-status-symbolic" aria-hidden="true"><Icon name="search" :size="48" /></span>
     <h2>{{ t('Searching…') }}</h2>
     <p class="cp-row-description" role="status">{{ t('Searching…') }}</p>
   </section>
@@ -83,7 +84,9 @@ function onOptionKeydown(event: KeyboardEvent, index: number): void {
     class="cp-placeholder cp-status-page"
     :aria-label="t('No Results')"
   >
-    <span class="cp-status-symbolic" aria-hidden="true">∅</span>
+    <span class="cp-status-symbolic" aria-hidden="true"
+      ><Icon name="search-empty" :size="48"
+    /></span>
     <h2>{{ t('No Results') }}</h2>
     <p class="cp-row-description">{{ t('Try a different search term') }}</p>
   </section>
