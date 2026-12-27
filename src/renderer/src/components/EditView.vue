@@ -2,6 +2,8 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import Banner from './Banner.vue';
 import { createMarkdownEditor, type MarkdownEditorHandle } from '../editor/codemirror';
+import { buildSourceDocument } from '@core/document/index';
+import type { LinkResolution } from '@core/links/index';
 import { useNotebookStore } from '../stores/notebook';
 
 const store = useNotebookStore();
@@ -9,29 +11,71 @@ const editorHost = ref<HTMLElement | null>(null);
 const titleInput = ref<HTMLInputElement | null>(null);
 let editor: MarkdownEditorHandle | null = null;
 let revertingTitle = false;
+const linkStates = ref<Record<string, LinkResolution>>({});
+let classifyToken = 0;
 
 function createEditor(): void {
   if (!editorHost.value) return;
   editor?.destroy();
-  editor = createMarkdownEditor(editorHost.value, store.bodyDraft, (value) => {
-    store.bodyDraft = value;
-  });
+  editor = createMarkdownEditor(
+    editorHost.value,
+    store.bodyDraft,
+    (value) => {
+      store.bodyDraft = value;
+    },
+    {
+      linkStates: linkStates.value,
+      onOpenLink: (destination) => {
+        void store.activateLink(destination, destination);
+      }
+    }
+  );
+}
+
+async function classifyLinks(): Promise<void> {
+  const path = store.activeContentPath;
+  const sourceDocument = buildSourceDocument(store.bodyDraft);
+  const destinations = [...new Set(sourceDocument.links.map((link) => link.destination))];
+  classifyToken += 1;
+  const token = classifyToken;
+  if (!path || destinations.length === 0) {
+    linkStates.value = {};
+    editor?.updateSource({});
+    return;
+  }
+  try {
+    const result = await store.call<Record<string, LinkResolution>>('links:classify', {
+      pagePath: path,
+      destinations
+    });
+    if (token !== classifyToken) return;
+    linkStates.value = result;
+    editor?.updateSource(result);
+  } catch {
+    if (token !== classifyToken) return;
+    linkStates.value = {};
+    editor?.updateSource({});
+  }
 }
 
 onMounted(() => {
   createEditor();
+  void classifyLinks();
   if (store.focusTitleRequest > 0) {
     void nextTick(() => titleInput.value?.focus());
   }
 });
 
-watch(
-  () => store.activeContentPath,
-  async () => {
-    await nextTick();
-    createEditor();
-  }
-);
+watch([() => store.activeContentPath, () => store.editorResetToken], async () => {
+  await nextTick();
+  linkStates.value = {};
+  createEditor();
+  void classifyLinks();
+});
+
+watch([() => store.activeContentPath, () => store.bodyDraft], () => {
+  void classifyLinks();
+});
 
 watch(
   () => store.bodyDraft,

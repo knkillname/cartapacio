@@ -1,0 +1,137 @@
+/* Raw Markdown source styling roles shared by CodeMirror Edit view. */
+.cp-editor-host .cm-editor {
+  background: transparent;
+  color: var(--cp-chrome-ink);
+}
+
+.cp-editor-host .cm-line {
+  font-size: 1em;
+}
+
+.cp-source-markup {
+  color: var(--cp-chrome-muted);
+  font-weight: 400;
+}
+
+.cm-line.cp-source-heading-1,
+.cm-line.cp-source-heading-2,
+.cm-line.cp-source-heading-3 {
+  color: var(--cp-heading);
+  font-weight: 700;
+}
+
+.cm-line.cp-source-heading-4,
+.cm-line.cp-source-heading-5 {
+  color: var(--cp-heading);
+  font-weight: 600;
+}
+
+.cm-line.cp-source-heading-6 {
+  color: var(--cp-heading-secondary, var(--cp-heading));
+  font-weight: 500;
+}
+
+.cp-source-strong {
+  font-weight: 700;
+}
+
+.cp-source-emphasis {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--cp-secondary-ink);
+}
+
+.cp-source-code-span {
+  font-family: var(--cp-font-mono);
+  background: var(--cp-code-surface);
+  border-radius: 4px;
+}
+
+.cm-line.cp-source-code-block {
+  font-family: var(--cp-font-mono);
+  background: var(--cp-code-block-surface);
+  color: var(--cp-code-block-ink);
+}
+
+.cm-line.cp-source-quote {
+  color: var(--cp-secondary-ink);
+  border-left: 3px solid var(--cp-rule);
+  padding-left: var(--cp-space-2);
+}
+
+.cm-line.cp-source-thematic-break {
+  color: var(--cp-rule);
+}
+
+.cp-source-list-marker {
+  color: var(--cp-secondary-ink);
+  font-weight: 600;
+}
+
+.cp-source-task-marker {
+  font-weight: 700;
+  color: var(--cp-task-unchecked);
+}
+
+.cp-source-link-label {
+  color: var(--cp-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.cp-source-link-destination {
+  color: var(--cp-secondary-ink);
+}
+
+.cp-source-link-broken {
+  color: var(--cp-link-broken);
+  text-decoration: underline wavy;
+}
+
+.cp-source-syntax-keyword {
+  color: var(--cp-syntax-keyword);
+  font-weight: 600;
+}
+
+.cp-source-syntax-type {
+  color: var(--cp-syntax-type);
+}
+
+.cp-source-syntax-function {
+  color: var(--cp-syntax-function);
+}
+
+.cp-source-syntax-string {
+  color: var(--cp-syntax-string);
+}
+
+.cp-source-syntax-number {
+  color: var(--cp-syntax-number);
+}
+
+.cp-source-syntax-comment {
+  color: var(--cp-syntax-comment);
+}
+
+:root[data-high-contrast='true'] .cp-source-code-span,
+:root[data-high-contrast='true'] .cm-line.cp-source-code-block {
+  background: transparent;
+  border: 1px solid var(--cp-rule);
+}
+
+.cp-read-view ul li::marker,
+.cp-read-view ol li::marker {
+  color: var(--cp-secondary-ink, inherit);
+}
+
+.cp-read-view h4 {
+  font-weight: 600;
+}
+
+.cp-read-view h5 {
+  font-weight: 600;
+}
+
+.cp-read-view h6 {
+  font-weight: 500;
+}

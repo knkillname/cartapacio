@@ -74,6 +74,7 @@ export const useNotebookStore = defineStore('notebook', () => {
   const recoverySnapshots = ref<RecoverySnapshotDto[]>([]);
   const recoveryDialogOpen = ref(false);
   const focusTitleRequest = ref(0);
+  const editorResetToken = ref(0);
   const dirty = computed(
     () => titleDraft.value !== savedTitle.value || bodyDraft.value !== savedBody.value
   );
@@ -121,6 +122,7 @@ export const useNotebookStore = defineStore('notebook', () => {
   }
 
   function loadEditorFromPage(result: PageReadResult): void {
+    editorResetToken.value += 1;
     savedTitle.value = result.kind === 'content' ? result.title : result.displayTitle;
     savedBody.value = result.body;
     titleDraft.value = savedTitle.value;
@@ -885,6 +887,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     recoverySnapshots,
     recoveryDialogOpen,
     focusTitleRequest,
+    editorResetToken,
     dirty,
     titlePlaceholder,
     call,

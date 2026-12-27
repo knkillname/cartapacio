@@ -82,6 +82,29 @@ describe('source decoration and syntax models', () => {
     expect(doc.ranges.some((r) => r.tag === 'code-span')).toBe(true);
     expect(doc.ranges.some((r) => r.tag === 'task-marker')).toBe(true);
     expect(nonOverlappingRanges(doc.ranges).length).toBeGreaterThan(0);
+
+    const rich = buildSourceDocument(
+      '# Head\n\n> quote\n\n- [ ] task\n\n```ts\nconst answer = 42; // note\n```\n'
+    );
+    expect(rich.ranges.map((range) => range.tag)).toEqual(
+      expect.arrayContaining([
+        'heading-1',
+        'markup',
+        'quote',
+        'list-marker',
+        'task-marker',
+        'code-block',
+        'syntax-keyword',
+        'syntax-number',
+        'syntax-comment'
+      ])
+    );
+    const unclosed = buildSourceDocument('```ts\nconst x = 1;\n');
+    expect(unclosed.ranges.some((range) => range.tag === 'code-block')).toBe(false);
+    expect(unclosed.ranges.some((range) => range.tag.startsWith('syntax-'))).toBe(false);
+    const incomplete = buildSourceDocument('An *open emphasis and `open code');
+    expect(incomplete.ranges.some((range) => range.tag === 'emphasis')).toBe(false);
+    expect(incomplete.ranges.some((range) => range.tag === 'code-span')).toBe(false);
   });
 
   it('tokenizes supported languages and preserves exact source text', () => {

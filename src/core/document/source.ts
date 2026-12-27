@@ -1,12 +1,12 @@
 /**
  * Raw-source styling model for the Edit view.
  *
- * The model produces non-overlapping semantic ranges over the exact Markdown
- * body. CodeMirror adapters apply decorations from these ranges without ever
- * replacing document text.
+ * The model produces semantic ranges over the exact Markdown body. CodeMirror
+ * adapters apply decorations from these ranges without ever replacing text.
  */
 
 import { parseMarkdown } from './markdown.js';
+import { highlightCode, isSupportedLanguage } from './syntax.js';
 
 /** Semantic styling roles available to source decorations. */
 export type SourceTag =
@@ -54,8 +54,24 @@ interface AstNode {
   ordered?: boolean;
   checked?: boolean | null;
   url?: string;
+  lang?: string | null;
+  value?: string;
   position?: { start: { offset?: number }; end: { offset?: number } };
   children?: AstNode[];
+}
+
+function hasClosingFence(slice: string, fence: string): boolean {
+  const lines = slice.split('\n');
+  if (lines.length < 2) return false;
+  const char = fence[0]!;
+  for (let index = 1; index < lines.length; index += 1) {
+    const line = lines[index]!.trim();
+    if (line === '') continue;
+    if (line.startsWith(char.repeat(fence.length)) && line.split('').every((c) => c === char)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Compute source styling ranges for a raw Markdown body. */
@@ -71,6 +87,7 @@ export function buildSourceDocument(body: string): SourceDocument {
   const walk = (node: AstNode): void => {
     const start = node.position?.start.offset ?? 0;
     const end = node.position?.end.offset ?? 0;
+    const slice = body.slice(start, end);
     switch (node.type) {
       case 'heading': {
         const depth = Math.min(6, Math.max(1, node.depth ?? 1));
@@ -79,37 +96,114 @@ export function buildSourceDocument(body: string): SourceDocument {
         if (markerEnd >= 0 && markerEnd < end) add(start, markerEnd + 1, 'markup', 5);
         break;
       }
-      case 'strong':
-        add(start, end, 'strong', 2);
+      case 'strong': {
+        const delimiter = slice.startsWith('**') ? '**' : slice.startsWith('__') ? '__' : null;
+        if (delimiter && slice.endsWith(delimiter) && end - start > delimiter.length * 2) {
+          add(start, start + delimiter.length, 'markup', 5);
+          add(start + delimiter.length, end - delimiter.length, 'strong', 2);
+          add(end - delimiter.length, end, 'markup', 5);
+        } else {
+          add(start, end, 'strong', 2);
+        }
         break;
-      case 'emphasis':
-        add(start, end, 'emphasis', 2);
+      }
+      case 'emphasis': {
+        const delimiter = slice.startsWith('*') ? '*' : slice.startsWith('_') ? '_' : null;
+        if (delimiter && slice.endsWith(delimiter) && end - start > 2) {
+          add(start, start + 1, 'markup', 5);
+          add(start + 1, end - 1, 'emphasis', 2);
+          add(end - 1, end, 'markup', 5);
+        } else {
+          add(start, end, 'emphasis', 2);
+        }
         break;
-      case 'inlineCode':
-        add(start, end, 'code-span', 2);
+      }
+      case 'inlineCode': {
+        const match = /^(`+)/u.exec(slice);
+        const delimiter = match?.[1] ?? '`';
+        if (slice.endsWith(delimiter) && end - start > delimiter.length * 2) {
+          add(start, start + delimiter.length, 'markup', 5);
+          add(start + delimiter.length, end - delimiter.length, 'code-span', 2);
+          add(end - delimiter.length, end, 'markup', 5);
+        } else {
+          add(start, end, 'code-span', 2);
+        }
         break;
-      case 'code':
-        add(start, end, 'code-block', 1);
+      }
+      case 'code': {
+        const fenceMatch = /^ {0,3}(`{3,}|~{3,})/u.exec(slice);
+        if (fenceMatch) {
+          const fence = fenceMatch[1]!;
+          if (!hasClosingFence(slice, fence)) break;
+          add(start, end, 'code-block', 1);
+          const firstLineEnd = body.indexOf('\n', start);
+          if (firstLineEnd >= 0 && firstLineEnd < end) {
+            add(start, firstLineEnd + 1, 'markup', 5);
+          }
+          const lastFenceStart = Math.max(start, body.lastIndexOf(charOf(fence), end - 1));
+          const lastLineStart = body.lastIndexOf('\n', lastFenceStart - 1) + 1;
+          if (lastLineStart > start && lastLineStart < end) {
+            add(lastLineStart, end, 'markup', 5);
+          }
+          const value = node.value ?? '';
+          const language = node.lang?.trim() ?? '';
+          if (value !== '' && language !== '' && isSupportedLanguage(language)) {
+            const valueStart = slice.indexOf(value);
+            if (valueStart >= 0) {
+              for (const token of highlightCode(value, language)) {
+                add(
+                  start + valueStart + token.from,
+                  start + valueStart + token.to,
+                  `syntax-${token.role}` as SourceTag,
+                  3
+                );
+              }
+            }
+          }
+        } else {
+          add(start, end, 'code-block', 1);
+          let cursor = start;
+          for (const line of slice.split('\n')) {
+            if (line.startsWith('    ')) add(cursor, cursor + 4, 'markup', 5);
+            cursor += line.length + 1;
+          }
+        }
         break;
-      case 'blockquote':
+      }
+      case 'blockquote': {
         add(start, end, 'quote', 0);
+        let offset = start;
+        for (const line of slice.split('\n')) {
+          const marker = /^\s*>/u.exec(line);
+          if (marker) add(offset + marker.index, offset + marker[0].length, 'markup', 5);
+          offset += line.length + 1;
+        }
         break;
-      case 'listItem':
+      }
+      case 'listItem': {
+        const marker = /^(\s*)([-+*]|\d+[.)])(\s+)/u.exec(slice);
+        if (marker) {
+          const markerStart = start + (marker[1]?.length ?? 0);
+          add(markerStart, markerStart + (marker[2]?.length ?? 1), 'list-marker', 4);
+        }
         if (node.checked !== null && node.checked !== undefined) {
-          const slice = body.slice(start, end);
           const match = /\[[ xX]\]/u.exec(slice);
           if (match?.index !== undefined)
             add(start + match.index, start + match.index + 3, 'task-marker', 4);
         }
         break;
+      }
       case 'link': {
         const labelEnd = body.indexOf('](', start);
         if (labelEnd >= 0 && labelEnd < end) {
+          add(start, start + 1, 'markup', 5);
           add(start + 1, labelEnd, 'link-label', 3);
+          add(labelEnd, labelEnd + 2, 'markup', 5);
           const destStart = body.indexOf('(', labelEnd) + 1;
           const destEnd = body.indexOf(')', destStart);
           if (destStart > 0 && destEnd > destStart) {
             add(destStart, destEnd, 'link-destination', 3);
+            if (destEnd + 1 <= end) add(destEnd, destEnd + 1, 'markup', 5);
             links.push({ destination: node.url ?? '', from: destStart, to: destEnd });
           }
         }
@@ -126,6 +220,10 @@ export function buildSourceDocument(body: string): SourceDocument {
   walk(root as unknown as AstNode);
   ranges.sort((a, b) => a.from - b.from || b.priority - a.priority || a.to - b.to);
   return { ranges, links };
+}
+
+function charOf(fence: string): string {
+  return fence[0] ?? '`';
 }
 
 /** Resolve overlapping source ranges by higher priority then earlier range. */

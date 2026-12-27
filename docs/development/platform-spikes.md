@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T23:55:00+00:00
+updated: 2026-12-27T00:05:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Edit and Read styling implementation
+
+- Decision: Core `buildSourceDocument` now emits semantic source ranges for strict CommonMark plus task markers: line roles for headings (H1–H6 at stable body size), quotes, fenced/indented code blocks, and thematic breaks; subdued `markup` delimiters for heading/strong/emphasis/inline-code/link/quote/fence syntax; inner strong/emphasis/code-span ranges; list/task markers; link label/destination ranges; and exact syntax-token ranges inside supported-language fenced code blocks via `highlightCode`, while unclosed fences/emphasis remain plain source and link offsets keep their existing shape. CodeMirror adapter applies decorations through a `StateField<DecorationSet>` recomputed on doc changes or link-context refresh effects without replacing State/cursor/history; `updateSource` applies classifications, broken links get wavy underline classes, Ctrl/Meta+Click uses `posAtDOM` fallback coords to activate valid links through shared navigation/opener rules and ignores broken links while normal clicks edit; external `setValue` is excluded from undo history and notebook `editorResetToken` recreates editor state on page load/reload/title changes to scope undo history per page. EditView classifies current link destinations through `links:classify` with stale-response guards; a bundled editor stylesheet derives all roles from theme CSS variables (flattened in high contrast) plus Read-view list marker/hanging/deep-heading/code/quote/rule polish. Added core source-range and component tests for decoration roles, exact text preservation, broken/open link behavior, external link activation, internal navigation, undo/redo, refresh state stability, and non-undoable external replacement.
 
 ## Mermaid diagrams capability implementation
 
