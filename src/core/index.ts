@@ -18,5 +18,6 @@ export * from './model/index.js';
 export * from './notebook/index.js';
 export * from './tasks/index.js';
 export * from './ports/index.js';
+export * from './search/index.js';
 export * from './storage/index.js';
 export * from './theme/index.js';

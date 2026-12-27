@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T20:25:00+00:00
+updated: 2026-12-26T20:35:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Search, index, and job contract implementation
+
+- Decision: `src/core/search` implements accent/case folding, exact substring and bounded approximate word matching, title/body ranking with deterministic ties, single-line Unicode-safe snippets, incremental 24-page batches with cancellation, and a final sorted result helper. Versioned JSON index snapshots live under app cache outside notebooks, validate shape/version, reuse unchanged stat/hash entries, and reconcile updates; job registry tracks monotonic request ids, cancellation, and stale completion rejection. Pure 1,000-page stress test records timings.
 
 ## Links, tasks, and location core implementation
 
