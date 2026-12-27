@@ -1,0 +1,11 @@
+# Cartapacio documentation notebook configuration.
+
+# Open the documentation home page when the notebook starts.
+initial_page = "home.md"
+
+# Relative folder paths hidden from the notebook without deleting files.
+ignored_folders = []
+
+# Folder for journal notes; the year/month/date layout is preserved.
+[journal]
+folder = "Journal"

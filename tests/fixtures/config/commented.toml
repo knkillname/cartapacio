@@ -1,0 +1,13 @@
+# keep this comment
+initial_page = "home.md"   # trailing comment
+
+ignored_folders = ["Archive"]
+
+[journal]
+folder = "Journal"
+
+[capabilities]
+mermaid = false
+
+[unknown]
+future = true

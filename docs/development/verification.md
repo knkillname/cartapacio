@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Verification
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-26T18:50:00+00:00
+updated: 2026-12-26T19:00:00+00:00
 tags:
   - documentation
   - development
@@ -28,6 +28,6 @@ The script runs, in order:
 8. `openspec validate --all --strict` — strict OpenSpec change and spec validation.
 9. `scripts/i18n.sh check` — gettext catalog syntax, format, and shipped-locale completeness.
 
-Playwright Electron E2E tests run separately with `npm run test:e2e`; packaging and installer tests run from the release scripts. Manual host checks are recorded in the [Release Checklist](release-checklist.md).
+Playwright Electron E2E tests run separately with `npm run test:e2e`; packaging and installer tests run from the release scripts. Golden compatibility fixtures captured from the Rust reference live under `tests/fixtures/` and are validated by `npm test`. Manual host checks are recorded in the [Release Checklist](release-checklist.md).
 
 Back to [Development](../development.md) or [Cartapacio Documentation](../home.md).

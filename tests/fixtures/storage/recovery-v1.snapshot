@@ -1,0 +1,12 @@
+version=1
+notebook_root=/home/user/My%20Notebook
+relative_path=Projects/Plan.md
+draft=false
+captured_at=2026-12-19T10:00:00+00:00
+title_len=15
+body_len=40
+
+Recovered TitleBody with Unicode ñ 中
+---
+mime: x
+End
