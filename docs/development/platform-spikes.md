@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T21:15:00+00:00
+updated: 2026-12-26T21:25:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Job runner and persistent index cache implementation
+
+- Decision: core index-cache helpers persist versioned index snapshots under app cache atomically and treat missing/corrupt/unknown data as rebuild triggers. Job core executes reconcile/scan, streaming search batches, and pending task collection with cancellation checks; InlineJobRunner, WorkerThreadJobRunner (fresh worker per job, crash isolation, cancel/terminate), and ElectronJobRunner (utilityProcess when available, worker_threads fallback) share requestId/batch/result/error protocol. electron-vite builds separate `out/main/worker.js` entry; tests cover cache corruption, batch streaming, cancellation, worker crash/restart, and utility fallback.
 
 ## Watcher and reconcile implementation
 

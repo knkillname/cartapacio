@@ -6,7 +6,10 @@ export default defineConfig({
   main: {
     build: {
       rollupOptions: {
-        input: resolve(__dirname, 'src/electron/main/index.ts')
+        input: {
+          index: resolve(__dirname, 'src/electron/main/index.ts'),
+          worker: resolve(__dirname, 'src/electron/main/jobs/worker-entry.ts')
+        }
       }
     },
     resolve: {

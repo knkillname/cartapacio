@@ -1,0 +1,126 @@
+/**
+ * Pure-ish Node job core executed inside utilityProcess/worker_threads:
+ * scan/reconcile, streaming search, and pending task collection.
+ */
+
+import type { IndexSnapshot } from '../../../core/search/snapshot.js';
+import type { PageNode } from '../../../core/model/types.js';
+import { asRelPath, type RelPath } from '../../../core/model/paths.js';
+import type { JobRequest } from '../../../core/ports/jobs.js';
+import type { SearchBatch } from '../../../core/search/search.js';
+import { searchBatches } from '../../../core/search/search.js';
+import { scanNotebook } from '../../../core/notebook/scan.js';
+import { reconcileNotebook } from '../../../core/notebook/reconcile.js';
+import { collectPendingTasks } from '../../../core/tasks/index.js';
+import { loadIndexSnapshot, saveIndexSnapshot } from '../../../core/search/index-cache.js';
+import { NodeStorageAdapter } from '../adapters/node-storage.js';
+
+/** Input for scan/reconcile jobs. */
+export interface NotebookJobInput {
+  root: string;
+  workspaceKey: string;
+  cacheRoot?: string;
+  ignoredFolders: string[];
+  previousIndex?: IndexSnapshot | null;
+}
+
+/** Input for search jobs. */
+export interface SearchJobInput {
+  root: string;
+  query: string;
+  generation: number;
+  ignoredFolders: string[];
+  batchPages?: number;
+}
+
+/** Input for task collection jobs. */
+export interface TasksJobInput {
+  root: string;
+  ignoredFolders: string[];
+}
+
+/** Reconcile/scan job output carrying pages and refreshed index snapshot. */
+export interface NotebookJobResult {
+  pages: PageNode[];
+  index: IndexSnapshot | null;
+  reusedEntries?: number;
+  updatedEntries?: number;
+  pageCount: number;
+}
+
+/** Batch callback used to stream search progress to the parent process. */
+export type JobBatchEmitter = (batch: unknown) => void;
+
+function ignoredPaths(values: readonly string[]): RelPath[] {
+  return values.map((value) => asRelPath(value));
+}
+
+/** Execute one trusted job request, checking cancellation between stages. */
+export async function executeJob(
+  request: JobRequest<unknown>,
+  emitBatch: JobBatchEmitter = () => undefined,
+  isCancelled: () => boolean = () => false
+): Promise<unknown> {
+  if (isCancelled()) throw new Error('cancelled');
+  switch (request.kind) {
+    case 'scan':
+    case 'reconcile': {
+      const input = request.input as NotebookJobInput;
+      const storage = new NodeStorageAdapter(input.root);
+      const cache = input.cacheRoot
+        ? new NodeStorageAdapter(input.cacheRoot, { create: true })
+        : null;
+      const previous =
+        input.previousIndex !== undefined
+          ? input.previousIndex
+          : cache
+            ? await loadIndexSnapshot(cache, input.workspaceKey)
+            : null;
+      const result = await reconcileNotebook(
+        storage,
+        input.workspaceKey,
+        ignoredPaths(input.ignoredFolders),
+        previous,
+        Date.now(),
+        { shouldCancel: isCancelled }
+      );
+      if (cache) await saveIndexSnapshot(cache, input.workspaceKey, result.index);
+      const output: NotebookJobResult = {
+        pages: result.pages,
+        index: result.index,
+        reusedEntries: result.reusedEntries,
+        updatedEntries: result.updatedEntries,
+        pageCount: result.pageCount
+      };
+      return output;
+    }
+    case 'search': {
+      const input = request.input as SearchJobInput;
+      const storage = new NodeStorageAdapter(input.root);
+      const pages = await scanNotebook(storage, ignoredPaths(input.ignoredFolders), {
+        shouldCancel: isCancelled
+      });
+      let count = 0;
+      const searchOptions = {
+        generation: input.generation,
+        shouldCancel: isCancelled,
+        emit: (batch: SearchBatch) => {
+          count += batch.results.length;
+          emitBatch(batch);
+        },
+        ...(input.batchPages !== undefined ? { batchPages: input.batchPages } : {})
+      };
+      await searchBatches(storage, pages, input.query, searchOptions);
+      if (isCancelled()) throw new Error('cancelled');
+      return { count };
+    }
+    case 'tasks': {
+      const input = request.input as TasksJobInput;
+      const storage = new NodeStorageAdapter(input.root);
+      const pages = await scanNotebook(storage, ignoredPaths(input.ignoredFolders), {
+        shouldCancel: isCancelled
+      });
+      return collectPendingTasks(storage, pages, { shouldCancel: isCancelled });
+    }
+  }
+}
