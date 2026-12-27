@@ -23,4 +23,5 @@ export interface ReadContext {
   linkStates: Record<string, LinkResolution>;
   onLink: (destination: string, label: string, state?: LinkResolution) => void;
   assetUrl: (relativePath: string) => string;
+  mermaidEnabled: boolean;
 }

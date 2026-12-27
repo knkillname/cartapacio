@@ -9,6 +9,7 @@ import {
 import type { LinkResolution } from '@core/links/index';
 import type { MdNode, ReadContext } from '../read/types';
 import MathNode from './MathNode.vue';
+import MermaidNode from './MermaidNode.vue';
 
 defineOptions({ name: 'MarkdownNode' });
 
@@ -28,6 +29,13 @@ const codeSegments = computed(() => {
   }
   return applySyntaxTokens(value, highlightCode(value, language));
 });
+
+const isMermaidBlock = computed(
+  () =>
+    props.node.type === 'code' &&
+    props.ctx.mermaidEnabled &&
+    (props.node.lang ?? '').trim().toLowerCase() === 'mermaid'
+);
 
 const linkState = computed<LinkResolution | undefined>(() => {
   if (props.node.type !== 'link' && props.node.type !== 'image') return undefined;
@@ -120,6 +128,7 @@ function onLinkClick(event: MouseEvent): void {
   <code v-else-if="node.type === 'inlineCode'" class="cp-inline-code">{{ node.value ?? '' }}</code>
   <MathNode v-else-if="node.type === 'inlineMath'" :tex="node.value ?? ''" :display="false" />
   <MathNode v-else-if="node.type === 'math'" :tex="node.value ?? ''" :display="true" />
+  <MermaidNode v-else-if="isMermaidBlock" :source="node.value ?? ''" />
   <pre v-else-if="node.type === 'code'" class="cp-code-block"><code><span
     v-for="(segment, index) in codeSegments"
     :key="index"

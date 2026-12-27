@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-26T23:45:00+00:00
+updated: 2026-12-26T23:55:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the Phase 0 platform decisions that bound the TypeScript rewrite. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## Mermaid diagrams capability implementation
+
+- Decision: Added pure offline TypeScript Mermaid-to-SVG renderer supporting `flowchart`/`graph`, `sequenceDiagram`, `classDiagram`, and `stateDiagram`/`stateDiagram-v2` headers with capped 4,000-character sources, XML-escaped labels/attributes, layered graph and lifeline layouts, optional edge/message labels, palette-driven background/foreground/border/font sizing, and bounded FIFO cache (64 successes) keyed by source, foreground/background, high-contrast flag, font family, rounded font size, and device scale. `MermaidNode.vue` observes app theme/appearance, root token CSS variables, MutationObserver theme changes, and resize/devicePixelRatio; paints cached SVG into accessible `role=img` wrappers labeled `Mermaid diagram: <type>` with `data-mermaid-key`; renders malformed/unsupported/unsafe diagrams as original fenced code plus `Diagram could not be rendered` notice without affecting surrounding content; no files are written beside notes. `ReadView` supplies active `mermaidEnabled` in ReadContext and `MarkdownNode` recognizes trimmed case-insensitive `mermaid` fences only while enabled, falling back to ordinary code blocks when disabled or for other languages; Edit view source remains untouched. Added Mermaid styles, POTFILES entry, and component/renderer tests covering flow/sequence/class/state rendering, escaping, malformed/unsupported/size fallbacks, capability toggling, cache reuse, and edit/theme/high-contrast/typography/font refreshes.
 
 ## LaTeX Math capability implementation
 

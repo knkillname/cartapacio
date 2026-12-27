@@ -23,3 +23,4 @@ src/renderer/src/components/PropertiesDialog.vue
 src/renderer/src/stores/properties.ts
 src/renderer/src/components/TocPanel.vue
 src/renderer/src/components/MathNode.vue
+src/renderer/src/components/MermaidNode.vue

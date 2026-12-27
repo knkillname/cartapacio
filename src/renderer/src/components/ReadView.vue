@@ -58,7 +58,8 @@ const context = computed<ReadContext>(() => ({
   onLink: (destination, label, state) => {
     void store.activateLink(destination, label, state);
   },
-  assetUrl: (relativePath) => store.assetUrl(relativePath)
+  assetUrl: (relativePath) => store.assetUrl(relativePath),
+  mermaidEnabled: (store.snapshot?.config.activeFeatures ?? []).includes('mermaid')
 }));
 </script>
 

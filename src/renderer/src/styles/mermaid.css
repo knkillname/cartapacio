@@ -1,0 +1,25 @@
+/* Mermaid diagram scaling, theme surface, and literal fallback notices. */
+.cp-mermaid {
+  margin: 0.75em 0;
+  max-width: 100%;
+  overflow-x: auto;
+  background: var(--cp-page-bg, transparent);
+  color: var(--cp-ink, inherit);
+  font-family: var(--cp-font-ui);
+}
+
+.cp-mermaid svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.cp-mermaid-fallback {
+  margin: 0.75em 0;
+}
+
+.cp-mermaid-fallback-notice {
+  margin: var(--cp-space-1) 0 0;
+  color: var(--cp-secondary-ink, inherit);
+}
