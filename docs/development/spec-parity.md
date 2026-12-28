@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-28T06:25:00+00:00
+updated: 2026-12-28T20:49:08+00:00
 tags:
   - documentation
   - development
@@ -47,7 +47,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `release-installer` | 10 | 35 | `tests/electron/release-packaging.test.ts`, `tests/electron/mcp-stdio.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/docs.test.ts` | Host apt install/upgrade/remove and real tag workflow publication |
 | `release-readiness` | 4 | 11 | `tests/electron/release-readiness.test.ts`, `tests/electron/release-packaging.test.ts`, `scripts/check-release-metadata.sh` | GitHub Actions hosted run and release publication |
 | `shell-plugins` | 8 | 33 | `tests/unit-core/config.test.ts`, `tests/component/settings.test.ts`, `tests/component/location-breadcrumbs.test.ts`, `tests/component/journal.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/notebook-ui.test.ts`, `tests/component/productivity-ui.test.ts` | Visual gating/high-contrast and access-key checks |
-| `task-tracking` | 10 | 19 | `tests/unit-core/links-tasks.test.ts`, `tests/unit-core/document.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/read-view.test.ts`, `tests/electron/notebook-service.test.ts` | Screen-reader/keyboard checkbox checks |
+| `task-tracking` | 10 | 19 | `tests/unit-core/config.test.ts`, `tests/unit-core/links-tasks.test.ts`, `tests/unit-core/document.test.ts`, `tests/component/settings.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/read-view.test.ts`, `tests/electron/notebook-service.test.ts` | Screen-reader/keyboard checkbox checks |
 
 ## Audit notes and fixes
 
@@ -56,8 +56,9 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 - Updated the devcontainer to install both required development CLIs (`opencode` and `openspec`) on `PATH`, expose host Wayland/X11 and runtime-directory session mounts, and request software rendering when no GPU is available.
 - The documentation notebook rewrite (`OS-43`) and this audit keep all relative links, front matter timestamps, live examples, and README entry points validated by `tests/docs.test.ts`.
 
+- Plugin default update (`update-plugin-defaults`) changed the compiled descriptor defaults so `tasks-explorer` is disabled by default and `productivity` is enabled by default, while preserving explicit stored preferences, notebook overrides, baseline Markdown task-list rendering, Productivity first-use setup, and all non-plugin defaults.
 - Spec-code alignment change (`align-specs-with-code`) implemented the remaining automated gaps: the bundled-icon About dialog, page-first vocabulary and HIG single-sentence text contract, per-surface GNOME access keys with mnemonic-free accessible names, adaptive Read-view table width with reset/recalculation, structured path-problem/filesystem error localization across all five catalogs, strict TypeDoc `notDocumented` enforcement with a failing-fixture contract test, `New Page`/`New Subpage` creation semantics alignment, non-fatal default-config and missing-last-notebook startup notices, and coalesced watcher overflow/error recovery. Full reports cover 966/970 automated scenarios (99.59 %) with the four host/visual scenarios retained as manual-only evidence, baseline 966/970, and minimum 99 %.
-- Productivity plugin parity audit (`add-productivity-plugin`) added a default-disabled first-party notebook plugin with localized layout suggestions for all six interface languages, explicit format-preserving path configuration, editor-coordinated capture, destination-first clarification, portable Markdown metadata, situational views, resumable app-local review state, accessibility/localization coverage, and read-only/capture MCP tools with a proposal-only prompt.
+- Productivity plugin parity audit (`add-productivity-plugin`) added a first-party notebook plugin with localized layout suggestions for all six interface languages, explicit format-preserving path configuration, editor-coordinated capture, destination-first clarification, portable Markdown metadata, situational views, resumable app-local review state, accessibility/localization coverage, and read-only/capture MCP tools with a proposal-only prompt; its default state was later enabled by `update-plugin-defaults`.
 - MCP parity audit (`add-mcp-server-and-openmcp`) added the local stdio `cartapacio-mcp` package (`@modelcontextprotocol/sdk` + Ajv), the shared pure catalog and generated `openmcp.json` validated offline against the vendored OpenMCP 1.0.0 schema, multi-workspace headless `NotebookService` mode (`persistGuiState: false`), explicit authorized roots, full tool/resource/prompt coverage, release tarball/installer/Debian packaging with Node 22+ launcher checks and `nodejs` dependency, and automated stdio CRUD/security/EOF and unpacked-release launcher tests.
 
 ## Manual and platform limitations

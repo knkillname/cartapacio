@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Notebooks
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-28T06:15:08+00:00
+updated: 2026-12-28T20:49:08+00:00
 tags:
   - documentation
   - user-guide
@@ -44,7 +44,8 @@ template = "Templates/Page.md"
 mermaid = false
 
 [plugins]
-tasks-explorer = false
+tasks-explorer = true
+productivity = false
 journal = false
 ```
 
@@ -60,7 +61,7 @@ Configuration is validated per key. Malformed TOML or an unreadable file produce
 
 With a notebook open, choose **Notebook Settings** from the main menu. The modal dialog is keyboard accessible, dismissible with `Esc`, and provides unique access keys for its labelled buttons, choosers, switches, and fields (hold `Alt` to reveal the underlines; accessible names omit the mnemonic markers). Its generated **Plugins** group lists notebook-scoped shell plugins only; global shell plugins such as **Breadcrumbs** are configured in **Preferences**. Its labels follow GNOME HIG writing conventions using typographic apostrophes, ellipses only on actions that need further input (`Choose…`, `Add…`), and no trailing periods on headings, descriptions, or single-sentence messages. It shows the journal-folder chooser, page-template chooser with **Clear**, the ignored-folder list with **Add…** and **Remove** actions, and generated capability and plugin rows. Folder and page choices stay inside the notebook and filter out escaping or conflicting selections.
 
-Every dialog change saves immediately to `cartapacio.toml` while preserving comments, formatting, unknown keys, and unrelated settings, then applies live to the open notebook: capability and plugin changes refresh the Read view and shell surfaces, disabling **Tasks Explorer** leaves the Tasks view, disabling **Journal** hides its menu items, shortcut, and sidebar calendar toggle and restores the page tree if the calendar was displayed, global shell plugins such as **Breadcrumbs** are configured app-wide in **Preferences** rather than as notebook overrides, and ignored-folder changes rescan the sidebar and tasks and close the open page if it becomes ignored. Changing the journal folder refreshes calendar marks when visible. A failed write shows a toast and keeps the previous file and effective settings.
+Every dialog change saves immediately to `cartapacio.toml` while preserving comments, formatting, unknown keys, and unrelated settings, then applies live to the open notebook: capability and plugin changes refresh the Read view and shell surfaces, enabling **Tasks Explorer** restores the header toggle and disabling it leaves the Tasks view, disabling **Journal** hides its menu items, shortcut, and sidebar calendar toggle and restores the page tree if the calendar was displayed, disabling **Productivity** hides its menu/header entries and shortcut and leaves its view, global shell plugins such as **Breadcrumbs** are configured app-wide in **Preferences** rather than as notebook overrides, and ignored-folder changes rescan the sidebar and tasks and close the open page if it becomes ignored. Changing the journal folder refreshes calendar marks when visible. A failed write shows a toast and keeps the previous file and effective settings.
 
 Capability and plugin rows show the effective state, `Use Global Default` appears only for an active notebook override, and activating it removes that override so the row inherits the global default again. The first change to an existing notebook without `cartapacio.toml` creates the file without overwriting existing manual configuration.
 

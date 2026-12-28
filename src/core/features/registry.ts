@@ -151,7 +151,7 @@ export const SHELL_PLUGINS: readonly ShellPluginDescriptor[] = [
     id: 'tasks-explorer',
     label: 'Tasks Explorer',
     description: 'Show pending Markdown tasks from every page in the header bar',
-    defaultEnabled: true,
+    defaultEnabled: false,
     scope: 'notebook',
     availability: { kind: 'available' }
   },
@@ -167,7 +167,7 @@ export const SHELL_PLUGINS: readonly ShellPluginDescriptor[] = [
     id: 'productivity',
     label: 'Productivity',
     description: 'Capture ideas, organize projects and next actions, and review commitments',
-    defaultEnabled: false,
+    defaultEnabled: true,
     scope: 'notebook',
     availability: { kind: 'available' }
   },

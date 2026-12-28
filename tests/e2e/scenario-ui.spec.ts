@@ -133,7 +133,10 @@ function createWideTableFixture(): Fixture {
   mkdirSync(appDir, { recursive: true });
   const home = join(base, 'home');
   mkdirSync(join(home, '.config'), { recursive: true });
-  writeFileSync(join(appDir, 'cartapacio.toml'), 'initial_page = "Wide.md"\n');
+  writeFileSync(
+    join(appDir, 'cartapacio.toml'),
+    'initial_page = "Wide.md"\n[plugins]\ntasks-explorer = true\n'
+  );
   const row = (n: number) =>
     `| AlphaItem${n} | BravoValue${n} | CharlieState${n} | DeltaOwner${n} | EchoResult${n} | FoxtrotNotes${n} |`;
   writeFileSync(

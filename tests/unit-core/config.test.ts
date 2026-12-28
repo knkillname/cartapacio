@@ -157,9 +157,9 @@ describe('feature registry and settings resolution', () => {
       'tables'
     ]);
     expect(SHELL_PLUGINS.map((p) => [p.id, p.scope, p.defaultEnabled])).toEqual([
-      ['tasks-explorer', 'notebook', true],
+      ['tasks-explorer', 'notebook', false],
       ['journal', 'notebook', true],
-      ['productivity', 'notebook', false],
+      ['productivity', 'notebook', true],
       ['breadcrumbs', 'global', false]
     ]);
     expect(() => validateCapabilityDescriptors([{ ...CAPABILITIES[0]!, id: 'Bad_ID' }])).toThrow();
@@ -168,7 +168,11 @@ describe('feature registry and settings resolution', () => {
   it('resolves requested features, ignores unknown ids, and overlays notebook overrides', () => {
     const requested = defaultRequestedPreferences();
     expect(featureActive(resolveFeatures(requested), 'mermaid')).toBe(true);
-    expect(pluginActive(resolvePlugins(requested), 'breadcrumbs')).toBe(false);
+    const defaultPlugins = resolvePlugins(requested);
+    expect(pluginActive(defaultPlugins, 'tasks-explorer')).toBe(false);
+    expect(pluginActive(defaultPlugins, 'journal')).toBe(true);
+    expect(pluginActive(defaultPlugins, 'productivity')).toBe(true);
+    expect(pluginActive(defaultPlugins, 'breadcrumbs')).toBe(false);
     expect(setRequested(requested, 'unknown', true)).toBe(false);
 
     const config = defaultNotebookConfig();

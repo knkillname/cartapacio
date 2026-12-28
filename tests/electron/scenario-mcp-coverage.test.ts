@@ -424,8 +424,9 @@ describe('MCP scenario coverage', () => {
     const workspaceId = runtime.listNotebooks().notebooks[0]!.workspaceId;
     const config = runtime.getNotebookConfig(workspaceId);
     expect(config.config.activePlugins).toEqual(
-      expect.arrayContaining(['tasks-explorer', 'journal'])
+      expect.arrayContaining(['journal', 'productivity'])
     );
+    expect(config.config.activePlugins).not.toContain('tasks-explorer');
 
     const pending = await runtime.listPendingTasks(workspaceId);
     expect(pending.tasks.map((task) => task.text)).toEqual(['Alpha task']);

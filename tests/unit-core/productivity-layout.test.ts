@@ -207,12 +207,12 @@ projects_folder = "Archive/Projects"
 });
 
 describe('productivity plugin registration', () => {
-  it('registers a default-disabled notebook plugin with generic identity', () => {
+  it('registers a default-enabled notebook plugin with generic identity', () => {
     const descriptor = pluginDescriptorFor('productivity');
     expect(descriptor).toMatchObject({
       id: 'productivity',
       label: 'Productivity',
-      defaultEnabled: false,
+      defaultEnabled: true,
       scope: 'notebook',
       availability: { kind: 'available' }
     });
@@ -221,7 +221,10 @@ describe('productivity plugin registration', () => {
     );
     expect(SHELL_PLUGINS.map((plugin) => plugin.id)).toContain('productivity');
     const requested = defaultRequestedPreferences();
-    expect(requested.values.productivity).toBe(false);
-    expect(pluginActive(resolvePlugins(requested), 'productivity')).toBe(false);
+    expect(requested.values['tasks-explorer']).toBe(false);
+    expect(requested.values.productivity).toBe(true);
+    const plugins = resolvePlugins(requested);
+    expect(pluginActive(plugins, 'productivity')).toBe(true);
+    expect(pluginActive(plugins, 'tasks-explorer')).toBe(false);
   });
 });

@@ -66,7 +66,7 @@ describe('MCP productivity tools and prompt', () => {
   it('reads overview and captures raw inbox items for active configured notebooks only', async () => {
     const base = tempDir();
     const active = root(base, 'Active', activeConfig);
-    const disabled = root(base, 'Disabled');
+    const disabled = root(base, 'Disabled', '[plugins]\nproductivity = false\n');
     const unconfigured = root(base, 'Unconfigured', '[plugins]\nproductivity = true\n');
     const invalid = root(
       base,

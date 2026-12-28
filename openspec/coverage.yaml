@@ -6,12 +6,12 @@ policy:
 scenarios:
   - spec: productivity-workflow
     requirement: Productivity plugin identity and activation
-    scenario: Registered and disabled by default
+    scenario: Registered and enabled by default
     evidence:
       - type: test
         runner: vitest
         file: tests/unit-core/productivity-layout.test.ts
-        title: productivity plugin registration registers a default-disabled notebook
+        title: productivity plugin registration registers a default-enabled notebook
           plugin with generic identity
   - spec: productivity-workflow
     requirement: Productivity plugin identity and activation
@@ -689,16 +689,16 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/unit-core/productivity-layout.test.ts
-        title: productivity plugin registration registers a default-disabled notebook
+        title: productivity plugin registration registers a default-enabled notebook
           plugin with generic identity
   - spec: shell-plugins
     requirement: Built-in productivity plugin
-    scenario: Productivity plugin is registered disabled
+    scenario: Productivity plugin is registered enabled
     evidence:
       - type: test
         runner: vitest
         file: tests/unit-core/productivity-layout.test.ts
-        title: productivity plugin registration registers a default-disabled notebook
+        title: productivity plugin registration registers a default-enabled notebook
           plugin with generic identity
   - spec: shell-plugins
     requirement: Built-in productivity plugin
@@ -2572,7 +2572,7 @@ scenarios:
           hides the toggle, and leaves view when plugin is disabled
   - spec: task-tracking
     requirement: Tasks view toggle
-    scenario: Tasks explorer is enabled by default
+    scenario: Tasks explorer is disabled by default
     evidence:
       - type: test
         runner: vitest

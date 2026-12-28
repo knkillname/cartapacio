@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Productivity
 created: 2026-12-27T12:30:00+00:00
-updated: 2026-12-27T19:30:00+00:00
+updated: 2026-12-28T20:49:08+00:00
 tags:
   - documentation
   - user-guide
@@ -10,11 +10,11 @@ tags:
 
 # Productivity
 
-The **Productivity** plugin is an opt-in, first-party notebook plugin for capturing loose ideas, clarifying them into next actions, projects, waiting items, scheduled commitments, or someday items, and reviewing commitments. It stores everything in ordinary Markdown notes and is disabled by default.
+The **Productivity** plugin is a first-party notebook plugin enabled by default for capturing loose ideas, clarifying them into next actions, projects, waiting items, scheduled commitments, or someday items, and reviewing commitments. It stores everything in ordinary Markdown notes and can be disabled per notebook in **Notebook Settings**.
 
-## Enable and configure the plugin
+## Configure the plugin
 
-1. Open **Notebook Settings** and enable **Productivity** under **Plugins**. This writes `[plugins] productivity = true` to the notebook's `cartapacio.toml`; it does not create notes yet.
+1. **Productivity** is enabled by default. If it was disabled previously, enable it under **Plugins** in **Notebook Settings**; this writes or updates `[plugins] productivity = true` in the notebook's `cartapacio.toml` and does not create notes yet.
 2. Open **Productivity** from the main menu or its shell entry point. The first setup proposes a complete layout in the active interface language.
 3. Review or edit the suggested paths and save. The accepted paths are written explicitly under `[productivity]` in `cartapacio.toml`.
 

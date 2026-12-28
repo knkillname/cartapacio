@@ -2,16 +2,16 @@
 
 ## Purpose
 
-Provide an opt-in, first-party productivity workflow over ordinary Markdown notes, covering localized layout configuration, capture, clarification, projects, next actions, situational views, and review without external storage or services.
+Provide a first-party productivity workflow over ordinary Markdown notes, enabled by default and configurable per notebook, covering localized layout configuration, capture, clarification, projects, next actions, situational views, and review without external storage or services.
 
 ## Requirements
 
 ### Requirement: Productivity plugin identity and activation
-The compiled first-party shell plugin registry MUST include an available, notebook-scoped `productivity` plugin disabled by default, with localized label and description in every shipped locale. While active it MUST expose its entry points and views; disabling it MUST remove them immediately, leave any active view, and preserve all note bytes.
+The compiled first-party shell plugin registry MUST include an available, notebook-scoped `productivity` plugin enabled by default, with localized label and description in every shipped locale. While active it MUST expose its entry points and views; disabling it MUST remove them immediately, leave any active view, and preserve all note bytes.
 
-#### Scenario: Registered and disabled by default
+#### Scenario: Registered and enabled by default
 - **WHEN** the compiled plugin registry and fresh default preferences are resolved
-- **THEN** the `productivity` plugin descriptor is available, notebook-scoped, and inactive by default
+- **THEN** the `productivity` plugin descriptor is available, notebook-scoped, and active by default
 
 #### Scenario: Localized plugin identity
 - **WHEN** the interface is shown in English, Spanish, French, German, Brazilian Portuguese, or Italian

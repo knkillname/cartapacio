@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Documentation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-27T04:10:00+00:00
+updated: 2026-12-28T20:49:08+00:00
 tags:
   - documentation
   - index
@@ -30,10 +30,10 @@ This `docs/` folder is itself a Cartapacio notebook: open it in Cartapacio to br
 - **Read-first Markdown pages** — open pages as rendered Markdown documents with enabled optional capabilities and switch to Edit mode to edit raw Markdown with YAML front matter.
 - **Page management** — create, rename inline, move, and delete pages with their complete bundles of subpages and assets, explicit saving, undo, and inline validation.
 - **Page metadata** — edit page tags and inspect capability-enabled page information in the Properties dialog while managed timestamps and unknown YAML stay safe.
-- **Pending tasks** — see every open `- [ ]` task across the notebook and mark it done from one place through the enabled-by-default Tasks Explorer plugin.
+- **Pending tasks** — with Tasks Explorer enabled in Notebook Settings, see every open `- [ ]` task across the notebook and mark it done from one place.
 - **Journal** — jump to today's entry or pick a date; entries are stored as normal pages under `Journal/YYYY/MM/`.
 - **Internal links and resources** — follow relative `.md` links, open missing links and pending pages as drafts, render supported images inline, browse page assets in Resources mode, and keep asset and page paths updated when pages or assets are renamed or moved.
-- **Optional Markdown capabilities and shell plugins** — a right-hand table of contents side panel, Tables, bundled KaTeX LaTeX math, offline Mermaid diagrams, page information in Properties, and the Tasks Explorer are enabled by default and can be overridden per notebook from generated Notebook Settings controls without changing note files.
+- **Optional Markdown capabilities and shell plugins** — a right-hand table of contents side panel, Tables, bundled KaTeX LaTeX math, offline Mermaid diagrams, page information in Properties, Journal, and Productivity are enabled by default, while Tasks Explorer and Breadcrumbs are disabled by default; all can be overridden per notebook or in Preferences from generated controls without changing note files.
 - **Multilingual experience** — complete interface and installer catalogs for Spanish, French, German, Brazilian Portuguese, and Italian alongside the English source, with localized desktop metadata, locale-aware dates and file sizes, and English fallback.
 - **GNOME-inspired desktop experience** — Adwaita-inspired CSS design tokens, accessible Vue controls, light/dark and high-contrast support, keyboard shortcuts, and native folder/file dialogs.
 

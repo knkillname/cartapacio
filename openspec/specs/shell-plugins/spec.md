@@ -144,11 +144,11 @@ Cartapacio MUST NOT load plugin code from notebooks, user configuration, environ
 - **THEN** it identifies them as trusted compute for indexing/search/scanning and not as a sandbox for untrusted plugins
 
 ### Requirement: Built-in productivity plugin
-The compiled shell plugin registry MUST include an available notebook-scoped `productivity` plugin disabled by default, whose localized identity and enablement control the productivity entry points, quick-capture action, content view, and settings surface. Disabling it MUST immediately leave active productivity surfaces and MUST NOT modify note files.
+The compiled shell plugin registry MUST include an available notebook-scoped `productivity` plugin enabled by default, whose localized identity and enablement control the productivity entry points, quick-capture action, content view, and settings surface. Disabling it MUST immediately leave active productivity surfaces and MUST NOT modify note files.
 
-#### Scenario: Productivity plugin is registered disabled
+#### Scenario: Productivity plugin is registered enabled
 - **WHEN** the compiled plugin registry and fresh default preferences are resolved
-- **THEN** `productivity` is available, notebook-scoped, and inactive by default
+- **THEN** `productivity` is available, notebook-scoped, and active by default
 
 #### Scenario: Notebook override enables productivity immediately
 - **WHEN** the user enables Productivity in Notebook Settings for the active notebook

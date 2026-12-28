@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: MCP Server and OpenMCP
 created: 2026-12-27T05:00:00+00:00
-updated: 2026-12-27T12:30:00+00:00
+updated: 2026-12-28T20:49:08+00:00
 tags:
   - documentation
   - development
@@ -54,7 +54,7 @@ The 29 tools are grouped by notebook workflow:
 
 - **Discovery/read:** `list_notebooks`, `refresh_notebook`, `list_pages`, `read_page`, `search_pages`, `classify_link`.
 - **Pages:** `create_page`, `update_page`, `rename_page`, `move_page`, `delete_page` (Trash-backed). `update_page` requires the `contentHash` from `read_page`; pass an empty hash only to materialize a pending draft, and stale hashes return a conflict without writing.
-- **Metadata/tasks/journal/productivity:** `get_page_properties`, `set_page_tags`, `list_pending_tasks`, `complete_task`, `open_journal`, `journal_calendar`, `get_productivity_overview` (only for an active, validly configured notebook), `capture_productivity_item` (append one raw inbox bullet). Productivity tools require `[plugins] productivity = true` and a complete valid `[productivity]` layout; disabled, unconfigured, invalid, or ignored layouts return structured errors without writing. No tool mutates classifications, schedules, projects, or completions inferred by an assistant.
+- **Metadata/tasks/journal/productivity:** `get_page_properties`, `set_page_tags`, `list_pending_tasks`, `complete_task`, `open_journal`, `journal_calendar`, `get_productivity_overview` (only for an active, validly configured notebook), `capture_productivity_item` (append one raw inbox bullet). Productivity tools require the plugin to be active for the notebook (enabled by default, disabled by explicit app preference or `[plugins] productivity = false`) and a complete valid `[productivity]` layout; disabled, unconfigured, invalid, or ignored layouts return structured errors without writing. No tool mutates classifications, schedules, projects, or completions inferred by an assistant.
 - **Resources:** `list_resources`, `add_resource` (inline `text` or `base64` only; host paths are not accepted), `rename_resource`, `delete_resource`.
 - **Trash/config:** `list_trash`, `restore_trash_entry`, `delete_trash_entry` and `empty_trash` (both require explicit `confirm: true`), `get_notebook_config`, `update_notebook_config`. Trash listing/deletion is limited to authorized roots; permanent operations reject missing/false confirmation, and config edits preserve comments, unknown keys, and unrelated formatting.
 

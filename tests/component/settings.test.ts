@@ -349,6 +349,29 @@ describe('Preferences dialog', () => {
 });
 
 describe('Notebook Settings dialog', () => {
+  it('shows Tasks Explorer off and Productivity on by default', async () => {
+    const state = freshState();
+    installBridge(state);
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushPromises();
+    await flushPromises();
+    const notebook = useNotebookStore();
+    expect(notebook.snapshot?.config.activePlugins).toContain('productivity');
+    expect(notebook.snapshot?.config.activePlugins).toContain('journal');
+    expect(notebook.snapshot?.config.activePlugins).not.toContain('tasks-explorer');
+    expect(wrapper.find('button[aria-label="Tasks"]').exists()).toBe(false);
+    expect(wrapper.find('button[aria-label="Productivity"]').exists()).toBe(true);
+    await menuAction(wrapper, 'Notebook Settings');
+    await flushPromises();
+    const dialog = document.body.querySelector(
+      '[role="dialog"][aria-label="Notebook Settings"]'
+    ) as HTMLElement;
+    expect(switchInput(overrideRow(dialog, 'Tasks Explorer')).checked).toBe(false);
+    expect(switchInput(overrideRow(dialog, 'Productivity')).checked).toBe(true);
+    expect(switchInput(overrideRow(dialog, 'Journal')).checked).toBe(true);
+    wrapper.unmount();
+  });
+
   it('edits journal folder/template/ignored folders, overrides capabilities and notebook plugins live, resets defaults, and guards failures', async () => {
     const state = freshState();
     installBridge(state);
