@@ -9,3 +9,13 @@ ignored_folders = []
 # Folder for journal notes; the year/month/date layout is preserved.
 [journal]
 folder = "Journal"
+
+[plugins]
+productivity = true
+
+[productivity]
+inbox = "Productividad/Bandeja de entrada.md"
+actions = "Productividad/Acciones.md"
+waiting = "Productividad/En espera.md"
+someday = "Productividad/Algún día.md"
+projects_folder = "Proyectos"
