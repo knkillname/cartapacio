@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Installation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-28T04:45:00+00:00
+updated: 2026-12-28T22:05:00+00:00
 tags:
   - documentation
   - installation
@@ -10,7 +10,7 @@ tags:
 
 # Installation
 
-Cartapacio targets Ubuntu 26.04 with Electron 45, Vue 3, and TypeScript. You can install a published release with one command or build and run it from source.
+Cartapacio is a calm, personal desktop wiki for local Markdown pages, targeting Ubuntu 26.04 with Electron 45, Vue 3, and TypeScript. You can install a published release with one command or build and run it from source.
 
 ## Install a release
 

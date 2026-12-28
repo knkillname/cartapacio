@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Positioned Cartapacio as a calm, personal desktop wiki across README, documentation, package metadata, desktop launcher, and Debian description, with complete localized desktop metadata and a refreshed screenshot.
+
 ### Removed
 
 - Removed legacy Rust/GTK4-era specification wording, installer GTK4/libadwaita runtime dependency handling and `--no-install-deps`, unused CI/devcontainer GTK4/libadwaita packages, the Rust test-inventory fixture, and the Rust reference capture script.

@@ -1,24 +1,24 @@
 # Cartapacio
 
-**A calm, local-first Markdown notebook for your desktop.**
+**A calm, personal desktop wiki for your Markdown pages.**
 
-![Cartapacio showing a rendered Markdown page with the page sidebar and Contents panel](docs/assets/readme-screenshot.png)
+![Cartapacio personal desktop wiki showing a rendered Markdown page with the page sidebar and Contents panel](docs/assets/readme-screenshot.png)
 
-Cartapacio turns an ordinary folder into a thoughtful notebook. Your pages stay plain UTF-8 Markdown files — no database, no manifest, no lock-in — wrapped in a quiet GNOME HIG / Adwaita-inspired interface built with Electron, Vue 3, and TypeScript.
+Cartapacio is a personal desktop wiki that turns an ordinary folder into a thoughtful place for your Markdown pages. Connect pages with relative links, explore backlinks and related pages, search everything locally, and shape your own system — while your knowledge stays in plain UTF-8 Markdown files with no database, no manifest, and no lock-in, wrapped in a quiet GNOME HIG / Adwaita-inspired interface built with Electron, Vue 3, and TypeScript.
 
-> **Your notebook is just a folder.** Read, sync, version, and edit it with any tool you already use.
+> **Your personal wiki is just a folder.** Read, sync, version, and edit it with any tool you already use.
 
 ## Why Cartapacio?
 
 - **Read first, edit when ready.** Pages render as calm, readable documents with line-length-aware typography, light/dark and high-contrast support, and a focused raw-Markdown editor with explicit saving.
-- **Everything is a page.** Organize nested pages and bundles of assets in a plain sidebar, follow relative links, keep backlinks and page facts in Properties, and search titles and bodies with `Ctrl+F`.
+- **A wiki connected by links.** Organize nested pages and bundles of assets in a plain sidebar, connect them with relative links, inspect backlinks and related pages in Properties, and search titles and bodies with `Ctrl+F`.
 - **Offline, but capable.** GitHub-style tables, a collapsible Contents panel, bundled KaTeX math, Mermaid diagrams, page information, Journal, and Productivity work entirely on your machine — no network fetches for content or assets.
 - **Kind to your files.** Atomic permission-preserving saves, Trash with exact-byte restore, crash recovery, conflict handling, and a local XDG state directory keep your notebooks portable and safe.
 - **Quietly powerful.** Capture ideas with Productivity, track Markdown tasks where you need them, switch the interface between English, Spanish, French, German, Brazilian Portuguese, and Italian, and automate workflows through the local stdio MCP server.
 
 ## Highlights
 
-- Plain-folder Markdown pages with YAML front matter, nested pages, bundles, assets, links, tags, journal entries, search, tasks, Trash/undo, and crash recovery.
+- Plain-folder Markdown wiki pages with YAML front matter, nested pages, bundles, assets, links, tags, journal entries, search, tasks, Trash/undo, and crash recovery.
 - Sandboxed Electron renderer and typed preload IPC around a pure, isomorphic TypeScript core; no local HTTP loopback server and no third-party plugin runtime.
 - Offline Read-view capabilities: GitHub-style tables, table of contents, bundled KaTeX math, Mermaid diagrams, and page information in Properties.
 - Default-enabled Journal and Productivity plugins, with optional notebook-scoped Tasks Explorer and global Breadcrumbs.
@@ -48,10 +48,10 @@ sudo apt install ./cartapacio_<version>_amd64.deb
 
 Rerunning the install command updates or repairs the user-local installation while preserving notebooks, preferences, and state. Installer options include `--version VERSION`, `--prefix DIR`, and `--no-modify-path`. See [Installation](docs/installation.md) for release layout, `.deb` upgrade/removal commands, runtime dependencies, and localized installer output.
 
-## A notebook is just a folder
+## A personal wiki is just a folder
 
 ```text
-My Notebook/
+My Wiki/
 ├── Welcome.md
 ├── Projects.md
 ├── Projects/
@@ -59,7 +59,7 @@ My Notebook/
 └── Reading list.md
 ```
 
-Open the folder in Cartapacio, or edit the same files in your favorite editor, sync them with Git, or copy them to another machine. The files remain readable Markdown before, during, and after Cartapacio.
+Open the folder as your personal desktop wiki, or edit the same files in your favorite editor, sync them with Git, or copy them to another machine. The files remain readable Markdown before, during, and after Cartapacio.
 
 ## Development
 

@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Documentation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-28T20:49:08+00:00
+updated: 2026-12-28T22:05:00+00:00
 tags:
   - documentation
   - index
@@ -10,11 +10,11 @@ tags:
 
 # Documentation
 
-Welcome to **Cartapacio** — a calm, local-first notebook for your Markdown pages, built with Electron, Vue 3, and TypeScript for Ubuntu 26.04 with a GNOME HIG / Adwaita-inspired interface.
+Welcome to **Cartapacio** — a calm, personal desktop wiki for your Markdown pages, built with Electron, Vue 3, and TypeScript for Ubuntu 26.04 with a GNOME HIG / Adwaita-inspired interface.
 
-Cartapacio treats an ordinary folder on your disk as a notebook. There is no database, no proprietary format, and no manifest file: your pages are plain UTF-8 `.md` files you can read, sync, version, and edit with any other tool. Cartapacio simply gives them a thoughtful desktop home.
+Cartapacio treats an ordinary folder on your disk as your personal desktop wiki. There is no database, no proprietary format, and no manifest file: your pages are plain UTF-8 `.md` files you can read, sync, version, and edit with any other tool. Cartapacio simply gives them a thoughtful desktop home for linked pages, backlinks, search, and focused reading.
 
-This `docs/` folder is itself a Cartapacio notebook: open it in Cartapacio to browse these pages, or read them on GitHub.
+This `docs/` folder is itself a Cartapacio wiki: open it in Cartapacio to browse these pages, or read them on GitHub.
 
 ## Start here
 
@@ -26,7 +26,7 @@ This `docs/` folder is itself a Cartapacio notebook: open it in Cartapacio to br
 
 ## Highlights
 
-- **Plain-folder notebooks** — open any folder and browse its pages and subpages in a nested sidebar tree.
+- **Plain-folder personal wiki** — open any folder and browse its pages and subpages in a nested sidebar tree.
 - **Read-first Markdown pages** — open pages as rendered Markdown documents with enabled optional capabilities and switch to Edit mode to edit raw Markdown with YAML front matter.
 - **Page management** — create, rename inline, move, and delete pages with their complete bundles of subpages and assets, explicit saving, undo, and inline validation.
 - **Page metadata** — edit page tags and inspect capability-enabled page information in the Properties dialog while managed timestamps and unknown YAML stay safe.

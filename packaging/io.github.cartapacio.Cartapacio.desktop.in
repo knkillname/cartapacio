@@ -2,12 +2,12 @@
 Type=Application
 Version=1.5
 Name=Cartapacio
-Comment=Calm, local-first Markdown notebook
+Comment=Personal desktop wiki for local Markdown pages
 Exec=cartapacio %f
 Icon=io.github.cartapacio.Cartapacio
 Terminal=false
 Categories=Office;TextEditor;
-Keywords=notes;markdown;notebook;journal;
+Keywords=notes;markdown;wiki;notebook;journal;
 StartupNotify=true
 MimeType=inode/directory;
 StartupWMClass=io.github.cartapacio.Cartapacio

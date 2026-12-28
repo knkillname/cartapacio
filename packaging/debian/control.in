@@ -7,7 +7,7 @@ Priority: optional
 Installed-Size: @INSTALLED_SIZE@
 Depends: @DEPENDS@
 Homepage: https://github.com/knkillname/cartapacio
-Description: calm, local-first Markdown notebook
- Cartapacio treats an ordinary folder as a notebook of portable Markdown
- pages with a GNOME desktop interface, optional tasks, journal entries,
- links, and page resource bundles.
+Description: personal desktop wiki for local Markdown pages
+ Cartapacio is a calm, personal desktop wiki that treats an ordinary folder
+ as a notebook of portable Markdown pages with a GNOME desktop interface,
+ optional tasks, journal entries, links, and page resource bundles.

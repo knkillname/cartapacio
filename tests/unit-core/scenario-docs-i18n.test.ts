@@ -92,8 +92,8 @@ describe('internationalization scenarios', () => {
     expect(result.status, result.stderr).toBe(0);
     const desktop = readFileSync(out, 'utf8');
     expect(desktop).toContain('Name=Cartapacio');
-    expect(desktop).toContain('Comment=Calm, local-first Markdown notebook');
-    expect(desktop).toContain('Keywords=notes;markdown;notebook;journal;');
+    expect(desktop).toContain('Comment=Personal desktop wiki for local Markdown pages');
+    expect(desktop).toContain('Keywords=notes;markdown;wiki;notebook;journal;');
     expect(desktop).toContain('Exec=cartapacio %f');
     expect(desktop).toContain('MimeType=inode/directory;');
     for (const locale of ['es', 'fr', 'de', 'pt_BR', 'it']) {

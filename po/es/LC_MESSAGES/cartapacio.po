@@ -1730,12 +1730,12 @@ msgid "Cartapacio"
 msgstr "Cartapacio"
 
 #: packaging/io.github.cartapacio.Cartapacio.desktop.in:5
-msgid "Calm, local-first Markdown notebook"
-msgstr "Cuaderno Markdown local y tranquilo"
+msgid "Personal desktop wiki for local Markdown pages"
+msgstr "Wiki personal de escritorio para páginas Markdown locales"
 
 #: packaging/io.github.cartapacio.Cartapacio.desktop.in:10
-msgid "notes;markdown;notebook;journal;"
-msgstr "notas;markdown;cuaderno;diario;"
+msgid "notes;markdown;wiki;notebook;journal;"
+msgstr "notas;markdown;wiki;cuaderno;diario;"
 
 #: install.sh:71
 #, sh-format

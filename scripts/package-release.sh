@@ -56,7 +56,7 @@ cat > "$TOP/lib/cartapacio/resources/app/package.json" <<APPJSON
   "name": "cartapacio",
   "productName": "Cartapacio",
   "version": "${VERSION}",
-  "description": "Calm, local-first Markdown notebook",
+  "description": "Personal desktop wiki for local Markdown pages",
   "main": "out/main/index.js",
   "type": "module",
   "license": "MIT"

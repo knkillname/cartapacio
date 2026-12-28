@@ -118,8 +118,9 @@ describe('project documentation scenarios', () => {
   it('keeps README as a concise visual entry point to docs, quick install, release history, and license', () => {
     const readme = readRepo('README.md');
     expect(readme).toContain('## Why Cartapacio?');
-    expect(readme).toContain('## A notebook is just a folder');
-    expect(readme).toContain('![Cartapacio showing a rendered Markdown page');
+    expect(readme.toLowerCase()).toContain('personal desktop wiki');
+    expect(readme).toContain('## A personal wiki is just a folder');
+    expect(readme).toContain('![Cartapacio personal desktop wiki showing a rendered Markdown page');
     expect(readme).toContain('docs/assets/readme-screenshot.png');
     const screenshotPath = join(ROOT, 'docs', 'assets', 'readme-screenshot.png');
     expect(existsSync(screenshotPath)).toBe(true);
@@ -128,6 +129,8 @@ describe('project documentation scenarios', () => {
     expect([...screenshot.subarray(0, 8)]).toEqual([
       0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a
     ]);
+    const packageJson = JSON.parse(readRepo('package.json')) as { description: string };
+    expect(packageJson.description.toLowerCase()).toContain('personal desktop wiki');
     expect(readme).toContain('[Cartapacio Documentation notebook](docs/home.md)');
     expect(readme).toContain('[Installation](docs/installation.md)');
     expect(readme).toContain('[development guide](docs/development.md)');

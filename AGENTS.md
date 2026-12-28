@@ -2,7 +2,7 @@
 
 ## Project
 
-Cartapacio is a local-first Markdown notebook rewritten as one TypeScript codebase with an isomorphic core, Electron host, and Vue 3 renderer. It follows GNOME HIG / Adwaita-inspired styling with CSS design tokens.
+Cartapacio is a personal desktop wiki backed by a local-first Markdown notebook, rewritten as one TypeScript codebase with an isomorphic core, Electron host, and Vue 3 renderer. It follows GNOME HIG / Adwaita-inspired styling with CSS design tokens.
 
 - `src/core/` is isomorphic: zero `node:*`, `electron`, Vue, or DOM imports. It owns document/note codecs, notebook models, links, tasks, search, config, theme tokens, i18n runtime, internal feature registry, ports, and application use cases.
 - `src/electron/main/` is the trusted host: lifecycle, IPC router, security, storage/watcher/job adapters, platform integration.

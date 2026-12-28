@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Translation Glossary
 created: 2026-12-18T23:50:00+00:00
-updated: 2026-12-27T13:10:00+00:00
+updated: 2026-12-28T22:05:00+00:00
 tags:
   - documentation
   - development
@@ -18,6 +18,7 @@ Use this glossary to keep Cartapacio terminology consistent across Spanish (`es`
 | English source term | Spanish (`es`) | French (`fr`) | German (`de`) | Brazilian Portuguese (`pt_BR`) | Italian (`it`) |
 | --- | --- | --- | --- | --- | --- |
 | Notebook | Cuaderno | Carnet | Notizbuch | Caderno | Taccuino |
+| Personal desktop wiki | Wiki personal de escritorio | Wiki personnel de bureau | Persönliches Desktop-Wiki | Wiki pessoal de desktop | Wiki personale desktop |
 | Page | Página | Page | Seite | Página | Pagina |
 | Read view | vista de lectura | vue Lecture | Leseansicht | visualização de leitura | vista di lettura |
 | Edit view | vista de edición | vue Modification | Bearbeitungsansicht | visualização de edição | vista di modifica |
@@ -69,6 +70,7 @@ Use this glossary to keep Cartapacio terminology consistent across Spanish (`es`
 
 ## Definitions and usage guidance
 
+- **Personal desktop wiki:** The public positioning term for Cartapacio as a local-first, folder-based knowledge space with linked Markdown pages, backlinks, related pages, and search. Keep the English phrase `personal desktop wiki` and its glossary translations in public metadata while the workspace itself remains a Notebook.
 - **Notebook:** An ordinary folder on disk opened as a Cartapacio workspace. Use the noun consistently for both the folder and the application concept; keep `Notebook Root` as the workspace root and `Notebook Settings` as the per-notebook configuration surface.
 - **Page:** A Markdown file managed as a Cartapacio note. Use the same noun for pages in the sidebar, links, dialogs, and properties; do not switch to "document" or "note" in interface text unless the source string does.
 - **Read view / Edit view:** The rendered reading surface and the raw Markdown editing surface. Keep capitalization consistent with the glossary and translate `Read view` and `Edit view` as complete interface labels.

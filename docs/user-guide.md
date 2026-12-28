@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: User Guide
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-28T20:49:08+00:00
+updated: 2026-12-28T22:05:00+00:00
 tags:
   - documentation
   - user-guide
@@ -10,7 +10,7 @@ tags:
 
 # User Guide
 
-Cartapacio opens a folder as a notebook of Markdown pages and keeps the application out of the way of your files. This guide covers the main workflows:
+Cartapacio opens a folder as your personal desktop wiki of Markdown pages and keeps the application out of the way of your files. This guide covers the main workflows:
 
 - [Notebooks](user-guide/notebooks.md) — open a folder, browse pages, and manage workspace state.
 - [Reading and Editing Pages](user-guide/reading-and-editing.md) — Read view, Edit view, titles, explicit saving, drafts, undo/recovery, and Properties.

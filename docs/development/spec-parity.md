@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-28T21:10:00+00:00
+updated: 2026-12-28T22:05:00+00:00
 tags:
   - documentation
   - development
@@ -56,6 +56,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 - Updated the devcontainer to install both required development CLIs (`opencode` and `openspec`) on `PATH`, expose host Wayland/X11 and runtime-directory session mounts, and request software rendering when no GPU is available.
 - The documentation notebook rewrite (`OS-43`) and this audit keep all relative links, front matter timestamps, live examples, and README entry points validated by `tests/docs.test.ts`.
 
+- Product positioning update (`position-as-desktop-wiki`) presented Cartapacio as a calm, personal desktop wiki across README, docs landing pages, package metadata, desktop launcher, Debian description, translations, and the refreshed screenshot while preserving notebook workspace terminology and behavior.
 - Repository root organization (`organize-root-files`) grouped build/lint/test/docs/format configs under `config/`, moved gettext inventory to `po/POTFILES`, removed the stray empty root note, and kept standard root entry points in place while updating scripts, CI, tests, and docs.
 - Plugin default update (`update-plugin-defaults`) changed the compiled descriptor defaults so `tasks-explorer` is disabled by default and `productivity` is enabled by default, while preserving explicit stored preferences, notebook overrides, baseline Markdown task-list rendering, Productivity first-use setup, and all non-plugin defaults.
 - Spec-code alignment change (`align-specs-with-code`) implemented the remaining automated gaps: the bundled-icon About dialog, page-first vocabulary and HIG single-sentence text contract, per-surface GNOME access keys with mnemonic-free accessible names, adaptive Read-view table width with reset/recalculation, structured path-problem/filesystem error localization across all five catalogs, strict TypeDoc `notDocumented` enforcement with a failing-fixture contract test, `New Page`/`New Subpage` creation semantics alignment, non-fatal default-config and missing-last-notebook startup notices, and coalesced watcher overflow/error recovery. Full reports cover 966/970 automated scenarios (99.59 %) with the four host/visual scenarios retained as manual-only evidence, baseline 966/970, and minimum 99 %.

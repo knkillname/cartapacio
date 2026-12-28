@@ -1,7 +1,7 @@
 {
   "name": "cartapacio",
   "version": "1.0.0",
-  "description": "Calm, local-first Markdown notebook",
+  "description": "Personal desktop wiki for local Markdown pages",
   "main": "out/main/index.js",
   "type": "module",
   "license": "MIT",

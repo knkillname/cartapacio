@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Development
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-27T22:45:00+00:00
+updated: 2026-12-28T22:05:00+00:00
 tags:
   - documentation
   - development
@@ -10,7 +10,7 @@ tags:
 
 # Development
 
-Cartapacio is implemented as one TypeScript codebase with an isomorphic core under `src/core/`, an Electron host under `src/electron/`, and a Vue 3 renderer under `src/renderer/`. UI-independent document, notebook, link, task, search, config, theme, i18n, and feature-registry logic lives in the core; the Electron host owns filesystem, watcher, IPC, security, and platform adapters; Vue owns the GNOME HIG / Adwaita-inspired interface.
+Cartapacio is a personal desktop wiki implemented as one TypeScript codebase with an isomorphic core under `src/core/`, an Electron host under `src/electron/`, and a Vue 3 renderer under `src/renderer/`. UI-independent document, notebook, link, task, search, config, theme, i18n, and feature-registry logic lives in the core; the Electron host owns filesystem, watcher, IPC, security, and platform adapters; Vue owns the GNOME HIG / Adwaita-inspired interface.
 
 ## Repository layout
 
