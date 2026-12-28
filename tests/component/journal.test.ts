@@ -27,6 +27,13 @@ function makeSnapshot(
       ignoredFolders: [],
       journalFolder: 'Journal',
       pageTemplate: null,
+      productivityLayout: {
+        inbox: null,
+        actions: null,
+        waiting: null,
+        someday: null,
+        projectsFolder: null
+      },
       capabilityOverrides: {},
       pluginOverrides: {},
       diagnostics: [],

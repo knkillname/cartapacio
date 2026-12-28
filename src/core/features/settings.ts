@@ -3,6 +3,7 @@
 import type { NotebookConfig } from '../config/toml.js';
 import { DEFAULT_JOURNAL_FOLDER } from '../config/toml.js';
 import type { RelPath } from '../model/paths.js';
+import type { ProductivityLayoutConfig } from '../productivity/layout.js';
 import {
   cloneRequestedPreferences,
   isRequested,
@@ -24,6 +25,7 @@ export interface NotebookSettings {
   ignoredFolders: RelPath[];
   journalFolder: RelPath;
   pageTemplate: RelPath | null;
+  productivityLayout: ProductivityLayoutConfig;
   capabilityOverrides: ReadonlySet<string>;
   pluginOverrides: ReadonlySet<string>;
 }
@@ -55,6 +57,7 @@ export function resolveNotebookSettings(
     ignoredFolders: [...config.ignoredFolders],
     journalFolder: config.journalFolder ?? (DEFAULT_JOURNAL_FOLDER as RelPath),
     pageTemplate: config.pageTemplate,
+    productivityLayout: { ...config.productivityLayout },
     capabilityOverrides,
     pluginOverrides
   };

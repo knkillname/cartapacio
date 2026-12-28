@@ -96,10 +96,14 @@ export interface SystemAppearance {
 /** Structured error codes used across IPC and application boundaries. */
 export type CoreErrorCode =
   | 'invalid-path'
+  | 'invalid-input'
   | 'not-found'
   | 'already-exists'
   | 'conflict'
   | 'not-a-note'
+  | 'not-active-project'
+  | 'open-tasks'
+  | 'source-removal-failed'
   | 'io'
   | 'cancelled'
   | 'unauthorized'

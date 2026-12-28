@@ -168,6 +168,16 @@ const configOutput: JsonSchema = object(
     ignoredFolders: listOf(text()),
     journalFolder: text(),
     pageTemplate: nullableText(),
+    productivityLayout: object(
+      {
+        inbox: nullableText(),
+        actions: nullableText(),
+        waiting: nullableText(),
+        someday: nullableText(),
+        projectsFolder: nullableText()
+      },
+      ['inbox', 'actions', 'waiting', 'someday', 'projectsFolder']
+    ),
     capabilityOverrides: object({}, [], true),
     pluginOverrides: object({}, [], true),
     diagnostics: listOf(object({}, [], true)),
@@ -181,6 +191,7 @@ const configOutput: JsonSchema = object(
     'ignoredFolders',
     'journalFolder',
     'pageTemplate',
+    'productivityLayout',
     'capabilityOverrides',
     'pluginOverrides',
     'diagnostics',
@@ -189,6 +200,138 @@ const configOutput: JsonSchema = object(
     'capabilityOverrideIds',
     'pluginOverrideIds'
   ]
+);
+
+const productivityDiagnostic: JsonSchema = object({
+  code: text(),
+  token: text(),
+  field: text(),
+  path: text(),
+  lineNumber: count()
+});
+
+const productivityInboxItem: JsonSchema = object(
+  {
+    notePath: text(),
+    text: text(),
+    lineNumber: count(),
+    blockStart: count(),
+    blockEnd: count(),
+    blockText: text()
+  },
+  ['notePath', 'text', 'lineNumber', 'blockStart', 'blockEnd', 'blockText']
+);
+
+const productivityAction: JsonSchema = object(
+  {
+    notePath: text(),
+    noteTitle: text(),
+    sourceKind: { type: 'string', enum: ['project', 'actions', 'waiting'] },
+    kind: { type: 'string', enum: ['next', 'waiting', 'scheduled'] },
+    text: text(),
+    lineNumber: count(),
+    blockStart: count(),
+    blockEnd: count(),
+    blockText: text(),
+    markerStart: count(),
+    markerEnd: count(),
+    contexts: listOf(text()),
+    minutes: { type: ['integer', 'null'] },
+    energy: { type: ['string', 'null'], enum: ['low', 'medium', 'high', null] },
+    waiting: flag(),
+    followUp: nullableText(),
+    scheduled: nullableText(),
+    diagnostics: listOf(productivityDiagnostic)
+  },
+  [
+    'notePath',
+    'noteTitle',
+    'sourceKind',
+    'kind',
+    'text',
+    'lineNumber',
+    'blockStart',
+    'blockEnd',
+    'blockText',
+    'markerStart',
+    'markerEnd',
+    'contexts',
+    'minutes',
+    'energy',
+    'waiting',
+    'followUp',
+    'scheduled',
+    'diagnostics'
+  ]
+);
+
+const productivityProject: JsonSchema = object(
+  {
+    path: text(),
+    title: text(),
+    outcome: text(),
+    status: { type: 'string', enum: ['active', 'someday', 'done'] },
+    openTaskCount: count(),
+    nextActionCount: count(),
+    waitingCount: count(),
+    scheduledCount: count(),
+    stalled: flag()
+  },
+  [
+    'path',
+    'title',
+    'outcome',
+    'status',
+    'openTaskCount',
+    'nextActionCount',
+    'waitingCount',
+    'scheduledCount',
+    'stalled'
+  ]
+);
+
+const productivitySomedayItem: JsonSchema = object(
+  {
+    notePath: text(),
+    text: text(),
+    lineNumber: count(),
+    blockStart: count(),
+    blockEnd: count(),
+    blockText: text()
+  },
+  ['notePath', 'text', 'lineNumber', 'blockStart', 'blockEnd', 'blockText']
+);
+
+const productivityOverviewOutput: JsonSchema = object(
+  {
+    workspaceId,
+    inbox: listOf(productivityInboxItem),
+    nextActions: listOf(productivityAction),
+    projects: listOf(productivityProject),
+    waiting: listOf(productivityAction),
+    scheduled: listOf(productivityAction),
+    someday: listOf(productivitySomedayItem),
+    diagnostics: listOf(productivityDiagnostic)
+  },
+  [
+    'workspaceId',
+    'inbox',
+    'nextActions',
+    'projects',
+    'waiting',
+    'scheduled',
+    'someday',
+    'diagnostics'
+  ]
+);
+
+const productivityCaptureOutput: JsonSchema = object(
+  {
+    captured: flag(),
+    path: text(),
+    blockText: text()
+  },
+  ['captured', 'path', 'blockText']
 );
 
 const pageScope = object({ workspaceId, path: pagePath }, ['workspaceId', 'path']);
@@ -398,6 +541,29 @@ const toolList: ToolDescriptor[] = [
     idempotent: true
   },
   {
+    name: 'get_productivity_overview',
+    description:
+      'Read the current productivity overview for an active, configured notebook: inbox, next actions, projects, waiting, scheduled, someday, and diagnostics.',
+    input: object({ workspaceId }, ['workspaceId']),
+    output: productivityOverviewOutput,
+    readOnly: true,
+    idempotent: true
+  },
+  {
+    name: 'capture_productivity_item',
+    description:
+      'Append a raw inbox bullet to the configured productivity inbox without classifying it.',
+    input: object(
+      {
+        workspaceId,
+        text: text('Unclassified item text to append as one inbox bullet.')
+      },
+      ['workspaceId', 'text']
+    ),
+    output: productivityCaptureOutput,
+    idempotent: false
+  },
+  {
     name: 'list_resources',
     description: 'List assets owned by a page bundle.',
     input: pageScope,
@@ -603,6 +769,13 @@ export const MCP_PROMPTS: readonly PromptDescriptor[] = [
     name: 'organize_notebook',
     description:
       'Review notebook pages, tags, and links and propose an organization plan without deleting content.',
+    input: object({ workspaceId, language }, ['workspaceId']),
+    output: promptResult
+  },
+  {
+    name: 'review_productivity',
+    description:
+      'Review the productivity overview and propose inbox clarifications, next actions, and project follow-ups without silently changing notes.',
     input: object({ workspaceId, language }, ['workspaceId']),
     output: promptResult
   }

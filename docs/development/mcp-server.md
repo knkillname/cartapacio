@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: MCP Server and OpenMCP
 created: 2026-12-27T05:00:00+00:00
-updated: 2026-12-27T05:50:00+00:00
+updated: 2026-12-27T12:30:00+00:00
 tags:
   - documentation
   - development
@@ -50,15 +50,15 @@ Roots are supplied explicitly with repeatable `--notebook <path>` arguments. The
 
 ## Tools, resources, and prompts
 
-The 27 tools are grouped by notebook workflow:
+The 29 tools are grouped by notebook workflow:
 
 - **Discovery/read:** `list_notebooks`, `refresh_notebook`, `list_pages`, `read_page`, `search_pages`, `classify_link`.
 - **Pages:** `create_page`, `update_page`, `rename_page`, `move_page`, `delete_page` (Trash-backed). `update_page` requires the `contentHash` from `read_page`; pass an empty hash only to materialize a pending draft, and stale hashes return a conflict without writing.
-- **Metadata/tasks/journal:** `get_page_properties`, `set_page_tags`, `list_pending_tasks`, `complete_task`, `open_journal`, `journal_calendar`.
+- **Metadata/tasks/journal/productivity:** `get_page_properties`, `set_page_tags`, `list_pending_tasks`, `complete_task`, `open_journal`, `journal_calendar`, `get_productivity_overview` (only for an active, validly configured notebook), `capture_productivity_item` (append one raw inbox bullet). Productivity tools require `[plugins] productivity = true` and a complete valid `[productivity]` layout; disabled, unconfigured, invalid, or ignored layouts return structured errors without writing. No tool mutates classifications, schedules, projects, or completions inferred by an assistant.
 - **Resources:** `list_resources`, `add_resource` (inline `text` or `base64` only; host paths are not accepted), `rename_resource`, `delete_resource`.
 - **Trash/config:** `list_trash`, `restore_trash_entry`, `delete_trash_entry` and `empty_trash` (both require explicit `confirm: true`), `get_notebook_config`, `update_notebook_config`. Trash listing/deletion is limited to authorized roots; permanent operations reject missing/false confirmation, and config edits preserve comments, unknown keys, and unrelated formatting.
 
-MCP resources use `cartapacio://<workspaceId>` for a notebook summary and `cartapacio://<workspaceId>/<notebook-relative-path>` for marker-valid pages, returning JSON containing metadata and the Markdown body. Prompts are `review_pending_tasks`, `summarize_page`, and `organize_notebook`; each accepts a `workspaceId`, relevant `path` where needed, and an optional `language` argument, and produces complete instructions that reference the tools/resources and respect the requested language.
+MCP resources use `cartapacio://<workspaceId>` for a notebook summary and `cartapacio://<workspaceId>/<notebook-relative-path>` for marker-valid pages, returning JSON containing metadata and the Markdown body. Prompts are `review_pending_tasks`, `summarize_page`, `organize_notebook`, and `review_productivity`; each accepts a `workspaceId`, relevant `path` where needed, and an optional `language` argument, and produces complete instructions that reference the tools/resources and respect the requested language. `review_productivity` asks the assistant to read the overview and propose classifications without silently changing notes.
 
 ## Regenerating and validating OpenMCP
 
@@ -75,7 +75,7 @@ The offline tests compare `openmcp.json` with the shared catalog and validate th
 
 - The CLI targets Node.js 22+ on Ubuntu 26.04 and macOS development hosts; the Electron desktop app remains independent of a system Node runtime.
 - Only stdio transport is implemented. There is no HTTP/WebSocket/remote transport, authentication server, or network access.
-- App-wide visual preferences (theme and global plugin switches) are not exposed over MCP; global preferences are not modified by any tool.
+- App-wide visual preferences (theme and global plugin switches) are not exposed over MCP; global preferences are not modified by any tool. Productivity activation is resolved read-only from app preferences plus notebook overrides, and productivity review progress is app-local desktop state not written by MCP.
 - Trash operations are scoped to authorized roots; permanently deleting other notebooks' Trash entries or emptying it app-wide is intentionally unavailable to MCP clients.
 
 Back to [Development](../development.md) or [Cartapacio Documentation](../home.md).

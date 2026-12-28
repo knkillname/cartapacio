@@ -16,6 +16,7 @@ export * from './links/index.js';
 export * from './i18n/index.js';
 export * from './model/index.js';
 export * from './notebook/index.js';
+export * from './productivity/index.js';
 export * from './tasks/index.js';
 export * from './ports/index.js';
 export * from './search/index.js';

@@ -159,6 +159,7 @@ describe('feature registry and settings resolution', () => {
     expect(SHELL_PLUGINS.map((p) => [p.id, p.scope, p.defaultEnabled])).toEqual([
       ['tasks-explorer', 'notebook', true],
       ['journal', 'notebook', true],
+      ['productivity', 'notebook', false],
       ['breadcrumbs', 'global', false]
     ]);
     expect(() => validateCapabilityDescriptors([{ ...CAPABILITIES[0]!, id: 'Bad_ID' }])).toThrow();

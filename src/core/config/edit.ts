@@ -12,6 +12,7 @@ import {
   parseNotebookConfig,
   type NotebookConfigLoad
 } from './toml.js';
+import { emptyProductivityLayoutConfig } from '../productivity/layout.js';
 import {
   contentPathIsIgnored,
   folderPathIsIgnored,
@@ -29,7 +30,17 @@ export type ConfigEdit =
   | { kind: 'set-capability-override'; id: string; enabled: boolean }
   | { kind: 'remove-capability-override'; id: string }
   | { kind: 'set-plugin-override'; id: string; enabled: boolean }
-  | { kind: 'remove-plugin-override'; id: string };
+  | { kind: 'remove-plugin-override'; id: string }
+  | {
+      kind: 'set-productivity-layout';
+      layout: {
+        inbox: string;
+        actions: string;
+        waiting: string;
+        someday: string;
+        projectsFolder: string;
+      };
+    };
 
 /** Result of applying a config edit. */
 export type ConfigEditResult =
@@ -46,6 +57,7 @@ function createsFile(edit: ConfigEdit): boolean {
     case 'add-ignored-folder':
     case 'set-capability-override':
     case 'set-plugin-override':
+    case 'set-productivity-layout':
       return true;
     default:
       return false;
@@ -151,6 +163,52 @@ export function applyConfigEdit(existing: string | null, edit: ConfigEdit): Conf
       changed = removeSectionKey(lines, 'plugins', edit.id);
       break;
     }
+    case 'set-productivity-layout': {
+      const normalized: {
+        inbox: string;
+        actions: string;
+        waiting: string;
+        someday: string;
+        projectsFolder: string;
+      } = { inbox: '', actions: '', waiting: '', someday: '', projectsFolder: '' };
+      for (const field of ['inbox', 'actions', 'waiting', 'someday'] as const) {
+        const result = normalizeMarkdownPath(edit.layout[field].normalize('NFC'));
+        if (!result.ok) {
+          return invalid(
+            `productivity.${field}`,
+            'path must be a valid notebook-relative Markdown path'
+          );
+        }
+        if (contentPathIsIgnored(result.path, parsed.load.config.ignoredFolders)) {
+          return invalid(`productivity.${field}`, 'path is inside an ignored folder');
+        }
+        normalized[field] = result.path;
+      }
+      const folder = normalizeFolderPath(edit.layout.projectsFolder.normalize('NFC'));
+      if (!folder.ok) {
+        return invalid(
+          'productivity.projects_folder',
+          'folder must be a valid notebook-relative path'
+        );
+      }
+      if (folderPathIsIgnored(folder.path, parsed.load.config.ignoredFolders)) {
+        return invalid('productivity.projects_folder', 'folder is inside an ignored folder');
+      }
+      normalized.projectsFolder = folder.path;
+      for (const field of ['inbox', 'actions', 'waiting', 'someday'] as const) {
+        changed =
+          setSectionValue(lines, 'productivity', field, JSON.stringify(normalized[field])) ||
+          changed;
+      }
+      changed =
+        setSectionValue(
+          lines,
+          'productivity',
+          'projects_folder',
+          JSON.stringify(normalized.projectsFolder)
+        ) || changed;
+      break;
+    }
   }
   if (!changed) return { ok: true, changed: false, contents: source, load: parsed.load };
   const contents = ensureTrailingNewline(lines.join('\n'));
@@ -168,6 +226,7 @@ function emptyConfig() {
         ignoredFolders: [],
         journalFolder: null,
         pageTemplate: null,
+        productivityLayout: emptyProductivityLayoutConfig(),
         capabilityOverrides: {},
         pluginOverrides: {}
       };

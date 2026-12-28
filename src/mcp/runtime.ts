@@ -15,6 +15,12 @@ import { NodePlatformPaths } from '../electron/main/adapters/platform-paths.js';
 import { InlineJobRunner } from '../electron/main/jobs/inline-runner.js';
 import { NotebookService, type ActiveWorkspace } from '../electron/main/notebook/service.js';
 import type { ConfigEdit as ConfigEditType } from '../core/config/edit.js';
+import { completeProductivityLayout } from '../core/productivity/layout.js';
+import {
+  captureItem as captureProductivityItemCore,
+  ProductivityError
+} from '../core/productivity/workflow.js';
+import { readProductivityOverview } from '../core/productivity/views.js';
 import { McpError } from './errors.js';
 import { AuthorizedRoots, type AuthorizedRoot } from './roots.js';
 
@@ -357,6 +363,53 @@ export class McpRuntime {
   async journalCalendar(workspaceId: string, year: number, month: number) {
     const entry = this.workspace(workspaceId);
     return { days: await this.service.journalCalendar(entry.ws, year, month) };
+  }
+
+  private productivityContext(workspaceId: string) {
+    const entry = this.workspace(workspaceId);
+    const snapshot = this.service.snapshot(entry.ws);
+    if (!snapshot.config.activePlugins.includes('productivity')) {
+      throw new McpError(
+        'productivity-disabled',
+        'The productivity plugin is disabled for this notebook'
+      );
+    }
+    const layout = completeProductivityLayout(entry.ws.configLoad.config.productivityLayout);
+    if (!layout) {
+      throw new McpError(
+        'productivity-unconfigured',
+        'The productivity layout is missing or invalid for this notebook'
+      );
+    }
+    return { entry, layout };
+  }
+
+  async getProductivityOverview(workspaceId: string) {
+    const { entry, layout } = this.productivityContext(workspaceId);
+    await this.service.refresh(entry.ws);
+    const overview = await readProductivityOverview(entry.ws.storage, entry.ws.pages, layout, NOW);
+    return { workspaceId, ...overview };
+  }
+
+  async captureProductivityItem(workspaceId: string, text: string) {
+    if (text.trim() === '') {
+      throw new McpError('invalid-arguments', 'text must not be empty');
+    }
+    const { entry, layout } = this.productivityContext(workspaceId);
+    try {
+      const capture = await captureProductivityItemCore(entry.ws.storage, layout, text, NOW);
+      await this.service.refresh(entry.ws);
+      return {
+        captured: true,
+        path: String(capture.path),
+        blockText: capture.blockText
+      };
+    } catch (error) {
+      if (error instanceof ProductivityError) {
+        throw new McpError(error.code, error.message);
+      }
+      throw error;
+    }
   }
 
   async listResources(workspaceId: string, path: string) {

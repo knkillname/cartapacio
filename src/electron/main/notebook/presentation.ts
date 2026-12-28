@@ -73,6 +73,7 @@ export function buildConfigDto(
     ignoredFolders: [...config.ignoredFolders],
     journalFolder: settings.journalFolder,
     pageTemplate: config.pageTemplate,
+    productivityLayout: { ...config.productivityLayout },
     capabilityOverrides: { ...config.capabilityOverrides },
     pluginOverrides: { ...config.pluginOverrides },
     diagnostics,

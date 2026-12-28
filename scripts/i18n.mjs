@@ -177,6 +177,14 @@ function discoverStrings(files) {
       for (const match of text.matchAll(/\b(?:t|tn|tf|tnf)\(\s*['"]([^'"]+)['"]/g)) {
         add(match[1], file);
       }
+      if (file === 'src/core/features/registry.ts') {
+        for (const match of text.matchAll(/\b(?:label|description):\s*'([^']+)'/g)) {
+          add(match[1], file);
+        }
+        for (const match of text.matchAll(/\b(?:label|description):\s*"([^"]+)"/g)) {
+          add(match[1], file);
+        }
+      }
     } else if (file.endsWith('.sh')) {
       for (const msgid of shellTranslateStrings(text)) {
         add(msgid, file);

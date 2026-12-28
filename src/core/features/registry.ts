@@ -143,6 +143,14 @@ export const SHELL_PLUGINS: readonly ShellPluginDescriptor[] = [
     availability: { kind: 'available' }
   },
   {
+    id: 'productivity',
+    label: 'Productivity',
+    description: 'Capture ideas, organize projects and next actions, and review commitments',
+    defaultEnabled: false,
+    scope: 'notebook',
+    availability: { kind: 'available' }
+  },
+  {
     id: 'breadcrumbs',
     label: 'Breadcrumbs',
     description: 'Show clickable page hierarchy breadcrumbs below the header',

@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: User Guide
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-27T01:30:00+00:00
+updated: 2026-12-27T12:30:00+00:00
 tags:
   - documentation
   - user-guide
@@ -17,6 +17,7 @@ Cartapacio opens a folder as a notebook of Markdown pages and keeps the applicat
 - [Search](user-guide/search.md) — search page titles and bodies across the active notebook with `Ctrl+F`.
 - [Managing Pages](user-guide/managing-pages.md) — create, rename, move, delete, and undo pages with their complete bundles.
 - [Tasks](user-guide/tasks.md) — find and complete pending task items across the notebook.
+- [Productivity](user-guide/productivity.md) — capture ideas, clarify inbox items, organize actions and projects, and run a resumable review with the optional Productivity plugin.
 - [Journal](user-guide/journal.md) — open today's entry or pick a date.
 - [Links](user-guide/links.md) — follow internal links, open assets, and handle missing or broken destinations.
 - [Resources](user-guide/resources.md) — browse, add, rename, delete, and render page assets and inline images.

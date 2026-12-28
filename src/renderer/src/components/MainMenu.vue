@@ -3,10 +3,14 @@ import PopoverMenu, { type MenuItem } from './PopoverMenu.vue';
 import { computed } from 'vue';
 import { t } from '../i18n';
 
-const props = defineProps<{
-  hasNotebook: boolean;
-  journalActive: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    hasNotebook: boolean;
+    journalActive: boolean;
+    productivityActive?: boolean;
+  }>(),
+  { productivityActive: false }
+);
 
 const emit = defineEmits<{ action: [id: string] }>();
 
@@ -21,6 +25,12 @@ const items = computed<MenuItem[]>(() => {
     list.push(
       { id: 'today-journal', label: t('Today’s Journal'), separatorBefore: true },
       { id: 'journal-date', label: t('Journal for Date…') }
+    );
+  }
+  if (props.productivityActive) {
+    list.push(
+      { id: 'productivity', label: t('Productivity'), separatorBefore: true },
+      { id: 'capture-idea', label: t('Quick Capture'), disabled: !props.hasNotebook }
     );
   }
   list.push(

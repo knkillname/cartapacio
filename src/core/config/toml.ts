@@ -9,6 +9,10 @@
 import { parse } from 'smol-toml';
 import type { RelPath } from '../model/paths.js';
 import {
+  emptyProductivityLayoutConfig,
+  type ProductivityLayoutConfig
+} from '../productivity/layout.js';
+import {
   contentPathIsIgnored,
   folderPathIsIgnored,
   normalizeFolderPath,
@@ -50,6 +54,15 @@ folder = "Journal"
 # to override Preferences; remove an override to inherit the app-wide default again.
 # [plugins]
 # tasks-explorer = false
+
+# Optional productivity workflow layout. Configure it from the Productivity
+# plugin setup or uncomment and adjust these notebook-relative paths.
+# [productivity]
+# inbox = "Productivity/Inbox.md"
+# actions = "Productivity/Actions.md"
+# waiting = "Productivity/Waiting.md"
+# someday = "Productivity/Someday.md"
+# projects_folder = "Projects"
 `;
 
 /** Parsed and validated notebook configuration values. */
@@ -58,6 +71,7 @@ export interface NotebookConfig {
   ignoredFolders: RelPath[];
   journalFolder: RelPath | null;
   pageTemplate: RelPath | null;
+  productivityLayout: ProductivityLayoutConfig;
   capabilityOverrides: Record<string, boolean>;
   pluginOverrides: Record<string, boolean>;
 }
@@ -100,6 +114,7 @@ export function defaultNotebookConfig(): NotebookConfig {
     ignoredFolders: [],
     journalFolder: null,
     pageTemplate: null,
+    productivityLayout: emptyProductivityLayoutConfig(),
     capabilityOverrides: {},
     pluginOverrides: {}
   };
@@ -129,6 +144,7 @@ export function parseNotebookConfig(
   );
   const journalFolder = parseJournalFolder(table, ignoredFolders, diagnostics);
   const pageTemplate = parsePageTemplate(table, ignoredFolders, diagnostics);
+  const productivityLayout = parseProductivityLayout(table, ignoredFolders, diagnostics);
   const capabilityOverrides = parseOverrides(table.capabilities, 'capabilities', diagnostics);
   const pluginOverrides = parseOverrides(table.plugins, 'plugins', diagnostics);
   return {
@@ -139,6 +155,7 @@ export function parseNotebookConfig(
         ignoredFolders,
         journalFolder,
         pageTemplate,
+        productivityLayout,
         capabilityOverrides,
         pluginOverrides
       },
@@ -275,6 +292,53 @@ function parsePageTemplate(
     return null;
   }
   return normalized.path;
+}
+
+/** Parse `[productivity]` layout note and folder paths key by key. */
+function parseProductivityLayout(
+  table: Record<string, unknown>,
+  ignoredFolders: RelPath[],
+  diagnostics: ConfigDiagnostic[]
+): ProductivityLayoutConfig {
+  const layout = emptyProductivityLayoutConfig();
+  const section = readSection(table, 'productivity', 'productivity', diagnostics);
+  if (!section) return layout;
+  for (const field of ['inbox', 'actions', 'waiting', 'someday'] as const) {
+    const value = section[field];
+    if (value === undefined) continue;
+    const key = `productivity.${field}`;
+    if (typeof value !== 'string') {
+      diagnostics.push({ key, problem: { kind: 'expected-string-path' } });
+      continue;
+    }
+    const normalized = normalizeMarkdownPath(value);
+    if (!normalized.ok) {
+      diagnostics.push({ key, problem: { kind: 'invalid-path', problem: normalized.problem } });
+      continue;
+    }
+    if (contentPathIsIgnored(normalized.path, ignoredFolders)) {
+      diagnostics.push({ key, problem: { kind: 'path-inside-ignored-folder' } });
+      continue;
+    }
+    layout[field] = normalized.path;
+  }
+  const folderValue = section.projects_folder;
+  if (folderValue !== undefined) {
+    const key = 'productivity.projects_folder';
+    if (typeof folderValue !== 'string') {
+      diagnostics.push({ key, problem: { kind: 'expected-string-folder-path' } });
+    } else {
+      const normalized = normalizeFolderPath(folderValue);
+      if (!normalized.ok) {
+        diagnostics.push({ key, problem: { kind: 'invalid-path', problem: normalized.problem } });
+      } else if (folderPathIsIgnored(normalized.path, ignoredFolders)) {
+        diagnostics.push({ key, problem: { kind: 'folder-inside-ignored-folder' } });
+      } else {
+        layout.projectsFolder = normalized.path;
+      }
+    }
+  }
+  return layout;
 }
 
 /** Parse a `[capabilities]` or `[plugins]` boolean override table. */

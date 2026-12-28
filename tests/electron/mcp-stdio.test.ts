@@ -227,7 +227,7 @@ describe('MCP stdio server integration', () => {
       .filter((line) => line.trim() !== '')
       .map((line) => JSON.parse(line) as { id?: number; result?: { tools?: unknown[] } });
     expect(responses.some((response) => response.id === 1)).toBe(true);
-    expect(responses.find((response) => response.id === 2)?.result?.tools).toHaveLength(27);
+    expect(responses.find((response) => response.id === 2)?.result?.tools).toHaveLength(29);
   });
   it('serves CRUD tools, resources, prompts, and safety rules over stdio', async () => {
     const base = tempDir();
@@ -277,7 +277,7 @@ describe('MCP stdio server integration', () => {
     };
     try {
       const listed = await client.listTools();
-      expect(listed.tools).toHaveLength(27);
+      expect(listed.tools).toHaveLength(29);
       expect(listed.tools.map((tool) => tool.name)).toContain('update_notebook_config');
       expect(await client.listResources()).toBeTruthy();
       expect((await client.listResourceTemplates()).resourceTemplates).toHaveLength(2);
@@ -285,7 +285,8 @@ describe('MCP stdio server integration', () => {
       expect(promptList.prompts.map((prompt) => prompt.name)).toEqual([
         'review_pending_tasks',
         'summarize_page',
-        'organize_notebook'
+        'organize_notebook',
+        'review_productivity'
       ]);
 
       const notebooks = (await call('list_notebooks')).notebooks as {
@@ -547,6 +548,14 @@ describe('MCP stdio server integration', () => {
         client.getPrompt({ name: 'summarize_page', arguments: { workspaceId: firstId } })
       ).rejects.toThrow();
       await expect(client.getPrompt({ name: 'unknown-prompt', arguments: {} })).rejects.toThrow();
+      const beforeProductivityPrompt = readFileSync(join(first, 'Welcome.md'), 'utf8');
+      await expect(
+        client.getPrompt({
+          name: 'review_productivity',
+          arguments: { workspaceId: 'ws_unknown' }
+        })
+      ).rejects.toThrow(/unauthorized-workspace/);
+      expect(readFileSync(join(first, 'Welcome.md'), 'utf8')).toBe(beforeProductivityPrompt);
 
       const escaped = await call('read_page', {
         workspaceId: firstId,

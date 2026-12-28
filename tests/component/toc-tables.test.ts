@@ -23,6 +23,13 @@ function makeSnapshot(generation = 1, activeFeatures = ['toc', 'tables']): Noteb
       ignoredFolders: [],
       journalFolder: 'Journal',
       pageTemplate: null,
+      productivityLayout: {
+        inbox: null,
+        actions: null,
+        waiting: null,
+        someday: null,
+        projectsFolder: null
+      },
       capabilityOverrides: {},
       pluginOverrides: {},
       diagnostics: [],

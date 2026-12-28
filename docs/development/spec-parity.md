@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-27T06:00:00+00:00
+updated: 2026-12-27T19:50:00+00:00
 tags:
   - documentation
   - development
@@ -11,7 +11,7 @@ tags:
 
 # Spec Parity Audit
 
-This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 30 specifications, 281 requirements, and 896 scenarios. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
+This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 31 specifications, 298 requirements, and 974 scenarios. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
 
 ## Specification coverage
 
@@ -21,17 +21,17 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `code-documentation` | 7 | 13 | `tests/docs.test.ts`, `tests/spikes.test.ts`; `npm run docs:check` TypeDoc warnings-as-errors | Automated flows plus host UI checklist |
 | `debian-packaging` | 4 | 13 | `tests/electron/release-packaging.test.ts`, `tests/electron/mcp-stdio.test.ts`; `scripts/build-deb.sh` md5sums + dpkg-shlibdeps; release dry run evidence | Packaged .deb install/removal smoke on Ubuntu 26.04 host |
 | `development-environment` | 7 | 10 | `tests/electron/release-readiness.test.ts`; `tests/electron/release-packaging.test.ts`; devcontainer JSON/Dockerfile checks | Devcontainer rebuild and host Wayland/D-Bus session |
-| `internationalization` | 12 | 36 | `tests/unit-core/i18n.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/component/appearance-i18n.test.ts`, `tests/electron/locale-adapter.test.ts`, `tests/docs.test.ts` | Host locale data and Orca/dialog visual checks |
+| `internationalization` | 12 | 36 | `tests/unit-core/i18n.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/unit-core/productivity-i18n.test.ts`, `tests/component/appearance-i18n.test.ts`, `tests/electron/locale-adapter.test.ts`, `tests/docs.test.ts` | Host locale data and Orca/dialog visual checks |
 | `journal` | 8 | 22 | `tests/component/journal.test.ts`, `tests/unit-core/notebook-core.test.ts`, `tests/electron/notebook-service.test.ts` | Host date-picker/calendar visual checks under Xvfb or GNOME |
 | `latex-math` | 9 | 27 | `tests/component/math.test.ts`, `tests/unit-core/document.test.ts`, `tests/docs.test.ts` | Visual typography/contrast/high-contrast inspection |
 | `markdown-capabilities` | 8 | 24 | `tests/unit-core/config.test.ts`, `tests/unit-core/document.test.ts`, `tests/component/settings.test.ts`, `tests/docs.test.ts` | Visual generated settings rows/high-contrast inspection |
 | `markdown-links` | 15 | 36 | `tests/unit-core/links-tasks.test.ts`, `tests/component/read-view.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/electron/platform-adapters.test.ts`, `tests/electron/ipc-security.test.ts` | Pointer/OS handler and external-launch checks |
 | `markdown-notes` | 9 | 29 | `tests/unit-core/note.test.ts`, `tests/fixtures.test.ts`, `tests/electron/node-storage.test.ts` | Automated flows plus host UI checklist |
-| `mcp-server` | 10 | 31 | `tests/unit-core/mcp-catalog.test.ts`, `tests/unit-core/mcp-omd.test.ts`, `tests/electron/mcp-roots.test.ts`, `tests/electron/mcp-runtime-service.test.ts`, `tests/electron/mcp-stdio.test.ts` | Node 22+ host and MCP client smoke/stdin EOF checks; no HTTP/network transport |
+| `mcp-server` | 12 | 40 | `tests/unit-core/mcp-catalog.test.ts`, `tests/unit-core/mcp-omd.test.ts`, `tests/electron/mcp-roots.test.ts`, `tests/electron/mcp-runtime-service.test.ts`, `tests/electron/mcp-stdio.test.ts`, `tests/electron/mcp-productivity.test.ts` | Node 22+ host and MCP client smoke/stdin EOF checks; no HTTP/network transport |
 | `mermaid-diagrams` | 9 | 27 | `tests/component/mermaid.test.ts`, `tests/docs.test.ts` | Automated flows plus host UI checklist |
 | `note-editor` | 32 | 111 | `tests/component/editor-save.test.ts`, `tests/component/editor-styling.test.ts`, `tests/component/read-view.test.ts`, `tests/component/shell.test.ts`, `tests/component/trash-recovery.test.ts`, `tests/electron/notebook-service.test.ts` | Interactive focus/scroll/selection/OS dialog checks |
 | `note-management` | 11 | 44 | `tests/component/page-management.test.ts`, `tests/component/notebook-ui.test.ts`, `tests/unit-core/notebook-core.test.ts`, `tests/electron/notebook-service.test.ts` | Interactive dialog/context-menu/OS chooser checks |
-| `notebook-configuration` | 10 | 44 | `tests/unit-core/config.test.ts`, `tests/component/settings.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/docs.test.ts` | Automated flows plus host UI checklist |
+| `notebook-configuration` | 10 | 44 | `tests/unit-core/config.test.ts`, `tests/unit-core/productivity-layout.test.ts`, `tests/component/settings.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/docs.test.ts` | Automated flows plus host UI checklist |
 | `notebook-interface` | 21 | 74 | `tests/component/notebook-ui.test.ts`, `tests/component/shell.test.ts`, `tests/component/location-breadcrumbs.test.ts`, `tests/component/appearance-i18n.test.ts`, `tests/component/settings.test.ts` | Host compositor, keyboard/access-key and responsive-window checks |
 | `notebook-performance` | 6 | 18 | `tests/unit-core/search.test.ts`, `tests/electron/jobs.test.ts`, `tests/electron/watcher-reconcile.test.ts`, `tests/electron/notebook-service.test.ts` | Host UI responsiveness and spinner timing observation |
 | `notebook-search` | 6 | 24 | `tests/unit-core/search.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/electron/jobs.test.ts`, `tests/electron/notebook-service.test.ts` | Screen-reader/keyboard interaction and visual placeholder checks |
@@ -41,11 +41,12 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `page-metadata` | 4 | 11 | `tests/unit-core/page-info.test.ts`, `tests/component/properties.test.ts`, `tests/electron/notebook-service.test.ts` | Automated flows plus host UI checklist |
 | `page-resources` | 12 | 36 | `tests/unit-core/resources.test.ts`, `tests/component/resources.test.ts`, `tests/component/read-view.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/electron/platform-adapters.test.ts`, `tests/electron/ipc-security.test.ts` | OS opener and image rendering visual checks |
 | `page-toc` | 9 | 36 | `tests/component/toc-tables.test.ts`, `tests/unit-core/document.test.ts`, `tests/component/settings.test.ts` | Responsive overlay and keyboard focus/scroll visual checks |
+| `productivity-workflow` | 14 | 65 | `tests/unit-core/productivity-layout.test.ts`, `tests/unit-core/productivity-core.test.ts`, `tests/unit-core/productivity-i18n.test.ts`, `tests/component/productivity-store.test.ts`, `tests/component/productivity-ui.test.ts`, `tests/electron/productivity-service.test.ts`, `tests/electron/mcp-productivity.test.ts`, `tests/e2e/app.spec.ts` | Host keyboard/high-contrast/locale visual checks plus GNOME file chooser checks |
 | `project-documentation` | 5 | 16 | `tests/docs.test.ts`, `tests/spikes.test.ts` | Docs open in Cartapacio notebook visual check |
 | `reading-themes` | 7 | 28 | `tests/unit-core/theme.test.ts`, `tests/unit-core/storage.test.ts`, `tests/component/appearance-i18n.test.ts`, `tests/component/settings.test.ts`, `tests/component/editor-styling.test.ts`, `tests/component/shell.test.ts` | Visual contrast/theme polarity and large-text checks |
 | `release-installer` | 11 | 39 | `tests/electron/release-packaging.test.ts`, `tests/electron/mcp-stdio.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/docs.test.ts` | Host apt install/upgrade/remove and real tag workflow publication |
 | `release-readiness` | 4 | 11 | `tests/electron/release-readiness.test.ts`, `tests/electron/release-packaging.test.ts`, `scripts/check-release-metadata.sh` | GitHub Actions hosted run and release publication |
-| `shell-plugins` | 7 | 29 | `tests/unit-core/config.test.ts`, `tests/component/settings.test.ts`, `tests/component/location-breadcrumbs.test.ts`, `tests/component/journal.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/notebook-ui.test.ts` | Visual gating/high-contrast and access-key checks |
+| `shell-plugins` | 8 | 33 | `tests/unit-core/config.test.ts`, `tests/component/settings.test.ts`, `tests/component/location-breadcrumbs.test.ts`, `tests/component/journal.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/notebook-ui.test.ts`, `tests/component/productivity-ui.test.ts` | Visual gating/high-contrast and access-key checks |
 | `task-tracking` | 10 | 19 | `tests/unit-core/links-tasks.test.ts`, `tests/unit-core/document.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/read-view.test.ts`, `tests/electron/notebook-service.test.ts` | Screen-reader/keyboard checkbox checks |
 
 ## Audit notes and fixes
@@ -55,6 +56,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 - Updated the devcontainer to install both required development CLIs (`opencode` and `openspec`) on `PATH`, expose host Wayland/X11 and runtime-directory session mounts, and request software rendering when no GPU is available.
 - The documentation notebook rewrite (`OS-43`) and this audit keep all relative links, front matter timestamps, live examples, and README entry points validated by `tests/docs.test.ts`.
 
+- Productivity plugin parity audit (`add-productivity-plugin`) added a default-disabled first-party notebook plugin with localized layout suggestions for all six interface languages, explicit format-preserving path configuration, editor-coordinated capture, destination-first clarification, portable Markdown metadata, situational views, resumable app-local review state, accessibility/localization coverage, and read-only/capture MCP tools with a proposal-only prompt.
 - MCP parity audit (`add-mcp-server-and-openmcp`) added the local stdio `cartapacio-mcp` package (`@modelcontextprotocol/sdk` + Ajv), the shared pure catalog and generated `openmcp.json` validated offline against the vendored OpenMCP 1.0.0 schema, multi-workspace headless `NotebookService` mode (`persistGuiState: false`), explicit authorized roots, full tool/resource/prompt coverage, release tarball/installer/Debian packaging with Node 22+ launcher checks and `nodejs` dependency, and automated stdio CRUD/security/EOF and unpacked-release launcher tests.
 
 ## Manual and platform limitations
@@ -71,7 +73,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 
 - `bash scripts/verify.sh` (formatting, ESLint, `vue-tsc`, 1,000-line limit, Vitest including packaging/docs/release tests, production build, TypeDoc, OpenSpec strict validation, i18n catalog check) must pass on the final commit.
 - `xvfb-run -a npm run test:e2e` passes the Electron smoke suite.
-- `openspec validate --all --strict` reports 30 passing specifications and no active changes after archiving this change.
+- `openspec validate --all --strict` reports 31 passing specifications and no active changes after archiving this change.
 
 See also: [Verification](verification.md), [Release Checklist](release-checklist.md), [Manual UI Verification](manual-ui-verification.md), and [Platform Spikes](platform-spikes.md).
 

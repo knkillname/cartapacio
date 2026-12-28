@@ -16,7 +16,7 @@ import {
 describe('MCP shared catalog', () => {
   it('defines unique valid tools, resources, and prompts with OpenMCP-compatible schemas', () => {
     expect(validateCatalog()).toEqual([]);
-    expect(MCP_TOOLS.length).toBe(27);
+    expect(MCP_TOOLS.length).toBe(29);
     expect(MCP_TOOLS.map((tool) => tool.name)).toEqual(
       expect.arrayContaining([
         'list_notebooks',
@@ -38,7 +38,8 @@ describe('MCP shared catalog', () => {
     expect(MCP_PROMPTS.map((prompt) => prompt.name)).toEqual([
       'review_pending_tasks',
       'summarize_page',
-      'organize_notebook'
+      'organize_notebook',
+      'review_productivity'
     ]);
     expect(findTool('missing-tool')).toBeUndefined();
   });

@@ -63,6 +63,14 @@ export function getPromptResult(name: string, rawArgs: unknown) {
       'Do not modify the page unless the user asks.',
       language
     ].join('\n');
+  } else if (name === 'review_productivity') {
+    text = [
+      `Review productivity in Cartapacio workspace ${workspaceId}.`,
+      `Call get_productivity_overview with workspaceId "${workspaceId}" and use read_page or cartapacio resources when a page needs context.`,
+      'Summarize inbox items, next actions, projects, waiting items, scheduled commitments, someday items, and diagnostics.',
+      'Propose concrete inbox clarifications, next actions, project outcomes, and follow-ups. Do not imply that you changed classifications, schedules, projects, or notes; those remain explicit user decisions in the desktop app.',
+      language
+    ].join('\n');
   } else {
     text = [
       `Review the organization of Cartapacio workspace ${workspaceId}.`,

@@ -48,3 +48,9 @@ src/renderer/src/components/AppShell.vue
 src/renderer/src/components/MarkdownNode.vue
 src/renderer/src/components/ReadView.vue
 src/renderer/src/components/ToastHost.vue
+src/renderer/src/components/productivity/ProductivityInbox.vue
+src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
+src/renderer/src/components/productivity/ProductivityView.vue
+src/renderer/src/components/productivity/QuickCaptureDialog.vue
+src/renderer/src/stores/productivity.ts
+src/core/features/registry.ts

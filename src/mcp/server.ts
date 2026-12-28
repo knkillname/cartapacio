@@ -109,6 +109,10 @@ async function dispatchTool(runtime: McpRuntime, name: string, rawArgs: unknown)
         Number(args.year),
         Number(args.month)
       );
+    case 'get_productivity_overview':
+      return runtime.getProductivityOverview(String(args.workspaceId));
+    case 'capture_productivity_item':
+      return runtime.captureProductivityItem(String(args.workspaceId), String(args.text));
     case 'list_resources':
       return runtime.listResources(String(args.workspaceId), String(args.path));
     case 'add_resource':
@@ -226,7 +230,18 @@ export function createMcpServer(runtime: McpRuntime): Server {
 
   server.setRequestHandler(GetPromptRequestSchema, async (request) => {
     try {
-      return getPromptResult(request.params.name, request.params.arguments ?? {});
+      const args = request.params.arguments ?? {};
+      if (
+        request.params.name === 'review_productivity' &&
+        typeof args.workspaceId === 'string' &&
+        args.workspaceId.trim() !== '' &&
+        !runtime
+          .listNotebooks()
+          .notebooks.some((notebook) => notebook.workspaceId === args.workspaceId)
+      ) {
+        throw new McpError('unauthorized-workspace', 'Workspace is not authorized or not open');
+      }
+      return getPromptResult(request.params.name, args);
     } catch (error) {
       throw new Error(errorMessage(error), { cause: error });
     }

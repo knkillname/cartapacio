@@ -6,7 +6,7 @@ Defines the optional `cartapacio.toml` notebook configuration file, its per-key 
 ## Requirements
 
 ### Requirement: Notebook configuration file
-A notebook MAY contain an optional `cartapacio.toml` file at its root. The file MUST be parsed as TOML without a version field, MUST NOT appear as a notebook page, and MUST support top-level `initial_page` and `ignored_folders`, `[journal] folder`, `[page] template`, `[capabilities]`, and `[plugins]` settings. Unknown keys MUST be ignored. Opening an existing notebook without this file MUST NOT create it.
+A notebook MAY contain an optional `cartapacio.toml` file at its root. The file MUST be parsed as TOML without a version field, MUST NOT appear as a notebook page, and MUST support top-level `initial_page` and `ignored_folders`, `[journal] folder`, `[page] template`, `[productivity]` layout paths, `[capabilities]`, and `[plugins]` settings. Unknown keys MUST be ignored. Opening an existing notebook without this file MUST NOT create it.
 
 #### Scenario: Missing configuration uses defaults
 - **WHEN** a notebook root has no `cartapacio.toml`
@@ -21,7 +21,7 @@ A notebook MAY contain an optional `cartapacio.toml` file at its root. The file 
 - **THEN** the file parses successfully without reporting that unknown key as an error
 
 #### Scenario: Supported settings are read
-- **WHEN** `cartapacio.toml` sets `initial_page`, `ignored_folders`, `[journal] folder`, `[page] template`, `[capabilities]`, and `[plugins]` with valid values
+- **WHEN** `cartapacio.toml` sets `initial_page`, `ignored_folders`, `[journal] folder`, `[page] template`, `[productivity]` layout paths, `[capabilities]`, and `[plugins]` with valid values
 - **THEN** the loaded configuration exposes the normalized values for every supported setting
 
 ### Requirement: Per-key configuration validation

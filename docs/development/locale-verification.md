@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Locale Verification
 created: 2026-12-18T23:50:00+00:00
-updated: 2026-12-27T01:30:00+00:00
+updated: 2026-12-27T12:30:00+00:00
 tags:
   - documentation
   - development
@@ -26,7 +26,7 @@ Validate catalogs and compile local development catalogs before launching the El
 ```bash
 scripts/i18n.sh check
 node scripts/i18n.mjs compile target/locale
-npm test -- tests/unit-core/i18n.test.ts tests/unit-core/i18n-tooling.test.ts tests/component/appearance-i18n.test.ts tests/docs.test.ts
+npm test -- tests/unit-core/i18n.test.ts tests/unit-core/i18n-tooling.test.ts tests/component/appearance-i18n.test.ts tests/unit-core/productivity-i18n.test.ts tests/component/productivity-ui.test.ts tests/docs.test.ts
 ```
 
 The automated tests cover shipped catalog completeness, catalog headers, source-only rules, plural selection including a three-category fixture, localized desktop metadata, accessible names, tooltips, toasts, locale-aware `Intl` calendar month/weekday/date-time/file-size formatting, translated dialogs/menus/search/tasks/resources/properties/settings/location strings, and English fallback for missing, fuzzy, or unavailable translations.
@@ -54,6 +54,7 @@ On a headless host, prefix commands with `xvfb-run -a`. If a target locale is no
 - [ ] **Mnemonics and key conflicts:** hold `Alt` across Preferences, Notebook Settings, Properties, page dialogs, the page menu, and the main menu. Confirm each translated label with non-ASCII letters has one visible access key, keys are unique on each surface and do not collide, and labels without usable characters remain usable without a mnemonic. Confirm accessible names omit `_` markers.
 - [ ] **Accessible names, tooltips, and toasts:** inspect the interface with the accessibility inspector or screen reader (for example Orca) and confirm the following use complete translated messages for every locale: accessible names such as `Page content`, `Resources Grid`, `Resources List`, and dialog controls; tooltips such as the Table of Contents toggle, sidebar expand/collapse controls, and page actions; and toasts such as `Page deleted`, `Resource deleted`, and `Couldn’t open page`. Confirm the visible text and assistive-technology text match and contain no untranslated fragments.
 - [ ] **Desktop metadata and executable behavior:** run `scripts/i18n.sh desktop target/cartapacio.desktop` and inspect the generated entry. Confirm default English `Name`, `Comment`, and `Keywords` remain present, localized `Name[locale]`, `Comment[locale]`, and `Keywords[locale]` values exist for `es`, `fr`, `de`, `pt_BR`, and `it`, `Name` stays `Cartapacio`, and `Exec` remains valid for the installed or generated launcher. Install a release or run the installer test to confirm the desktop file opens Cartapacio.
+- [ ] **Productivity plugin locale behavior:** enable Productivity in Notebook Settings for each shipped locale and open the first-time layout setup. Confirm plugin identity, view labels, empty/error states, accessible names, dates, durations, and suggested inbox/actions/waiting/someday/projects paths use that locale's names. Save the setup, switch the application language, and confirm labels translate while configured paths and note names stay unchanged; repeat with an unknown locale to confirm English suggestions fall back safely.
 - [ ] **English fallback:** run with an unavailable locale or missing catalog (for example `LANGUAGE=xx LANG=en_US.utf8 CARTAPACIO_LOCALEDIR="$PWD/target/missing" npm run dev`) and confirm the interface starts normally in English. Verify an isolated untranslated or fuzzy message falls back to its English source without failing, and confirm `LANGUAGE=en` displays English source messages with no catalog asset required. Repeat the installer fallback checks in [Installation](../installation.md).
 
 ## Automated release gate

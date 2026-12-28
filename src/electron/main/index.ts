@@ -34,6 +34,8 @@ import { NodePlatformPaths } from './adapters/platform-paths.js';
 import { NodeFileWatcher } from './adapters/node-watcher.js';
 import { NotebookService } from './notebook/service.js';
 import { registerNotebookHandlers } from './notebook/handlers.js';
+import { ProductivityService } from './productivity/service.js';
+import { registerProductivityHandlers } from './productivity/handlers.js';
 import { resolveColorTheme } from '../../core/storage/preferences.js';
 import type { ColorThemeId } from '../../core/theme/themes.js';
 
@@ -199,6 +201,8 @@ const notebookService = new NotebookService({
       mainWindow.webContents.send('cartapacio:event', event);
   }
 });
+const productivityService = new ProductivityService(platformPaths, notebookService);
+registerProductivityHandlers(ipcRouter, notebookService, productivityService);
 registerNotebookHandlers(ipcRouter, notebookService, {
   chooseResourceFiles: async () => {
     const options = {

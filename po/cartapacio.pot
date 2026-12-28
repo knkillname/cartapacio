@@ -2059,3 +2059,623 @@ msgstr ""
 #: install.sh
 msgid "Error: Could not install the Cartapacio application bundle."
 msgstr ""
+
+#: src/renderer/src/App.vue src/renderer/src/components/MainMenu.vue src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Productivity"
+msgstr ""
+
+#: src/renderer/src/components/MainMenu.vue src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityView.vue src/renderer/src/components/productivity/QuickCaptureDialog.vue
+msgid "Quick Capture"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Create Project"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Schedule Action"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Save Waiting Item"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Save Next Action"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityView.vue src/renderer/src/stores/productivity.ts
+msgid "The operation failed"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Inbox"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "%1$s items waiting to be clarified"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Inbox Is Empty"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Everything captured has been clarified"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Item"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Not Actionable"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Reference"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Someday"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Actionable"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Next Action"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Scheduled"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Waiting For"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Project"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Do Now"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Move to Someday"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Reference Destination"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "New note"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Existing note"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Note path"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Save Reference"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Project title"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Desired outcome"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Scheduled date and time"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Follow-up date"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
+msgid "Actions note"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
+msgid "Waiting note"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Contexts"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "phone, desk"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Minutes"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Energy"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Unspecified"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Low"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Medium"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityView.vue
+msgid "High"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Keep this item visible while you do it now, then mark it done or return it unchanged"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Mark Done"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "Return to Inbox"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
+msgid "Productivity Layout"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
+msgid "Choose the notes and folder used by the productivity workflow; paths are relative to the notebook"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
+msgid "Suggested paths follow the application language only until this configuration is saved"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
+msgid "Inbox note"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
+msgid "Someday note"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
+msgid "Projects folder"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
+msgid "Use Language Suggestions"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
+msgid "Save Layout"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Next Actions"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Projects"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Today"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Calendar"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Capture Loose Ends"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Active"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Invalid project metadata"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Invalid action annotation"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Duplicate action annotation"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Conflicting action annotations"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Follow-up date without a waiting item"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue src/renderer/src/stores/productivity.ts
+msgid "The configured note is not a valid Cartapacio note"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Productivity Views"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Layout Settings"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Configure Productivity"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Choose where the inbox, actions, waiting, someday lists, and projects live"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Configure Layout"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Loading Productivity View…"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Refresh"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Issues to Review"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Choose by situation: context, time, and energy"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Context"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Any context"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Time available"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Any time"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "15 minutes"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "30 minutes"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "1 hour"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "2 hours"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Any energy"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "No Next Actions"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Complete action: %1$s"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "%1$s min"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Other Actions, Including Unclassified or Unestimated"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "No Projects Yet"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "New action"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Add Action"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Stalled: No Next Step"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "%1$s open tasks · %2$s waiting · %3$s scheduled"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Make Active"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Nothing Is Waiting Right Now"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Mark received: %1$s"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Follow Up %1$s"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "No Scheduled Commitments"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Nothing Parked for Later"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Make Next Action"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Choose a Next Action"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Scheduled Today"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Nothing Scheduled for Today"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Overdue Commitments"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "No Overdue Commitments"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Overdue %1$s"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Follow-Ups Due"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "No Follow-Ups Due"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Follow-Up %1$s"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Last Review: %1$s"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Review inbox, calendar, projects, waiting items, someday items, and loose ends"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Start a New Review"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Start Review"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "%1$s of %2$s sections reviewed"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "%1$s items remain in the inbox"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Open Inbox"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "%1$s scheduled today, %2$s overdue, %3$s upcoming"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Open Scheduled"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Every Active Project Has a Next Step"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Open Projects"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "%1$s waiting items, %2$s with a due follow-up"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Open Waiting for"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Open Someday"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Capture any loose ends before finishing the review"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Mark Section Reviewed"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Finish Review"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Complete Project"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Project “%1$s” still has open tasks. Mark it done without changing them?"
+msgstr ""
+
+#: src/renderer/src/components/productivity/QuickCaptureDialog.vue
+msgid "Add an idea to the productivity inbox without classifying it now"
+msgstr ""
+
+#: src/renderer/src/components/productivity/QuickCaptureDialog.vue
+msgid "Idea"
+msgstr ""
+
+#: src/renderer/src/components/productivity/QuickCaptureDialog.vue
+msgid "Enter captures and closes; Shift+Enter adds a line"
+msgstr ""
+
+#: src/renderer/src/components/productivity/QuickCaptureDialog.vue
+msgid "Capture"
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "The productivity layout needs a valid configuration"
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "Check the entered values and try again"
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "That note or item no longer exists"
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "The note changed outside this view. Refresh and try again."
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "That note is not an active project"
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "This project still has open tasks"
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "The item was copied but could not be removed from the inbox"
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "A note already exists at that location"
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "The operation could not be saved. Check the notebook and try again."
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "This operation is not supported"
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "Type something to capture"
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "The captured item could not be saved. Try again."
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "Idea captured"
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "The captured item changed and cannot be undone"
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "The capture could not be undone"
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "Item removed from the inbox"
+msgstr ""
+
+#: src/renderer/src/stores/productivity.ts
+msgid "Item restored to the inbox"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityInbox.vue
+msgid "No other notes available"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Context: %1$s"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "No contexts yet"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Project Actions"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Someday Actions"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Open Waiting For"
+msgstr ""
+
+#: src/renderer/src/components/productivity/ProductivityView.vue
+msgid "Capture an idea…"
+msgstr ""
+
+#: src/core/features/registry.ts
+msgid "Capture ideas, organize projects and next actions, and review commitments"
+msgstr ""

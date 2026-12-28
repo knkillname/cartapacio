@@ -35,6 +35,13 @@ interface State {
   preferences: AppPreferencesDto;
   journalFolder: string;
   pageTemplate: string | null;
+  productivityLayout: {
+    inbox: null;
+    actions: null;
+    waiting: null;
+    someday: null;
+    projectsFolder: null;
+  };
   ignoredFolders: string[];
   capabilityOverrides: Record<string, boolean>;
   pluginOverrides: Record<string, boolean>;
@@ -87,6 +94,13 @@ function buildSnapshot(state: State): NotebookSnapshotDto {
       ignoredFolders: [...state.ignoredFolders],
       journalFolder: state.journalFolder,
       pageTemplate: state.pageTemplate,
+      productivityLayout: {
+        inbox: null,
+        actions: null,
+        waiting: null,
+        someday: null,
+        projectsFolder: null
+      },
       capabilityOverrides: { ...state.capabilityOverrides },
       pluginOverrides: { ...state.pluginOverrides },
       diagnostics: [...state.diagnostics],
@@ -217,6 +231,13 @@ function freshState(): State {
     preferences: { colorTheme: 'automatic', requested },
     journalFolder: 'Journal',
     pageTemplate: null,
+    productivityLayout: {
+      inbox: null,
+      actions: null,
+      waiting: null,
+      someday: null,
+      projectsFolder: null
+    },
     ignoredFolders: [],
     capabilityOverrides: {},
     pluginOverrides: {},

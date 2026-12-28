@@ -17,6 +17,7 @@ import './styles/mermaid.css';
 import './styles/editor.css';
 import './styles/settings.css';
 import './styles/location.css';
+import './styles/productivity.css';
 
 async function bootstrap(): Promise<void> {
   await initializeRendererI18n();

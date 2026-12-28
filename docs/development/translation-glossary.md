@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Translation Glossary
 created: 2026-12-18T23:50:00+00:00
-updated: 2026-12-27T01:30:00+00:00
+updated: 2026-12-27T13:10:00+00:00
 tags:
   - documentation
   - development
@@ -57,6 +57,15 @@ Use this glossary to keep Cartapacio terminology consistent across Spanish (`es`
 | Backlinks | Enlaces entrantes | Liens entrants | Eingehende Links | Links recebidos | Collegamenti in entrata |
 | Related Pages | Páginas relacionadas | Pages associées | Verwandte Seiten | Páginas relacionadas | Pagine correlate |
 | Breadcrumbs | Migas de pan | Fil d’Ariane | Brotkrümelnavigation | Trilha de navegação | Percorso di navigazione |
+| Productivity | Productividad | Productivité | Produktivität | Produtividade | Produttività |
+| Quick Capture | Captura rápida | Capture rapide | Schnellerfassung | Captura rápida | Cattura rapida |
+| Inbox | Bandeja de entrada | Boîte de réception | Posteingang | Caixa de entrada | Posta in arrivo |
+| Next Action | Próxima acción | Prochaine action | Nächste Aktion | Próxima ação | Prossima azione |
+| Waiting For | En espera | En attente | Warten auf | Aguardando | In attesa |
+| Scheduled | Programadas | Planifiées | Geplant | Programadas | Pianificate |
+| Someday | Algún día | Plus tard | Irgendwann | Algum dia | Un giorno |
+| Project | Proyecto | Projet | Projekt | Projeto | Progetto |
+| Review | Revisión | Revue | Überprüfung | Revisão | Revisione |
 
 ## Definitions and usage guidance
 
@@ -70,6 +79,7 @@ Use this glossary to keep Cartapacio terminology consistent across Spanish (`es`
 - **Title / Tags / Created / Updated:** Stable metadata labels. Keep date labels concise and do not add trailing punctuation to labels or headings.
 - **Color Theme / Automatic:** Appearance preference labels. Theme family names (`Monokai`, `Dracula`, `GitHub`, `IDLE`, `Solarized`, `Gruvbox`, `One`, `Zim`) stay untranslated; translate descriptive words such as `Light` and `Dark` using the locale conventions shown in the catalog.
 - **Resource Explorer / Journal Folder / Page Template / Ignored Folder:** Workspace concepts that appear in dialogs, menus, and preferences. Use the glossary renderings consistently in labels, descriptions, accessible names, and tooltips.
+- **Productivity / Inbox / Next Action / Waiting For / Scheduled / Someday / Review:** Generic productivity-workflow terms for the first-party Productivity plugin. Keep the glossary renderings in labels, accessible names, errors, and dialog text; note names suggested by locale are stored configuration values and do not change when the interface language changes. **Project** is a normal outcome-oriented note, not a separate project-management database.
 
 ## Do-not-translate guidance
 

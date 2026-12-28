@@ -10,6 +10,7 @@ export type ShortcutAction =
   | 'location'
   | 'preferences'
   | 'journal-today'
+  | 'productivity-capture'
   | 'close-window'
   | 'quit'
   | 'undo'
@@ -50,6 +51,7 @@ export const SHORTCUTS: Record<string, ShortcutAction> = {
   'ctrl+l': 'location',
   'ctrl+comma': 'preferences',
   'ctrl+j': 'journal-today',
+  'ctrl+shift+i': 'productivity-capture',
   'ctrl+w': 'close-window',
   'ctrl+q': 'quit',
   'ctrl+z': 'undo',

@@ -2,6 +2,7 @@
 
 import type { FileBaseline, WorkspaceId, PageNode } from './types.js';
 import type { RelPath } from './paths.js';
+import type { ProductivityLayoutConfig } from '../productivity/layout.js';
 
 /** UI page tree node with resolved display title. */
 export interface PageDto {
@@ -20,6 +21,7 @@ export interface NotebookConfigDto {
   ignoredFolders: string[];
   journalFolder: string;
   pageTemplate: string | null;
+  productivityLayout: ProductivityLayoutConfig;
   capabilityOverrides: Record<string, boolean>;
   pluginOverrides: Record<string, boolean>;
   diagnostics: { key: string; kind: string }[];

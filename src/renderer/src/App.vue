@@ -20,6 +20,9 @@ import PopoverMenu from './components/PopoverMenu.vue';
 import SearchBar from './components/SearchBar.vue';
 import SearchView from './components/SearchView.vue';
 import TasksView from './components/TasksView.vue';
+import ProductivityView from './components/productivity/ProductivityView.vue';
+import QuickCaptureDialog from './components/productivity/QuickCaptureDialog.vue';
+import ProductivityLayoutDialog from './components/productivity/ProductivityLayoutDialog.vue';
 import ResourcesView from './components/ResourcesView.vue';
 import TrashDialog from './components/TrashDialog.vue';
 import JournalCalendar from './components/JournalCalendar.vue';
@@ -37,6 +40,7 @@ import { useAppStore } from './stores/app';
 import { useNotebookStore } from './stores/notebook';
 import { useSearchStore } from './stores/search';
 import { useTasksStore } from './stores/tasks';
+import { useProductivityStore } from './stores/productivity';
 import { useResourcesStore } from './stores/resources';
 import { useTrashStore } from './stores/trash';
 import { useJournalStore } from './stores/journal';
@@ -55,6 +59,7 @@ const app = useAppStore();
 const notebook = useNotebookStore();
 const search = useSearchStore();
 const tasks = useTasksStore();
+const productivity = useProductivityStore();
 const resources = useResourcesStore();
 const trash = useTrashStore();
 const journal = useJournalStore();
@@ -93,6 +98,19 @@ const journalActive = computed(() =>
 );
 const tasksExplorerActive = computed(() =>
   (notebook.snapshot?.config.activePlugins ?? []).includes('tasks-explorer')
+);
+const productivityActive = computed(() =>
+  (notebook.snapshot?.config.activePlugins ?? []).includes('productivity')
+);
+const productivityToggleVisible = computed(
+  () =>
+    notebook.hasNotebook &&
+    productivityActive.value &&
+    (notebook.contentView === 'productivity' ||
+      (notebook.contentView === 'content' && !notebook.openInEdit))
+);
+const headerTitle = computed(() =>
+  notebook.contentView === 'productivity' ? t('Productivity') : notebook.activeTitle
 );
 const editMode = computed(() => notebook.contentView === 'content' && notebook.openInEdit);
 const globalControlsVisible = computed(
@@ -206,6 +224,13 @@ function onWindowKeydown(event: KeyboardEvent): void {
   } else if (action === 'journal-today' && notebook.hasNotebook && journalActive.value) {
     event.preventDefault();
     void journal.openToday();
+  } else if (
+    action === 'productivity-capture' &&
+    notebook.hasNotebook &&
+    productivityActive.value
+  ) {
+    event.preventDefault();
+    productivity.openCapture();
   } else if (action === 'toggle-toc' && toc.available) {
     event.preventDefault();
     void toc.toggle();
@@ -232,6 +257,10 @@ async function onMenuAction(id: string): Promise<void> {
     if (journalActive.value) await journal.openToday();
   } else if (id === 'journal-date') {
     if (journalActive.value) journalDateOpen.value = true;
+  } else if (id === 'productivity') {
+    if (productivityActive.value) await productivity.open();
+  } else if (id === 'capture-idea') {
+    if (productivityActive.value) productivity.openCapture();
   } else if (id === 'notebook-settings') {
     await settings.openNotebookSettings();
   } else if (id === 'preferences') {
@@ -436,16 +465,16 @@ defineExpose({ setTheme });
       <div class="cp-title-area">
         <LocationEntry v-if="location.active" />
         <button
-          v-else-if="notebook.hasNotebook"
+          v-else-if="notebook.hasNotebook && notebook.contentView !== 'productivity'"
           type="button"
           class="cp-title-button"
           :aria-label="t('Enter Location')"
           :title="t('Enter Location (Ctrl+L)')"
           @click="location.open()"
         >
-          <h1 class="cp-app-title">{{ notebook.activeTitle }}</h1>
+          <h1 class="cp-app-title">{{ headerTitle }}</h1>
         </button>
-        <h1 v-else class="cp-app-title">{{ notebook.activeTitle }}</h1>
+        <h1 v-else class="cp-app-title">{{ headerTitle }}</h1>
       </div>
       <div class="cp-header-spacer"></div>
       <button
@@ -458,6 +487,17 @@ defineExpose({ setTheme });
         @click="search.toggle()"
       >
         <Icon name="search" />
+      </button>
+      <button
+        v-if="productivityToggleVisible"
+        type="button"
+        class="cp-icon-button"
+        :aria-label="t('Productivity')"
+        :title="t('Productivity')"
+        :aria-pressed="notebook.contentView === 'productivity'"
+        @click="productivity.toggle()"
+      >
+        <Icon name="target" />
       </button>
       <button
         v-if="
@@ -544,6 +584,7 @@ defineExpose({ setTheme });
         <MainMenu
           :has-notebook="notebook.hasNotebook"
           :journal-active="journalActive"
+          :productivity-active="productivityActive"
           @action="onMenuAction"
         />
         <span v-if="notebook.snapshot" class="cp-sidebar-title">{{
@@ -602,6 +643,7 @@ defineExpose({ setTheme });
 
     <SearchView v-if="notebook.contentView === 'search'" />
     <TasksView v-else-if="notebook.contentView === 'tasks'" />
+    <ProductivityView v-else-if="notebook.contentView === 'productivity'" />
     <ResourcesView v-else-if="notebook.contentView === 'resources'" />
     <NoNotebookPlaceholder
       v-else-if="!notebook.hasNotebook"
@@ -671,6 +713,8 @@ defineExpose({ setTheme });
         @open="onJournalDateOpen"
       />
       <PropertiesDialog />
+      <QuickCaptureDialog />
+      <ProductivityLayoutDialog />
       <PreferencesDialog />
       <NotebookSettingsDialog />
       <ToastHost />

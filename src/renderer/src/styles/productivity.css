@@ -1,0 +1,394 @@
+/* Productivity plugin views, capture dialog, and layout settings. */
+.cp-productivity-view {
+  min-height: 100%;
+  padding: var(--cp-space-3) 24px var(--cp-space-5);
+  overflow: auto;
+  container-type: inline-size;
+}
+
+.cp-productivity-layout {
+  display: grid;
+  grid-template-columns: minmax(170px, 210px) minmax(0, 1fr);
+  gap: var(--cp-space-4);
+  align-items: start;
+  max-width: 1180px;
+}
+
+.cp-productivity-sidebar {
+  position: sticky;
+  top: 0;
+}
+
+.cp-productivity-sidebar-list,
+.cp-productivity-list,
+.cp-productivity-card-list,
+.cp-productivity-review-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cp-productivity-sidebar-list,
+.cp-productivity-list,
+.cp-productivity-card-list,
+.cp-productivity-diagnostics ul {
+  border: 1px solid var(--cp-chrome-border);
+  border-radius: var(--cp-radius);
+  overflow: hidden;
+}
+
+.cp-productivity-sidebar-list li,
+.cp-productivity-list > li,
+.cp-productivity-card-list > li {
+  border-bottom: 1px solid var(--cp-chrome-border);
+}
+
+.cp-productivity-sidebar-list li:last-child,
+.cp-productivity-list > li:last-child,
+.cp-productivity-card-list > li:last-child {
+  border-bottom: 0;
+}
+
+.cp-productivity-nav-button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 9px var(--cp-space-3);
+  cursor: pointer;
+}
+
+.cp-productivity-nav-button:hover:not(:disabled) {
+  background: var(--cp-hover-bg, rgba(127, 127, 127, 0.12));
+}
+
+.cp-productivity-nav-button[aria-current] {
+  background: color-mix(in srgb, var(--cp-accent) 14%, transparent);
+  color: var(--cp-accent);
+  font-weight: 600;
+}
+
+.cp-productivity-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-3);
+  min-width: 0;
+}
+
+.cp-productivity-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--cp-space-2);
+}
+
+.cp-productivity-capture {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 620px;
+}
+
+.cp-productivity-inline-capture {
+  display: flex;
+  align-items: center;
+  gap: var(--cp-space-1);
+  width: 100%;
+}
+
+.cp-productivity-inline-capture .cp-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.cp-productivity-header-actions,
+.cp-productivity-button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cp-space-1);
+}
+
+.cp-productivity-nav-button:focus-visible,
+.cp-productivity-row:focus-within,
+.cp-productivity-card:focus-within {
+  outline: 2px solid var(--cp-accent);
+  outline-offset: -2px;
+}
+
+.cp-productivity-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-3);
+  max-width: 760px;
+  width: 100%;
+}
+
+.cp-productivity-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--cp-space-2);
+}
+
+.cp-productivity-panel-header h3,
+.cp-productivity-panel h4 {
+  margin: 0;
+}
+
+.cp-productivity-clarify,
+.cp-productivity-form,
+.cp-productivity-review,
+.cp-productivity-review-body,
+.cp-productivity-layout-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-2);
+}
+
+.cp-productivity-decision-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--cp-space-3);
+}
+
+.cp-productivity-decision-group,
+.cp-productivity-fieldset {
+  border: 1px solid var(--cp-chrome-border);
+  border-radius: var(--cp-radius-sm);
+  padding: var(--cp-space-2);
+}
+
+.cp-productivity-fieldset {
+  margin: 0;
+}
+
+.cp-productivity-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cp-space-1);
+  margin-right: var(--cp-space-3);
+}
+
+.cp-productivity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--cp-space-2);
+}
+
+.cp-productivity-grid--three {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.cp-productivity-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--cp-space-2);
+}
+
+.cp-productivity-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cp-space-2);
+  padding: 10px var(--cp-space-3);
+}
+
+.cp-productivity-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 10px var(--cp-space-3);
+}
+
+.cp-productivity-card-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cp-space-2);
+}
+
+.cp-productivity-row-main {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.cp-productivity-caption {
+  color: var(--cp-chrome-muted);
+  font-size: 0.85em;
+}
+
+.cp-productivity-tag,
+.cp-productivity-warning {
+  font-size: 0.85em;
+  border-radius: 999px;
+  padding: 1px 7px;
+  background: color-mix(in srgb, var(--cp-chrome-ink) 8%, transparent);
+  white-space: nowrap;
+}
+
+.cp-productivity-warning {
+  font-weight: 600;
+}
+
+.cp-productivity-other {
+  border-top: 1px dashed var(--cp-chrome-border);
+  padding-top: var(--cp-space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-2);
+}
+
+.cp-productivity-status,
+.cp-productivity-diagnostics,
+.cp-productivity-setup {
+  padding: var(--cp-space-3);
+}
+
+.cp-productivity-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cp-space-1);
+  padding: 32px var(--cp-space-3);
+  text-align: center;
+  color: var(--cp-chrome-muted);
+}
+
+.cp-productivity-empty h4 {
+  margin: 0;
+  color: var(--cp-chrome-ink);
+}
+
+.cp-productivity-empty-icon {
+  color: var(--cp-chrome-muted);
+}
+
+.cp-productivity-error {
+  color: var(--cp-error, #c01c28);
+}
+
+.cp-productivity-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: var(--cp-space-1);
+  border: 2px solid var(--cp-chrome-border);
+  border-top-color: var(--cp-accent);
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: cp-productivity-spin 0.9s linear infinite;
+}
+
+@keyframes cp-productivity-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-productivity-spinner {
+    animation: none;
+  }
+}
+
+.cp-productivity-capture-field {
+  width: 100%;
+  min-height: 96px;
+  resize: vertical;
+  font: inherit;
+  color: inherit;
+  background: var(--cp-input-bg, transparent);
+  border: 1px solid var(--cp-chrome-border);
+  border-radius: var(--cp-radius-sm);
+  padding: var(--cp-space-2);
+}
+
+.cp-productivity-review-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cp-space-1);
+}
+
+.cp-productivity-review-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px var(--cp-space-2);
+  border: 1px solid var(--cp-chrome-border);
+  border-radius: 999px;
+  color: var(--cp-chrome-muted);
+  font-size: 0.85em;
+}
+
+.cp-productivity-review-step[aria-current] {
+  border-color: var(--cp-accent);
+  color: var(--cp-accent);
+  font-weight: 600;
+}
+
+.cp-productivity-add-action {
+  max-width: 620px;
+}
+
+.cp-button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--cp-accent) 18%, var(--cp-chrome-bg-alt));
+  border-color: var(--cp-accent);
+  font-weight: 600;
+}
+
+@container (max-width: 720px) {
+  .cp-productivity-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cp-productivity-sidebar {
+    position: static;
+  }
+
+  .cp-productivity-sidebar-list {
+    display: flex;
+    overflow-x: auto;
+  }
+
+  .cp-productivity-sidebar-list li {
+    flex: 0 0 auto;
+    border-bottom: 0;
+    border-right: 1px solid var(--cp-chrome-border);
+  }
+
+  .cp-productivity-sidebar-list li:last-child {
+    border-right: 0;
+  }
+
+  .cp-productivity-nav-button {
+    width: auto;
+    white-space: nowrap;
+  }
+}
+
+@media (forced-colors: active) {
+  .cp-productivity-nav-button[aria-current],
+  .cp-productivity-review-step[aria-current],
+  .cp-button[aria-pressed='true'] {
+    border-color: Highlight;
+  }
+}

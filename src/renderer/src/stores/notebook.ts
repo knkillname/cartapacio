@@ -56,8 +56,8 @@ export const useNotebookStore = defineStore('notebook', () => {
   const activeContentPath = ref<string | null>(null);
   const activePage = ref<PageReadResult | null>(null);
   const openInEdit = ref(false);
-  const contentView = ref<'content' | 'search' | 'tasks' | 'resources'>('content');
-  const searchReturnView = ref<'content' | 'tasks' | 'resources'>('content');
+  const contentView = ref<'content' | 'search' | 'tasks' | 'resources' | 'productivity'>('content');
+  const searchReturnView = ref<'content' | 'tasks' | 'resources' | 'productivity'>('content');
   const expanded = ref<Set<string>>(new Set());
   const recent = ref<{ root: string; name: string }[]>([]);
   const loading = ref(false);
@@ -495,7 +495,9 @@ export const useNotebookStore = defineStore('notebook', () => {
   function openSearchView(): void {
     if (contentView.value !== 'search') {
       searchReturnView.value =
-        contentView.value === 'tasks' || contentView.value === 'resources'
+        contentView.value === 'tasks' ||
+        contentView.value === 'resources' ||
+        contentView.value === 'productivity'
           ? contentView.value
           : 'content';
       contentView.value = 'search';
@@ -509,6 +511,15 @@ export const useNotebookStore = defineStore('notebook', () => {
   function openTasksView(): void {
     if (contentView.value === 'search') searchReturnView.value = 'content';
     contentView.value = 'tasks';
+  }
+
+  function openProductivityView(): void {
+    if (contentView.value === 'search') searchReturnView.value = 'productivity';
+    contentView.value = 'productivity';
+  }
+
+  function closeProductivityView(): void {
+    if (contentView.value === 'productivity') contentView.value = 'content';
   }
 
   function closeTasksView(): void {
@@ -549,6 +560,7 @@ export const useNotebookStore = defineStore('notebook', () => {
 
   function openTaskPage(noteRelativePath: string): Promise<boolean> {
     closeTasksView();
+    closeProductivityView();
     closeSearchView();
     return openContentPath(noteRelativePath);
   }
@@ -872,6 +884,9 @@ export const useNotebookStore = defineStore('notebook', () => {
       if (contentView.value === 'tasks' && !(plugins ?? []).includes('tasks-explorer')) {
         contentView.value = 'content';
       }
+      if (contentView.value === 'productivity' && !(plugins ?? []).includes('productivity')) {
+        contentView.value = 'content';
+      }
     }
   );
 
@@ -917,6 +932,8 @@ export const useNotebookStore = defineStore('notebook', () => {
     closeSearchView,
     openTasksView,
     closeTasksView,
+    openProductivityView,
+    closeProductivityView,
     openResourcesView,
     closeResourcesView,
     refreshActivePage,
