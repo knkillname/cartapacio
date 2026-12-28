@@ -1,7 +1,7 @@
 # reading-themes Specification
 
 ## Purpose
-Provide app-wide libadwaita appearance choices and Markdown-only reading color themes that remain accessible, contrast-checked, and persisted outside notebooks.
+Provide app-wide Adwaita-inspired appearance choices and Markdown-only reading color themes that remain accessible, contrast-checked, and persisted outside notebooks.
 
 ## Requirements
 
@@ -59,7 +59,7 @@ Preferences MUST provide one accessible Color Theme choice ordered alphabeticall
 - **WHEN** the user selects a color theme while a notebook is open and later restarts the application
 - **THEN** the selection is persisted app-wide, restored on restart, and no file inside the notebook folder is created or modified
 
-### Requirement: Automatic theme follows system Adwaita
+### Requirement: Automatic theme follows system appearance
 The `Automatic` color theme MUST follow the system light or dark appearance reported by Electron `nativeTheme` (with optional Linux appearance-adapter support where available) and derive its page background, foreground ink, and accent from active runtime system colors while preserving colorblind-safe semantic roles.
 
 #### Scenario: Automatic follows system changes

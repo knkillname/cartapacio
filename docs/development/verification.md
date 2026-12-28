@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Verification
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-27T07:30:00+00:00
+updated: 2026-12-27T22:45:00+00:00
 tags:
   - documentation
   - development
@@ -26,9 +26,10 @@ The script runs, in order:
 6. `npm run build` — production Electron/Vue build through electron-vite.
 7. `npm run docs:check` — warning-free TypeDoc/TSDoc validation.
 8. `openspec validate --all --strict` — strict OpenSpec change and spec validation.
-9. `scripts/i18n.sh check` — gettext catalog syntax, format, and shipped-locale completeness.
+9. `node scripts/check-spec-coverage.mjs --links-only` — validates coverage manifest syntax, exact scenario references, and static evidence paths.
+10. `scripts/i18n.sh check` — gettext catalog syntax, format, and shipped-locale completeness.
 
-Vitest includes packaging/installer fixture tests (`tests/electron/release-packaging.test.ts`), release metadata/workflow/devcontainer tests (`tests/electron/release-readiness.test.ts`), and TypeScript documentation-notebook validation (`tests/docs.test.ts`) covering front matter/H1 headings, relative links, config, live feature examples, and Electron/Vue/TypeScript stack guidance. Playwright Electron E2E tests run separately with `npm run test:e2e`, which builds the production bundles and runs `tests/e2e/app.spec.ts`; on headless Ubuntu hosts prefix the command with `xvfb-run -a` (the shared CI workflow runs it when `playwright.config.ts` is present). Golden compatibility fixtures derived from the original Cartapacio reference live under `tests/fixtures/` and are validated by `npm test`. Manual host checks are recorded in the [Release Checklist](release-checklist.md). The [Spec Parity Audit](spec-parity.md) maps every adapted specification requirement and scenario to automated/manual evidence. MCP verification (`tests/unit-core/mcp-catalog.test.ts`, `tests/unit-core/mcp-omd.test.ts`, `tests/electron/mcp-roots.test.ts`, `tests/electron/mcp-runtime-service.test.ts`, `tests/electron/mcp-stdio.test.ts`) validates the shared catalog/OpenMCP description, offline OpenMCP schema, root authorization, headless workspace behavior, CLI utility/error/EOF handling, stdio CRUD/resources/prompts, and unpacked release launcher handshakes.
+Vitest includes packaging/installer fixture tests (`tests/electron/release-packaging.test.ts`), release metadata/workflow/devcontainer tests (`tests/electron/release-readiness.test.ts`), and TypeScript documentation-notebook validation (`tests/docs.test.ts`) covering front matter/H1 headings, relative links, config, live feature examples, and Electron/Vue/TypeScript stack guidance. Playwright Electron E2E tests run separately with `npm run test:e2e`, which builds the production bundles and runs `tests/e2e/app.spec.ts`; on headless Ubuntu hosts prefix the command with `xvfb-run -a` (the shared CI workflow runs it when `playwright.config.ts` is present). Golden compatibility fixtures derived from the original Cartapacio reference live under `tests/fixtures/` and are validated by `npm test`. Manual host checks are recorded in the [Release Checklist](release-checklist.md). The [Spec Parity Audit](spec-parity.md) maps every adapted specification requirement and scenario to automated/manual evidence. Scenario coverage verification uses `openspec/coverage.yaml` and `scripts/check-spec-coverage.mjs`; see [Scenario Coverage](scenario-coverage.md) for the manifest schema, Vitest/Playwright JSON reports, `npm run check:scenarios`, threshold/ratchet policy, and baseline updates. CI runs the full threshold gate after both test suites emit their reports. MCP verification (`tests/unit-core/mcp-catalog.test.ts`, `tests/unit-core/mcp-omd.test.ts`, `tests/electron/mcp-roots.test.ts`, `tests/electron/mcp-runtime-service.test.ts`, `tests/electron/mcp-stdio.test.ts`) validates the shared catalog/OpenMCP description, offline OpenMCP schema, root authorization, headless workspace behavior, CLI utility/error/EOF handling, stdio CRUD/resources/prompts, and unpacked release launcher handshakes.
 
 ## Performance and security verification baseline
 

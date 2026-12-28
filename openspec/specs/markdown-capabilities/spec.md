@@ -105,11 +105,11 @@ Each capability descriptor MUST report whether the capability is available in th
 - **THEN** its persisted enabled state takes effect while the capability is available
 
 ### Requirement: Capability authoring workflow is documented
-Project documentation MUST explain how to add a capability by creating a UI-independent module, exposing its descriptor, registering it in the static list, declaring contributions, and adding unit tests for its core behavior without depending on GTK.
+Project documentation MUST explain how to add a capability by creating a UI-independent module, exposing its descriptor, registering it in the static list, declaring contributions, and adding unit tests for its core behavior without depending on Electron, Vue, or DOM APIs.
 
 #### Scenario: Contributor finds the extension workflow
 - **WHEN** a contributor reads the project documentation for adding Markdown capabilities
-- **THEN** they find the registry location, descriptor and contribution contract, Notebook Settings row generation behavior, testing expectations, and the rule against GTK dependencies in core capability modules
+- **THEN** they find the registry location, descriptor and contribution contract, Notebook Settings row generation behavior, testing expectations, and the rule against Electron, Vue, or DOM dependencies in core capability modules
 
 ### Requirement: Tables Markdown capability
 The compiled capability registry MUST include an available `tables` capability labeled `Tables`, enabled by default, whose parser option enables GitHub-style pipe tables only while active and available. When disabled or unavailable, pipe-table syntax MUST remain ordinary strict Markdown text and note bytes MUST remain unchanged.

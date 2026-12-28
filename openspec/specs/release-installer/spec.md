@@ -7,7 +7,7 @@ Provide a one-line, checksum-verified installation path from published GitHub re
 ## Requirements
 
 ### Requirement: One-line release installer
-The repository MUST provide `install.sh` at a stable raw URL that installs a prebuilt Cartapacio Electron release when fetched with `wget` or `curl` and piped to `bash`, without reading standard input and without requiring a Node, Rust, or GTK development toolchain.
+The repository MUST provide `install.sh` at a stable raw URL that installs a prebuilt Cartapacio Electron release when fetched with `wget` or `curl` and piped to `bash`, without reading standard input and without requiring a development toolchain or Node.js.
 
 #### Scenario: Latest release installation
 - **WHEN** a user on Ubuntu 26.04 with an `x86_64` or `aarch64` CPU runs `wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash`
@@ -86,25 +86,6 @@ A GitHub Actions workflow MUST run on `v*` tags, validate the tag against `packa
 - **WHEN** a user reads the installation guide
 - **THEN** the guide identifies `cartapacio-mcp`, its Node.js 22+ runtime requirement, and links to the MCP server configuration documentation
 
-### Requirement: Automatic runtime dependency installation
-The installer MUST install missing GTK 4 and libadwaita runtime packages (`libgtk-4-1` and `libadwaita-1-0`) through `apt-get` before downloading Cartapacio, using `sudo` when not running as root, and MUST re-check the shared libraries after installation.
-
-#### Scenario: Missing libraries are installed automatically
-- **WHEN** `libgtk-4.so.1` or `libadwaita-1.so.0` is missing and the installer runs as root or as a user with `sudo` and `apt-get`
-- **THEN** it runs `apt-get update` and installs `libgtk-4-1` and `libadwaita-1-0` non-interactively, re-checks the libraries, and continues with the release installation when they are present
-
-#### Scenario: Automatic installation can be disabled
-- **WHEN** the user passes `--no-install-deps` and a runtime library is missing
-- **THEN** the installer exits non-zero before downloading or writing files and prints the manual `sudo apt install libgtk-4-1 libadwaita-1-0` command
-
-#### Scenario: Dependency installation failure is actionable
-- **WHEN** `apt-get` or `sudo` is unavailable, package installation fails, or the libraries are still missing after installation
-- **THEN** the installer exits non-zero without writing Cartapacio files and prints the manual apt command
-
-#### Scenario: Installer documentation covers dependencies
-- **WHEN** a user reads the installation guide
-- **THEN** automatic runtime dependency installation and the `--no-install-deps` option are documented
-
 ### Requirement: In-place update of an existing installation
 When Cartapacio is already installed under the selected prefix, rerunning `install.sh` MUST update the existing installation in place using the same verified release flow, replacing the binary, desktop entry, icon, and compiled locale catalogs atomically and reporting that Cartapacio was updated.
 
@@ -117,7 +98,7 @@ When Cartapacio is already installed under the selected prefix, rerunning `insta
 - **THEN** notebooks, preferences, and state outside the installed application files are unchanged, and the shell rc file keeps at most one Cartapacio PATH marker block
 
 #### Scenario: Failed update leaves the existing installation untouched
-- **WHEN** an update fails during dependency installation, download, checksum verification, or archive validation
+- **WHEN** an update fails during download, checksum verification, or archive validation
 - **THEN** the installer exits non-zero before replacing the existing binary, desktop entry, icon, or locale catalogs
 
 #### Scenario: Installer documentation covers updates
@@ -132,7 +113,7 @@ Rerunning `install.sh` MUST replace the binary, desktop entry, icon, and compile
 - **THEN** the installer downloads and verifies the release again, atomically replaces the binary, desktop entry, icon, and compiled locale catalogs, and reports that Cartapacio was updated successfully
 
 #### Scenario: Failed reinstall preserves existing files
-- **WHEN** an unchanged-version reinstall fails during dependency installation, download, checksum verification, or archive validation
+- **WHEN** an unchanged-version reinstall fails during download, checksum verification, or archive validation
 - **THEN** the installer exits non-zero and leaves the existing installation files untouched
 
 ### Requirement: Changelog
@@ -166,7 +147,7 @@ The repository MUST maintain a `CHANGELOG.md` following the Keep a Changelog for
 - **THEN** the installer skips catalog localization, displays English messages, and completes installation, update, or repair normally
 
 #### Scenario: Localization never weakens install safety
-- **WHEN** localization is unavailable or falls back to English and installation, update, reinstallation, checksum validation, or dependency handling succeeds or fails
+- **WHEN** localization is unavailable or falls back to English and installation, update, reinstallation, checksum validation, or archive validation succeeds or fails
 - **THEN** file replacement, failure preservation, exit status, and output semantics remain identical to the English installer behavior
 
 ### Requirement: Debian release assets and publication
@@ -182,7 +163,7 @@ The tag-triggered release workflow MUST build and validate `cartapacio_<version>
 
 #### Scenario: Debian build uses the release binary
 - **WHEN** the package is built in the release matrix
-- **THEN** its version matches `Cargo.toml`, its architecture matches the matrix target, and its binary and locales come from the same staged release inputs as the tarball
+- **THEN** its version matches `package.json`, its architecture matches the matrix target, and its binary and locales come from the same staged release inputs as the tarball
 
 ### Requirement: Debian installation documentation
 `docs/installation.md` and `README.md` MUST document installing the published `.deb` with `apt`, dependency resolution from Ubuntu repositories, upgrading to a newer `.deb`, and removing the package with `apt`, while keeping the one-line installer documented as the alternative.

@@ -414,6 +414,62 @@ describe('properties dialog from page menu', () => {
     wrapper.unmount();
   });
 
+  it('opens Properties with Alt+Return from Read and Edit, but not in Tasks or without a page', async () => {
+    const state = freshState();
+    installBridge(state);
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushPromises();
+    await flushPromises();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', altKey: true }));
+    await flushPromises();
+    let dialog = document.body.querySelector(
+      '[role="dialog"][aria-label="Properties"]'
+    ) as HTMLElement | null;
+    expect(dialog).toBeTruthy();
+    expect(document.activeElement).toBe(dialog?.querySelector('#properties-tags-input'));
+    dialog?.parentElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    );
+    await flushPromises();
+    expect(document.body.querySelector('[role="dialog"][aria-label="Properties"]')).toBeNull();
+
+    await wrapper.find('button[aria-label="Edit Page"]').trigger('click');
+    await flushPromises();
+    const notebook = useNotebookStore();
+    expect(notebook.openInEdit).toBe(true);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', altKey: true }));
+    await flushPromises();
+    dialog = document.body.querySelector(
+      '[role="dialog"][aria-label="Properties"]'
+    ) as HTMLElement | null;
+    expect(dialog).toBeTruthy();
+    expect(notebook.openInEdit).toBe(true);
+    dialog?.parentElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    );
+    await flushPromises();
+
+    await wrapper.find('button[aria-label="Done Editing"]').trigger('click');
+    await flushPromises();
+    await wrapper.find('button[aria-label="Tasks"]').trigger('click');
+    await flushPromises();
+    expect(notebook.contentView).toBe('tasks');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', altKey: true }));
+    await flushPromises();
+    expect(document.body.querySelector('[role="dialog"][aria-label="Properties"]')).toBeNull();
+    wrapper.unmount();
+
+    document.body.innerHTML = '';
+    delete (window as unknown as { cartapacio?: unknown }).cartapacio;
+    const empty = mount(App, { attachTo: document.body });
+    await flushPromises();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', altKey: true }));
+    await flushPromises();
+    expect(document.body.querySelector('[role="dialog"][aria-label="Properties"]')).toBeNull();
+    empty.unmount();
+  });
+
   it('hides Page Information sections when capability is disabled', async () => {
     const state = freshState();
     state.snapshot = makeSnapshot(1, ['tables']);

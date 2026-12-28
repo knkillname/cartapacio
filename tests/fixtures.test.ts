@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 const FIXTURES = join(process.cwd(), 'tests', 'fixtures');
 
 describe('golden compatibility fixtures', () => {
-  it('contains representative note, config, storage, recovery, trash, and inventory fixtures', () => {
+  it('contains representative note, config, storage, recovery, and trash fixtures', () => {
     for (const path of [
       'notes/home.md',
       'notes/note-format.md',
@@ -21,8 +21,7 @@ describe('golden compatibility fixtures', () => {
       'storage/recovery-v1.snapshot',
       'storage/trash-entry/meta.conf',
       'storage/trash-entry/payload/Projects/Plan.md',
-      'storage/trash-entry/payload/Projects/Plan/asset.txt',
-      'rust-test-inventory.json'
+      'storage/trash-entry/payload/Projects/Plan/asset.txt'
     ]) {
       expect(existsSync(join(FIXTURES, path)), path).toBe(true);
     }
@@ -32,10 +31,5 @@ describe('golden compatibility fixtures', () => {
     expect(readFileSync(join(FIXTURES, 'storage/preferences-v2.conf'), 'utf8')).toContain(
       'version=2'
     );
-    const inventory = JSON.parse(
-      readFileSync(join(FIXTURES, 'rust-test-inventory.json'), 'utf8')
-    ) as { count: number; tests: unknown[] };
-    expect(inventory.count).toBe(561);
-    expect(inventory.tests).toHaveLength(561);
   });
 });

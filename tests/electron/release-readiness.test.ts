@@ -91,6 +91,15 @@ describe('CI workflows and devcontainer', () => {
     expect(verifyText).toContain('openspec');
     expect(verifyText).toContain('xvfb-run');
     expect(verifyText).toContain('playwright');
+    expect(verifyText).toContain('npm run check:scenarios');
+    const playwrightIndex = verifySteps.findIndex((step) =>
+      (step.run ?? '').includes('npm run test:e2e')
+    );
+    const coverageIndex = verifySteps.findIndex((step) =>
+      (step.run ?? '').includes('npm run check:scenarios')
+    );
+    expect(playwrightIndex).toBeGreaterThanOrEqual(0);
+    expect(coverageIndex).toBeGreaterThan(playwrightIndex);
 
     const release = parse(readFileSync(join(ROOT, '.github/workflows/release.yml'), 'utf8')) as {
       on: { push: { tags: string[] } };
@@ -162,8 +171,6 @@ describe('CI workflows and devcontainer', () => {
       'dpkg-dev',
       'fakeroot',
       'xvfb',
-      'libgtk-4-1',
-      'libadwaita-1-0',
       'libgtk-3-0t64',
       'libnss3',
       'fonts-cantarell',

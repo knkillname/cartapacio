@@ -22,7 +22,10 @@
     "verify": "bash scripts/verify.sh",
     "i18n:check": "bash scripts/i18n.sh check",
     "mcp": "npm run build --silent && node out/main/mcp.js",
-    "openmcp:generate": "npm run build --silent && node out/main/mcp.js --print-openmcp > openmcp.json"
+    "openmcp:generate": "npm run build --silent && node out/main/mcp.js --print-openmcp > openmcp.json",
+    "check:scenarios": "node scripts/check-spec-coverage.mjs",
+    "check:scenarios:links": "node scripts/check-spec-coverage.mjs --links-only",
+    "update:scenario-baseline": "node scripts/check-spec-coverage.mjs --update-baseline"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

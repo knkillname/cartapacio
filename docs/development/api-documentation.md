@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: API Documentation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-27T01:30:00+00:00
+updated: 2026-12-28T04:45:00+00:00
 tags:
   - documentation
   - development
@@ -22,7 +22,7 @@ npx typedoc --options typedoc.json && xdg-open out/docs/index.html
 
 `npm run docs:check` is part of `scripts/verify.sh` and runs TypeDoc with `validation.invalidLink: true` and `treatWarningsAsErrors: true`, so broken `{@link ...}` references, unresolved exports, and documentation warnings fail verification. Private and external declarations are excluded from the published output, while module overviews remain visible for contributors reading the source.
 
-There is no doctest runner. Executable behavior examples live in the Vitest suites under `tests/`—unit suites for `src/core/` and component/host suites for the Electron/Vue layers—and the documentation notebook pages include live Markdown, math, diagram, table, task, link, and resource examples validated by `tests/docs.test.ts`.
+Executable behavior examples live in the Vitest suites under `tests/`—unit suites for `src/core/` and component/host suites for the Electron/Vue layers—and the documentation notebook pages include live Markdown, math, diagram, table, task, link, and resource examples validated by `tests/docs.test.ts`.
 
 Contributor guides use the same TSDoc conventions: add a module overview to new TypeScript/Vue source files, document exported functions and non-obvious options, keep links valid, and verify with `bash scripts/verify.sh`.
 

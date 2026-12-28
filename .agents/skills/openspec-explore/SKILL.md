@@ -6,8 +6,8 @@ license: MIT
 compatibility: Requires openspec CLI.
 metadata:
   author: openspec
-  version: "1.0"
-  references: "ca4737a31c3c"
+  version: '1.0'
+  references: 'ca4737a31c3c'
 ---
 
 **IMPORTANT: Explore mode is for thinking, not implementing.** You may read files, search code, and run read-only commands or tools without confirmation. Never write application code or change workflow configuration (schemas, templates, or `openspec/config.yaml`), even through a lifecycle action. If the user asks you to implement something, offer to capture the discussion as a change.
@@ -48,19 +48,23 @@ Stop asking when the user has enough clarity. Let them pause or defer a decision
 ### Check for context
 
 At the start, quickly check what exists:
+
 ```bash
 openspec list --json
 ```
 
-That is the *change* list - work in flight. It does not include the project's durable capabilities, so list those too:
+That is the _change_ list - work in flight. It does not include the project's durable capabilities, so list those too:
+
 ```bash
 openspec list --specs
 ```
+
 Add `--json` for ids and requirement counts. To look at one, run `openspec show "<spec-id>" --type spec --json --no-scenarios`; `--type spec` stops a change of the same name from making it ambiguous.
 
 The filtered read is only an overview. Before deciding what is already covered or what should change, read each relevant spec in full, including scenarios, with `openspec show "<spec-id>" --type spec`.
 
 Then read the project's own context from the resolved root - `<root.path>/openspec/config.yaml` (or `config.yml`). Use the `root.path` returned above, and skip this if neither file exists:
+
 - `context`: project-wide constraints and guidance for OpenSpec workflows
 - `rules`: keyed by artifact id - the entries for an artifact apply only when you write that artifact
 

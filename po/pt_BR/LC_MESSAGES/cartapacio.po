@@ -1738,8 +1738,6 @@ msgid ""
 "v0.1.0)\n"
 "  --prefix DIR          Install under DIR (default: $HOME/.local)\n"
 "  --no-modify-path      Do not add DIR/bin to your shell rc file\n"
-"  --no-install-deps     Do not install missing GTK/libadwaita packages "
-"automatically\n"
 "  -h, --help            Show this help"
 msgstr ""
 "Instale o Cartapacio a partir de uma versão do GitHub.\n"
@@ -1752,8 +1750,6 @@ msgstr ""
 "v0.1.0)\n"
 "  --prefix DIR          Instala em DIR (padrão: $HOME/.local)\n"
 "  --no-modify-path      Não adiciona DIR/bin ao seu arquivo rc do shell\n"
-"  --no-install-deps     Não instala automaticamente os pacotes GTK/"
-"libadwaita ausentes\n"
 "  -h, --help            Mostra esta ajuda"
 
 #: install.sh:292
@@ -1799,49 +1795,6 @@ msgstr "Erro: é necessário tar para extrair o Cartapacio."
 #: install.sh:338
 msgid "Error: sha256sum or shasum is required to verify the download."
 msgstr "Erro: é necessário sha256sum ou shasum para verificar o download."
-
-#: install.sh:370
-#, sh-format
-msgid "Install them on Ubuntu with: %1$s"
-msgstr "Instale-os no Ubuntu com: %1$s"
-
-#: install.sh:381
-#, sh-format
-msgid "Error: missing runtime libraries: %1$s"
-msgstr "Erro: bibliotecas de execução ausentes: %1$s"
-
-#: install.sh:385
-#, sh-format
-msgid ""
-"Error: missing runtime libraries: %1$s (apt-get is required for automatic "
-"installation)"
-msgstr ""
-"Erro: bibliotecas de execução ausentes: %1$s (é necessário apt-get para a "
-"instalação automática)"
-
-#: install.sh:394
-#, sh-format
-msgid ""
-"Error: missing runtime libraries: %1$s (sudo is required for automatic "
-"installation)"
-msgstr ""
-"Erro: bibliotecas de execução ausentes: %1$s (é necessário sudo para a "
-"instalação automática)"
-
-#: install.sh:399
-#, sh-format
-msgid "Installing missing runtime libraries: %1$s"
-msgstr "Instalando bibliotecas de execução ausentes: %1$s"
-
-#: install.sh:403
-#, sh-format
-msgid "Error: could not install runtime libraries: %1$s"
-msgstr "Erro: não foi possível instalar as bibliotecas de execução: %1$s"
-
-#: install.sh:409
-#, sh-format
-msgid "Error: runtime libraries are still missing after installation: %1$s"
-msgstr "Erro: ainda faltam bibliotecas de execução após a instalação: %1$s"
 
 #: install.sh:414
 #, sh-format

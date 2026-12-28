@@ -234,6 +234,18 @@ function onWindowKeydown(event: KeyboardEvent): void {
   } else if (action === 'toggle-toc' && toc.available) {
     event.preventDefault();
     void toc.toggle();
+  } else if (
+    action === 'properties' &&
+    notebook.contentView === 'content' &&
+    notebook.activePage !== null &&
+    notebook.activeBasePath !== null
+  ) {
+    event.preventDefault();
+    void flushBeforeAction().then((ok) => {
+      if (!ok) return;
+      const base = notebook.activeBasePath;
+      if (base) return properties.openProperties(String(base));
+    });
   } else if (action === 'close-window' || action === 'quit') {
     event.preventDefault();
     window.close();

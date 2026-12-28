@@ -10,8 +10,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     dpkg-dev \
     fakeroot \
     xvfb \
-    libgtk-4-1 \
-    libadwaita-1-0 \
     libgtk-3-0t64 \
     libatk1.0-0t64 \
     libatk-bridge2.0-0t64 \

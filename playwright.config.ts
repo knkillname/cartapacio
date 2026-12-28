@@ -7,7 +7,7 @@ export default defineConfig({
   expect: { timeout: 10000 },
   fullyParallel: false,
   workers: 1,
-  reporter: 'list',
+  reporter: [['list'], ['json', { outputFile: 'out/test-results/playwright.json' }]],
   use: {
     trace: 'retain-on-failure'
   }

@@ -2,20 +2,9 @@
 
 ## Purpose
 
-Defines how Cartapacio documents its Rust codebase with Rust's built-in documentation comments so contributors can understand module responsibilities, invariants, and algorithms directly from source and generated documentation.
+Defines how Cartapacio documents its TypeScript codebase with TSDoc comments and generated TypeDoc documentation so contributors can understand module responsibilities, invariants, and algorithms directly from source and generated documentation.
 
 ## Requirements
-
-### Requirement: Crate and module overview documentation
-The TypeScript core root and each source module MUST start with a documentation comment describing the module's responsibility, its main types or workflows, and any important invariants or algorithm outlines. Vue components MUST document their props, emits, and non-obvious accessibility or lifecycle constraints.
-
-#### Scenario: Module overviews are present
-- **WHEN** a contributor opens any module under `src/core/`, `src/electron/`, or `src/renderer/`
-- **THEN** the file begins with a documentation overview that explains what the module owns and its key behavior
-
-#### Scenario: Crate documentation links modules
-- **WHEN** a contributor generates documentation for the core API
-- **THEN** the generated documentation describes Cartapacio's isomorphic core and helps navigate to its modules
 
 ### Requirement: Public item documentation
 Every exported item in the core library, including modules, types, interfaces, constants, functions, and classes, MUST have documentation comments that state its purpose and relevant contract details such as arguments, return values, errors, invariants, or capability requirements.
@@ -39,28 +28,6 @@ Non-exported types, helpers, and non-obvious algorithms MUST have concise docume
 - **WHEN** a contributor reads a non-obvious UI state or interaction helper in Vue or Electron modules
 - **THEN** a comment explains its role and any accessibility, focus, or security constraint it preserves
 
-### Requirement: Executable documentation examples
-Representative exported core workflows MUST include runnable examples covered by automated tests or compile-checked TypeScript snippets.
-
-#### Scenario: Doctests cover core workflows
-- **WHEN** the test suite runs
-- **THEN** documentation examples for representative note, task, link, and state operations execute successfully as tests or compile-checked snippets
-
-#### Scenario: Broken example fails verification
-- **WHEN** a documentation example stops compiling or fails an assertion
-- **THEN** the test or typecheck command exits with a non-zero status
-
-### Requirement: Warning-free documentation build
-Generating documentation for the core library MUST succeed with warnings treated as errors, including broken documentation links where supported by the documentation generator.
-
-#### Scenario: Rustdoc check passes
-- **WHEN** a contributor runs the documented documentation check command with warnings denied
-- **THEN** TypeDoc completes successfully and produces HTML documentation for the core library
-
-#### Scenario: Broken documentation link fails check
-- **WHEN** a documentation comment contains an unresolved documentation link or unsupported tag
-- **THEN** the documentation build check fails and reports the broken link
-
 ### Requirement: Documentation coverage enforcement
 Undocumented exported core library items MUST be reported by the lint or documentation validation configuration used during verification, with test-only support code exempted where appropriate.
 
@@ -78,3 +45,36 @@ The project documentation and contributor instructions MUST describe how to buil
 #### Scenario: Contributor finds documentation commands
 - **WHEN** a contributor reads `README.md`, the `docs/` documentation notebook, or `AGENTS.md`
 - **THEN** they find the commands to build API documentation and verify it with warnings denied
+
+### Requirement: Source and module overview documentation
+The TypeScript core root and each source module MUST start with a documentation comment describing the module's responsibility, its main types or workflows, and any important invariants or algorithm outlines. Vue components MUST document their props, emits, and non-obvious accessibility or lifecycle constraints.
+
+#### Scenario: Module overviews are present
+- **WHEN** a contributor opens any module under `src/core/`, `src/electron/`, or `src/renderer/`
+- **THEN** the file begins with a documentation overview that explains what the module owns and its key behavior
+
+#### Scenario: Generated documentation links modules
+- **WHEN** a contributor generates documentation for the core API
+- **THEN** the generated TypeDoc documentation describes Cartapacio's isomorphic core and helps navigate to its modules
+
+### Requirement: Documentation examples
+Representative exported core workflows MUST include runnable examples covered by automated tests or compile-checked TypeScript snippets.
+
+#### Scenario: Examples cover core workflows
+- **WHEN** the test suite runs
+- **THEN** documentation examples for representative note, task, link, and state operations execute successfully as tests or compile-checked snippets
+
+#### Scenario: Broken example fails verification
+- **WHEN** a documentation example stops compiling or fails an assertion
+- **THEN** the test or typecheck command exits with a non-zero status
+
+### Requirement: Warning-free TypeDoc build
+Generating documentation for the core library MUST succeed with warnings treated as errors, including broken documentation links where supported by the documentation generator.
+
+#### Scenario: TypeDoc check passes
+- **WHEN** a contributor runs the documented documentation check command with warnings denied
+- **THEN** TypeDoc completes successfully and produces HTML documentation for the core library
+
+#### Scenario: Broken documentation link fails check
+- **WHEN** a documentation comment contains an unresolved documentation link or unsupported tag
+- **THEN** the documentation build check fails and reports the broken link

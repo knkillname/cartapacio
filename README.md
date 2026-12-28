@@ -31,7 +31,7 @@ Alternatively install the Ubuntu 26.04 Debian package for `amd64` or `arm64`:
 sudo apt install ./cartapacio_<version>_amd64.deb
 ```
 
-Rerunning the install command updates or repairs the user-local installation while preserving notebooks, preferences, and state. Installer options include `--version VERSION`, `--prefix DIR`, `--no-modify-path`, and `--no-install-deps`. See [Installation](docs/installation.md) for release layout, `.deb` upgrade/removal commands, runtime dependencies, and localized installer output.
+Rerunning the install command updates or repairs the user-local installation while preserving notebooks, preferences, and state. Installer options include `--version VERSION`, `--prefix DIR`, and `--no-modify-path`. See [Installation](docs/installation.md) for release layout, `.deb` upgrade/removal commands, runtime dependencies, and localized installer output.
 
 ## Development
 

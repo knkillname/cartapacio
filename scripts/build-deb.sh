@@ -90,7 +90,7 @@ merge_depends() {
 }
 
 INSTALLED_SIZE=$(du -sk "$PKG/usr" | cut -f1)
-BASE_DEPENDS="libgtk-4-1, libadwaita-1-0, libnss3, libasound2t64, libgbm1, libxss1, libxtst6, libatspi2.0-0, nodejs"
+BASE_DEPENDS="libgtk-3-0t64, libnss3, libasound2t64, libgbm1, libxss1, libxtst6, libatspi2.0-0, nodejs"
 SHLIBS_DEPENDS=$(shlibs_depends "$PKG/usr/lib/cartapacio/cartapacio")
 DEPENDS=$BASE_DEPENDS
 if [ -n "$SHLIBS_DEPENDS" ]; then

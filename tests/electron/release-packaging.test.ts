@@ -110,8 +110,9 @@ describe('Linux release packaging', () => {
     const info = run('dpkg-deb', ['--info', deb]);
     expect(info).toContain('Version: 1.0.0');
     expect(info).toContain('Architecture: amd64');
-    expect(info).toMatch(/Depends:.*libgtk-4-1/);
-    expect(info).toMatch(/Depends:.*libadwaita-1-0/);
+    expect(info).toMatch(/Depends:.*libgtk-3-0t64/);
+    expect(info).not.toMatch(/Depends:.*libgtk-4-1/);
+    expect(info).not.toMatch(/Depends:.*libadwaita-1-0/);
     expect(info).toMatch(/Depends:.*nodejs/);
     const contents = run('dpkg-deb', ['--contents', deb]);
     for (const expected of [
@@ -145,30 +146,14 @@ describe('Linux release packaging', () => {
     ).toBeGreaterThan(0);
 
     // Installer installs and updates an existing prefix atomically from a local fixture mirror.
-    const fakeBin = join(base, 'fakebin');
-    mkdirSync(fakeBin);
-    writeFileSync(
-      join(fakeBin, 'ldconfig'),
-      '#!/bin/sh\nprintf "libgtk-4.so.1\\nlibadwaita-1.so.0\\n"\n'
-    );
-    chmodSync(join(fakeBin, 'ldconfig'), 0o755);
     const prefix = join(base, 'prefix');
     const installEnv = {
-      PATH: `${fakeBin}:${process.env.PATH ?? ''}`,
       CARTAPACIO_DOWNLOAD_BASE: `file://${dist}`,
       HOME: join(base, 'home')
     };
     const first = run(
       'bash',
-      [
-        'install.sh',
-        '--version',
-        '1.0.0',
-        '--prefix',
-        prefix,
-        '--no-modify-path',
-        '--no-install-deps'
-      ],
+      ['install.sh', '--version', '1.0.0', '--prefix', prefix, '--no-modify-path'],
       installEnv
     );
     expect(first).toContain('Cartapacio installed successfully.');
@@ -187,15 +172,7 @@ describe('Linux release packaging', () => {
     expect(desktop).toContain(`Exec="${join(prefix, 'bin', 'cartapacio')}" %f`);
     const second = run(
       'bash',
-      [
-        'install.sh',
-        '--version',
-        '1.0.0',
-        '--prefix',
-        prefix,
-        '--no-modify-path',
-        '--no-install-deps'
-      ],
+      ['install.sh', '--version', '1.0.0', '--prefix', prefix, '--no-modify-path'],
       installEnv
     );
     expect(second).toContain('Cartapacio updated successfully.');

@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-27T19:50:00+00:00
+updated: 2026-12-28T04:45:00+00:00
 tags:
   - documentation
   - development
@@ -11,7 +11,7 @@ tags:
 
 # Spec Parity Audit
 
-This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 31 specifications, 298 requirements, and 974 scenarios. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
+This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 31 specifications, 297 requirements, and 970 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
 
 ## Specification coverage
 
@@ -44,7 +44,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `productivity-workflow` | 14 | 65 | `tests/unit-core/productivity-layout.test.ts`, `tests/unit-core/productivity-core.test.ts`, `tests/unit-core/productivity-i18n.test.ts`, `tests/component/productivity-store.test.ts`, `tests/component/productivity-ui.test.ts`, `tests/electron/productivity-service.test.ts`, `tests/electron/mcp-productivity.test.ts`, `tests/e2e/app.spec.ts` | Host keyboard/high-contrast/locale visual checks plus GNOME file chooser checks |
 | `project-documentation` | 5 | 16 | `tests/docs.test.ts`, `tests/spikes.test.ts` | Docs open in Cartapacio notebook visual check |
 | `reading-themes` | 7 | 28 | `tests/unit-core/theme.test.ts`, `tests/unit-core/storage.test.ts`, `tests/component/appearance-i18n.test.ts`, `tests/component/settings.test.ts`, `tests/component/editor-styling.test.ts`, `tests/component/shell.test.ts` | Visual contrast/theme polarity and large-text checks |
-| `release-installer` | 11 | 39 | `tests/electron/release-packaging.test.ts`, `tests/electron/mcp-stdio.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/docs.test.ts` | Host apt install/upgrade/remove and real tag workflow publication |
+| `release-installer` | 10 | 35 | `tests/electron/release-packaging.test.ts`, `tests/electron/mcp-stdio.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/docs.test.ts` | Host apt install/upgrade/remove and real tag workflow publication |
 | `release-readiness` | 4 | 11 | `tests/electron/release-readiness.test.ts`, `tests/electron/release-packaging.test.ts`, `scripts/check-release-metadata.sh` | GitHub Actions hosted run and release publication |
 | `shell-plugins` | 8 | 33 | `tests/unit-core/config.test.ts`, `tests/component/settings.test.ts`, `tests/component/location-breadcrumbs.test.ts`, `tests/component/journal.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/notebook-ui.test.ts`, `tests/component/productivity-ui.test.ts` | Visual gating/high-contrast and access-key checks |
 | `task-tracking` | 10 | 19 | `tests/unit-core/links-tasks.test.ts`, `tests/unit-core/document.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/read-view.test.ts`, `tests/electron/notebook-service.test.ts` | Screen-reader/keyboard checkbox checks |

@@ -13,6 +13,7 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',
-    testTimeout: 30000
+    testTimeout: 30000,
+    reporters: ['default', ['json', { outputFile: 'out/test-results/vitest.json' }]]
   }
 });

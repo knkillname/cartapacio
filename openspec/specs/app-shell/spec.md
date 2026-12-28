@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Provides the minimal executable shell of Cartapacio as a GTK4 desktop application with libadwaita, dynamically linked against the Ubuntu 26.04 system libraries.
+Provides the minimal executable shell of Cartapacio as an Electron desktop application with an Adwaita-inspired Vue interface using Ubuntu 26.04 system runtime libraries.
 
 ## Requirements
 
@@ -18,7 +18,7 @@ The application MUST start as an Electron desktop application with a native wind
 - **THEN** the application flushes pending edits and state and exits with status code 0
 
 ### Requirement: Application identity and icons
-The application MUST bundle the `io.github.cartapacio.Cartapacio` application icon and required symbolic UI icons as local SVG assets, and MUST display the bundled icon in the About dialog and as the default window icon without depending on a system GTK icon theme.
+The application MUST bundle the `io.github.cartapacio.Cartapacio` application icon and required symbolic UI icons as local SVG assets, and MUST display the bundled icon in the About dialog and as the default window icon without depending on a system icon theme.
 
 #### Scenario: About dialog shows application icon
 - **WHEN** the user opens the About dialog
@@ -29,7 +29,7 @@ The application MUST bundle the `io.github.cartapacio.Cartapacio` application ic
 - **THEN** the application renders its bundled SVG icons instead of missing-icon placeholders
 
 ### Requirement: Linking against Ubuntu 26.04 system libraries
-The application MUST ship as an Electron application whose runtime dependencies resolve from Ubuntu 26.04 system libraries and bundled Electron resources without requiring a Rust or GTK development toolchain at runtime.
+The application MUST ship as an Electron application whose runtime dependencies resolve from Ubuntu 26.04 system libraries and bundled Electron resources without requiring a development toolchain at runtime.
 
 #### Scenario: Running without additional dependencies
 - **WHEN** the packaged application runs on an Ubuntu 26.04 desktop with GNOME
@@ -50,7 +50,7 @@ The TypeScript project MUST include versioned strict lint, formatting, typecheck
 - **WHEN** the repository is inspected
 - **THEN** the ESLint, Prettier, TypeScript, and Vitest configuration files are versioned alongside the package manifest
 
-### Requirement: Rust source file line limit
+### Requirement: Source file line limit
 Every TypeScript, Vue, JavaScript, MJS, and CSS source file in the repository MUST contain no more than 1000 lines, and the test/verification suite MUST fail with a report naming each offending file and its line count when the limit is exceeded.
 
 #### Scenario: Source files stay within the line limit

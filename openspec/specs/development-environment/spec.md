@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines a reproducible containerized development environment for Cartapacio with GNOME native dependencies, required development tools, and access to the host Wayland graphical session.
+Defines a reproducible containerized development environment for Cartapacio with GNOME desktop runtime dependencies, required development tools, and access to the host Wayland graphical session.
 
 ## Requirements
 
@@ -14,7 +14,7 @@ The development container MUST be built from Ubuntu 26.04 and MUST include a sup
 - **THEN** the image builds successfully and `node --version`, `npm --version`, and the installed Playwright/Electron test dependencies are available inside the container
 
 ### Requirement: GNOME icon theme and resource tooling
-The development environment MUST provide the local icon and illustration assets plus Electron packaging tooling so the application does not depend on a system GTK icon theme at runtime.
+The development environment MUST provide the local icon and illustration assets plus Electron packaging tooling so the application does not depend on a system icon theme at runtime.
 
 #### Scenario: Icon theme and resource compiler are available
 - **WHEN** the application builds inside the container

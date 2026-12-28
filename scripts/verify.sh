@@ -11,4 +11,5 @@ npm test
 npm run build
 npm run docs:check
 openspec validate --all --strict
+node scripts/check-spec-coverage.mjs --links-only
 if [ -x scripts/i18n.sh ]; then scripts/i18n.sh check; fi

@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Cartapacio one-line installer.
 #
-# Installs missing GTK 4/libadwaita runtime packages when needed, downloads a
-# prebuilt Cartapacio release from GitHub, verifies its SHA-256 checksum, and
-# installs or updates the binary, desktop entry, and icon under the user's XDG
-# data directories.
+# Downloads a prebuilt Cartapacio release from GitHub, verifies its SHA-256
+# checksum, and installs or updates the app bundle, launchers, desktop entry,
+# icon, and locale catalogs under the user's XDG data directories.
 #
 # Usage:
 #   wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
@@ -17,7 +16,6 @@ APP_ID="io.github.cartapacio.Cartapacio"
 VERSION="${CARTAPACIO_VERSION:-}"
 PREFIX="${HOME}/.local"
 MODIFY_PATH=1
-INSTALL_DEPS=1
 SHOW_HELP=0
 TEXT_DOMAIN="cartapacio"
 LOCALIZATION_ENABLED=0
@@ -25,9 +23,6 @@ LOCALIZATION_LOCALE=""
 LOCALIZATION_LC_ALL=""
 DOWNLOAD_TOOL=""
 TMP_DIR=""
-RUNTIME_PACKAGES=(libgtk-4-1 libadwaita-1-0)
-RUNTIME_LIBRARIES=(libgtk-4.so.1 libadwaita-1.so.0)
-MANUAL_APT_COMMAND="sudo apt install ${RUNTIME_PACKAGES[*]}"
 TEMP_BINARY=""
 TEMP_MCP_BINARY=""
 TEMP_DESKTOP=""
@@ -80,7 +75,6 @@ Options:
   --version VERSION     Install a specific release (for example 0.1.0 or v0.1.0)
   --prefix DIR          Install under DIR (default: $HOME/.local)
   --no-modify-path      Do not add DIR/bin to your shell rc file
-  --no-install-deps     Do not install missing GTK/libadwaita packages automatically
   -h, --help            Show this help')"
 }
 
@@ -260,10 +254,6 @@ while [ "$#" -gt 0 ]; do
       MODIFY_PATH=0
       shift
       ;;
-    --no-install-deps)
-      INSTALL_DEPS=0
-      shift
-      ;;
     -h | --help)
       SHOW_HELP=1
       break
@@ -344,77 +334,6 @@ else
 fi
 
 ARCHIVE_NAME="cartapacio-linux-${ARCH}.tar.gz"
-
-missing_runtime_libraries() {
-  command -v ldconfig >/dev/null 2>&1 || return 0
-  local libraries
-  libraries=$(ldconfig -p 2>/dev/null || true)
-  local library
-  # Use a here-string instead of a pipeline: under pipefail, grep -q exiting
-  # early can make printf fail with SIGPIPE and falsely report a missing
-  # library when ldconfig output is large.
-  for library in "${RUNTIME_LIBRARIES[@]}"; do
-    if ! grep -Fq -- "$library" <<<"$libraries"; then
-      printf '%s\n' "$library"
-    fi
-  done
-}
-
-collect_missing_runtime_libraries() {
-  local result_name=$1
-  local -n result=$result_name
-  result=()
-  local library
-  while IFS= read -r library; do
-    [ -n "$library" ] && result+=("$library")
-  done < <(missing_runtime_libraries)
-}
-
-fail_missing_dependencies() {
-  printf '%s\n' "$1" >&2
-  printf '%s\n' "$(translate_format "Install them on Ubuntu with: %1\$s" "$MANUAL_APT_COMMAND")" >&2
-  exit 1
-}
-
-ensure_runtime_libraries() {
-  local missing=()
-  collect_missing_runtime_libraries missing
-  [ "${#missing[@]}" -eq 0 ] && return 0
-
-  if [ "$INSTALL_DEPS" -eq 0 ]; then
-    fail_missing_dependencies \
-      "$(translate_format "Error: missing runtime libraries: %1\$s" "${missing[*]}")"
-  fi
-  if ! command -v apt-get >/dev/null 2>&1; then
-    fail_missing_dependencies \
-      "$(translate_format "Error: missing runtime libraries: %1\$s (apt-get is required for automatic installation)" "${missing[*]}")"
-  fi
-
-  local apt_command=()
-  if [ "$(id -u)" -eq 0 ]; then
-    apt_command=(env DEBIAN_FRONTEND=noninteractive apt-get)
-  else
-    if ! command -v sudo >/dev/null 2>&1; then
-      fail_missing_dependencies \
-        "$(translate_format "Error: missing runtime libraries: %1\$s (sudo is required for automatic installation)" "${missing[*]}")"
-    fi
-    apt_command=(sudo env DEBIAN_FRONTEND=noninteractive apt-get)
-  fi
-
-  printf '%s\n' "$(translate_format "Installing missing runtime libraries: %1\$s" "${missing[*]}")"
-  if ! "${apt_command[@]}" update ||
-    ! "${apt_command[@]}" install -y --no-install-recommends "${RUNTIME_PACKAGES[@]}"; then
-    fail_missing_dependencies \
-      "$(translate_format "Error: could not install runtime libraries: %1\$s" "${missing[*]}")"
-  fi
-
-  collect_missing_runtime_libraries missing
-  if [ "${#missing[@]}" -gt 0 ]; then
-    fail_missing_dependencies \
-      "$(translate_format "Error: runtime libraries are still missing after installation: %1\$s" "${missing[*]}")"
-  fi
-}
-ensure_runtime_libraries
 
 printf '%s\n' "$(translate_format "Downloading Cartapacio (%1\$s)..." "${VERSION:-latest}")"
 if ! fetch "${BASE_URL}/${ARCHIVE_NAME}" "${TMP_DIR}/${ARCHIVE_NAME}"; then

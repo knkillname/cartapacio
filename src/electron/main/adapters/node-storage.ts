@@ -16,6 +16,7 @@ import {
   readSync,
   readdirSync,
   renameSync,
+  rmdirSync,
   rmSync,
   unlinkSync,
   writeFileSync
@@ -279,7 +280,7 @@ export class NodeStorageAdapter implements StorageAdapter {
     }
     for (const dir of [...createdDirs].reverse()) {
       try {
-        rmSync(dir, { recursive: false, force: false });
+        rmdirSync(dir);
       } catch {
         // ignore non-empty/already removed
       }

@@ -25,7 +25,7 @@ The repository MUST provide a reusable script that assembles a staged Electron r
 - **THEN** the script exits non-zero with a clear diagnostic and leaves no partial `.deb` output
 
 ### Requirement: Debian package metadata and dependencies
-Every generated package MUST include valid Debian control metadata (`Package`, `Version`, `Architecture`, `Maintainer`, `Section`, `Priority`, `Homepage`, `Description`, and `Installed-Size`), compute runtime shared-library dependencies with standard Debian tooling including Electron's GTK/NSS/GBM runtime libraries, include sandbox handling for Ubuntu 26.04, include Debian checksum metadata, and declare the `nodejs` runtime dependency required by the `cartapacio-mcp` CLI.
+Every generated package MUST include valid Debian control metadata (`Package`, `Version`, `Architecture`, `Maintainer`, `Section`, `Priority`, `Homepage`, `Description`, and `Installed-Size`), compute runtime shared-library dependencies with standard Debian tooling including Electron's GTK 3, NSS, and GBM runtime libraries, include sandbox handling for Ubuntu 26.04, include Debian checksum metadata, and declare the `nodejs` runtime dependency required by the `cartapacio-mcp` CLI.
 
 #### Scenario: Control metadata identifies Cartapacio
 - **WHEN** `dpkg-deb --field` inspects a built package

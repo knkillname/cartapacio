@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- Removed legacy Rust/GTK4-era specification wording, installer GTK4/libadwaita runtime dependency handling and `--no-install-deps`, unused CI/devcontainer GTK4/libadwaita packages, the Rust test-inventory fixture, and the Rust reference capture script.
+
 ### Added
 
 - Added the default-enabled **Tables** Markdown capability and Read-view table rendering for GitHub-style pipe tables as accessible, theme-aware grid widgets with column alignment, word-wrapped naturally sized cells, adaptive page width that expands for wide tables up to the available window width with horizontal scrolling only when still needed, inline formatting, disabled fallback to strict Markdown text, and raw source preserved in Edit view.

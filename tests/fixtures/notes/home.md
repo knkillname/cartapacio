@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Cartapacio Documentation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-19T03:11:00+00:00
+updated: 2026-12-28T04:45:00+00:00
 tags:
   - documentation
   - index
@@ -10,7 +10,7 @@ tags:
 
 # Cartapacio Documentation
 
-Welcome to **Cartapacio** — a calm, local-first notebook for your Markdown pages, built with Rust, GTK4, and libadwaita for Ubuntu 26.04.
+Welcome to **Cartapacio** — a calm, local-first notebook for your Markdown pages, built with Electron, Vue 3, and TypeScript for Ubuntu 26.04.
 
 Cartapacio treats an ordinary folder on your disk as a notebook. There is no database, no proprietary format, and no manifest file: your pages are plain UTF-8 `.md` files you can read, sync, version, and edit with any other tool. Cartapacio simply gives them a thoughtful GNOME desktop home.
 
@@ -35,4 +35,4 @@ This `docs/` folder is itself a Cartapacio notebook: open it in Cartapacio to br
 - **Internal links and resources** — follow relative `.md` links, open missing links and pending pages as drafts, render supported images inline, browse page assets in Resources mode, and keep asset and page paths updated when pages or assets are renamed or moved.
 - **Optional Markdown capabilities and shell plugins** — a right-hand table of contents side panel, Tables, LaTeX math, Mermaid diagrams, page information in Properties, and the Tasks Explorer are enabled by default and can be overridden per notebook from generated Notebook Settings controls without changing note files.
 - **Multilingual experience** — complete interface and installer catalogs for Spanish, French, German, Brazilian Portuguese, and Italian alongside the English source, with localized desktop metadata and English fallback.
-- **Native GNOME experience** — libadwaita styling, accessible controls, light/dark and high-contrast support, and host file-chooser integration.
+- **GNOME-inspired desktop experience** — Adwaita-inspired CSS design tokens, accessible controls, light/dark and high-contrast support, and host file-chooser integration.
