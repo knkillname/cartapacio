@@ -117,9 +117,15 @@ describe('project documentation scenarios', () => {
 
   it('keeps README as a concise visual entry point to docs, quick install, release history, and license', () => {
     const readme = readRepo('README.md');
-    expect(readme).toContain('## Why Cartapacio?');
+    expect(readme).toContain('## ✨ Why Cartapacio?');
     expect(readme.toLowerCase()).toContain('personal desktop wiki');
-    expect(readme).toContain('## A personal wiki is just a folder');
+    expect(readme).toContain('## 🗂️ A personal wiki is just a folder');
+    expect(readme).toContain('> [!TIP]');
+    expect(readme).toContain('## 🧩 How it works');
+    expect(readme).toContain('```mermaid\nflowchart LR');
+    expect(readme).toMatch(
+      /\| 🚀 Install or upgrade Cartapacio\s+\| \[Installation\]\(docs\/installation\.md\)\s+\|/u
+    );
     expect(readme).toContain('![Cartapacio personal desktop wiki showing a rendered Markdown page');
     expect(readme).toContain('docs/assets/readme-screenshot.png');
     const screenshotPath = join(ROOT, 'docs', 'assets', 'readme-screenshot.png');

@@ -10,5 +10,6 @@
     "notDocumented": true
   },
   "treatWarningsAsErrors": true,
-  "disableSources": true
+  "disableSources": true,
+  "ignoredHighlightLanguages": ["mermaid"]
 }

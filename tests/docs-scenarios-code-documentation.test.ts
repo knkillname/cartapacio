@@ -260,11 +260,13 @@ describe('code documentation scenarios', () => {
       entryPoints: string[];
       validation: { invalidLink: boolean; notDocumented: boolean };
       treatWarningsAsErrors: boolean;
+      ignoredHighlightLanguages: string[];
     };
     expect(typedoc.entryPoints).toEqual(['../src/core/index.ts']);
     expect(typedoc.validation.invalidLink).toBe(true);
     expect(typedoc.validation.notDocumented).toBe(true);
     expect(typedoc.treatWarningsAsErrors).toBe(true);
+    expect(typedoc.ignoredHighlightLanguages).toContain('mermaid');
     const typedocTsconfig = JSON.parse(readRepo('config/tsconfig.typedoc.json')) as {
       include: string[];
       exclude: string[];
