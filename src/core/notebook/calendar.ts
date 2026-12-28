@@ -6,8 +6,11 @@ import { journalRelativePath, parseDateParts } from './journal.js';
 
 /** Date parts used by journal path helpers. */
 export interface DateParts {
+  /** Documented `year` property value. */
   year: number;
+  /** Documented `month` property value. */
   month: number;
+  /** Documented `day` property value. */
   day: number;
 }
 

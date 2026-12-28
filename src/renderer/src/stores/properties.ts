@@ -1,5 +1,6 @@
 /** Renderer Properties store: dialog loading, tag persistence, and Page Information navigation. */
 
+import { presentError } from '../errors';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import type { PageLinkDto, PagePropertiesDto, SavePageTagsResultDto } from '@core/model/app';
@@ -8,7 +9,7 @@ import { useAppStore } from './app';
 import { useNotebookStore } from './notebook';
 
 function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
+  return presentError(error, fallback);
 }
 
 export const usePropertiesStore = defineStore('properties', () => {

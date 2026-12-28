@@ -1,5 +1,6 @@
 /** Renderer Trash store: retained entries, restore collisions, permanent delete, and empty. */
 
+import { presentError } from '../errors';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import type { NotebookSnapshotDto, TrashEntryDto } from '@core/model/app';
@@ -8,7 +9,7 @@ import { useAppStore } from './app';
 import { useNotebookStore } from './notebook';
 
 function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
+  return presentError(error, fallback);
 }
 
 function sortNewestFirst(entries: readonly TrashEntryDto[]): TrashEntryDto[] {

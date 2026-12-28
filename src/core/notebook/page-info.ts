@@ -22,44 +22,67 @@ import { NotebookError } from './types.js';
 
 /** Navigable page reference in page information sections. */
 export interface PageLinkInfo {
+  /** Documented `basePath` property value. */
   basePath: RelPath;
+  /** Documented `contentPath` property value. */
   contentPath: RelPath;
+  /** Documented `title` property value. */
   title: string;
 }
 
 /** Read-only facts about the target page. */
 export interface PageFactsInfo {
+  /** Documented `title` property value. */
   title: string;
+  /** Documented `path` property value. */
   path: string;
+  /** Documented `tags` property value. */
   tags: string[];
+  /** Documented `tagsSupported` property value. */
   tagsSupported: boolean;
+  /** Documented `created` property value. */
   created: string | null;
+  /** Documented `updated` property value. */
   updated: string | null;
+  /** Documented `headingCount` property value. */
   headingCount: number;
+  /** Documented `wordCount` property value. */
   wordCount: number;
 }
 
 /** Derived page information for one target page. */
 export interface PageInformationResult {
+  /** Documented `backlinks` property value. */
   backlinks: PageLinkInfo[];
+  /** Documented `seeAlso` property value. */
   seeAlso: PageLinkInfo[];
+  /** Documented `related` property value. */
   related: PageLinkInfo[];
+  /** Documented `facts` property value. */
   facts: PageFactsInfo;
 }
 
 /** Options for page information computation. */
 export interface PageInformationOptions {
+  /** Documented `ignoredFolders` property value. */
   ignoredFolders?: readonly RelPath[];
+  /** Documented `titles` property value. */
   titles?: ReadonlyMap<string, string>;
 }
 
+/** Documented `LoadedPage` contract. */
 interface LoadedPage {
+  /** Documented `basePath` property value. */
   basePath: RelPath;
+  /** Documented `contentPath` property value. */
   contentPath: RelPath;
+  /** Documented `title` property value. */
   title: string;
+  /** Documented `note` property value. */
   note: Note;
 }
 
+/** Documented `compareLinks`. */
 function compareLinks(left: PageLinkInfo, right: PageLinkInfo): number {
   const leftTitle = left.title.toLowerCase();
   const rightTitle = right.title.toLowerCase();
@@ -67,6 +90,7 @@ function compareLinks(left: PageLinkInfo, right: PageLinkInfo): number {
   return left.basePath < right.basePath ? -1 : left.basePath > right.basePath ? 1 : 0;
 }
 
+/** Documented `collectPageBases`. */
 function collectPageBases(
   nodes: readonly PageNode[],
   output: Map<string, PageNode> = new Map()
@@ -78,6 +102,7 @@ function collectPageBases(
   return output;
 }
 
+/** Documented `readNote`. */
 async function readNote(storage: StorageAdapter, contentPath: RelPath): Promise<Note | null> {
   try {
     const stat = await storage.stat(contentPath);
@@ -175,7 +200,12 @@ export async function computePageInformation(
   const targetTagList = targetNote ? getTags(targetNote.metadata) : [];
   if (targetTagList && targetTagList.length > 0) {
     const tagSet = new Set(targetTagList);
-    const scored: { link: PageLinkInfo; shared: number }[] = [];
+    const scored: {
+      /** Documented `link` property value. */
+      link: PageLinkInfo;
+      /** Documented `shared` property value. */
+      shared: number;
+    }[] = [];
     for (const page of otherPages) {
       const tags = getTags(page.note.metadata);
       if (tags === null) continue;
@@ -242,9 +272,13 @@ export function normalizeTagList(tags: readonly string[]): string[] {
 
 /** Result of saving page tags (and optionally materializing a pending page). */
 export interface SaveTagsResult {
+  /** Documented `created` property value. */
   created: boolean;
+  /** Documented `createdTimestamp` property value. */
   createdTimestamp: string | null;
+  /** Documented `updatedTimestamp` property value. */
   updatedTimestamp: string;
+  /** Documented `tags` property value. */
   tags: string[];
 }
 

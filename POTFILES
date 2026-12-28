@@ -2,6 +2,7 @@
 packaging/io.github.cartapacio.Cartapacio.desktop.in
 install.sh
 src/electron/main/index.ts
+src/renderer/src/errors.ts
 src/renderer/src/App.vue
 src/renderer/src/components/SearchBar.vue
 src/renderer/src/components/SearchView.vue
@@ -44,6 +45,7 @@ src/renderer/src/components/TextField.vue
 src/renderer/src/stores/journal.ts
 src/renderer/src/stores/notebook.ts
 src/renderer/src/stores/resources.ts
+src/renderer/src/components/AboutDialog.vue
 src/renderer/src/components/AppShell.vue
 src/renderer/src/components/MarkdownNode.vue
 src/renderer/src/components/ReadView.vue

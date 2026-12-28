@@ -127,6 +127,25 @@ function createLongFixture(): Fixture {
   };
 }
 
+function createWideTableFixture(): Fixture {
+  const base = mkdtempSync(join(tmpdir(), 'cartapacio-e2e-wide-table-'));
+  const appDir = join(base, 'app');
+  mkdirSync(appDir, { recursive: true });
+  const home = join(base, 'home');
+  mkdirSync(join(home, '.config'), { recursive: true });
+  writeFileSync(join(appDir, 'cartapacio.toml'), 'initial_page = "Wide.md"\n');
+  const row = (n: number) =>
+    `| AlphaItem${n} | BravoValue${n} | CharlieState${n} | DeltaOwner${n} | EchoResult${n} | FoxtrotNotes${n} |`;
+  writeFileSync(
+    join(appDir, 'Wide.md'),
+    `---\nmime: application/x-cartapacio-note\ntitle: Wide\ncreated: 2026-12-27T00:00:00+00:00\nupdated: 2026-12-27T00:00:00+00:00\n---\n\n# Wide\n\nOrdinary prose before the table.\n\n| Alpha | Bravo | Charlie | Delta | Echo | Foxtrot |\n| --- | --- | --- | --- | --- | --- |\n${row(1)}\n${row(2)}\n\nParagraph after the table.\n`
+  );
+  return {
+    appDir,
+    cleanup: () => rmSync(base, { recursive: true, force: true })
+  };
+}
+
 async function launchFixture(appDir: string): Promise<ElectronApplication> {
   const base = resolve(appDir, '..');
   const home = join(base, 'home');
@@ -451,6 +470,149 @@ test.describe('Cartapacio scenario visual checks', () => {
         () => (document.querySelector('.cp-content') as HTMLElement).scrollTop
       );
       expect(Math.abs(afterClick - point.before)).toBeLessThanOrEqual(2);
+    } finally {
+      await app.close();
+      fixture.cleanup();
+    }
+  });
+
+  test('opens the About dialog with name, version, icon, focus, and Esc close', async () => {
+    const fixture = createRichFixture();
+    const app = await launchFixture(fixture.appDir);
+    try {
+      const page = await app.firstWindow({ timeout: 30000 });
+      await page.waitForLoadState('domcontentloaded');
+      await page.getByRole('button', { name: 'Main Menu' }).click({ force: true });
+      await page.getByRole('menuitem', { name: 'About Cartapacio' }).click({ force: true });
+      const dialog = page.getByRole('dialog', { name: 'About Cartapacio' });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole('heading', { name: 'Cartapacio', exact: true })).toBeVisible();
+      await expect(dialog.getByText('Version 1.0.0')).toBeVisible();
+      await expect(dialog.locator('img.cp-about-icon')).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog', { name: 'About Cartapacio' })).toHaveCount(0);
+    } finally {
+      await app.close();
+      fixture.cleanup();
+    }
+  });
+
+  test('adapts Read view width for wide tables and resets across views', async () => {
+    const fixture = createWideTableFixture();
+    const app = await launchFixture(fixture.appDir);
+    try {
+      const page = await app.firstWindow({ timeout: 30000 });
+      await page.waitForLoadState('domcontentloaded');
+      await expect(page.getByRole('document', { name: 'Page content' })).toBeVisible();
+      await page.setViewportSize({ width: 1600, height: 900 });
+      await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+      await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(1600);
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              document
+                .querySelector('.cp-read-view')
+                ?.classList.contains('cp-read-view--adaptive') ?? false
+          )
+        )
+        .toBe(true);
+      const wide = await page.evaluate(() => {
+        const read = document.querySelector('.cp-read-view') as HTMLElement;
+        const wrap = document.querySelector('.cp-table-wrap') as HTMLElement;
+        return {
+          readWidth: read.getBoundingClientRect().width,
+          wrapScrollWidth: wrap.scrollWidth,
+          wrapClientWidth: wrap.clientWidth,
+          horizontalOverflow: document.documentElement.scrollWidth - window.innerWidth
+        };
+      });
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              (document.querySelector('.cp-read-view') as HTMLElement).getBoundingClientRect().width
+          )
+        )
+        .toBeGreaterThan(660);
+      expect(wide.readWidth).toBeGreaterThan(660);
+      expect(wide.wrapScrollWidth).toBeLessThanOrEqual(wide.wrapClientWidth + 1);
+      expect(wide.horizontalOverflow).toBeLessThanOrEqual(1);
+
+      await page.setViewportSize({ width: 700, height: 820 });
+      await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+      await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(700);
+      const narrow = await page.evaluate(() => {
+        const read = document.querySelector('.cp-read-view') as HTMLElement;
+        const wrap = document.querySelector('.cp-table-wrap') as HTMLElement;
+        return {
+          readWidth: read.getBoundingClientRect().width,
+          viewportWidth: window.innerWidth,
+          wrapScrollWidth: wrap.scrollWidth,
+          wrapClientWidth: wrap.clientWidth,
+          wrapOverflowX: getComputedStyle(wrap).overflowX,
+          horizontalOverflow: document.documentElement.scrollWidth - window.innerWidth
+        };
+      });
+      expect(narrow.readWidth).toBeLessThanOrEqual(narrow.viewportWidth + 1);
+      expect(narrow.wrapOverflowX).toBe('auto');
+      expect(narrow.wrapScrollWidth).toBeGreaterThan(narrow.wrapClientWidth);
+      expect(narrow.horizontalOverflow).toBeLessThanOrEqual(1);
+
+      await page.setViewportSize({ width: 1600, height: 900 });
+      await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+      await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(1600);
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              document
+                .querySelector('.cp-read-view')
+                ?.classList.contains('cp-read-view--adaptive') ?? false
+          )
+        )
+        .toBe(true);
+      await page.getByRole('button', { name: 'Edit Page' }).click({ force: true });
+      await expect(page.locator('.cm-content')).toBeVisible();
+      await expect(page.locator('.cp-read-view')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Done Editing' }).click({ force: true });
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              document
+                .querySelector('.cp-read-view')
+                ?.classList.contains('cp-read-view--adaptive') ?? false
+          )
+        )
+        .toBe(true);
+      await page.getByRole('button', { name: 'Resources', exact: true }).click({ force: true });
+      await expect(page.locator('.cp-resources-view')).toBeVisible();
+      await page.getByRole('button', { name: 'Resources', exact: true }).click({ force: true });
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              document
+                .querySelector('.cp-read-view')
+                ?.classList.contains('cp-read-view--adaptive') ?? false
+          )
+        )
+        .toBe(true);
+      await page.getByRole('button', { name: 'Tasks', exact: true }).click({ force: true });
+      await expect(page.getByRole('heading', { name: 'No Pending Tasks' })).toBeVisible();
+      await page.getByRole('button', { name: 'Tasks', exact: true }).click({ force: true });
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              document
+                .querySelector('.cp-read-view')
+                ?.classList.contains('cp-read-view--adaptive') ?? false
+          )
+        )
+        .toBe(true);
     } finally {
       await app.close();
       fixture.cleanup();

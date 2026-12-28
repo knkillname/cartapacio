@@ -8,13 +8,14 @@ import type {
   ResourceMutationResultDto
 } from '@core/model/app';
 import { t } from '../i18n';
+import { presentError } from '../errors';
 import { useAppStore } from './app';
 import { useNotebookStore } from './notebook';
 
 export type ResourcePresentation = 'grid' | 'list';
 
 function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
+  return presentError(error, fallback, { resource: true });
 }
 
 function errorCode(error: unknown): string | undefined {

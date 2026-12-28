@@ -86,6 +86,7 @@ interface State {
   appearance: { dark: boolean; highContrast: boolean; textScale: number };
   calls: { channel: string; payload: unknown }[];
   renameError: string | null;
+  renameErrorObject: (Error & { code?: string; pathProblem?: unknown }) | null;
 }
 
 function freshState(): State {
@@ -94,7 +95,8 @@ function freshState(): State {
     resources: [resource('diagram.png', 'image'), resource('docs/notes.txt')],
     appearance: { dark: false, highContrast: false, textScale: 1 },
     calls: [],
-    renameError: null
+    renameError: null,
+    renameErrorObject: null
   };
 }
 
@@ -134,6 +136,7 @@ function installBridge(state: State) {
     if (channel === 'resources:list') return state.resources.map((entry) => ({ ...entry }));
     if (channel === 'resources:rename') {
       if (state.renameError) throw new Error(state.renameError);
+      if (state.renameErrorObject) throw state.renameErrorObject;
       const data = payload as { relativePath: string; newName: string };
       state.resources = state.resources.map((entry) =>
         entry.relativePath === data.relativePath
@@ -286,6 +289,37 @@ describe('resource explorer scenarios', () => {
     const styles = readFileSync('src/renderer/src/styles/resources.css', 'utf8');
     expect(styles).toMatch(/\.cp-resource-open:focus-visible[^{]*\{[^}]*outline:\s*2px solid/su);
     expect(styles).toMatch(/\.cp-resource-icon\s*\{[^}]*color:\s*var\(--cp-chrome-muted\)/su);
+    wrapper.unmount();
+  });
+
+  it('reports a hidden resource path as a complete localized resource-name message', async () => {
+    const state = freshState();
+    state.renameErrorObject = Object.assign(new Error('Invalid resource name'), {
+      code: 'invalid-path',
+      pathProblem: { kind: 'hidden', segment: '.secret' }
+    });
+    installBridge(state);
+    const wrapper = mount(App, { attachTo: document.body });
+    await settle();
+    await wrapper.find('button[aria-label="Resources"]').trigger('click');
+    await settle();
+    await wrapper.find('button[aria-label="Rename diagram.png"]').trigger('click');
+    await settle();
+    const input = document.body.querySelector('#rename-resource-name') as HTMLInputElement;
+    input.value = '.secret';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const renameButton = Array.from(
+      document.body.querySelectorAll<HTMLButtonElement>('button')
+    ).find((button) => button.textContent?.trim() === 'Rename')!;
+    renameButton.click();
+    await settle();
+    const error = document.body.querySelector('#rename-resource-error') as HTMLElement;
+    expect(error.textContent).toBe('Resource name cannot contain the hidden component “.secret”');
+    expect(error.textContent).not.toContain('Invalid resource name');
+    expect(useResourcesStore().resources.map((entry) => entry.name)).toEqual([
+      'diagram.png',
+      'notes.txt'
+    ]);
     wrapper.unmount();
   });
 

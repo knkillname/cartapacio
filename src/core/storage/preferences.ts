@@ -35,7 +35,9 @@ export const COLOR_THEME_IDS = [
 
 /** Persisted app preferences combining color theme and requested feature states. */
 export interface AppPreferences {
+  /** Documented `colorTheme` property value. */
   colorTheme: string;
+  /** Documented `requested` property value. */
   requested: RequestedPreferences;
 }
 
@@ -51,6 +53,7 @@ export function defaultAppPreferences(): AppPreferences {
   return { colorTheme: 'automatic', requested: defaultRequestedPreferences() };
 }
 
+/** Documented `parseBool`. */
 function parseBool(value: string): boolean | null {
   if (value === 'true') return true;
   if (value === 'false') return false;

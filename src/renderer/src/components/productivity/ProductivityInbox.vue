@@ -310,11 +310,11 @@ async function submitForm(): Promise<void> {
           <legend>{{ t('Reference Destination') }}</legend>
           <label class="cp-productivity-choice">
             <input v-model="referenceKind" type="radio" value="new" />
-            {{ t('New note') }}
+            {{ t('New page') }}
           </label>
           <label class="cp-productivity-choice">
             <input v-model="referenceKind" type="radio" value="existing" />
-            {{ t('Existing note') }}
+            {{ t('Existing page') }}
           </label>
         </fieldset>
         <div v-if="referenceKind === 'new'" class="cp-productivity-grid">
@@ -326,7 +326,7 @@ async function submitForm(): Promise<void> {
           </div>
           <div class="cp-field">
             <label class="cp-field-label" for="productivity-reference-path">{{
-              t('Note path')
+              t('Page path')
             }}</label>
             <input
               id="productivity-reference-path"
@@ -338,10 +338,10 @@ async function submitForm(): Promise<void> {
         </div>
         <div v-else class="cp-field">
           <label class="cp-field-label" for="productivity-reference-existing">
-            {{ t('Existing note') }}
+            {{ t('Existing page') }}
           </label>
           <p v-if="referenceNotes.length === 0" class="cp-row-description">
-            {{ t('No other notes available') }}
+            {{ t('No other pages available') }}
           </p>
           <p v-else-if="referenceNotes.length === 1" class="cp-productivity-caption">
             {{ referenceNotes[0] }}
@@ -417,12 +417,12 @@ async function submitForm(): Promise<void> {
             v-model="destination"
             class="cp-input"
           >
-            <option value="actions">{{ t('Actions note') }}</option>
+            <option value="actions">{{ t('Actions page') }}</option>
             <option v-for="project in projects" :key="project.path" :value="project.path">
               {{ project.title }}
             </option>
           </select>
-          <p v-else class="cp-productivity-caption">{{ t('Actions note') }}</p>
+          <p v-else class="cp-productivity-caption">{{ t('Actions page') }}</p>
         </div>
         <div v-if="mode === 'waiting'" class="cp-field">
           <label class="cp-field-label" for="productivity-waiting-destination">
@@ -434,12 +434,12 @@ async function submitForm(): Promise<void> {
             v-model="waitingDestination"
             class="cp-input"
           >
-            <option value="waiting">{{ t('Waiting note') }}</option>
+            <option value="waiting">{{ t('Waiting page') }}</option>
             <option v-for="project in projects" :key="project.path" :value="project.path">
               {{ project.title }}
             </option>
           </select>
-          <p v-else class="cp-productivity-caption">{{ t('Waiting note') }}</p>
+          <p v-else class="cp-productivity-caption">{{ t('Waiting page') }}</p>
         </div>
 
         <div class="cp-productivity-grid cp-productivity-grid--three">

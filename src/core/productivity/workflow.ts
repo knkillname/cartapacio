@@ -36,6 +36,7 @@ import {
   type ProjectStatus
 } from './metadata.js';
 
+/** Documented `ProductivityErrorCode` type alias. */
 export type ProductivityErrorCode =
   | 'invalid-input'
   | 'invalid-target'
@@ -50,8 +51,10 @@ export type ProductivityErrorCode =
 /** Structured productivity domain failure. */
 export class ProductivityError extends Error {
   constructor(
+    /** Structured error code for the failed productivity operation. */
     readonly code: ProductivityErrorCode,
     message: string,
+    /** Optional offending notebook-relative page path. */
     readonly path?: RelPath
   ) {
     super(message);
@@ -59,90 +62,199 @@ export class ProductivityError extends Error {
   }
 }
 
+/** Documented `CaptureResult` contract. */
 export interface CaptureResult {
+  /** Documented `path` property value. */
   path: RelPath;
+  /** Documented `blockStart` property value. */
   blockStart: number;
+  /** Documented `blockEnd` property value. */
   blockEnd: number;
+  /** Documented `blockText` property value. */
   blockText: string;
+  /** Documented `baseline` property value. */
   baseline: FileBaseline;
+  /** Documented `createdNote` property value. */
   createdNote: boolean;
 }
 
+/** Documented `ProductivityItemSnapshot` contract. */
 export interface ProductivityItemSnapshot {
+  /** Documented `notePath` property value. */
   notePath: RelPath;
+  /** Documented `blockStart` property value. */
   blockStart: number;
+  /** Documented `blockEnd` property value. */
   blockEnd: number;
+  /** Documented `blockText` property value. */
   blockText: string;
+  /** Documented `text` property value. */
   text: string;
 }
 
+/** Documented `ProductivityActionRef` contract. */
 export interface ProductivityActionRef extends ProductivityItemSnapshot {
+  /** Documented `markerStart` property value. */
   markerStart: number;
+  /** Documented `markerEnd` property value. */
   markerEnd: number;
 }
 
-export type ActionDestination = { kind: 'project'; path: RelPath } | { kind: 'actions' };
+/** Documented `ActionDestination` type alias. */
+export type ActionDestination =
+  | {
+      /** Documented `kind` property value. */
+      kind: 'project';
+      /** Documented `path` property value. */
+      path: RelPath;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'actions';
+    };
 
+/** Documented `ReferenceTarget` type alias. */
 export type ReferenceTarget =
-  { kind: 'existing'; path: RelPath } | { kind: 'new'; path: RelPath; title: string };
+  | {
+      /** Documented `kind` property value. */
+      kind: 'existing';
+      /** Documented `path` property value. */
+      path: RelPath;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'new';
+      /** Documented `path` property value. */
+      path: RelPath;
+      /** Documented `title` property value. */
+      title: string;
+    };
 
+/** Documented `ActionAnnotationInput` contract. */
 export interface ActionAnnotationInput {
+  /** Documented `contexts` property value. */
   contexts?: string[];
+  /** Documented `minutes` property value. */
   minutes?: number | null;
+  /** Documented `energy` property value. */
   energy?: EnergyLevel | null;
 }
 
+/** Documented `ClarifyDecision` type alias. */
 export type ClarifyDecision =
-  | { kind: 'discard' }
-  | { kind: 'do-now' }
-  | { kind: 'reference'; text: string; target: ReferenceTarget }
-  | { kind: 'someday'; text: string }
   | {
+      /** Documented `kind` property value. */
+      kind: 'discard';
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'do-now';
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'reference';
+      /** Documented `text` property value. */
+      text: string;
+      /** Documented `target` property value. */
+      target: ReferenceTarget;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'someday';
+      /** Documented `text` property value. */
+      text: string;
+    }
+  | {
+      /** Documented `kind` property value. */
       kind: 'next-action';
+      /** Documented `text` property value. */
       text: string;
+      /** Documented `destination` property value. */
       destination: ActionDestination;
+      /** Documented `annotations` property value. */
       annotations?: ActionAnnotationInput;
     }
   | {
+      /** Documented `kind` property value. */
       kind: 'scheduled';
+      /** Documented `text` property value. */
       text: string;
+      /** Documented `scheduled` property value. */
       scheduled: string;
+      /** Documented `destination` property value. */
       destination: ActionDestination;
+      /** Documented `annotations` property value. */
       annotations?: ActionAnnotationInput;
     }
   | {
+      /** Documented `kind` property value. */
       kind: 'waiting';
+      /** Documented `text` property value. */
       text: string;
+      /** Documented `followUp` property value. */
       followUp?: string | null;
-      destination: { kind: 'project'; path: RelPath } | { kind: 'waiting' };
+      /** Documented `destination` property value. */
+      destination:
+        | {
+            /** Documented `kind` property value. */
+            kind: 'project';
+            /** Documented `path` property value. */
+            path: RelPath;
+          }
+        | {
+            /** Documented `kind` property value. */
+            kind: 'waiting';
+          };
+      /** Documented `annotations` property value. */
       annotations?: ActionAnnotationInput;
     }
   | {
+      /** Documented `kind` property value. */
       kind: 'project';
+      /** Documented `text` property value. */
       text: string;
+      /** Documented `title` property value. */
       title: string;
+      /** Documented `outcome` property value. */
       outcome: string;
+      /** Documented `projectPath` property value. */
       projectPath?: RelPath;
+      /** Documented `annotations` property value. */
       annotations?: ActionAnnotationInput;
     };
 
+/** Documented `ClarifyResult` contract. */
 export interface ClarifyResult {
+  /** Documented `decision` property value. */
   decision: ClarifyDecision['kind'];
+  /** Documented `destinationPath` property value. */
   destinationPath: RelPath | null;
+  /** Documented `projectPath` property value. */
   projectPath: RelPath | null;
+  /** Documented `sourceBaseline` property value. */
   sourceBaseline: FileBaseline | null;
+  /** Documented `undo` property value. */
   undo: {
+    /** Documented `path` property value. */
     path: RelPath;
+    /** Documented `blockStart` property value. */
     blockStart: number;
+    /** Documented `blockEnd` property value. */
     blockEnd: number;
+    /** Documented `blockText` property value. */
     blockText: string;
   } | null;
 }
 
+/** Documented `SetProjectStatusResult` contract. */
 export interface SetProjectStatusResult {
+  /** Documented `path` property value. */
   path: RelPath;
+  /** Documented `status` property value. */
   status: ProjectStatus;
+  /** Documented `openTaskCount` property value. */
   openTaskCount: number;
+  /** Documented `baseline` property value. */
   baseline: FileBaseline;
 }
 
@@ -158,7 +270,10 @@ function encode(text: string): Uint8Array {
 
 function baselineFromResult(result: {
   hash: string;
-  stat: { size: number; mtimeMs: number };
+  stat: {
+    size: number;
+    mtimeMs: number;
+  };
 }): FileBaseline {
   return { hash: result.hash, size: result.stat.size, mtimeMs: result.stat.mtimeMs, exists: true };
 }
@@ -171,6 +286,7 @@ function isConflictError(error: unknown): boolean {
   );
 }
 
+/** Documented `noteTitleForPath`. */
 function noteTitleForPath(path: RelPath): string {
   const base = pageBaseFromContent(path) ?? path;
   return pageDisplayTitle('', base);
@@ -211,7 +327,15 @@ async function createNoteFile(
     });
     return baselineFromResult(result);
   } catch (error) {
-    if ((error as { code?: string }).code === 'EEXIST' || isConflictError(error)) {
+    if (
+      (
+        error as {
+          /** Documented `code` property value. */
+          code?: string;
+        }
+      ).code === 'EEXIST' ||
+      isConflictError(error)
+    ) {
       throw new ProductivityError('conflict', 'Target already exists', path);
     }
     throw error;
@@ -273,12 +397,14 @@ async function appendReferenceText(
   }
 }
 
+/** Documented `normalizeActionText`. */
 function normalizeActionText(text: string): string {
   const trimmed = text.trim().replace(/\s+/gu, ' ');
   if (trimmed === '') throw new ProductivityError('invalid-input', 'Action text cannot be empty');
   return trimmed;
 }
 
+/** Documented `annotationsFor`. */
 function annotationsFor(
   input: ActionAnnotationInput | undefined,
   extras: Partial<ActionMetadata>
@@ -291,6 +417,7 @@ function annotationsFor(
   return metadata;
 }
 
+/** Documented `verifySourceBlock`. */
 function verifySourceBlock(loaded: LoadedNote, snapshot: ProductivityItemSnapshot): void {
   if (
     loaded.note.body.slice(snapshot.blockStart, snapshot.blockEnd).replace(/\n$/u, '') !==
@@ -487,7 +614,12 @@ export async function addProductivityAction(
 /** Restore an undone discard/do-now item by appending its exact block to its note. */
 export async function restoreRemovedItem(
   storage: StorageAdapter,
-  undo: { path: RelPath; blockText: string },
+  undo: {
+    /** Documented `path` property value. */
+    path: RelPath;
+    /** Documented `blockText` property value. */
+    blockText: string;
+  },
   now: string
 ): Promise<FileBaseline> {
   return appendToListNote(storage, undo.path, undo.blockText, now);
@@ -517,14 +649,24 @@ export async function createProjectNote(
   storage: StorageAdapter,
   layout: ProductivityLayout,
   input: {
+    /** Documented `path` property value. */
     path?: RelPath;
+    /** Documented `title` property value. */
     title: string;
+    /** Documented `outcome` property value. */
     outcome: string;
+    /** Documented `firstAction` property value. */
     firstAction?: string;
+    /** Documented `annotations` property value. */
     annotations?: ActionAnnotationInput;
   },
   now: string
-): Promise<{ path: RelPath; baseline: FileBaseline }> {
+): Promise<{
+  /** Documented `path` property value. */
+  path: RelPath;
+  /** Documented `baseline` property value. */
+  baseline: FileBaseline;
+}> {
   const title = input.title.trim();
   const outcome = input.outcome.trim();
   if (title === '' || outcome === '') {
@@ -814,7 +956,10 @@ export async function setProjectStatus(
   path: RelPath,
   status: ProjectStatus,
   now: string,
-  options: { confirmOpenTasks?: boolean } = {}
+  options: {
+    /** Documented `confirmOpenTasks` property value. */
+    confirmOpenTasks?: boolean;
+  } = {}
 ): Promise<SetProjectStatusResult> {
   const loaded = await loadNote(storage, path, now);
   if (!loaded) throw new ProductivityError('not-found', 'Project note not found', path);

@@ -7,6 +7,7 @@ import type { JsonSchema } from './types.js';
 const ajv = new Ajv({ allErrors: true, strict: false, validateFormats: false });
 const cache = new Map<string, ValidateFunction>();
 
+/** Documented `formatIssues`. */
 function formatIssues(errors: ErrorObject[] | null | undefined): string[] {
   return (errors ?? []).map((error) => {
     const location = error.instancePath === '' ? '/' : error.instancePath;

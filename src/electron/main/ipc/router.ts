@@ -6,6 +6,8 @@
 import { randomUUID } from 'node:crypto';
 import type { IpcChannel, IpcEventType, IpcRequest, IpcResponse } from '../../../core/model/ipc.js';
 import type { CoreError, CoreErrorCode, WorkspaceId } from '../../../core/model/types.js';
+import type { PathProblem } from '../../../core/model/paths.js';
+import { NotebookError } from '../../../core/notebook/types.js';
 import type { StorageAdapter } from '../../../core/ports/storage.js';
 
 /** Registered workspace root and storage handle. */
@@ -151,7 +153,17 @@ export class IpcRouter {
     } catch (error) {
       this.cancelHooks.delete(requestId);
       if (error instanceof RouterError) {
-        return fail(requestId, error.code, error.message, error.path, error.detail);
+        return fail(
+          requestId,
+          error.code,
+          error.message,
+          error.path,
+          error.detail,
+          error.pathProblem
+        );
+      }
+      if (error instanceof NotebookError) {
+        return fail(requestId, error.code, error.message, error.path, undefined, error.pathProblem);
       }
       return fail(
         requestId,
@@ -191,7 +203,8 @@ export class RouterError extends Error {
     readonly code: CoreErrorCode,
     message: string,
     readonly path?: string,
-    readonly detail?: string
+    readonly detail?: string,
+    readonly pathProblem?: PathProblem
   ) {
     super(message);
     this.name = 'RouterError';
@@ -203,11 +216,13 @@ function fail(
   code: CoreErrorCode,
   message: string,
   path?: string,
-  detail?: string
+  detail?: string,
+  pathProblem?: PathProblem
 ): IpcResponse {
   const error: CoreError = { code, message };
   if (path !== undefined) error.path = path;
   if (detail !== undefined) error.detail = detail;
+  if (pathProblem !== undefined) error.pathProblem = pathProblem;
   return { requestId, ok: false, error };
 }
 

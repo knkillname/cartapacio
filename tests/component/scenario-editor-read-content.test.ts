@@ -356,3 +356,34 @@ describe('read view block cues and headings', () => {
     wrapper.unmount();
   });
 });
+
+describe('adaptive reading width', () => {
+  it('expands for a wide table, resets for narrow content, and cleans up listeners', async () => {
+    const body = '| A | B | C |\n| --- | --- | --- |\n| one | two | three |\n';
+    installBridge(body);
+    const notebook = useNotebookStore();
+    await notebook.initialize();
+    const wrapper = mount(ReadView, { props: { body, contentPath: 'Current.md' } });
+    await settle();
+    const article = wrapper.find('article[aria-label="Page content"]').element as HTMLElement;
+    Object.defineProperty(article.parentElement!, 'clientWidth', {
+      value: 1200,
+      configurable: true
+    });
+    const table = article.querySelector('table.cp-table') as HTMLElement;
+    Object.defineProperty(table, 'scrollWidth', { value: 900, configurable: true });
+    window.dispatchEvent(new Event('resize'));
+    await settle();
+    expect(article.classList.contains('cp-read-view--adaptive')).toBe(true);
+    expect(article.style.width).toBe('956px');
+
+    Object.defineProperty(table, 'scrollWidth', { value: 400, configurable: true });
+    window.dispatchEvent(new Event('resize'));
+    await settle();
+    expect(article.classList.contains('cp-read-view--adaptive')).toBe(false);
+    expect(article.style.width).toBe('');
+
+    wrapper.unmount();
+    expect(() => window.dispatchEvent(new Event('resize'))).not.toThrow();
+  });
+});

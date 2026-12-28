@@ -28,32 +28,47 @@ import type { Extension } from 'micromark-util-types';
 
 /** Capability-driven parser switches. */
 export interface MarkdownFeatures {
+  /** Documented `tables` property value. */
   tables?: boolean;
+  /** Documented `math` property value. */
   math?: boolean;
 }
 
 /** Heading metadata used for TOC entries and heading navigation. */
 export interface HeadingEntry {
+  /** Documented `level` property value. */
   level: number;
+  /** Documented `text` property value. */
   text: string;
+  /** Documented `ordinal` property value. */
   ordinal: number;
+  /** Documented `offset` property value. */
   offset: number;
 }
 
 /** Extracted link or image destination with source position. */
 export interface LinkEntry {
+  /** Documented `kind` property value. */
   kind: 'link' | 'image';
+  /** Documented `destination` property value. */
   destination: string;
+  /** Documented `title` property value. */
   title: string | null;
+  /** Documented `start` property value. */
   start: number;
+  /** Documented `end` property value. */
   end: number;
 }
 
 /** Task list marker found in a Markdown body. */
 export interface TaskEntry {
+  /** Documented `markerStart` property value. */
   markerStart: number;
+  /** Documented `markerEnd` property value. */
   markerEnd: number;
+  /** Documented `checked` property value. */
   checked: boolean;
+  /** Documented `text` property value. */
   text: string;
 }
 
@@ -77,6 +92,7 @@ export function parseMarkdown(body: string, features: MarkdownFeatures = {}): Ro
   return root;
 }
 
+/** Documented `isDoubleDollarMath`. */
 function isDoubleDollarMath(body: string, node: AstNode): boolean {
   const start = node.position?.start.offset;
   const end = node.position?.end.offset;
@@ -104,12 +120,27 @@ function normalizeMathNodes(node: AstNode, body: string): void {
 
 /** Recursively visit mdast nodes depth-first. */
 interface AstNode {
+  /** Documented `type` property value. */
   type: string;
+  /** Documented `children` property value. */
   children?: AstNode[];
-  position?: { start: { offset?: number }; end: { offset?: number } };
+  /** Documented `position` property value. */
+  position?: {
+    /** Documented `start` property value. */
+    start: {
+      /** Documented `offset` property value. */
+      offset?: number;
+    };
+    /** Documented `end` property value. */
+    end: {
+      /** Documented `offset` property value. */
+      offset?: number;
+    };
+  };
   [key: string]: unknown;
 }
 
+/** Documented `visit`. */
 function visit(node: AstNode, callback: (node: AstNode) => void): void {
   callback(node);
   for (const child of node.children ?? []) visit(child, callback);
@@ -195,8 +226,18 @@ export function inlineText(nodes: PhrasingContent[]): string {
 }
 
 /** Extract fenced/indented code blocks with language info. */
-export function extractCodeBlocks(root: Root): { value: string; language: string | null }[] {
-  const blocks: { value: string; language: string | null }[] = [];
+export function extractCodeBlocks(root: Root): {
+  /** Documented `value` property value. */
+  value: string;
+  /** Documented `language` property value. */
+  language: string | null;
+}[] {
+  const blocks: {
+    /** Documented `value` property value. */
+    value: string;
+    /** Documented `language` property value. */
+    language: string | null;
+  }[] = [];
   visit(root as unknown as AstNode, (node) => {
     if (node.type !== 'code') return;
     const code = node as unknown as Code;

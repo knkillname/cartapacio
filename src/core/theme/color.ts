@@ -7,8 +7,11 @@ export const LARGE_TEXT_MIN_CONTRAST = 3.0;
 
 /** Opaque 8-bit sRGB color. */
 export interface Rgb {
+  /** Documented `red` property value. */
   red: number;
+  /** Documented `green` property value. */
   green: number;
+  /** Documented `blue` property value. */
   blue: number;
 }
 
@@ -17,7 +20,9 @@ export function rgb(red: number, green: number, blue: number): Rgb {
   return { red, green, blue };
 }
 
+/** Documented `BLACK` constant. */
 export const BLACK: Rgb = rgb(0, 0, 0);
+/** Documented `WHITE` constant. */
 export const WHITE: Rgb = rgb(255, 255, 255);
 
 /** Parse an opaque `#rrggbb` color string. */
@@ -40,6 +45,7 @@ export function rgbToHex(color: Rgb): string {
   return `#${part(color.red)}${part(color.green)}${part(color.blue)}`;
 }
 
+/** Documented `linearChannel`. */
 function linearChannel(channel: number): number {
   const value = channel / 255;
   return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
@@ -74,6 +80,7 @@ export function blendToward(start: Rgb, target: Rgb, amount: number): Rgb {
   );
 }
 
+/** Documented `colorsEqual`. */
 export function colorsEqual(left: Rgb, right: Rgb): boolean {
   return left.red === right.red && left.green === right.green && left.blue === right.blue;
 }

@@ -9,7 +9,7 @@ import {
   type PageResource
 } from '../../../core/notebook/resources.js';
 import { rewriteAssetLinks } from '../../../core/links/index.js';
-import { asRelPath, type RelPath } from '../../../core/model/paths.js';
+import { asRelPath, validateRelPath, type RelPath } from '../../../core/model/paths.js';
 import type {
   NotebookSnapshotDto,
   ResourceDeleteResultDto,
@@ -23,7 +23,13 @@ function resourceBase(basePath: string): RelPath {
   try {
     return asRelPath(basePath);
   } catch {
-    throw new RouterError('invalid-path', 'Invalid page path');
+    throw new RouterError(
+      'invalid-path',
+      'Invalid page path',
+      basePath,
+      undefined,
+      validateRelPath(basePath) ?? undefined
+    );
   }
 }
 
@@ -32,7 +38,13 @@ function resourcePathFor(pageBase: RelPath, relativePath: string): RelPath {
   try {
     relative = asRelPath(relativePath);
   } catch {
-    throw new RouterError('invalid-path', 'Invalid resource path');
+    throw new RouterError(
+      'invalid-path',
+      'Invalid resource path',
+      relativePath,
+      undefined,
+      validateRelPath(relativePath) ?? undefined
+    );
   }
   return asRelPath(`${pageBase}/${relative}`);
 }

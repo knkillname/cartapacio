@@ -14,6 +14,7 @@ import {
 
 /** Requested enabled/disabled state for every known capability and plugin. */
 export interface RequestedPreferences {
+  /** Documented `values` property value. */
   values: Record<string, boolean>;
 }
 
@@ -60,6 +61,7 @@ export function setRequested(
 
 /** Active capability ids resolved from requested state and availability. */
 export interface FeatureSet {
+  /** Documented `active` property value. */
   active: ReadonlySet<string>;
 }
 
@@ -84,6 +86,7 @@ export function featureActive(features: FeatureSet, id: string): boolean {
 
 /** Active plugin ids resolved from requested state and availability. */
 export interface ShellPluginSet {
+  /** Documented `active` property value. */
   active: ReadonlySet<string>;
 }
 

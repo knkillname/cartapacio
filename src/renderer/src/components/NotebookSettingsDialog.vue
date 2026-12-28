@@ -5,7 +5,9 @@ import { tf, t } from '../i18n';
 import { useNotebookStore } from '../stores/notebook';
 import { useSettingsStore } from '../stores/settings';
 import ModalDialog from './ModalDialog.vue';
+import MnemonicLabel from './MnemonicLabel.vue';
 import SwitchRow from './SwitchRow.vue';
+import { useSurfaceAccessKeys } from '../composables/useAccessKeys';
 
 const notebook = useNotebookStore();
 const settings = useSettingsStore();
@@ -21,6 +23,22 @@ const revision = ref(0);
 const notebookPlugins = computed(() =>
   SHELL_PLUGINS.filter((plugin) => plugin.scope === 'notebook')
 );
+const accessKeys = computed(() =>
+  useSurfaceAccessKeys([
+    t('Journal Folder'),
+    t('Choose Journal Folder'),
+    t('Clear'),
+    t('Page Template'),
+    t('Choose Page Template'),
+    t('Clear Page Template'),
+    t('Add Ignored Folder'),
+    t('Add Ignored Folder'),
+    t('Close'),
+    ...CAPABILITIES.flatMap((descriptor) => [t(descriptor.label), t('Use Global Default')]),
+    ...notebookPlugins.value.flatMap((descriptor) => [t(descriptor.label), t('Use Global Default')])
+  ])
+);
+const pluginKeyOffset = computed(() => 9 + CAPABILITIES.length * 2);
 
 function flattenPages(nodes = snapshot.value?.pages ?? []): {
   basePath: string;
@@ -200,9 +218,9 @@ async function resetPlugin(id: string): Promise<void> {
       </p>
 
       <section class="cp-settings-section" :aria-label="t('Journal Folder')">
-        <label class="cp-field-label" for="settings-journal-folder">{{
-          t('Journal Folder')
-        }}</label>
+        <label class="cp-field-label" for="settings-journal-folder">
+          <MnemonicLabel :label="t('Journal Folder')" :mnemonic="accessKeys[0] ?? null" />
+        </label>
         <div class="cp-settings-action-row">
           <input
             id="settings-journal-folder"
@@ -211,6 +229,8 @@ async function resetPlugin(id: string): Promise<void> {
             type="text"
             list="settings-journal-choices"
             :disabled="settings.saving"
+            :data-access-key="accessKeys[0] ?? undefined"
+            :aria-keyshortcuts="accessKeys[0] ? `Alt+${accessKeys[0]}` : undefined"
             @change="commitJournal()"
             @keydown.enter.prevent="commitJournal()"
           />
@@ -219,17 +239,21 @@ async function resetPlugin(id: string): Promise<void> {
             class="cp-button"
             :disabled="settings.saving"
             :title="t('Choose Journal Folder')"
+            :data-access-key="accessKeys[1] ?? undefined"
+            :aria-keyshortcuts="accessKeys[1] ? `Alt+${accessKeys[1]}` : undefined"
             @click="chooser = chooser === 'journal' ? null : 'journal'"
           >
-            {{ t('Choose Journal Folder') }}
+            <MnemonicLabel :label="t('Choose Journal Folder')" :mnemonic="accessKeys[1] ?? null" />
           </button>
           <button
             type="button"
             class="cp-button"
             :disabled="settings.saving"
+            :data-access-key="accessKeys[2] ?? undefined"
+            :aria-keyshortcuts="accessKeys[2] ? `Alt+${accessKeys[2]}` : undefined"
             @click="clearJournal()"
           >
-            {{ t('Clear') }}
+            <MnemonicLabel :label="t('Clear')" :mnemonic="accessKeys[2] ?? null" />
           </button>
         </div>
         <datalist id="settings-journal-choices">
@@ -245,7 +269,9 @@ async function resetPlugin(id: string): Promise<void> {
       </section>
 
       <section class="cp-settings-section" :aria-label="t('Page Template')">
-        <label class="cp-field-label" for="settings-page-template">{{ t('Page Template') }}</label>
+        <label class="cp-field-label" for="settings-page-template">
+          <MnemonicLabel :label="t('Page Template')" :mnemonic="accessKeys[3] ?? null" />
+        </label>
         <div class="cp-settings-action-row">
           <input
             id="settings-page-template"
@@ -254,6 +280,8 @@ async function resetPlugin(id: string): Promise<void> {
             type="text"
             list="settings-template-choices"
             :disabled="settings.saving"
+            :data-access-key="accessKeys[3] ?? undefined"
+            :aria-keyshortcuts="accessKeys[3] ? `Alt+${accessKeys[3]}` : undefined"
             @change="commitTemplate()"
             @keydown.enter.prevent="commitTemplate()"
           />
@@ -262,17 +290,21 @@ async function resetPlugin(id: string): Promise<void> {
             class="cp-button"
             :disabled="settings.saving"
             :title="t('Choose Page Template')"
+            :data-access-key="accessKeys[4] ?? undefined"
+            :aria-keyshortcuts="accessKeys[4] ? `Alt+${accessKeys[4]}` : undefined"
             @click="chooser = chooser === 'template' ? null : 'template'"
           >
-            {{ t('Choose Page Template') }}
+            <MnemonicLabel :label="t('Choose Page Template')" :mnemonic="accessKeys[4] ?? null" />
           </button>
           <button
             type="button"
             class="cp-button"
             :disabled="settings.saving"
+            :data-access-key="accessKeys[5] ?? undefined"
+            :aria-keyshortcuts="accessKeys[5] ? `Alt+${accessKeys[5]}` : undefined"
             @click="clearTemplate()"
           >
-            {{ t('Clear Page Template') }}
+            <MnemonicLabel :label="t('Clear Page Template')" :mnemonic="accessKeys[5] ?? null" />
           </button>
         </div>
         <datalist id="settings-template-choices">
@@ -312,10 +344,19 @@ async function resetPlugin(id: string): Promise<void> {
             list="settings-ignored-choices"
             :aria-label="t('Add Ignored Folder')"
             :disabled="settings.saving"
+            :data-access-key="accessKeys[6] ?? undefined"
+            :aria-keyshortcuts="accessKeys[6] ? `Alt+${accessKeys[6]}` : undefined"
             @keydown.enter.prevent="addIgnored()"
           />
-          <button type="button" class="cp-button" :disabled="settings.saving" @click="addIgnored()">
-            {{ t('Add Ignored Folder') }}
+          <button
+            type="button"
+            class="cp-button"
+            :disabled="settings.saving"
+            :data-access-key="accessKeys[7] ?? undefined"
+            :aria-keyshortcuts="accessKeys[7] ? `Alt+${accessKeys[7]}` : undefined"
+            @click="addIgnored()"
+          >
+            <MnemonicLabel :label="t('Add Ignored Folder')" :mnemonic="accessKeys[7] ?? null" />
           </button>
         </div>
         <datalist id="settings-ignored-choices">
@@ -329,7 +370,7 @@ async function resetPlugin(id: string): Promise<void> {
           {{ t('Override app-wide Markdown capabilities for this notebook') }}
         </p>
         <div
-          v-for="descriptor in CAPABILITIES"
+          v-for="(descriptor, index) in CAPABILITIES"
           :key="`${descriptor.id}-${revision}`"
           class="cp-settings-override"
         >
@@ -338,6 +379,7 @@ async function resetPlugin(id: string): Promise<void> {
             :label="t(descriptor.label)"
             :description="t(descriptor.description)"
             :disabled="descriptor.availability.kind !== 'available' || settings.saving"
+            :mnemonic="accessKeys[9 + index * 2] ?? null"
             @update:model-value="(value) => setCapability(descriptor.id, value)"
           />
           <p v-if="descriptor.availability.kind !== 'available'" class="cp-row-description">
@@ -353,9 +395,16 @@ async function resetPlugin(id: string): Promise<void> {
             :disabled="settings.saving"
             :aria-label="tf('Use Global Default for %1$s', [t(descriptor.label)])"
             :title="tf('Use Global Default for %1$s', [t(descriptor.label)])"
+            :data-access-key="accessKeys[10 + index * 2] ?? undefined"
+            :aria-keyshortcuts="
+              accessKeys[10 + index * 2] ? `Alt+${accessKeys[10 + index * 2]}` : undefined
+            "
             @click="resetCapability(descriptor.id)"
           >
-            {{ t('Use Global Default') }}
+            <MnemonicLabel
+              :label="t('Use Global Default')"
+              :mnemonic="accessKeys[10 + index * 2] ?? null"
+            />
           </button>
         </div>
       </section>
@@ -366,7 +415,7 @@ async function resetPlugin(id: string): Promise<void> {
           {{ t('Override app-wide shell plugins for this notebook') }}
         </p>
         <div
-          v-for="descriptor in notebookPlugins"
+          v-for="(descriptor, index) in notebookPlugins"
           :key="`${descriptor.id}-${revision}`"
           class="cp-settings-override"
         >
@@ -375,6 +424,7 @@ async function resetPlugin(id: string): Promise<void> {
             :label="t(descriptor.label)"
             :description="t(descriptor.description)"
             :disabled="descriptor.availability.kind !== 'available' || settings.saving"
+            :mnemonic="accessKeys[pluginKeyOffset + index * 2] ?? null"
             @update:model-value="(value) => setPlugin(descriptor.id, value)"
           />
           <p v-if="descriptor.availability.kind !== 'available'" class="cp-row-description">
@@ -390,9 +440,18 @@ async function resetPlugin(id: string): Promise<void> {
             :disabled="settings.saving"
             :aria-label="tf('Use Global Default for %1$s', [t(descriptor.label)])"
             :title="tf('Use Global Default for %1$s', [t(descriptor.label)])"
+            :data-access-key="accessKeys[pluginKeyOffset + index * 2 + 1] ?? undefined"
+            :aria-keyshortcuts="
+              accessKeys[pluginKeyOffset + index * 2 + 1]
+                ? `Alt+${accessKeys[pluginKeyOffset + index * 2 + 1]}`
+                : undefined
+            "
             @click="resetPlugin(descriptor.id)"
           >
-            {{ t('Use Global Default') }}
+            <MnemonicLabel
+              :label="t('Use Global Default')"
+              :mnemonic="accessKeys[pluginKeyOffset + index * 2 + 1] ?? null"
+            />
           </button>
         </div>
       </section>
@@ -400,8 +459,14 @@ async function resetPlugin(id: string): Promise<void> {
       <p v-if="settings.error" class="cp-field-error" role="alert">{{ settings.error }}</p>
     </div>
     <template #footer>
-      <button type="button" class="cp-button" @click="settings.closeNotebookSettings()">
-        {{ t('Close') }}
+      <button
+        type="button"
+        class="cp-button"
+        :data-access-key="accessKeys[8] ?? undefined"
+        :aria-keyshortcuts="accessKeys[8] ? `Alt+${accessKeys[8]}` : undefined"
+        @click="settings.closeNotebookSettings()"
+      >
+        <MnemonicLabel :label="t('Close')" :mnemonic="accessKeys[8] ?? null" />
       </button>
     </template>
   </ModalDialog>

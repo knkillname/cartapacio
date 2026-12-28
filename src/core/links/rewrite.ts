@@ -20,14 +20,19 @@ import { schemeOf } from './classify.js';
 
 /** Failure rewriting links in one referencing note. */
 export interface LinkRewriteError {
+  /** Documented `notePath` property value. */
   notePath: RelPath;
+  /** Documented `message` property value. */
   message: string;
 }
 
 /** One destination source replacement. */
 export interface DestinationRewrite {
+  /** Documented `from` property value. */
   from: number;
+  /** Documented `to` property value. */
   to: number;
+  /** Documented `replacement` property value. */
   replacement: string;
 }
 
@@ -77,11 +82,27 @@ export function resolveRewriteTarget(noteRel: RelPath, destination: string): Rel
   }
 }
 
+/** Documented `AstLike` contract. */
 interface AstLike {
+  /** Documented `type` property value. */
   type: string;
+  /** Documented `url` property value. */
   url?: string;
+  /** Documented `children` property value. */
   children?: AstLike[];
-  position?: { start: { offset?: number }; end: { offset?: number } };
+  /** Documented `position` property value. */
+  position?: {
+    /** Documented `start` property value. */
+    start: {
+      /** Documented `offset` property value. */
+      offset?: number;
+    };
+    /** Documented `end` property value. */
+    end: {
+      /** Documented `offset` property value. */
+      offset?: number;
+    };
+  };
 }
 
 /** Locate the destination bytes inside an inline link/image's source markup. */
@@ -89,7 +110,12 @@ function destinationSpan(
   body: string,
   nodeStart: number,
   nodeEnd: number
-): { from: number; to: number } | null {
+): {
+  /** Documented `from` property value. */
+  from: number;
+  /** Documented `to` property value. */
+  to: number;
+} | null {
   const slice = body.slice(nodeStart, nodeEnd);
   const marker = slice.indexOf('](');
   if (marker < 0) return null;
@@ -167,6 +193,7 @@ export function applyDestinationRewrites(
   return output;
 }
 
+/** Documented `remapContentPathFromBase`. */
 function remapContentPathFromBase(
   path: RelPath,
   fromBase: RelPath,
@@ -178,6 +205,7 @@ function remapContentPathFromBase(
   return mapped ? pageContentPath(mapped) : null;
 }
 
+/** Documented `rewriteMatching`. */
 async function rewriteMatching(
   storage: StorageAdapter,
   ignoredFolders: readonly RelPath[],

@@ -120,13 +120,16 @@ function installBridge(state: BridgeState) {
     if (Object.prototype.hasOwnProperty.call(state.failures, channel)) {
       throw state.failures[channel];
     }
+    if (channel === 'app:get-info') return { name: 'Cartapacio', version: '1.0.0' };
     if (channel === 'app:get-appearance') return state.appearance;
     if (channel === 'app:get-platform-capabilities') return {};
     if (channel === 'app:get-locale') return { locale: 'en', catalog: null, preferred: [] };
     if (channel === 'app:get-toc-open') return { open: true };
     if (channel === 'app:set-toc-open') return { open: (payload as { open: boolean }).open };
     if (channel === 'notebook:get-snapshot') {
-      if (!state.snapshot) return null;
+      if (!state.snapshot) {
+        return { snapshot: null, opened: null, notices: state.notices };
+      }
       return {
         snapshot: state.snapshot,
         opened: state.opened,
@@ -436,6 +439,24 @@ describe('notebook interface scenarios', () => {
     expect(placeholderButtons).toEqual(['Open Notebook…', 'New Notebook…']);
   });
 
+  it('shows a brief localized toast when the remembered last notebook is unavailable', async () => {
+    const state = freshState({
+      snapshot: null,
+      opened: null,
+      notices: ['last-notebook-unavailable']
+    });
+    installBridge(state);
+    const wrapper = await mountApp();
+    const app = useAppStore();
+    expect(useNotebookStore().hasNotebook).toBe(false);
+    expect(wrapper.find('.cp-placeholder').text()).toContain('Open a notebook');
+    expect(app.toasts.at(-1)).toMatchObject({
+      kind: 'error',
+      message: 'Last notebook is unavailable; choose a notebook to continue'
+    });
+    expect(document.body.querySelector('.cp-toast[role="alert"]')).toBeTruthy();
+  });
+
   it('shows the complete contextual header for an open page in Read view', async () => {
     const state = freshState({
       snapshot: makeSnapshot({
@@ -728,6 +749,128 @@ describe('notebook interface scenarios', () => {
     }
     expect(wrapper.find('[role="menu"] [role="menu"]').exists()).toBe(false);
     expect(recentItems[0]!.attributes('aria-haspopup')).toBeUndefined();
+  });
+
+  it('opens About dialog with application name, version, icon, focus and Esc close', async () => {
+    const state = freshState();
+    installBridge(state);
+    const wrapper = await mountApp();
+    await wrapper.find('button[aria-label="Main Menu"]').trigger('click');
+    const about = wrapper
+      .findAll('[role="menuitem"]')
+      .find((item) => item.text().trim() === 'About Cartapacio');
+    expect(about).toBeTruthy();
+    await about!.trigger('click');
+    await flushPromises();
+    const dialog = document.body.querySelector(
+      '[role="dialog"][aria-label="About Cartapacio"]'
+    ) as HTMLElement | null;
+    expect(dialog).toBeTruthy();
+    expect(dialog?.textContent).toContain('Cartapacio');
+    expect(dialog?.textContent).toContain('Version 1.0.0');
+    const icon = dialog?.querySelector('img.cp-about-icon') as HTMLImageElement | null;
+    expect(icon).toBeTruthy();
+    expect(icon?.getAttribute('src')).toBeTruthy();
+    const close = dialog?.querySelector('button') as HTMLButtonElement | null;
+    expect(document.activeElement).toBe(close);
+    dialog?.parentElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    );
+    await flushPromises();
+    expect(
+      document.body.querySelector('[role="dialog"][aria-label="About Cartapacio"]')
+    ).toBeNull();
+  });
+
+  it('exposes unique access keys in menus and dialogs and activates or focuses with Alt+mnemonic', async () => {
+    const state = freshState();
+    installBridge(state);
+    const wrapper = await mountApp();
+    await wrapper.find('button[aria-label="Main Menu"]').trigger('click');
+    const menu = document.body.querySelector(
+      '[role="menu"][aria-label="Main Menu"]'
+    ) as HTMLElement;
+    expect(menu).toBeTruthy();
+    const items = Array.from(
+      menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])')
+    );
+    const menuKeys = items.map((item) => item.dataset.accessKey);
+    expect(menuKeys.every((key) => typeof key === 'string' && key.length === 1)).toBe(true);
+    expect(new Set(menuKeys).size).toBe(menuKeys.length);
+    expect(menu.querySelectorAll('u.cp-mnemonic').length).toBeGreaterThan(0);
+    for (const item of items) {
+      expect(item.textContent?.trim()).not.toContain('_');
+      expect(item.textContent?.trim().length).toBeGreaterThan(0);
+    }
+    const preferencesItem = items.find((item) => item.textContent?.trim() === 'Preferences')!;
+    const preferencesKey = preferencesItem.dataset.accessKey!;
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: preferencesKey, altKey: true, bubbles: true })
+    );
+    await flushPromises();
+    const dialog = document.body.querySelector(
+      '[role="dialog"][aria-label="Preferences"]'
+    ) as HTMLElement;
+    expect(dialog).toBeTruthy();
+    const controls = Array.from(dialog.querySelectorAll<HTMLElement>('[data-access-key]'));
+    const controlKeys = controls.map((control) => control.dataset.accessKey!);
+    expect(new Set(controlKeys).size).toBe(controlKeys.length);
+    expect(dialog.querySelectorAll('u.cp-mnemonic').length).toBeGreaterThan(0);
+    const select = dialog.querySelector('#preferences-color-theme') as HTMLSelectElement;
+    const selectKey = select.dataset.accessKey!;
+    select.blur();
+    dialog.parentElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: selectKey, altKey: true, bubbles: true })
+    );
+    expect(document.activeElement).toBe(select);
+    const close = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button')).find(
+      (button) => button.textContent?.trim() === 'Close'
+    )!;
+    const closeKey = close.dataset.accessKey!;
+    dialog.parentElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: closeKey, altKey: true, bubbles: true })
+    );
+    expect(document.activeElement).toBe(close);
+    expect(close.textContent?.trim()).toBe('Close');
+    await wrapper.find('[data-base-path="Current"]').trigger('contextmenu');
+    await flushPromises();
+    const contextMenu = document.body.querySelector(
+      '[role="menu"][aria-label="Page actions"]'
+    ) as HTMLElement;
+    expect(contextMenu).toBeTruthy();
+    const contextItems = Array.from(
+      contextMenu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])')
+    );
+    const contextKeys = contextItems.map((item) => item.dataset.accessKey!);
+    expect(new Set(contextKeys).size).toBe(contextKeys.length);
+    const renameItem = contextItems.find((item) => item.textContent?.trim() === 'Rename…')!;
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: renameItem.dataset.accessKey!,
+        altKey: true,
+        bubbles: true
+      })
+    );
+    await flushPromises();
+    const renameDialog = document.body.querySelector(
+      '[role="dialog"][aria-label="Rename Page"]'
+    ) as HTMLElement;
+    expect(renameDialog).toBeTruthy();
+    expect(renameDialog.querySelectorAll('u.cp-mnemonic').length).toBeGreaterThan(0);
+    const renameControls = Array.from(
+      renameDialog.querySelectorAll<HTMLElement>('[data-access-key]')
+    );
+    const renameKeys = renameControls.map((control) => control.dataset.accessKey!);
+    expect(new Set(renameKeys).size).toBe(renameKeys.length);
+    const cancel = Array.from(renameDialog.querySelectorAll<HTMLButtonElement>('button')).find(
+      (button) => button.textContent?.trim() === 'Cancel'
+    )!;
+    const cancelKey = cancel.dataset.accessKey!;
+    cancel.blur();
+    renameDialog.parentElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: cancelKey, altKey: true, bubbles: true })
+    );
+    expect(document.activeElement).toBe(cancel);
   });
 
   it('opens the selected recent notebook row and closes the picker', async () => {

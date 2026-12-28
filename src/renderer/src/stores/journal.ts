@@ -1,5 +1,6 @@
 /** Renderer journal store: sidebar calendar state, entry marks, and open-or-create actions. */
 
+import { presentError } from '../errors';
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { formatDateParts, type DateParts } from '@core/notebook/index';
@@ -9,7 +10,7 @@ import { useAppStore } from './app';
 import { useNotebookStore } from './notebook';
 
 function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
+  return presentError(error, fallback);
 }
 
 function currentLocalDate(): DateParts {

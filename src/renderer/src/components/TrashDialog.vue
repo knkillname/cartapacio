@@ -6,10 +6,19 @@ import { i18nState, t } from '../i18n';
 import { useTrashStore } from '../stores/trash';
 import ConfirmDialog from './ConfirmDialog.vue';
 import ModalDialog from './ModalDialog.vue';
+import MnemonicLabel from './MnemonicLabel.vue';
+import { useSurfaceAccessKeys } from '../composables/useAccessKeys';
 
 const trash = useTrashStore();
 const confirmKind = ref<'entry' | 'empty' | null>(null);
 const confirmEntry = ref<TrashEntryDto | null>(null);
+const accessKeys = computed(() =>
+  useSurfaceAccessKeys([
+    t('Close'),
+    t('Empty Trash'),
+    ...trash.entries.flatMap(() => [t('Restore'), t('Delete')])
+  ])
+);
 
 const confirmTitle = computed(() =>
   confirmKind.value === 'empty' ? t('Empty Trash?') : t('Delete Permanently?')
@@ -73,7 +82,7 @@ function entryLabel(entry: TrashEntryDto): string {
     </section>
     <ul v-else class="cp-trash-list cp-boxed-list" role="list" :aria-label="t('Trash')">
       <li
-        v-for="entry in trash.entries"
+        v-for="(entry, index) in trash.entries"
         :key="entry.id"
         class="cp-trash-row"
         :aria-label="entryLabel(entry)"
@@ -88,24 +97,50 @@ function entryLabel(entry: TrashEntryDto): string {
           <span class="cp-row-description">{{ formatDeletedAt(entry.deletedAt) }}</span>
         </div>
         <div class="cp-trash-actions">
-          <button type="button" class="cp-button" @click="trash.restore(entry)">
-            {{ t('Restore') }}
+          <button
+            type="button"
+            class="cp-button"
+            :data-access-key="accessKeys[2 + index * 2] ?? undefined"
+            :aria-keyshortcuts="
+              accessKeys[2 + index * 2] ? `Alt+${accessKeys[2 + index * 2]}` : undefined
+            "
+            @click="trash.restore(entry)"
+          >
+            <MnemonicLabel :label="t('Restore')" :mnemonic="accessKeys[2 + index * 2] ?? null" />
           </button>
-          <button type="button" class="cp-button cp-button--flat" @click="askDelete(entry)">
-            {{ t('Delete') }}
+          <button
+            type="button"
+            class="cp-button cp-button--flat"
+            :data-access-key="accessKeys[3 + index * 2] ?? undefined"
+            :aria-keyshortcuts="
+              accessKeys[3 + index * 2] ? `Alt+${accessKeys[3 + index * 2]}` : undefined
+            "
+            @click="askDelete(entry)"
+          >
+            <MnemonicLabel :label="t('Delete')" :mnemonic="accessKeys[3 + index * 2] ?? null" />
           </button>
         </div>
       </li>
     </ul>
     <template #footer>
-      <button type="button" class="cp-button" @click="trash.close()">{{ t('Close') }}</button>
+      <button
+        type="button"
+        class="cp-button"
+        :data-access-key="accessKeys[0] ?? undefined"
+        :aria-keyshortcuts="accessKeys[0] ? `Alt+${accessKeys[0]}` : undefined"
+        @click="trash.close()"
+      >
+        <MnemonicLabel :label="t('Close')" :mnemonic="accessKeys[0] ?? null" />
+      </button>
       <button
         v-if="trash.entries.length > 0"
         type="button"
         class="cp-button cp-button--destructive"
+        :data-access-key="accessKeys[1] ?? undefined"
+        :aria-keyshortcuts="accessKeys[1] ? `Alt+${accessKeys[1]}` : undefined"
         @click="askEmpty"
       >
-        {{ t('Empty Trash') }}
+        <MnemonicLabel :label="t('Empty Trash')" :mnemonic="accessKeys[1] ?? null" />
       </button>
     </template>
   </ModalDialog>

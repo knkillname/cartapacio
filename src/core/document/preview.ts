@@ -8,7 +8,18 @@ import { collectHeadings, type HeadingEntry } from './markdown.js';
 
 /** Link presentation state shown in Read/Edit views. */
 export type LinkState =
-  { kind: 'available' } | { kind: 'broken'; reason: string; description: string };
+  | {
+      /** Documented `kind` property value. */
+      kind: 'available';
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'broken';
+      /** Documented `reason` property value. */
+      reason: string;
+      /** Documented `description` property value. */
+      description: string;
+    };
 
 /** Build an available link state. */
 export function availableLink(): LinkState {

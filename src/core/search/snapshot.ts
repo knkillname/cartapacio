@@ -12,21 +12,33 @@ export const INDEX_VERSION = 1;
 
 /** Cached metadata and normalized search text for one page. */
 export interface IndexedPage {
+  /** Documented `basePath` property value. */
   basePath: RelPath;
+  /** Documented `contentPath` property value. */
   contentPath: RelPath;
+  /** Documented `pending` property value. */
   pending: boolean;
+  /** Documented `title` property value. */
   title: string;
+  /** Documented `size` property value. */
   size: number;
+  /** Documented `mtimeMs` property value. */
   mtimeMs: number;
+  /** Documented `contentHash` property value. */
   contentHash: string;
+  /** Documented `normalizedText` property value. */
   normalizedText: string;
 }
 
 /** Disposable per-workspace index snapshot. */
 export interface IndexSnapshot {
+  /** Documented `version` property value. */
   version: typeof INDEX_VERSION;
+  /** Documented `workspaceKey` property value. */
   workspaceKey: string;
+  /** Documented `generatedAt` property value. */
   generatedAt: number;
+  /** Documented `pages` property value. */
   pages: IndexedPage[];
 }
 
@@ -92,12 +104,19 @@ export function parseIndexSnapshot(contents: string): IndexSnapshot | null {
 
 /** Build an indexed page record from file stat and normalized text. */
 export function createIndexedPage(input: {
+  /** Documented `basePath` property value. */
   basePath: RelPath;
+  /** Documented `contentPath` property value. */
   contentPath: RelPath;
+  /** Documented `pending` property value. */
   pending: boolean;
+  /** Documented `title` property value. */
   title: string;
+  /** Documented `stat` property value. */
   stat: FileStat | null;
+  /** Documented `contentHash` property value. */
   contentHash: string;
+  /** Documented `normalizedText` property value. */
   normalizedText: string;
 }): IndexedPage {
   return {
@@ -144,7 +163,14 @@ export function reconcileIndex(
   workspaceKey: string,
   fresh: readonly IndexedPage[],
   now: number
-): { snapshot: IndexSnapshot; reused: number; updated: number } {
+): {
+  /** Documented `snapshot` property value. */
+  snapshot: IndexSnapshot;
+  /** Documented `reused` property value. */
+  reused: number;
+  /** Documented `updated` property value. */
+  updated: number;
+} {
   const previousByPath = new Map<string, IndexedPage>();
   if (previous && previous.version === INDEX_VERSION && previous.workspaceKey === workspaceKey) {
     for (const page of previous.pages) previousByPath.set(page.basePath, page);

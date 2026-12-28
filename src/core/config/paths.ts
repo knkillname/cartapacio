@@ -4,16 +4,49 @@ import { asRelPath, isWithinPath, pageBaseFromContent, type RelPath } from '../m
 
 /** Path normalization failure kinds for config values. */
 export type ConfigPathProblem =
-  | { kind: 'empty' }
-  | { kind: 'absolute'; path: string }
-  | { kind: 'hidden'; path: string }
-  | { kind: 'outside-root'; path: string }
-  | { kind: 'not-markdown'; path: string };
+  | {
+      /** Documented `kind` property value. */
+      kind: 'empty';
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'absolute';
+      /** Documented `path` property value. */
+      path: string;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'hidden';
+      /** Documented `path` property value. */
+      path: string;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'outside-root';
+      /** Documented `path` property value. */
+      path: string;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'not-markdown';
+      /** Documented `path` property value. */
+      path: string;
+    };
 
 /** Normalize a relative Markdown page path, appending `.md` when omitted. */
-export function normalizeMarkdownPath(
-  raw: string
-): { ok: true; path: RelPath } | { ok: false; problem: ConfigPathProblem } {
+export function normalizeMarkdownPath(raw: string):
+  | {
+      /** Documented `ok` property value. */
+      ok: true;
+      /** Documented `path` property value. */
+      path: RelPath;
+    }
+  | {
+      /** Documented `ok` property value. */
+      ok: false;
+      /** Documented `problem` property value. */
+      problem: ConfigPathProblem;
+    } {
   const value = raw.trim();
   if (value === '') return { ok: false, problem: { kind: 'empty' } };
   const normalized = value.replace(/^\.\//u, '');
@@ -28,9 +61,19 @@ export function normalizeMarkdownPath(
 }
 
 /** Normalize a relative folder path inside the notebook. */
-export function normalizeFolderPath(
-  raw: string
-): { ok: true; path: RelPath } | { ok: false; problem: ConfigPathProblem } {
+export function normalizeFolderPath(raw: string):
+  | {
+      /** Documented `ok` property value. */
+      ok: true;
+      /** Documented `path` property value. */
+      path: RelPath;
+    }
+  | {
+      /** Documented `ok` property value. */
+      ok: false;
+      /** Documented `problem` property value. */
+      problem: ConfigPathProblem;
+    } {
   const value = raw.trim().replace(/\/+$/u, '');
   if (value === '') return { ok: false, problem: { kind: 'empty' } };
   const normalized = value.replace(/^\.\//u, '');

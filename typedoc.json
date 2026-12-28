@@ -6,7 +6,8 @@
   "excludeExternals": true,
   "validation": {
     "notExported": false,
-    "invalidLink": true
+    "invalidLink": true,
+    "notDocumented": true
   },
   "treatWarningsAsErrors": true,
   "disableSources": true

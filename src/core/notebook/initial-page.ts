@@ -11,9 +11,24 @@ import { findPage, initialPageBase, slugifyTitle } from './slug.js';
 
 /** Initial-page action planned for notebook activation. */
 export type InitialPageTarget =
-  | { kind: 'open'; contentPath: RelPath; draft: boolean }
-  | { kind: 'created'; relativePath: RelPath }
-  | { kind: 'none' };
+  | {
+      /** Documented `kind` property value. */
+      kind: 'open';
+      /** Documented `contentPath` property value. */
+      contentPath: RelPath;
+      /** Documented `draft` property value. */
+      draft: boolean;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'created';
+      /** Documented `relativePath` property value. */
+      relativePath: RelPath;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'none';
+    };
 
 /** Non-disruptive notices accompanying an initial-page plan. */
 export type InitialPageNotice =
@@ -24,7 +39,9 @@ export type InitialPageNotice =
 
 /** Result of planning the initial page. */
 export interface InitialPagePlan {
+  /** Documented `target` property value. */
   target: InitialPageTarget;
+  /** Documented `notices` property value. */
   notices: InitialPageNotice[];
 }
 
@@ -33,7 +50,12 @@ export async function resolveTemplateBody(
   storage: StorageAdapter,
   templatePath: RelPath | null,
   ignoredFolders: readonly RelPath[] = []
-): Promise<{ body: string | null; unavailable: boolean }> {
+): Promise<{
+  /** Documented `body` property value. */
+  body: string | null;
+  /** Documented `unavailable` property value. */
+  unavailable: boolean;
+}> {
   if (templatePath === null) return { body: null, unavailable: false };
   if (contentPathIsIgnored(templatePath, ignoredFolders)) return { body: null, unavailable: true };
   const stat = await storage.stat(templatePath);

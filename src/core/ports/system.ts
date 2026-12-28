@@ -5,18 +5,29 @@ import type { RelPath } from '../model/paths.js';
 
 /** Provides system appearance and appearance change notifications. */
 export interface ThemeProvider {
+  /** Documented `get` operation. */
   get(): Promise<SystemAppearance>;
+  /** Documented `subscribe` operation. */
   subscribe(onChange: (appearance: SystemAppearance) => void): () => void;
 }
 
 /** Opens allowlisted URLs or validated notebook assets with OS handlers. */
 export interface Opener {
+  /** Documented `openExternal` operation. */
   openExternal(url: string): Promise<void>;
+  /** Documented `openNotebookAsset` operation. */
   openNotebookAsset(workspace: WorkspaceId, rel: RelPath): Promise<void>;
 }
 
 /** Prompts for trusted notebook folders or resource files. */
 export interface DialogProvider {
+  /** Documented `pickNotebookFolder` operation. */
   pickNotebookFolder(mode: 'open' | 'new'): Promise<WorkspaceId | null>;
-  pickResourceFiles(): Promise<{ name: string }[]>;
+  /** Documented `pickResourceFiles` operation. */
+  pickResourceFiles(): Promise<
+    {
+      /** Documented `name` property value. */
+      name: string;
+    }[]
+  >;
 }

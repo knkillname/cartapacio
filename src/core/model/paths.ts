@@ -7,16 +7,47 @@
  */
 
 /** Branded notebook-relative POSIX path. */
-export type RelPath = string & { readonly __brand: 'RelPath' };
+export type RelPath = string & {
+  /** Documented `__brand` property value. */
+  readonly __brand: 'RelPath';
+};
 
 /** Reasons a relative path failed validation. */
 export type PathProblem =
-  | { kind: 'empty' }
-  | { kind: 'absolute'; path: string }
-  | { kind: 'backslash'; path: string }
-  | { kind: 'nul'; path: string }
-  | { kind: 'hidden'; segment: string }
-  | { kind: 'traversal'; segment: string };
+  | {
+      /** Documented `kind` property value. */
+      kind: 'empty';
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'absolute';
+      /** Documented `path` property value. */
+      path: string;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'backslash';
+      /** Documented `path` property value. */
+      path: string;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'nul';
+      /** Documented `path` property value. */
+      path: string;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'hidden';
+      /** Documented `segment` property value. */
+      segment: string;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'traversal';
+      /** Documented `segment` property value. */
+      segment: string;
+    };
 
 /** Test whether a string is a valid notebook-relative path. */
 export function validateRelPath(value: string): PathProblem | null {

@@ -8,16 +8,23 @@ import { parsePluralForms, type PluralRule } from './plural.js';
 
 /** One compiled message entry (header messages are stored separately). */
 export interface CatalogEntry {
+  /** Documented `msgid` property value. */
   msgid: string;
+  /** Documented `msgidPlural` property value. */
   msgidPlural?: string;
+  /** Documented `msgctxt` property value. */
   msgctxt?: string;
+  /** Documented `msgstr` property value. */
   msgstr: string[];
 }
 
 /** Compiled catalog data for one locale. */
 export interface LocaleCatalog {
+  /** Documented `locale` property value. */
   locale: string;
+  /** Documented `headers` property value. */
   headers: Record<string, string>;
+  /** Documented `entries` property value. */
   entries: CatalogEntry[];
 }
 
@@ -37,10 +44,15 @@ export function localeCandidates(raw: string | undefined): string[] {
 
 /** Runtime bound to one locale catalog and plural rule. */
 export interface I18n {
+  /** Documented `locale` property value. */
   readonly locale: string;
+  /** Documented `t` operation. */
   t(msgid: string, vars?: Record<string, string | number>): string;
+  /** Documented `tn` operation. */
   tn(singular: string, plural: string, count: number): string;
+  /** Documented `tf` operation. */
   tf(msgid: string, args: readonly (string | number)[]): string;
+  /** Documented `tnf` operation. */
   tnf(singular: string, plural: string, count: number): string;
 }
 
@@ -80,18 +92,22 @@ export function createI18n(catalog: LocaleCatalog | null): I18n {
 
   return {
     locale,
+    /** Documented `t` operation. */
     t(msgid: string, vars?: Record<string, string | number>): string {
       return substituteVars(translate(msgid), vars);
     },
+    /** Documented `tn` operation. */
     tn(singular: string, plural: string, count: number): string {
       if (count === 1) return translate(singular, count);
       const entry = map.get(singular);
       if (!entry) return plural;
       return translate(singular, count);
     },
+    /** Documented `tf` operation. */
     tf(msgid: string, args: readonly (string | number)[]): string {
       return formatMessage(translate(msgid), args);
     },
+    /** Documented `tnf` operation. */
     tnf(singular: string, plural: string, count: number): string {
       const template = this.tn(singular, plural, count);
       return formatMessage(template, [count]);

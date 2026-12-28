@@ -15,6 +15,8 @@ export interface NodeFileWatcherOptions {
   debounceMs?: number;
   suppressMs?: number;
   onError?: (error: Error) => void;
+  /** Injected watch implementation, used by tests to simulate watcher failures. */
+  watchImpl?: typeof watch;
 }
 
 interface ActiveWatch {
@@ -25,6 +27,7 @@ interface ActiveWatch {
   pending: Map<string, FileChange>;
   timer: ReturnType<typeof setTimeout> | null;
   listener: (batch: FileChange[]) => void;
+  onError: ((error: Error) => void) | undefined;
 }
 
 /** Node recursive watcher implementing the core FileWatcher port. */
@@ -35,11 +38,13 @@ export class NodeFileWatcher implements FileWatcher {
   private readonly debounceMs: number;
   private readonly suppressMs: number;
   private readonly onError?: (error: Error) => void;
+  private readonly watchImpl: typeof watch;
 
   constructor(options: NodeFileWatcherOptions = {}) {
     this.debounceMs = options.debounceMs ?? 350;
     this.suppressMs = options.suppressMs ?? 600;
     if (options.onError) this.onError = options.onError;
+    this.watchImpl = options.watchImpl ?? watch;
   }
 
   /** Associate a workspace id with its root directory before watching. */
@@ -81,7 +86,11 @@ export class NodeFileWatcher implements FileWatcher {
     return known;
   }
 
-  watch(workspace: WorkspaceId, onChange: (batch: FileChange[]) => void): () => void {
+  watch(
+    workspace: WorkspaceId,
+    onChange: (batch: FileChange[]) => void,
+    onError?: (error: Error) => void
+  ): () => void {
     this.stop(workspace);
     const root = this.roots.get(workspace as string);
     if (!root || !existsSync(root)) return () => undefined;
@@ -93,7 +102,14 @@ export class NodeFileWatcher implements FileWatcher {
       suppressed: new Map(),
       pending: new Map(),
       timer: null,
-      listener: onChange
+      listener: onChange,
+      onError
+    };
+
+    const notifyError = (error: unknown): void => {
+      const normalized = error instanceof Error ? error : new Error(String(error));
+      active.onError?.(normalized);
+      this.onError?.(normalized);
     };
 
     const flush = (): void => {
@@ -140,9 +156,9 @@ export class NodeFileWatcher implements FileWatcher {
       if (active.watchedDirs.has(dir)) return;
       active.watchedDirs.add(dir);
       try {
-        const watcher = watch(dir, (event, filename) => {
+        const watcher = this.watchImpl(dir, (event, filename) => {
           if (!filename) {
-            for (const known of active.known) enqueue(known);
+            notifyError(new Error('File watcher events are unavailable'));
             return;
           }
           const full = join(dir, filename.toString());
@@ -157,10 +173,10 @@ export class NodeFileWatcher implements FileWatcher {
             }
           }
         });
-        watcher.on('error', (error) => this.onError?.(error));
+        watcher.on('error', (error) => notifyError(error));
         active.watchers.push(watcher);
       } catch (error) {
-        this.onError?.(error instanceof Error ? error : new Error(String(error)));
+        notifyError(error);
       }
       let entries;
       try {

@@ -6,21 +6,27 @@ const MAX_HISTORY = 50;
 
 /** Bounded navigation history for opened page content paths. */
 export class NavigationHistory {
+  /** Documented `entries` property value. */
   private entries: RelPath[] = [];
+  /** Documented `index` property value. */
   private index = 0;
 
+  /** Documented `length` accessor. */
   get length(): number {
     return this.entries.length;
   }
 
+  /** Documented `isEmpty` accessor. */
   get isEmpty(): boolean {
     return this.entries.length === 0;
   }
 
+  /** Documented `canGoBack` operation. */
   canGoBack(): boolean {
     return this.entries.length > 0 && this.index > 0;
   }
 
+  /** Documented `canGoForward` operation. */
   canGoForward(): boolean {
     return this.entries.length > 0 && this.index + 1 < this.entries.length;
   }
@@ -46,20 +52,24 @@ export class NavigationHistory {
     this.index = this.entries.length - 1;
   }
 
+  /** Documented `peekBack` operation. */
   peekBack(): RelPath | null {
     return this.canGoBack() ? (this.entries[this.index - 1] ?? null) : null;
   }
 
+  /** Documented `peekForward` operation. */
   peekForward(): RelPath | null {
     return this.canGoForward() ? (this.entries[this.index + 1] ?? null) : null;
   }
 
+  /** Documented `back` operation. */
   back(): RelPath | null {
     if (!this.canGoBack()) return null;
     this.index -= 1;
     return this.entries[this.index] ?? null;
   }
 
+  /** Documented `forward` operation. */
   forward(): RelPath | null {
     if (!this.canGoForward()) return null;
     this.index += 1;
@@ -77,7 +87,12 @@ export class NavigationHistory {
   }
 
   /** Snapshot entries and cursor for diagnostics/tests. */
-  snapshot(): { entries: RelPath[]; index: number } {
+  snapshot(): {
+    /** Documented `entries` property value. */
+    entries: RelPath[];
+    /** Documented `index` property value. */
+    index: number;
+  } {
     return { entries: [...this.entries], index: this.index };
   }
 }

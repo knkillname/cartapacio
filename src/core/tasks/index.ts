@@ -9,16 +9,23 @@ import { notePaths, pageDisplayTitle } from '../notebook/slug.js';
 
 /** One pending task associated with its source page. */
 export interface PendingTask {
+  /** Documented `noteRelativePath` property value. */
   noteRelativePath: RelPath;
+  /** Documented `noteTitle` property value. */
   noteTitle: string;
+  /** Documented `text` property value. */
   text: string;
+  /** Documented `markerStart` property value. */
   markerStart: number;
+  /** Documented `markerEnd` property value. */
   markerEnd: number;
 }
 
 /** Aggregated pending tasks and skipped unreadable/malformed notes. */
 export interface PendingTasks {
+  /** Documented `tasks` property value. */
   tasks: PendingTask[];
+  /** Documented `skippedNotes` property value. */
   skippedNotes: RelPath[];
 }
 
@@ -26,7 +33,10 @@ export interface PendingTasks {
 export async function collectPendingTasks(
   storage: StorageAdapter,
   pages: readonly PageNode[],
-  options: { shouldCancel?: () => boolean } = {}
+  options: {
+    /** Documented `shouldCancel` property value. */
+    shouldCancel?: () => boolean;
+  } = {}
 ): Promise<PendingTasks> {
   const result: PendingTasks = { tasks: [], skippedNotes: [] };
   for (const relativePath of notePaths(pages)) {

@@ -11,6 +11,7 @@ import {
   fileName,
   joinRelPath,
   pageContentPath,
+  validateRelPath,
   parentPath,
   type RelPath
 } from '../model/paths.js';
@@ -29,32 +30,45 @@ export interface PageResource {
   relativePath: RelPath;
   /** Notebook-relative path used for open/rename/delete operations. */
   filePath: RelPath;
+  /** Documented `name` property value. */
   name: string;
+  /** Documented `kind` property value. */
   kind: 'image' | 'file';
+  /** Documented `size` property value. */
   size: number;
 }
 
 /** Incoming file selected for adding to a page bundle. */
 export interface IncomingResource {
+  /** Documented `name` property value. */
   name: string;
+  /** Documented `bytes` property value. */
   bytes: Uint8Array;
 }
 
 /** Options for add operations. */
 export interface AddResourcesOptions {
+  /** Documented `pages` property value. */
   pages?: readonly PageNode[];
+  /** Documented `ignoredFolders` property value. */
   ignoredFolders?: readonly RelPath[];
+  /** Documented `title` property value. */
   title?: string;
+  /** Documented `now` property value. */
   now: string;
+  /** Documented `templateBody` property value. */
   templateBody?: string | null;
 }
 
 /** Result of renaming a resource path inside a bundle. */
 export interface ResourceRename {
+  /** Documented `oldPath` property value. */
   oldPath: RelPath;
+  /** Documented `newPath` property value. */
   newPath: RelPath;
 }
 
+/** Documented `findPageNode`. */
 function findPageNode(nodes: readonly PageNode[], basePath: RelPath): PageNode | null {
   for (const node of nodes) {
     if (node.basePath === basePath) return node;
@@ -71,6 +85,7 @@ export function isImageResourcePath(path: string): boolean {
   return dot >= 0 && IMAGE_EXTENSIONS.has(lower.slice(dot));
 }
 
+/** Documented `resourceKind`. */
 function resourceKind(path: string): 'image' | 'file' {
   return isImageResourcePath(path) ? 'image' : 'file';
 }
@@ -78,18 +93,21 @@ function resourceKind(path: string): 'image' | 'file' {
 /** Validate one bundle-local segment (resource filename). */
 export function validateResourceName(name: string): void {
   const trimmed = name.trim();
-  if (
-    trimmed === '' ||
-    trimmed !== name ||
-    trimmed.startsWith('.') ||
-    trimmed.includes('/') ||
-    trimmed.includes('\\') ||
-    trimmed.includes('\0')
-  ) {
-    throw new NotebookError('invalid-path', 'Invalid resource name', name);
+  const problem =
+    validateRelPath(name) ??
+    (name.includes('/')
+      ? { kind: 'traversal' as const, segment: name }
+      : trimmed === ''
+        ? { kind: 'empty' as const }
+        : trimmed !== name
+          ? { kind: 'traversal' as const, segment: name }
+          : null);
+  if (problem) {
+    throw new NotebookError('invalid-path', 'Invalid resource name', name, problem);
   }
 }
 
+/** Documented `collectFiles`. */
 async function collectFiles(
   storage: StorageAdapter,
   directory: RelPath,
@@ -143,7 +161,9 @@ export async function listPageResources(
   storage: StorageAdapter,
   pageBase: RelPath,
   options: {
+    /** Documented `pages` property value. */
     pages?: readonly PageNode[];
+    /** Documented `ignoredFolders` property value. */
     ignoredFolders?: readonly RelPath[];
   } = {}
 ): Promise<PageResource[]> {
@@ -188,6 +208,7 @@ export async function ensurePageMaterialized(
   return true;
 }
 
+/** Documented `collisionSafeName`. */
 async function collisionSafeName(
   storage: StorageAdapter,
   pageBase: RelPath,

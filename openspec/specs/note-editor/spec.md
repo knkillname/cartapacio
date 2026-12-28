@@ -78,7 +78,7 @@ The Read view MUST render parsed pipe-table blocks as accessible grid widgets em
 - **THEN** the table cells and borders refresh with contrast-safe palette colors and structural borders, remain readable without relying on color alone, and expose Table, ColumnHeader, and Cell accessibility roles with plain labels
 
 ### Requirement: Adaptive reading page width
-The Read view page and reading column MUST normally keep a comfortable reading measure, but MUST expand intelligently up to the available window width when the page contains wide embedded content such as a pipe table that needs more room. When the window is narrower than that content requirement, the page MUST fit the window and wide tables MUST scroll horizontally.
+The Read view page and reading column MUST normally keep a comfortable reading measure, but MUST expand intelligently up to the available window width when the page contains wide embedded content such as a pipe table that needs more room. When the window is narrower than that content requirement, the page MUST fit the window and wide tables MUST scroll horizontally. The adaptive width MUST recalculate when content or window size changes and reset to the default while outside Read view.
 
 #### Scenario: Wide table expands the page within the window
 - **WHEN** a Read-view page contains a wide table whose natural columns need more room than the default reading measure and the window is wide enough

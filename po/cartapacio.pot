@@ -1804,7 +1804,7 @@ msgid "Open Cartapacio from the application grid or run: %1$s"
 msgstr ""
 
 #: src/renderer
-msgid "Choose how to resolve the save conflict."
+msgid "Choose how to resolve the save conflict"
 msgstr ""
 
 #: src/renderer
@@ -1812,7 +1812,7 @@ msgid "The page file was deleted or moved outside Cartapacio. Recreating writes 
 msgstr ""
 
 #: src/renderer
-msgid "The page path is no longer a valid Cartapacio note. Cartapacio will not overwrite it."
+msgid "The page path is no longer a valid Cartapacio page. Cartapacio will not overwrite it."
 msgstr ""
 
 #: src/renderer
@@ -1832,7 +1832,7 @@ msgid "Edit page"
 msgstr ""
 
 #: src/renderer
-msgid "No recovered snapshots remain."
+msgid "No recovered snapshots remain"
 msgstr ""
 
 #: src/renderer
@@ -1840,7 +1840,7 @@ msgid "No pages yet"
 msgstr ""
 
 #: src/renderer
-msgid "Create your first page in this notebook."
+msgid "Create your first page in this notebook"
 msgstr ""
 
 #: src/renderer
@@ -1848,7 +1848,7 @@ msgid "Open a notebook"
 msgstr ""
 
 #: src/renderer
-msgid "Choose a folder of Markdown pages or create a new local-first notebook."
+msgid "Choose a notebook of Markdown pages or create a new local-first notebook"
 msgstr ""
 
 #: src/renderer
@@ -1924,7 +1924,7 @@ msgid "Complete task: %1$s"
 msgstr ""
 
 #: src/renderer
-msgid "Open source note: %1$s — %2$s"
+msgid "Open source page: %1$s — %2$s"
 msgstr ""
 
 #: src/renderer
@@ -1940,7 +1940,7 @@ msgid "Reading page resources…"
 msgstr ""
 
 #: src/renderer
-msgid "Add files to this page to keep them alongside its Markdown notes."
+msgid "Add files to this page to keep them alongside its Markdown pages"
 msgstr ""
 
 #: src/renderer
@@ -2000,7 +2000,7 @@ msgid "This notebook has no pages"
 msgstr ""
 
 #: src/renderer
-msgid "Cartapacio found unsaved edits from a previous session."
+msgid "Cartapacio found unsaved edits from a previous session"
 msgstr ""
 
 #: src/renderer
@@ -2112,15 +2112,15 @@ msgid "Reference Destination"
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityInbox.vue
-msgid "New note"
+msgid "New page"
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityInbox.vue
-msgid "Existing note"
+msgid "Existing page"
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityInbox.vue
-msgid "Note path"
+msgid "Page path"
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityInbox.vue
@@ -2144,11 +2144,11 @@ msgid "Follow-up date"
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
-msgid "Actions note"
+msgid "Actions page"
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
-msgid "Waiting note"
+msgid "Waiting page"
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityInbox.vue
@@ -2200,7 +2200,7 @@ msgid "Productivity Layout"
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
-msgid "Choose the notes and folder used by the productivity workflow; paths are relative to the notebook"
+msgid "Choose the pages and locations used by the productivity workflow; paths are relative to the notebook"
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
@@ -2208,15 +2208,15 @@ msgid "Suggested paths follow the application language only until this configura
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
-msgid "Inbox note"
+msgid "Inbox page"
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
-msgid "Someday note"
+msgid "Someday page"
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
-msgid "Projects folder"
+msgid "Projects location"
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
@@ -2272,7 +2272,7 @@ msgid "Follow-up date without a waiting item"
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityView.vue src/renderer/src/stores/productivity.ts
-msgid "The configured note is not a valid Cartapacio note"
+msgid "The configured page is not a valid Cartapacio page"
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityView.vue
@@ -2548,15 +2548,15 @@ msgid "Check the entered values and try again"
 msgstr ""
 
 #: src/renderer/src/stores/productivity.ts
-msgid "That note or item no longer exists"
+msgid "That page or item no longer exists"
 msgstr ""
 
 #: src/renderer/src/stores/productivity.ts
-msgid "The note changed outside this view. Refresh and try again."
+msgid "The page changed outside this view. Refresh and try again."
 msgstr ""
 
 #: src/renderer/src/stores/productivity.ts
-msgid "That note is not an active project"
+msgid "That page is not an active project"
 msgstr ""
 
 #: src/renderer/src/stores/productivity.ts
@@ -2568,7 +2568,7 @@ msgid "The item was copied but could not be removed from the inbox"
 msgstr ""
 
 #: src/renderer/src/stores/productivity.ts
-msgid "A note already exists at that location"
+msgid "A page already exists at that location"
 msgstr ""
 
 #: src/renderer/src/stores/productivity.ts
@@ -2608,7 +2608,7 @@ msgid "Item restored to the inbox"
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityInbox.vue
-msgid "No other notes available"
+msgid "No other pages available"
 msgstr ""
 
 #: src/renderer/src/components/productivity/ProductivityView.vue
@@ -2637,4 +2637,36 @@ msgstr ""
 
 #: src/core/features/registry.ts
 msgid "Capture ideas, organize projects and next actions, and review commitments"
+msgstr ""
+
+#: src/renderer/src/components/AboutDialog.vue:20
+msgid "Version %1$s"
+msgstr ""
+
+#: src/renderer/src/errors.ts:35
+msgid "Resource name cannot contain the hidden component “%1$s”"
+msgstr ""
+
+#: src/renderer/src/errors.ts:35
+msgid "The path cannot contain the hidden component “%1$s”"
+msgstr ""
+
+#: src/renderer/src/errors.ts:35
+msgid "The resource name is not valid"
+msgstr ""
+
+#: src/renderer/src/errors.ts:35
+msgid "The path is not valid"
+msgstr ""
+
+#: src/renderer/src/errors.ts:35
+msgid "The operation failed: %1$s"
+msgstr ""
+
+#: src/renderer/src/stores/notebook.ts:795
+msgid "Could not create the default notebook configuration; opening with defaults"
+msgstr ""
+
+#: src/renderer/src/stores/notebook.ts:800
+msgid "Last notebook is unavailable; choose a notebook to continue"
 msgstr ""

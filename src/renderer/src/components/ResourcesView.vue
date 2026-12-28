@@ -101,7 +101,7 @@ function cancelRename(): void {
       <span class="cp-status-symbolic" aria-hidden="true"><Icon name="folder" :size="48" /></span>
       <h2>{{ t('No Resources') }}</h2>
       <p class="cp-row-description">
-        {{ t('Add files to this page to keep them alongside its Markdown notes.') }}
+        {{ t('Add files to this page to keep them alongside its Markdown pages') }}
       </p>
       <div class="cp-placeholder-actions">
         <button

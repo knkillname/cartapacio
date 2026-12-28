@@ -36,9 +36,11 @@ async function request<T = unknown>(
     const error = new Error(response.error.message) as Error & {
       code?: string;
       path?: string;
+      pathProblem?: unknown;
     };
     error.code = response.error.code;
     if (response.error.path !== undefined) error.path = response.error.path;
+    if (response.error.pathProblem !== undefined) error.pathProblem = response.error.pathProblem;
     throw error;
   }
   return response.value as T;

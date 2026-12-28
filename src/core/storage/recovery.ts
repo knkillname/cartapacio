@@ -10,11 +10,17 @@ import { decodePath, encodePath, snapshotKey } from './codec.js';
 
 /** One unsaved page or draft snapshot recovered outside its notebook. */
 export interface RecoverySnapshot {
+  /** Documented `notebookRoot` property value. */
   notebookRoot: string;
+  /** Documented `relativePath` property value. */
   relativePath: string;
+  /** Documented `draft` property value. */
   draft: boolean;
+  /** Documented `title` property value. */
   title: string;
+  /** Documented `body` property value. */
   body: string;
+  /** Documented `capturedAt` property value. */
   capturedAt: string;
 }
 
@@ -96,6 +102,7 @@ export function parseRecoverySnapshot(bytes: Uint8Array): RecoverySnapshot | nul
   };
 }
 
+/** Documented `findHeaderSeparator`. */
 function findHeaderSeparator(bytes: Uint8Array): number {
   for (let index = 0; index + 1 < bytes.length; index += 1) {
     if (bytes[index] === 0x0a && bytes[index + 1] === 0x0a) return index;

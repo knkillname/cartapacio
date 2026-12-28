@@ -1,4 +1,5 @@
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, type watch } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -84,6 +85,44 @@ describe('NodeFileWatcher and reconcile', () => {
     writeFileSync(join(root, 'AfterStop.md'), 'after');
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(events.length).toBe(count);
+  });
+
+  it('forwards watcher errors and unavailable events to subscribers and still emits later batches', async () => {
+    const root = tempDir();
+    const workspace = asWorkspaceId('ws-overflow');
+    const fakeWatchers: (EventEmitter & { close: () => void })[] = [];
+    const listeners: ((event: string, filename: string | null) => void)[] = [];
+    const watchImpl = ((
+      _dir: string,
+      callback: (event: string, filename: string | null) => void
+    ) => {
+      listeners.push(callback);
+      const fake = new EventEmitter() as EventEmitter & { close: () => void };
+      fake.close = () => undefined;
+      fakeWatchers.push(fake);
+      return fake;
+    }) as unknown as typeof watch;
+    const errors: string[] = [];
+    const batches: string[][] = [];
+    const watcher = new NodeFileWatcher({ debounceMs: 20, watchImpl });
+    watcher.registerWorkspace(workspace, root);
+    const stop = watcher.watch(
+      workspace,
+      (batch) => batches.push(batch.map((change) => `${change.kind}:${change.path}`)),
+      (error) => errors.push(error.message)
+    );
+    await waitFor(() => fakeWatchers.length > 0);
+    fakeWatchers[0]!.emit('error', new Error('inotify overflow'));
+    const listener = listeners[0];
+    if (!listener) throw new Error('watch listener was not registered');
+    listener('rename', null);
+    expect(errors).toEqual(['inotify overflow', 'File watcher events are unavailable']);
+
+    writeFileSync(join(root, 'AfterRecovery.md'), note('AfterRecovery', '# AfterRecovery'));
+    listener('rename', 'AfterRecovery.md');
+    await waitFor(() => batches.length >= 1);
+    expect(batches.flat()).toContain('created:AfterRecovery.md');
+    stop();
   });
 
   it('reconciles external edits into page tree and index with reuse and invalidation counts', async () => {

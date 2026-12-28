@@ -6,7 +6,9 @@ import { t } from '../i18n';
 import { useAppStore } from '../stores/app';
 import { useSettingsStore } from '../stores/settings';
 import ModalDialog from './ModalDialog.vue';
+import MnemonicLabel from './MnemonicLabel.vue';
 import SwitchRow from './SwitchRow.vue';
+import { useSurfaceAccessKeys } from '../composables/useAccessKeys';
 
 const app = useAppStore();
 const settings = useSettingsStore();
@@ -21,6 +23,13 @@ const orderedThemes = computed(() => {
   return [...COLOR_THEMES].sort((a, b) => labels[a].localeCompare(labels[b]));
 });
 const globalPlugins = computed(() => SHELL_PLUGINS.filter((plugin) => plugin.scope === 'global'));
+const accessKeys = computed(() =>
+  useSurfaceAccessKeys([
+    t('Color Theme'),
+    ...globalPlugins.value.map((plugin) => t(plugin.label)),
+    t('Close')
+  ])
+);
 
 function pluginValue(id: string, fallback: boolean): boolean {
   const requested = settings.preferences?.requested;
@@ -50,12 +59,16 @@ void CAPABILITIES;
   >
     <div class="cp-settings-dialog">
       <section class="cp-settings-section">
-        <label class="cp-field-label" for="preferences-color-theme">{{ t('Color Theme') }}</label>
+        <label class="cp-field-label" for="preferences-color-theme">
+          <MnemonicLabel :label="t('Color Theme')" :mnemonic="accessKeys[0] ?? null" />
+        </label>
         <select
           id="preferences-color-theme"
           class="cp-input cp-settings-select"
           :value="app.colorTheme"
           :disabled="settings.saving"
+          :data-access-key="accessKeys[0] ?? undefined"
+          :aria-keyshortcuts="accessKeys[0] ? `Alt+${accessKeys[0]}` : undefined"
           @change="onThemeChange"
         >
           <option v-for="id in orderedThemes" :key="id" :value="id">
@@ -70,12 +83,13 @@ void CAPABILITIES;
       <section class="cp-settings-section" :aria-label="t('Plugins')">
         <h3 class="cp-settings-heading">{{ t('Plugins') }}</h3>
         <p class="cp-row-description">{{ t('App-wide shell plugins apply to every notebook') }}</p>
-        <div v-for="plugin in globalPlugins" :key="plugin.id" class="cp-settings-row">
+        <div v-for="(plugin, index) in globalPlugins" :key="plugin.id" class="cp-settings-row">
           <SwitchRow
             :model-value="pluginValue(plugin.id, plugin.defaultEnabled)"
             :label="t(plugin.label)"
             :description="t(plugin.description)"
             :disabled="plugin.availability.kind !== 'available' || settings.saving"
+            :mnemonic="accessKeys[index + 1] ?? null"
             @update:model-value="(value) => togglePlugin(plugin.id, value)"
           />
           <p v-if="plugin.availability.kind !== 'available'" class="cp-row-description">
@@ -87,8 +101,21 @@ void CAPABILITIES;
       <p v-if="settings.error" class="cp-field-error" role="alert">{{ settings.error }}</p>
     </div>
     <template #footer>
-      <button type="button" class="cp-button" @click="settings.closePreferences()">
-        {{ t('Close') }}
+      <button
+        type="button"
+        class="cp-button"
+        :data-access-key="accessKeys[globalPlugins.length + 1] ?? undefined"
+        :aria-keyshortcuts="
+          accessKeys[globalPlugins.length + 1]
+            ? `Alt+${accessKeys[globalPlugins.length + 1]}`
+            : undefined
+        "
+        @click="settings.closePreferences()"
+      >
+        <MnemonicLabel
+          :label="t('Close')"
+          :mnemonic="accessKeys[globalPlugins.length + 1] ?? null"
+        />
       </button>
     </template>
   </ModalDialog>

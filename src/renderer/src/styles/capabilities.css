@@ -6,7 +6,13 @@
 }
 
 .cp-table-wrap .cp-table {
+  width: max-content;
+  min-width: 100%;
   margin: 0;
+}
+
+.cp-read-view--adaptive {
+  max-width: 100%;
 }
 
 .cp-toc-panel {

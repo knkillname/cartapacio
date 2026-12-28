@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
+import MnemonicLabel from './MnemonicLabel.vue';
 
 const props = defineProps<{
   modelValue: boolean;
   label: string;
   description?: string;
   disabled?: boolean;
+  mnemonic?: string | null;
 }>();
 
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>();
@@ -21,7 +23,9 @@ function onChange(event: Event): void {
 <template>
   <div class="cp-row cp-switch-row">
     <div class="cp-row-text">
-      <label :for="inputId" class="cp-row-label">{{ label }}</label>
+      <label :for="inputId" class="cp-row-label">
+        <MnemonicLabel :label="label" :mnemonic="mnemonic ?? null" />
+      </label>
       <p v-if="description" :id="descriptionId" class="cp-row-description">{{ description }}</p>
     </div>
     <input
@@ -32,6 +36,8 @@ function onChange(event: Event): void {
       :checked="props.modelValue"
       :disabled="disabled"
       :aria-describedby="description ? descriptionId : undefined"
+      :data-access-key="mnemonic ?? undefined"
+      :aria-keyshortcuts="mnemonic ? `Alt+${mnemonic}` : undefined"
       @change="onChange"
     />
   </div>

@@ -795,6 +795,40 @@ describe('note management scenarios', () => {
     expect(notebook.titleDraft).toBe('My Page');
   });
 
+  it('creates a sibling page in the current section when New Page is used with a nested page open', async () => {
+    const plan = page('Projects/Plan', 'Plan');
+    const projects = page('Projects', 'Projects', { subpages: [plan] });
+    const state = freshState(makeSnapshot([page('Current'), projects]), {
+      basePath: 'Projects/Plan' as never,
+      contentPath: 'Projects/Plan.md' as never,
+      draft: false
+    });
+    state.handlers['pages:create-untitled'] = (payload) => {
+      expect(payload).toEqual({ parentBase: 'Projects' });
+      const sibling = page('Projects/unnamed-page-1', 'Unnamed Page 1', { pending: true });
+      projects.subpages = [plan, sibling];
+      state.snapshot = makeSnapshot(
+        [page('Current'), page('Projects', 'Projects', { subpages: [plan, sibling] })],
+        state.snapshot.generation + 1
+      );
+      return { contentPath: 'Projects/unnamed-page-1.md', snapshot: state.snapshot };
+    };
+    installBridge(state);
+    const wrapper = await mountApp();
+    await wrapper.find('button[aria-label="New Page"]').trigger('click');
+    await flushPromises();
+    await flushPromises();
+    await nextTick();
+    expect(state.calls.find((call) => call.channel === 'pages:create-untitled')?.payload).toEqual({
+      parentBase: 'Projects'
+    });
+    const notebook = useNotebookStore();
+    expect(notebook.activeBasePath).toBe('Projects/unnamed-page-1');
+    expect(notebook.activeContentPath).toBe('Projects/unnamed-page-1.md');
+    expect(notebook.openInEdit).toBe(true);
+    expect(wrapper.find('[data-base-path="Projects/unnamed-page-1"]').exists()).toBe(true);
+  });
+
   it('shows the Page Menu with Move, Properties, and Delete for content and opened implicit pages', async () => {
     const pending = page('Pending', 'Pending Ideas', { pending: true });
     const state = freshState(makeSnapshot([page('Current'), pending]), {

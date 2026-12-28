@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import type {
   DeletedPageDto,
   NotebookOpenResult,
+  NotebookStartupNoticeResult,
   NotebookSnapshotDto,
   OpenPageTarget,
   PageDto,
@@ -17,6 +18,8 @@ import type { FileBaseline, WorkspaceId } from '@core/model/types';
 import { pageDisplayTitle } from '@core/notebook/index';
 import type { IpcChannel } from '@core/model/ipc';
 import { useAppStore } from './app';
+import { t } from '../i18n';
+import { presentError } from '../errors';
 import { NavigationHistory, brokenReasonMessage, type LinkResolution } from '@core/links/index';
 import { asRelPath, pageBaseFromContent, pageContentPath, remapPath } from '@core/model/index';
 
@@ -185,7 +188,7 @@ export const useNotebookStore = defineStore('notebook', () => {
       await discardRecoveryFor(String(result.contentPath));
       return true;
     } catch (error) {
-      saveError.value = error instanceof Error ? error.message : 'Could not save page';
+      saveError.value = presentError(error, 'Could not save page');
       return false;
     } finally {
       saving.value = false;
@@ -264,7 +267,7 @@ export const useNotebookStore = defineStore('notebook', () => {
       syncHistory();
       return true;
     } catch (error) {
-      titleError.value = error instanceof Error ? error.message : 'Could not rename page';
+      titleError.value = presentError(error, 'Could not rename page');
       return false;
     }
   }
@@ -281,7 +284,7 @@ export const useNotebookStore = defineStore('notebook', () => {
       loadEditorFromPage(result);
       openInEdit.value = true;
     } catch (error) {
-      saveError.value = error instanceof Error ? error.message : 'Could not reload page';
+      saveError.value = presentError(error, 'Could not reload page');
     }
   }
 
@@ -423,7 +426,7 @@ export const useNotebookStore = defineStore('notebook', () => {
       await applyPageMutation(result);
       return null;
     } catch (error) {
-      return error instanceof Error ? error.message : 'Could not rename page';
+      return presentError(error, 'Could not rename page');
     }
   }
 
@@ -438,7 +441,7 @@ export const useNotebookStore = defineStore('notebook', () => {
       await applyPageMutation(result);
       return null;
     } catch (error) {
-      return error instanceof Error ? error.message : 'Could not move page';
+      return presentError(error, 'Could not move page');
     }
   }
 
@@ -469,7 +472,7 @@ export const useNotebookStore = defineStore('notebook', () => {
       }
       return { deleted: result.deleted, trashId: result.trashId };
     } catch (error) {
-      app.showToast(error instanceof Error ? error.message : 'Could not delete page', {
+      app.showToast(presentError(error, 'Could not delete page'), {
         kind: 'error'
       });
       return null;
@@ -486,7 +489,7 @@ export const useNotebookStore = defineStore('notebook', () => {
       );
       applySnapshot(next);
     } catch (error) {
-      app.showToast(error instanceof Error ? error.message : 'Could not restore page', {
+      app.showToast(presentError(error, 'Could not restore page'), {
         kind: 'error'
       });
     }
@@ -652,7 +655,7 @@ export const useNotebookStore = defineStore('notebook', () => {
         options
       );
     } catch (error) {
-      app.showToast(error instanceof Error ? error.message : 'Could not open page', {
+      app.showToast(presentError(error, 'Could not open page'), {
         kind: 'error'
       });
       return false;
@@ -727,7 +730,7 @@ export const useNotebookStore = defineStore('notebook', () => {
         }
       }
     } catch (error) {
-      app.showToast(error instanceof Error ? error.message : 'Could not open link', {
+      app.showToast(presentError(error, 'Could not open link'), {
         kind: 'error'
       });
     }
@@ -771,27 +774,45 @@ export const useNotebookStore = defineStore('notebook', () => {
       }
       return result.contentPath;
     } catch (error) {
-      app.showToast(error instanceof Error ? error.message : 'Could not create page', {
+      app.showToast(presentError(error, 'Could not create page'), {
         kind: 'error'
       });
       return null;
     }
   }
 
-  async function applyOpenResult(result: NotebookOpenResult | null): Promise<void> {
+  async function applyOpenResult(
+    result: NotebookOpenResult | NotebookStartupNoticeResult | null
+  ): Promise<void> {
     if (!result) return;
+    const showNotices = (notices: string[]): void => {
+      for (const notice of notices) {
+        if (notice === 'configured-page-unavailable')
+          app.showToast('Configured initial page was unavailable', { kind: 'error' });
+        else if (notice === 'template-unavailable')
+          app.showToast('Page template was unavailable', { kind: 'error' });
+        else if (notice === 'create-failed')
+          app.showToast('Could not create the initial page', { kind: 'error' });
+        else if (notice === 'configuration-warning')
+          app.showToast('Some notebook settings were ignored', { kind: 'error' });
+        else if (notice === 'default-config-failed')
+          app.showToast(
+            t('Could not create the default notebook configuration; opening with defaults'),
+            { kind: 'error' }
+          );
+        else if (notice === 'last-notebook-unavailable')
+          app.showToast(t('Last notebook is unavailable; choose a notebook to continue'), {
+            kind: 'error'
+          });
+      }
+    };
+    if (result.snapshot === null) {
+      showNotices(result.notices);
+      return;
+    }
     applySnapshot(result.snapshot);
     if (result.opened) await openPage(result.opened);
-    for (const notice of result.notices) {
-      if (notice === 'configured-page-unavailable')
-        app.showToast('Configured initial page was unavailable', { kind: 'error' });
-      else if (notice === 'template-unavailable')
-        app.showToast('Page template was unavailable', { kind: 'error' });
-      else if (notice === 'create-failed')
-        app.showToast('Could not create the initial page', { kind: 'error' });
-      else if (notice === 'configuration-warning')
-        app.showToast('Some notebook settings were ignored', { kind: 'error' });
-    }
+    showNotices(result.notices);
   }
 
   async function loadRecent(): Promise<void> {
@@ -810,7 +831,7 @@ export const useNotebookStore = defineStore('notebook', () => {
   async function initialize(): Promise<void> {
     loading.value = true;
     try {
-      const result = await call<NotebookOpenResult | null>(
+      const result = await call<NotebookOpenResult | NotebookStartupNoticeResult | null>(
         'notebook:get-snapshot',
         undefined,
         null
@@ -819,7 +840,7 @@ export const useNotebookStore = defineStore('notebook', () => {
       await loadRecent();
       await loadRecovery();
     } catch (error) {
-      app.showToast(error instanceof Error ? error.message : 'Could not restore notebook', {
+      app.showToast(presentError(error, 'Could not restore notebook'), {
         kind: 'error'
       });
     } finally {
@@ -838,7 +859,7 @@ export const useNotebookStore = defineStore('notebook', () => {
       await loadRecent();
       await loadRecovery();
     } catch (error) {
-      app.showToast(error instanceof Error ? error.message : 'Could not open notebook', {
+      app.showToast(presentError(error, 'Could not open notebook'), {
         kind: 'error'
       });
     }
@@ -851,7 +872,7 @@ export const useNotebookStore = defineStore('notebook', () => {
       await loadRecent();
       await loadRecovery();
     } catch (error) {
-      app.showToast(error instanceof Error ? error.message : 'Could not open notebook', {
+      app.showToast(presentError(error, 'Could not open notebook'), {
         kind: 'error'
       });
     }
@@ -867,7 +888,7 @@ export const useNotebookStore = defineStore('notebook', () => {
       );
       applySnapshot(next);
     } catch (error) {
-      app.showToast(error instanceof Error ? error.message : 'Could not refresh notebook', {
+      app.showToast(presentError(error, 'Could not refresh notebook'), {
         kind: 'error'
       });
     }

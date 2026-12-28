@@ -70,6 +70,7 @@ export function decodePath(value: string): string | null {
   }
 }
 
+/** FNV-1a 64-bit offset basis value. */
 const FNV_OFFSET = 0xcbf29ce484222325n;
 const FNV_PRIME = 0x100000001b3n;
 const MASK64 = 0xffffffffffffffffn;

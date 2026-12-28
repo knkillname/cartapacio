@@ -1,7 +1,7 @@
 policy:
-  minimumPercent: 95
+  minimumPercent: 99
   baseline:
-    covered: 950
+    covered: 966
     total: 970
 scenarios:
   - spec: productivity-workflow
@@ -9719,3 +9719,197 @@ scenarios:
       - type: manual
         document: docs/development/manual-ui-verification.md
         section: Page Information and Contents accessibility verification
+  - spec: app-shell
+    requirement: Application identity and icons
+    scenario: About dialog shows application icon
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-nav-shell.test.ts
+        title: notebook interface scenarios opens About dialog with application name,
+          version, icon, focus and Esc close
+      - type: test
+        runner: playwright
+        file: tests/e2e/scenario-ui.spec.ts
+        title: opens the About dialog with name, version, icon, focus, and Esc close
+  - spec: notebook-interface
+    requirement: Primary menu
+    scenario: About dialog opens
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-nav-shell.test.ts
+        title: notebook interface scenarios opens About dialog with application name,
+          version, icon, focus and Esc close
+      - type: test
+        runner: playwright
+        file: tests/e2e/scenario-ui.spec.ts
+        title: opens the About dialog with name, version, icon, focus, and Esc close
+  - spec: notebook-interface
+    requirement: HIG interface text conventions
+    scenario: Single-sentence text omits trailing periods
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/ui-text-contract.test.ts
+        title: UI text contract keeps single-sentence user-facing messages free of
+          trailing periods
+  - spec: notebook-interface
+    requirement: Page-first interface vocabulary
+    scenario: Placeholders and guidance use page vocabulary
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/ui-text-contract.test.ts
+        title: UI text contract uses page terminology instead of note or folder wording
+          in content-facing UI
+      - type: test
+        runner: vitest
+        file: tests/unit-core/ui-text-contract.test.ts
+        title: UI text contract keeps the About dialog copy and placeholders
+          page-oriented
+  - spec: notebook-interface
+    requirement: Access keys for labelled controls
+    scenario: Menus expose access keys
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-nav-shell.test.ts
+        title: notebook interface scenarios exposes unique access keys in menus and
+          dialogs and activates or focuses with Alt+mnemonic
+  - spec: notebook-interface
+    requirement: Access keys for labelled controls
+    scenario: Dialog and preference controls expose access keys
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-nav-shell.test.ts
+        title: notebook interface scenarios exposes unique access keys in menus and
+          dialogs and activates or focuses with Alt+mnemonic
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-access-keys.test.ts
+        title: access-key primitives allocates unique mnemonics from translated labels
+          and strips markers from accessible text
+  - spec: note-editor
+    requirement: Adaptive reading page width
+    scenario: Wide table expands the page within the window
+    evidence:
+      - type: test
+        runner: playwright
+        file: tests/e2e/scenario-ui.spec.ts
+        title: adapts Read view width for wide tables and resets across views
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-editor-read-content.test.ts
+        title: adaptive reading width expands for a wide table, resets for narrow
+          content, and cleans up listeners
+  - spec: note-editor
+    requirement: Adaptive reading page width
+    scenario: Narrow window falls back to horizontal table scrolling
+    evidence:
+      - type: test
+        runner: playwright
+        file: tests/e2e/scenario-ui.spec.ts
+        title: adapts Read view width for wide tables and resets across views
+  - spec: note-editor
+    requirement: Adaptive reading page width
+    scenario: Leaving Read view restores the default page width
+    evidence:
+      - type: test
+        runner: playwright
+        file: tests/e2e/scenario-ui.spec.ts
+        title: adapts Read view width for wide tables and resets across views
+  - spec: internationalization
+    requirement: Typed domain failures and localized presentation
+    scenario: Hidden path is reported as a complete message
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-caps-resources.test.ts
+        title: resource explorer scenarios reports a hidden resource path as a complete
+          localized resource-name message
+      - type: test
+        runner: vitest
+        file: tests/unit-core/errors-presentation.test.ts
+        title: localized error presentation maps hidden resource path problems to a
+          complete localized message without raw reasons
+  - spec: internationalization
+    requirement: Typed domain failures and localized presentation
+    scenario: Filesystem failure is wrapped in a localized template
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/errors-presentation.test.ts
+        title: localized error presentation wraps filesystem failures in a localized
+          template containing technical detail
+  - spec: code-documentation
+    requirement: Documentation coverage enforcement
+    scenario: Missing public documentation is caught
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/docs-scenarios-code-documentation.test.ts
+        title: code documentation scenarios rejects undocumented public items when
+          TypeDoc runs with warnings as errors
+  - spec: note-management
+    requirement: Create an untitled page
+    scenario: Create note in a section
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-nav-management.test.ts
+        title: note management scenarios creates a sibling page in the current section
+          when New Page is used with a nested page open
+  - spec: notebook-configuration
+    requirement: Default configuration for new notebooks
+    scenario: Default configuration failure is non-fatal
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-startup-config.test.ts
+        title: startup configuration failure scenarios continues opening a new notebook
+          when default configuration creation fails
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-nav-config-journal.test.ts
+        title: notebook configuration and journal scenarios shows a warning toast when
+          default configuration creation fails and keeps the notebook open
+  - spec: notebook-interface
+    requirement: Restore last notebook and window size
+    scenario: Last notebook unavailable
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-startup-config.test.ts
+        title: startup configuration failure scenarios reports last-notebook-unavailable
+          when the remembered notebook is missing or unreadable
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-nav-shell.test.ts
+        title: notebook interface scenarios shows a brief localized toast when the
+          remembered last notebook is unavailable
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-startup-config.test.ts
+        title: startup configuration failure scenarios keeps headless initialView null
+          and leaves GUI state untouched for a missing notebook
+  - spec: notebook-performance
+    requirement: Debounced external file watching and reconcile
+    scenario: Watcher overflow recovers
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-content-performance.test.ts
+        title: notebook performance safety scenarios coalesces watcher overflow errors
+          into a full reconcile and keeps later batches working
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-content-performance.test.ts
+        title: notebook performance safety scenarios drops queued overflow recovery
+          after the workspace is disposed
+      - type: test
+        runner: vitest
+        file: tests/electron/watcher-reconcile.test.ts
+        title: NodeFileWatcher and reconcile forwards watcher errors and unavailable
+          events to subscribers and still emits later batches

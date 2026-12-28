@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { extractLinks, parseMarkdown } from '@core/document/index';
 import type { LinkResolution } from '@core/links/index';
 import MarkdownNode from './MarkdownNode.vue';
@@ -14,6 +14,10 @@ const props = defineProps<{
 
 const store = useNotebookStore();
 const linkStates = ref<Record<string, LinkResolution>>({});
+const article = ref<HTMLElement | null>(null);
+const adaptiveWidth = ref<number | null>(null);
+let parentObserver: ResizeObserver | null = null;
+
 function annotateHeadings(node: MdNode, state: { ordinal: number }): MdNode {
   const children = node.children?.map((child) => annotateHeadings(child, state));
   if (node.type === 'heading') {
@@ -32,6 +36,45 @@ const root = computed(() => {
   }) as unknown as MdNode;
   return annotateHeadings(parsed, { ordinal: 0 });
 });
+
+function measureAdaptiveWidth(): void {
+  const element = article.value;
+  const parent = element?.parentElement;
+  if (!element || !parent) {
+    adaptiveWidth.value = null;
+    return;
+  }
+  const parentWidth = parent.clientWidth;
+  if (parentWidth <= 0) return;
+  const measured = Number.parseFloat(
+    getComputedStyle(element).getPropertyValue('--cp-read-measure') || ''
+  );
+  const baseMeasure = Number.isFinite(measured) && measured > 0 ? measured : 600;
+  const padding = 56;
+  let naturalTableWidth = 0;
+  for (const wrap of Array.from(element.querySelectorAll<HTMLElement>('.cp-table-wrap'))) {
+    const table = wrap.querySelector<HTMLElement>('table');
+    naturalTableWidth = Math.max(
+      naturalTableWidth,
+      wrap.scrollWidth,
+      table?.scrollWidth ?? 0,
+      table?.getBoundingClientRect().width ?? 0
+    );
+  }
+  if (naturalTableWidth > baseMeasure + 1) {
+    const next = Math.min(
+      parentWidth,
+      Math.max(baseMeasure + padding, naturalTableWidth + padding)
+    );
+    if (adaptiveWidth.value !== next) adaptiveWidth.value = next;
+  } else if (adaptiveWidth.value !== null) {
+    adaptiveWidth.value = null;
+  }
+}
+
+function scheduleMeasure(): void {
+  void nextTick(measureAdaptiveWidth);
+}
 
 watch(
   root,
@@ -53,6 +96,25 @@ watch(
   { immediate: true }
 );
 
+watch(root, scheduleMeasure, { flush: 'post' });
+
+onMounted(() => {
+  scheduleMeasure();
+  const parent = article.value?.parentElement;
+  if (parent && typeof ResizeObserver !== 'undefined') {
+    parentObserver = new ResizeObserver(scheduleMeasure);
+    parentObserver.observe(parent);
+  }
+  window.addEventListener('resize', scheduleMeasure);
+});
+
+onBeforeUnmount(() => {
+  parentObserver?.disconnect();
+  parentObserver = null;
+  window.removeEventListener('resize', scheduleMeasure);
+  adaptiveWidth.value = null;
+});
+
 const context = computed<ReadContext>(() => ({
   workspaceId: store.snapshot?.workspaceId ?? '',
   linkStates: linkStates.value,
@@ -65,7 +127,14 @@ const context = computed<ReadContext>(() => ({
 </script>
 
 <template>
-  <article class="cp-read-view" role="document" :aria-label="t('Page content')">
+  <article
+    ref="article"
+    class="cp-read-view"
+    :class="{ 'cp-read-view--adaptive': adaptiveWidth !== null }"
+    :style="adaptiveWidth !== null ? { width: `${adaptiveWidth}px` } : undefined"
+    role="document"
+    :aria-label="t('Page content')"
+  >
     <MarkdownNode :node="root" :ctx="context" />
   </article>
 </template>

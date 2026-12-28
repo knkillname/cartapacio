@@ -1897,16 +1897,16 @@ msgid "Open Cartapacio from the application grid or run: %1$s"
 msgstr "Apri Cartapacio dalla griglia delle applicazioni o esegui: %1$s"
 
 #: src/renderer
-msgid "Choose how to resolve the save conflict."
-msgstr "Scegli come risolvere il conflitto di salvataggio."
+msgid "Choose how to resolve the save conflict"
+msgstr "Scegli come risolvere il conflitto di salvataggio"
 
 #: src/renderer
 msgid "The page file was deleted or moved outside Cartapacio. Recreating writes your edits to the original path."
 msgstr "Il file della pagina è stato eliminato o spostato fuori da Cartapacio. Ricrearlo salva le modifiche nel percorso originale."
 
 #: src/renderer
-msgid "The page path is no longer a valid Cartapacio note. Cartapacio will not overwrite it."
-msgstr "Il percorso della pagina non è più una nota Cartapacio valida. Cartapacio non la sovrascriverà."
+msgid "The page path is no longer a valid Cartapacio page. Cartapacio will not overwrite it."
+msgstr "Il percorso della pagina non è più una pagina Cartapacio valida. Cartapacio non la sovrascriverà."
 
 #: src/renderer
 msgid "This page was modified outside Cartapacio. Reload the disk version or overwrite it with your edits."
@@ -1925,24 +1925,24 @@ msgid "Edit page"
 msgstr "Modifica pagina"
 
 #: src/renderer
-msgid "No recovered snapshots remain."
-msgstr "Non rimangono istantanee recuperate."
+msgid "No recovered snapshots remain"
+msgstr "Non rimangono istantanee recuperate"
 
 #: src/renderer
 msgid "No pages yet"
 msgstr "Ancora nessuna pagina"
 
 #: src/renderer
-msgid "Create your first page in this notebook."
-msgstr "Crea la tua prima pagina in questo quaderno."
+msgid "Create your first page in this notebook"
+msgstr "Crea la tua prima pagina in questo quaderno"
 
 #: src/renderer
 msgid "Open a notebook"
 msgstr "Apri un quaderno"
 
 #: src/renderer
-msgid "Choose a folder of Markdown pages or create a new local-first notebook."
-msgstr "Scegli una cartella di pagine Markdown o crea un nuovo quaderno locale."
+msgid "Choose a notebook of Markdown pages or create a new local-first notebook"
+msgstr "Scegli un quaderno di pagine Markdown o crea un nuovo quaderno locale"
 
 #: src/renderer
 msgid "Today’s Journal"
@@ -2017,8 +2017,8 @@ msgid "Complete task: %1$s"
 msgstr "Completa attività: %1$s"
 
 #: src/renderer
-msgid "Open source note: %1$s — %2$s"
-msgstr "Apri nota di origine: %1$s — %2$s"
+msgid "Open source page: %1$s — %2$s"
+msgstr "Apri pagina di origine: %1$s — %2$s"
 
 #: src/renderer
 msgid "Presentation"
@@ -2033,8 +2033,8 @@ msgid "Reading page resources…"
 msgstr "Lettura delle risorse della pagina…"
 
 #: src/renderer
-msgid "Add files to this page to keep them alongside its Markdown notes."
-msgstr "Aggiungi file a questa pagina per conservarli insieme alle sue note Markdown."
+msgid "Add files to this page to keep them alongside its Markdown pages"
+msgstr "Aggiungi file a questa pagina per conservarli insieme alle sue pagine Markdown"
 
 #: src/renderer
 msgid "Rename %1$s"
@@ -2093,8 +2093,8 @@ msgid "This notebook has no pages"
 msgstr "Questo quaderno non ha pagine"
 
 #: src/renderer
-msgid "Cartapacio found unsaved edits from a previous session."
-msgstr "Cartapacio ha trovato modifiche non salvate di una sessione precedente."
+msgid "Cartapacio found unsaved edits from a previous session"
+msgstr "Cartapacio ha trovato modifiche non salvate di una sessione precedente"
 
 #: src/renderer
 msgid "This surface is implemented in a later milestone"
@@ -2205,16 +2205,16 @@ msgid "Reference Destination"
 msgstr "Destinazione di riferimento"
 
 #: src/renderer/src/components/productivity/ProductivityInbox.vue
-msgid "New note"
-msgstr "Nuova nota"
+msgid "New page"
+msgstr "Nuova pagina"
 
 #: src/renderer/src/components/productivity/ProductivityInbox.vue
-msgid "Existing note"
-msgstr "Nota esistente"
+msgid "Existing page"
+msgstr "Pagina esistente"
 
 #: src/renderer/src/components/productivity/ProductivityInbox.vue
-msgid "Note path"
-msgstr "Percorso della nota"
+msgid "Page path"
+msgstr "Percorso della pagina"
 
 #: src/renderer/src/components/productivity/ProductivityInbox.vue
 msgid "Save Reference"
@@ -2237,12 +2237,12 @@ msgid "Follow-up date"
 msgstr "Data di follow-up"
 
 #: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
-msgid "Actions note"
-msgstr "Nota delle azioni"
+msgid "Actions page"
+msgstr "Pagina delle azioni"
 
 #: src/renderer/src/components/productivity/ProductivityInbox.vue src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
-msgid "Waiting note"
-msgstr "Nota delle attese"
+msgid "Waiting page"
+msgstr "Pagina delle attese"
 
 #: src/renderer/src/components/productivity/ProductivityInbox.vue
 msgid "Contexts"
@@ -2293,24 +2293,24 @@ msgid "Productivity Layout"
 msgstr "Struttura di Produttività"
 
 #: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
-msgid "Choose the notes and folder used by the productivity workflow; paths are relative to the notebook"
-msgstr "Scegli le note e la cartella usate dal flusso di produttività; i percorsi sono relativi al taccuino"
+msgid "Choose the pages and locations used by the productivity workflow; paths are relative to the notebook"
+msgstr "Scegli le pagine e le posizioni usate dal flusso di produttività; i percorsi sono relativi al taccuino"
 
 #: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
 msgid "Suggested paths follow the application language only until this configuration is saved"
 msgstr "I percorsi suggeriti seguono la lingua dell’applicazione solo finché non viene salvata questa configurazione"
 
 #: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
-msgid "Inbox note"
-msgstr "Nota della posta in arrivo"
+msgid "Inbox page"
+msgstr "Pagina della posta in arrivo"
 
 #: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
-msgid "Someday note"
-msgstr "Nota Un giorno"
+msgid "Someday page"
+msgstr "Pagina Un giorno"
 
 #: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
-msgid "Projects folder"
-msgstr "Cartella dei progetti"
+msgid "Projects location"
+msgstr "Posizione dei progetti"
 
 #: src/renderer/src/components/productivity/ProductivityLayoutDialog.vue
 msgid "Use Language Suggestions"
@@ -2365,8 +2365,8 @@ msgid "Follow-up date without a waiting item"
 msgstr "Data di follow-up senza elemento in attesa"
 
 #: src/renderer/src/components/productivity/ProductivityView.vue src/renderer/src/stores/productivity.ts
-msgid "The configured note is not a valid Cartapacio note"
-msgstr "La nota configurata non è una nota Cartapacio valida"
+msgid "The configured page is not a valid Cartapacio page"
+msgstr "La pagina configurata non è una pagina Cartapacio valida"
 
 #: src/renderer/src/components/productivity/ProductivityView.vue
 msgid "Productivity Views"
@@ -2641,16 +2641,16 @@ msgid "Check the entered values and try again"
 msgstr "Controlla i valori inseriti e riprova"
 
 #: src/renderer/src/stores/productivity.ts
-msgid "That note or item no longer exists"
-msgstr "Quella nota o quell’elemento non esiste più"
+msgid "That page or item no longer exists"
+msgstr "Quella pagina o elemento non esiste più"
 
 #: src/renderer/src/stores/productivity.ts
-msgid "The note changed outside this view. Refresh and try again."
-msgstr "La nota è cambiata fuori da questa vista. Aggiorna e riprova."
+msgid "The page changed outside this view. Refresh and try again."
+msgstr "La pagina è cambiata fuori da questa vista. Aggiorna e riprova."
 
 #: src/renderer/src/stores/productivity.ts
-msgid "That note is not an active project"
-msgstr "Quella nota non è un progetto attivo"
+msgid "That page is not an active project"
+msgstr "Quella pagina non è un progetto attivo"
 
 #: src/renderer/src/stores/productivity.ts
 msgid "This project still has open tasks"
@@ -2661,8 +2661,8 @@ msgid "The item was copied but could not be removed from the inbox"
 msgstr "L’elemento è stato copiato, ma non è stato possibile rimuoverlo dalla posta in arrivo"
 
 #: src/renderer/src/stores/productivity.ts
-msgid "A note already exists at that location"
-msgstr "Esiste già una nota in quella posizione"
+msgid "A page already exists at that location"
+msgstr "Esiste già una pagina in quella posizione"
 
 #: src/renderer/src/stores/productivity.ts
 msgid "The operation could not be saved. Check the notebook and try again."
@@ -2709,8 +2709,8 @@ msgid "No contexts yet"
 msgstr "Ancora nessun contesto"
 
 #: src/renderer/src/components/productivity/ProductivityInbox.vue
-msgid "No other notes available"
-msgstr "Nessun’altra nota disponibile"
+msgid "No other pages available"
+msgstr "Nessun’altra pagina disponibile"
 
 #: src/renderer/src/components/productivity/ProductivityView.vue
 msgid "Open Waiting For"
@@ -2731,3 +2731,35 @@ msgstr "Cattura un’idea…"
 #: src/core/features/registry.ts
 msgid "Capture ideas, organize projects and next actions, and review commitments"
 msgstr "Catturare idee, organizzare progetti e prossime azioni e rivedere gli impegni"
+
+#: src/renderer/src/components/AboutDialog.vue:20
+msgid "Version %1$s"
+msgstr "Versione %1$s"
+
+#: src/renderer/src/errors.ts:35
+msgid "Resource name cannot contain the hidden component “%1$s”"
+msgstr "Il nome della risorsa non può contenere il componente nascosto «%1$s»"
+
+#: src/renderer/src/errors.ts:35
+msgid "The path cannot contain the hidden component “%1$s”"
+msgstr "Il percorso non può contenere il componente nascosto «%1$s»"
+
+#: src/renderer/src/errors.ts:35
+msgid "The resource name is not valid"
+msgstr "Il nome della risorsa non è valido"
+
+#: src/renderer/src/errors.ts:35
+msgid "The path is not valid"
+msgstr "Il percorso non è valido"
+
+#: src/renderer/src/errors.ts:35
+msgid "The operation failed: %1$s"
+msgstr "L’operazione non è riuscita: %1$s"
+
+#: src/renderer/src/stores/notebook.ts:795
+msgid "Could not create the default notebook configuration; opening with defaults"
+msgstr "Impossibile creare la configurazione predefinita del quaderno; apertura con i valori predefiniti"
+
+#: src/renderer/src/stores/notebook.ts:800
+msgid "Last notebook is unavailable; choose a notebook to continue"
+msgstr "L’ultimo quaderno non è disponibile; scegli un quaderno per continuare"

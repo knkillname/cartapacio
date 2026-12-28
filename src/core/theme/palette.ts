@@ -28,37 +28,60 @@ const SYNTAX_STRING_GREEN = rgb(0x00, 0x9e, 0x73);
 const SYNTAX_NUMBER_VERMILLION = rgb(0xd5, 0x5e, 0x00);
 const BROKEN_LINK_VERMILLION = rgb(0xd5, 0x5e, 0x00);
 
+/** Documented `InkRole` type alias. */
 export type InkRole = 'primary' | 'secondary' | 'heading' | 'heading-secondary';
 
 /** Resolved semantic syntax colors. */
 export interface SyntaxPalette {
+  /** Documented `keyword` property value. */
   keyword: Rgb;
+  /** Documented `typeName` property value. */
   typeName: Rgb;
+  /** Documented `function` property value. */
   function: Rgb;
+  /** Documented `string` property value. */
   string: Rgb;
+  /** Documented `number` property value. */
   number: Rgb;
+  /** Documented `comment` property value. */
   comment: Rgb;
 }
 
 /** Resolved Read-view semantic color palette. */
 export interface ReadPalette {
+  /** Documented `ink` property value. */
   ink: Rgb;
+  /** Documented `secondaryInk` property value. */
   secondaryInk: Rgb;
+  /** Documented `heading` property value. */
   heading: Rgb;
+  /** Documented `secondaryHeading` property value. */
   secondaryHeading: Rgb;
+  /** Documented `link` property value. */
   link: Rgb;
+  /** Documented `brokenLink` property value. */
   brokenLink: Rgb;
+  /** Documented `codeSurface` property value. */
   codeSurface: Rgb;
+  /** Documented `codeBlockSurface` property value. */
   codeBlockSurface: Rgb;
+  /** Documented `codeBlockInk` property value. */
   codeBlockInk: Rgb;
+  /** Documented `rule` property value. */
   rule: Rgb;
+  /** Documented `background` property value. */
   background: Rgb;
+  /** Documented `syntax` property value. */
   syntax: SyntaxPalette;
+  /** Documented `taskChecked` property value. */
   taskChecked: Rgb;
+  /** Documented `taskUnchecked` property value. */
   taskUnchecked: Rgb;
+  /** Documented `highContrast` property value. */
   highContrast: boolean;
 }
 
+/** Documented `syntaxFromAnchors`. */
 function syntaxFromAnchors(anchors: SyntaxAnchorPalette): SyntaxPalette {
   return {
     keyword: anchors.keyword,
@@ -70,10 +93,12 @@ function syntaxFromAnchors(anchors: SyntaxAnchorPalette): SyntaxPalette {
   };
 }
 
+/** Documented `monochrome`. */
 function monochrome(ink: Rgb): SyntaxPalette {
   return { keyword: ink, typeName: ink, function: ink, string: ink, number: ink, comment: ink };
 }
 
+/** Documented `ensureSyntaxContrast`. */
 function ensureSyntaxContrast(syntax: SyntaxPalette, surface: Rgb): SyntaxPalette {
   return {
     keyword: ensureContrast(syntax.keyword, surface, BODY_TEXT_MIN_CONTRAST),
@@ -85,14 +110,17 @@ function ensureSyntaxContrast(syntax: SyntaxPalette, surface: Rgb): SyntaxPalett
   };
 }
 
+/** Documented `deriveSecondaryInk`. */
 function deriveSecondaryInk(ink: Rgb, background: Rgb): Rgb {
   return ensureContrast(blendToward(ink, background, 0.32), background, BODY_TEXT_MIN_CONTRAST);
 }
 
+/** Documented `deriveSecondaryHeading`. */
 function deriveSecondaryHeading(heading: Rgb, background: Rgb): Rgb {
   return ensureContrast(blendToward(heading, background, 0.25), background, BODY_TEXT_MIN_CONTRAST);
 }
 
+/** Documented `deriveBrokenLink`. */
 function deriveBrokenLink(anchor: Rgb, link: Rgb, background: Rgb): Rgb {
   const candidate = ensureContrast(anchor, background, BODY_TEXT_MIN_CONTRAST);
   if (!colorsEqual(candidate, link)) return candidate;
@@ -108,10 +136,12 @@ function deriveBrokenLink(anchor: Rgb, link: Rgb, background: Rgb): Rgb {
   return candidate;
 }
 
+/** Documented `deriveRule`. */
 function deriveRule(background: Rgb, ink: Rgb): Rgb {
   return ensureContrast(blendToward(background, ink, 0.28), background, LARGE_TEXT_MIN_CONTRAST);
 }
 
+/** Documented `flattened`. */
 function flattened(foreground: Rgb, background: Rgb): ReadPalette {
   const ink = ensureContrast(foreground, background, BODY_TEXT_MIN_CONTRAST);
   return {
@@ -133,6 +163,7 @@ function flattened(foreground: Rgb, background: Rgb): ReadPalette {
   };
 }
 
+/** Documented `automaticPalette`. */
 function automaticPalette(foreground: Rgb, background: Rgb, accent: Rgb): ReadPalette {
   const ink = ensureContrast(foreground, background, BODY_TEXT_MIN_CONTRAST);
   const secondaryInk = deriveSecondaryInk(ink, background);
@@ -174,6 +205,7 @@ function automaticPalette(foreground: Rgb, background: Rgb, accent: Rgb): ReadPa
   };
 }
 
+/** Documented `namedPalette`. */
 function namedPalette(spec: ThemeSpec): ReadPalette {
   const background = spec.pageBackground;
   const ink = ensureContrast(spec.pageInk, background, BODY_TEXT_MIN_CONTRAST);

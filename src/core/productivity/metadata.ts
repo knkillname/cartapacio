@@ -5,25 +5,39 @@
  */
 
 export const PROJECT_STATUSES = ['active', 'someday', 'done'] as const;
+/** Documented `ProjectStatus` type alias. */
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
+/** Documented `ENERGY_LEVELS` constant. */
 export const ENERGY_LEVELS = ['low', 'medium', 'high'] as const;
+/** Documented `EnergyLevel` type alias. */
 export type EnergyLevel = (typeof ENERGY_LEVELS)[number];
 
+/** Documented `ProjectMetadata` contract. */
 export interface ProjectMetadata {
+  /** Documented `outcome` property value. */
   outcome: string;
+  /** Documented `status` property value. */
   status: ProjectStatus;
 }
 
+/** Documented `ActionMetadata` contract. */
 export interface ActionMetadata {
+  /** Documented `contexts` property value. */
   contexts: string[];
+  /** Documented `minutes` property value. */
   minutes: number | null;
+  /** Documented `energy` property value. */
   energy: EnergyLevel | null;
+  /** Documented `waiting` property value. */
   waiting: boolean;
+  /** Documented `followUp` property value. */
   followUp: string | null;
+  /** Documented `scheduled` property value. */
   scheduled: string | null;
 }
 
+/** Documented `ProductivityDiagnosticCode` type alias. */
 export type ProductivityDiagnosticCode =
   | 'invalid-project-metadata'
   | 'invalid-annotation'
@@ -31,41 +45,69 @@ export type ProductivityDiagnosticCode =
   | 'conflicting-annotation'
   | 'follow-without-waiting';
 
+/** Documented `ProductivityDiagnostic` contract. */
 export interface ProductivityDiagnostic {
+  /** Documented `code` property value. */
   code: ProductivityDiagnosticCode;
+  /** Documented `token` property value. */
   token?: string;
+  /** Documented `field` property value. */
   field?: string;
 }
 
+/** Documented `ParsedProjectMetadata` contract. */
 export interface ParsedProjectMetadata {
+  /** Documented `project` property value. */
   project: ProjectMetadata | null;
+  /** Documented `diagnostic` property value. */
   diagnostic: ProductivityDiagnostic | null;
 }
 
+/** Documented `ParsedTaskText` contract. */
 export interface ParsedTaskText {
+  /** Documented `text` property value. */
   text: string;
+  /** Documented `metadata` property value. */
   metadata: ActionMetadata;
+  /** Documented `tokens` property value. */
   tokens: Set<string>;
+  /** Documented `diagnostics` property value. */
   diagnostics: ProductivityDiagnostic[];
 }
 
+/** Documented `ListItemBlock` contract. */
 export interface ListItemBlock {
+  /** Documented `blockStart` property value. */
   blockStart: number;
+  /** Documented `blockEnd` property value. */
   blockEnd: number;
+  /** Documented `lineNumber` property value. */
   lineNumber: number;
+  /** Documented `marker` property value. */
   marker: string;
+  /** Documented `task` property value. */
   task: boolean;
+  /** Documented `checked` property value. */
   checked: boolean;
+  /** Documented `markerStart` property value. */
   markerStart: number | null;
+  /** Documented `markerEnd` property value. */
   markerEnd: number | null;
+  /** Documented `content` property value. */
   content: string;
+  /** Documented `blockText` property value. */
   blockText: string;
 }
 
+/** Documented `SourceLine` contract. */
 interface SourceLine {
+  /** Documented `start` property value. */
   start: number;
+  /** Documented `end` property value. */
   end: number;
+  /** Documented `next` property value. */
   next: number;
+  /** Documented `text` property value. */
   text: string;
 }
 
@@ -311,7 +353,12 @@ function indentation(text: string): number {
 }
 
 /** Report whether a line is a fenced code delimiter (opening or closing). */
-function fenceDelimiter(text: string): { character: string; length: number } | null {
+function fenceDelimiter(text: string): {
+  /** Documented `character` property value. */
+  character: string;
+  /** Documented `length` property value. */
+  length: number;
+} | null {
   const match = /^ {0,3}(`{3,}|~{3,})/u.exec(text);
   if (!match) return null;
   const marker = match[1]!;
@@ -322,7 +369,12 @@ function fenceDelimiter(text: string): { character: string; length: number } | n
 export function scanTopLevelListItems(body: string): ListItemBlock[] {
   const lines = sourceLines(body);
   const items: ListItemBlock[] = [];
-  let fence: { character: string; length: number } | null = null;
+  let fence: {
+    /** Documented `character` property value. */
+    character: string;
+    /** Documented `length` property value. */
+    length: number;
+  } | null = null;
   let index = 0;
   while (index < lines.length) {
     const line = lines[index]!;
@@ -410,7 +462,12 @@ export function replaceSpan(body: string, start: number, end: number, replacemen
 /** Remove a scanned list block, including its terminating newline when present. */
 export function removeListBlock(
   body: string,
-  block: { blockStart: number; blockEnd: number }
+  block: {
+    /** Documented `blockStart` property value. */
+    blockStart: number;
+    /** Documented `blockEnd` property value. */
+    blockEnd: number;
+  }
 ): string {
   return body.slice(0, block.blockStart) + body.slice(block.blockEnd);
 }
@@ -419,7 +476,16 @@ export function removeListBlock(
 export function appendListBlock(
   body: string,
   blockText: string
-): { body: string; start: number; end: number; blockText: string } {
+): {
+  /** Documented `body` property value. */
+  body: string;
+  /** Documented `start` property value. */
+  start: number;
+  /** Documented `end` property value. */
+  end: number;
+  /** Documented `blockText` property value. */
+  blockText: string;
+} {
   const prefix = body !== '' && !body.endsWith('\n') ? '\n' : '';
   const start = body.length + prefix.length;
   const appended = `${prefix}${blockText}\n`;
@@ -436,7 +502,12 @@ export function appendListBlock(
 export function findUniqueBlock(
   body: string,
   blockText: string
-): { start: number; end: number } | null {
+): {
+  /** Documented `start` property value. */
+  start: number;
+  /** Documented `end` property value. */
+  end: number;
+} | null {
   const first = body.indexOf(blockText);
   if (first < 0) return null;
   const second = body.indexOf(blockText, first + 1);

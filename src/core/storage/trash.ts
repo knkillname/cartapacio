@@ -13,26 +13,39 @@ export type TrashKind = 'page' | 'resource';
 
 /** Parsed trash entry metadata. */
 export interface TrashEntry {
+  /** Documented `id` property value. */
   id: string;
+  /** Documented `kind` property value. */
   kind: TrashKind;
+  /** Documented `notebookRoot` property value. */
   notebookRoot: string;
+  /** Documented `pageBase` property value. */
   pageBase: string;
+  /** Documented `resourcePath` property value. */
   resourcePath: string | null;
+  /** Documented `label` property value. */
   label: string;
+  /** Documented `deletedAt` property value. */
   deletedAt: string;
 }
 
 /** Complete metadata plus relative directory/file payload paths. */
 export interface StoredTrashEntry {
+  /** Documented `entry` property value. */
   entry: TrashEntry;
+  /** Documented `directories` property value. */
   directories: string[];
+  /** Documented `files` property value. */
   files: string[];
 }
 
 /** Result of planning a restore collision check. */
 export interface TrashRestorePlan {
+  /** Documented `directories` property value. */
   directories: string[];
+  /** Documented `files` property value. */
   files: string[];
+  /** Documented `conflicts` property value. */
   conflicts: string[];
 }
 

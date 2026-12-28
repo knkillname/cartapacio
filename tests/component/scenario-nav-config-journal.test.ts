@@ -308,6 +308,23 @@ describe('notebook configuration and journal scenarios', () => {
     expect(document.body.querySelector('.cp-toast[role="alert"]')).toBeTruthy();
   });
 
+  it('shows a warning toast when default configuration creation fails and keeps the notebook open', async () => {
+    const state = freshState(
+      makeSnapshot(),
+      { basePath: 'Current' as never, contentPath: 'Current.md' as never, draft: false },
+      ['default-config-failed']
+    );
+    installBridge(state);
+    await mountApp();
+    const app = useAppStore();
+    expect(useNotebookStore().hasNotebook).toBe(true);
+    expect(app.toasts.at(-1)).toMatchObject({
+      message: 'Could not create the default notebook configuration; opening with defaults',
+      kind: 'error'
+    });
+    expect(document.body.querySelector('.cp-toast[role="alert"]')).toBeTruthy();
+  });
+
   it('warns and stores journal notes under the default Journal folder when journal folder is invalid', async () => {
     const state = freshState(
       makeSnapshot({

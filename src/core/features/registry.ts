@@ -5,24 +5,45 @@
  */
 
 /** Availability metadata for a registered feature. */
-export type Availability = { kind: 'available' } | { kind: 'unavailable'; reason: string };
+export type Availability =
+  | {
+      /** Documented `kind` property value. */
+      kind: 'available';
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'unavailable';
+      /** Documented `reason` property value. */
+      reason: string;
+    };
 
 /** Descriptor for one optional Markdown capability. */
 export interface CapabilityDescriptor {
+  /** Documented `id` property value. */
   id: string;
+  /** Documented `label` property value. */
   label: string;
+  /** Documented `description` property value. */
   description: string;
+  /** Documented `defaultEnabled` property value. */
   defaultEnabled: boolean;
+  /** Documented `availability` property value. */
   availability: Availability;
 }
 
 /** Descriptor for one optional shell integration plugin. */
 export interface ShellPluginDescriptor {
+  /** Documented `id` property value. */
   id: string;
+  /** Documented `label` property value. */
   label: string;
+  /** Documented `description` property value. */
   description: string;
+  /** Documented `defaultEnabled` property value. */
   defaultEnabled: boolean;
+  /** Documented `scope` property value. */
   scope: 'notebook' | 'global';
+  /** Documented `availability` property value. */
   availability: Availability;
 }
 

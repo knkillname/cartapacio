@@ -10,7 +10,7 @@ defineEmits<{ open: []; create: [] }>();
     <img :src="illustration" alt="" class="cp-status-illustration" width="240" />
     <h2>{{ t('Open a notebook') }}</h2>
     <p class="cp-row-description">
-      {{ t('Choose a folder of Markdown pages or create a new local-first notebook.') }}
+      {{ t('Choose a notebook of Markdown pages or create a new local-first notebook') }}
     </p>
     <div class="cp-placeholder-actions">
       <button type="button" class="cp-button cp-button--suggested" @click="$emit('open')">

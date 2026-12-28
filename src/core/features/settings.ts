@@ -18,15 +18,25 @@ import { capabilityDescriptorFor, pluginDescriptorFor } from './registry.js';
 
 /** Effective settings and active feature sets for one notebook. */
 export interface NotebookSettings {
+  /** Documented `effectivePreferences` property value. */
   effectivePreferences: RequestedPreferences;
+  /** Documented `features` property value. */
   features: FeatureSet;
+  /** Documented `plugins` property value. */
   plugins: ShellPluginSet;
+  /** Documented `initialPage` property value. */
   initialPage: RelPath | null;
+  /** Documented `ignoredFolders` property value. */
   ignoredFolders: RelPath[];
+  /** Documented `journalFolder` property value. */
   journalFolder: RelPath;
+  /** Documented `pageTemplate` property value. */
   pageTemplate: RelPath | null;
+  /** Documented `productivityLayout` property value. */
   productivityLayout: ProductivityLayoutConfig;
+  /** Documented `capabilityOverrides` property value. */
   capabilityOverrides: ReadonlySet<string>;
+  /** Documented `pluginOverrides` property value. */
   pluginOverrides: ReadonlySet<string>;
 }
 

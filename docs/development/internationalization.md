@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Internationalization
 created: 2026-12-17T12:00:00+00:00
-updated: 2026-12-27T01:30:00+00:00
+updated: 2026-12-28T06:15:08+00:00
 tags:
   - documentation
   - development
@@ -44,7 +44,7 @@ Compiled `.mo` catalogs, compiled JSON catalogs, and generated `.desktop` entrie
 
 ## Writing translatable strings
 
-In the Vue renderer, use the reactive helpers from `src/renderer/src/i18n/` (`t`, `tn`, `tf`, and `tnf`) instead of hardcoded user-facing strings. In Electron main-process code and pure core modules, use the `I18n` runtime from `src/core/i18n/` (or the host `i18n` instance) with the same message helpers. Keep messages complete rather than concatenating fragments, use positional placeholders (`%1$s`, `%2$d`) when translators may need to reorder values, and use plural helpers for count-dependent text. Translations may include a single `_` before a letter to choose a mnemonic for controls that use access keys; accessible names strip those markers.
+In the Vue renderer, use the reactive helpers from `src/renderer/src/i18n/` (`t`, `tn`, `tf`, and `tnf`) instead of hardcoded user-facing strings. In Electron main-process code and pure core modules, use the `I18n` runtime from `src/core/i18n/` (or the host `i18n` instance) with the same message helpers. Keep messages complete rather than concatenating fragments, use positional placeholders (`%1$s`, `%2$d`) when translators may need to reorder values, and use plural helpers for count-dependent text. Translations may include a single `_` before a letter to choose a mnemonic for controls that use access keys; accessible names strip those markers. Core domain errors carry structured codes and `pathProblem` kinds rather than raw English reasons; the renderer presentation helper maps hidden-path resource failures to complete localized messages and wraps filesystem failures in localized templates containing the technical detail.
 
 The renderer bundles the raw source `.po` catalogs for the five shipped locales at build time so locale selection/fallback works offline even without a compiled catalog directory; when the host supplies a compiled JSON catalog (from `CARTAPACIO_LOCALEDIR`, `<app>/resources/locale`, or XDG/installed locale paths), that catalog overrides the bundled one. Native main-process strings, the desktop entry, and the installer use compiled catalogs.
 

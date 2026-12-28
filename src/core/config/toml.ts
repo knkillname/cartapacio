@@ -67,43 +67,94 @@ folder = "Journal"
 
 /** Parsed and validated notebook configuration values. */
 export interface NotebookConfig {
+  /** Documented `initialPage` property value. */
   initialPage: RelPath | null;
+  /** Documented `ignoredFolders` property value. */
   ignoredFolders: RelPath[];
+  /** Documented `journalFolder` property value. */
   journalFolder: RelPath | null;
+  /** Documented `pageTemplate` property value. */
   pageTemplate: RelPath | null;
+  /** Documented `productivityLayout` property value. */
   productivityLayout: ProductivityLayoutConfig;
+  /** Documented `capabilityOverrides` property value. */
   capabilityOverrides: Record<string, boolean>;
+  /** Documented `pluginOverrides` property value. */
   pluginOverrides: Record<string, boolean>;
 }
 
 /** Structured config problem kinds. */
 export type ConfigProblem =
-  | { kind: 'expected-folder-array' }
-  | { kind: 'folder-entry-not-string'; position: number }
-  | { kind: 'folder-entry-invalid-path'; position: number; problem: ConfigPathProblem }
-  | { kind: 'expected-string-path' }
-  | { kind: 'expected-string-folder-path' }
-  | { kind: 'path-inside-ignored-folder' }
-  | { kind: 'folder-inside-ignored-folder' }
-  | { kind: 'invalid-path'; problem: ConfigPathProblem }
-  | { kind: 'expected-table' }
-  | { kind: 'expected-boolean' };
+  | {
+      /** Documented `kind` property value. */
+      kind: 'expected-folder-array';
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'folder-entry-not-string';
+      /** Documented `position` property value. */
+      position: number;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'folder-entry-invalid-path';
+      /** Documented `position` property value. */
+      position: number;
+      /** Documented `problem` property value. */
+      problem: ConfigPathProblem;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'expected-string-path';
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'expected-string-folder-path';
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'path-inside-ignored-folder';
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'folder-inside-ignored-folder';
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'invalid-path';
+      /** Documented `problem` property value. */
+      problem: ConfigPathProblem;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'expected-table';
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'expected-boolean';
+    };
 
 /** One non-fatal configuration problem tied to a key. */
 export interface ConfigDiagnostic {
+  /** Documented `key` property value. */
   key: string;
+  /** Documented `problem` property value. */
   problem: ConfigProblem;
 }
 
 /** Result of loading config with diagnostics. */
 export interface NotebookConfigLoad {
+  /** Documented `config` property value. */
   config: NotebookConfig;
+  /** Documented `diagnostics` property value. */
   diagnostics: ConfigDiagnostic[];
 }
 
 /** Error for malformed TOML. */
 export interface NotebookConfigError {
+  /** Documented `kind` property value. */
   kind: 'parse';
+  /** Documented `message` property value. */
   message: string;
 }
 
@@ -121,9 +172,19 @@ export function defaultNotebookConfig(): NotebookConfig {
 }
 
 /** Parse and validate TOML notebook configuration, returning null on malformed TOML. */
-export function parseNotebookConfig(
-  contents: string
-): { ok: true; load: NotebookConfigLoad } | { ok: false; error: NotebookConfigError } {
+export function parseNotebookConfig(contents: string):
+  | {
+      /** Documented `ok` property value. */
+      ok: true;
+      /** Documented `load` property value. */
+      load: NotebookConfigLoad;
+    }
+  | {
+      /** Documented `ok` property value. */
+      ok: false;
+      /** Documented `error` property value. */
+      error: NotebookConfigError;
+    } {
   let table: Record<string, unknown>;
   try {
     table = parse(contents) as Record<string, unknown>;

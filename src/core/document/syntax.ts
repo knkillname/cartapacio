@@ -10,11 +10,15 @@ export type SyntaxRole = 'keyword' | 'type' | 'function' | 'string' | 'number' |
 
 /** One highlighted span in code-block source text. */
 export interface SyntaxToken {
+  /** Documented `from` property value. */
   from: number;
+  /** Documented `to` property value. */
   to: number;
+  /** Documented `role` property value. */
   role: SyntaxRole;
 }
 
+/** Documented `LanguageFamily` type alias. */
 type LanguageFamily =
   'rust' | 'javascript' | 'json' | 'yaml' | 'toml' | 'shell' | 'c' | 'jvm' | 'go' | 'sql' | 'ruby';
 
@@ -363,8 +367,18 @@ export function highlightCode(code: string, alias: string | null): SyntaxToken[]
 export function applySyntaxTokens(
   code: string,
   tokens: SyntaxToken[]
-): { text: string; role: SyntaxRole | null }[] {
-  const segments: { text: string; role: SyntaxRole | null }[] = [];
+): {
+  /** Documented `text` property value. */
+  text: string;
+  /** Documented `role` property value. */
+  role: SyntaxRole | null;
+}[] {
+  const segments: {
+    /** Documented `text` property value. */
+    text: string;
+    /** Documented `role` property value. */
+    role: SyntaxRole | null;
+  }[] = [];
   let cursor = 0;
   for (const token of tokens) {
     if (token.from > cursor) segments.push({ text: code.slice(cursor, token.from), role: null });

@@ -17,13 +17,17 @@ const MAX_HEADER_BYTES = 64 * 1024;
 
 /** Optional metadata cache for repeated scans keyed by path and stat identity. */
 export interface ScanMetadataCache {
+  /** Documented `get` operation. */
   get(path: RelPath, size: number, mtimeMs: number): boolean | undefined;
+  /** Documented `set` operation. */
   set(path: RelPath, size: number, mtimeMs: number, isNote: boolean): void;
 }
 
 /** Scan options for cancellation and metadata reuse. */
 export interface ScanOptions {
+  /** Documented `shouldCancel` property value. */
   shouldCancel?: () => boolean;
+  /** Documented `cache` property value. */
   cache?: ScanMetadataCache;
 }
 
@@ -38,6 +42,7 @@ export async function scanNotebook(
   return sortPages(pages);
 }
 
+/** Documented `scanDirectory`. */
 async function scanDirectory(
   storage: StorageAdapter,
   directoryRel: RelPath | null,
@@ -48,8 +53,20 @@ async function scanDirectory(
 ): Promise<void> {
   if (options.shouldCancel?.()) throw new Error('cancelled');
   const entries = await storage.listDir(directoryRel);
-  const directories: { name: string; basePath: RelPath }[] = [];
-  const markdownFiles: { stem: string; contentPath: RelPath; isNote: boolean }[] = [];
+  const directories: {
+    /** Documented `name` property value. */
+    name: string;
+    /** Documented `basePath` property value. */
+    basePath: RelPath;
+  }[] = [];
+  const markdownFiles: {
+    /** Documented `stem` property value. */
+    stem: string;
+    /** Documented `contentPath` property value. */
+    contentPath: RelPath;
+    /** Documented `isNote` property value. */
+    isNote: boolean;
+  }[] = [];
 
   for (const entry of entries) {
     if (options.shouldCancel?.()) throw new Error('cancelled');
@@ -113,6 +130,7 @@ async function scanDirectory(
   });
 }
 
+/** Documented `inspectEntry`. */
 async function inspectEntry(
   storage: StorageAdapter,
   path: RelPath,

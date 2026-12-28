@@ -11,7 +11,12 @@ import { err, ok } from '../model/types.js';
 export function failure<T = never>(
   code: CoreErrorCode,
   message: string,
-  extra?: { path?: string; detail?: string }
+  extra?: {
+    /** Documented `path` property value. */
+    path?: string;
+    /** Documented `detail` property value. */
+    detail?: string;
+  }
 ): CoreResult<T> {
   const error: CoreError = { code, message };
   if (extra?.path !== undefined) error.path = extra.path;

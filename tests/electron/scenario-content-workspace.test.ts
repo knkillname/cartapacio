@@ -113,7 +113,7 @@ describe('notebook workspace lifecycle scenarios', () => {
     await service.init();
     const restored = await service.initialView();
     expect(restored?.opened).toMatchObject({ contentPath: 'Restored.md', draft: false });
-    expect(restored?.snapshot.rootName).toBe('Restored');
+    expect(restored?.snapshot?.rootName).toBe('Restored');
 
     const base2 = tempDir();
     const freshRoot = join(base2, 'FreshStart');
@@ -190,7 +190,7 @@ describe('notebook workspace lifecycle scenarios', () => {
     await service.init();
     const restored = await service.initialView();
     expect(restored?.opened?.contentPath).toBe('Remembered.md');
-    expect(restored?.snapshot.rootName).toBe('Remembered');
+    expect(restored?.snapshot?.rootName).toBe('Remembered');
   });
 
   it('excludes a nested ignored folder configured in cartapacio.toml', async () => {

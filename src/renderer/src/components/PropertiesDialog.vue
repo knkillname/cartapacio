@@ -5,11 +5,16 @@ import { i18nState, t, tf } from '../i18n';
 import { useNotebookStore } from '../stores/notebook';
 import { usePropertiesStore } from '../stores/properties';
 import ModalDialog from './ModalDialog.vue';
+import MnemonicLabel from './MnemonicLabel.vue';
+import { useSurfaceAccessKeys } from '../composables/useAccessKeys';
 
 const notebook = useNotebookStore();
 const properties = usePropertiesStore();
 const tagInput = ref('');
 const infoExpanded = ref(true);
+const accessKeys = computed(() =>
+  useSurfaceAccessKeys([t('Tags'), t('Page Information'), t('Close')])
+);
 
 const propertyValues = computed(() => properties.properties);
 const infoEnabled = computed(() =>
@@ -59,7 +64,9 @@ async function activateLink(link: Parameters<typeof properties.activateLink>[0])
   <ModalDialog :open="properties.dialogOpen" :title="t('Properties')" @close="properties.close()">
     <div v-if="propertyValues" class="cp-properties-dialog">
       <section class="cp-properties-tags" :aria-label="t('Tags')">
-        <label class="cp-field-label" for="properties-tags-input">{{ t('Tags') }}</label>
+        <label class="cp-field-label" for="properties-tags-input">
+          <MnemonicLabel :label="t('Tags')" :mnemonic="accessKeys[0] ?? null" />
+        </label>
         <ul
           v-if="propertyValues.tags.length > 0"
           class="cp-tag-list"
@@ -86,6 +93,8 @@ async function activateLink(link: Parameters<typeof properties.activateLink>[0])
           class="cp-input cp-tag-input"
           type="text"
           data-autofocus
+          :data-access-key="accessKeys[0] ?? undefined"
+          :aria-keyshortcuts="accessKeys[0] ? `Alt+${accessKeys[0]}` : undefined"
           :disabled="!propertyValues.tagsEditable || properties.saving"
           :placeholder="propertyValues.tagsEditable ? t('Add tag') : t('Tags cannot be edited')"
           :aria-label="propertyValues.tagsEditable ? t('Add tag') : t('Tags cannot be edited')"
@@ -118,10 +127,12 @@ async function activateLink(link: Parameters<typeof properties.activateLink>[0])
           type="button"
           class="cp-info-toggle"
           :aria-expanded="infoExpanded ? 'true' : 'false'"
+          :data-access-key="accessKeys[1] ?? undefined"
+          :aria-keyshortcuts="accessKeys[1] ? `Alt+${accessKeys[1]}` : undefined"
           @click="infoExpanded = !infoExpanded"
         >
           <span aria-hidden="true">{{ infoExpanded ? '▾' : '▸' }}</span>
-          {{ t('Page Information') }}
+          <MnemonicLabel :label="t('Page Information')" :mnemonic="accessKeys[1] ?? null" />
         </button>
         <div v-if="infoExpanded" class="cp-info-sections">
           <section class="cp-info-section" :aria-label="t('What Links Here')">
@@ -202,8 +213,14 @@ async function activateLink(link: Parameters<typeof properties.activateLink>[0])
       </section>
     </div>
     <template #footer>
-      <button type="button" class="cp-button" @click="properties.close()">
-        {{ t('Close') }}
+      <button
+        type="button"
+        class="cp-button"
+        :data-access-key="accessKeys[2] ?? undefined"
+        :aria-keyshortcuts="accessKeys[2] ? `Alt+${accessKeys[2]}` : undefined"
+        @click="properties.close()"
+      >
+        <MnemonicLabel :label="t('Close')" :mnemonic="accessKeys[2] ?? null" />
       </button>
     </template>
   </ModalDialog>

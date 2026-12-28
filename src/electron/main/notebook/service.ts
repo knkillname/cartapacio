@@ -4,9 +4,9 @@
  * config/journals/trash/recovery, and background search/task jobs.
  */
 
-import { existsSync, lstatSync, realpathSync, statSync } from 'node:fs';
-import { basename, resolve } from 'node:path';
-import { DEFAULT_CONFIG_TEMPLATE, type NotebookConfigLoad } from '../../../core/config/toml.js';
+import { existsSync, statSync } from 'node:fs';
+import { basename } from 'node:path';
+import type { NotebookConfigLoad } from '../../../core/config/toml.js';
 import { applyConfigEdit, type ConfigEdit } from '../../../core/config/edit.js';
 import { classifyLink, rewriteLinks, type LinkResolution } from '../../../core/links/index.js';
 import { parseNote } from '../../../core/document/note.js';
@@ -25,6 +25,7 @@ import type {
   DeletedPageDto,
   NotebookConfigDto,
   NotebookOpenResult,
+  NotebookStartupNoticeResult,
   NotebookSnapshotDto,
   OpenPageTarget,
   PagePropertiesDto,
@@ -88,6 +89,8 @@ import {
   nowIso
 } from './presentation.js';
 import { createActiveWorkspace } from './workspace.js';
+import { WatchRecovery } from './watch-recovery.js';
+import { validateNotebookRoot } from './root-validation.js';
 
 /** Notification callback emitted to the renderer. */
 export type EmitCallback = (
@@ -148,6 +151,7 @@ export class NotebookService {
   private readonly recoveryStore: RecoveryStore;
   private readonly persistGuiState: boolean;
   private readonly workspaces = new Map<string, ActiveWorkspace>();
+  private readonly watchRecovery: WatchRecovery<ActiveWorkspace>;
   private currentId: WorkspaceId | null = null;
 
   constructor(options: NotebookServiceOptions) {
@@ -163,6 +167,9 @@ export class NotebookService {
     this.cacheStorage = new NodeStorageAdapter(this.paths.rootPath('cache'), { create: true });
     this.trashStore = new TrashStore(this.dataStorage);
     this.recoveryStore = new RecoveryStore(this.appState.stateStorage);
+    this.watchRecovery = new WatchRecovery({
+      run: (ws, force) => this.handleWatch(ws, force)
+    });
   }
 
   setEmitCallback(emit: EmitCallback): void {
@@ -259,41 +266,12 @@ export class NotebookService {
     ws.generation += 1;
   }
 
-  private async validateRoot(rootInput: string, mode: 'open' | 'new'): Promise<string> {
-    const absolute = resolve(rootInput);
-    if (!existsSync(absolute))
-      throw new RouterError('not-found', 'Notebook folder does not exist', rootInput);
-    const link = lstatSync(absolute);
-    if (link.isSymbolicLink())
-      throw new RouterError('invalid-path', 'Notebook folder cannot be a symlink', rootInput);
-    if (!link.isDirectory())
-      throw new RouterError('invalid-path', 'Notebook path is not a folder', rootInput);
-    if (basename(absolute).startsWith('.'))
-      throw new RouterError('invalid-path', 'Notebook folder cannot be hidden', rootInput);
-    const canonical = realpathSync(absolute);
-    if (mode === 'new') {
-      const storage = new NodeStorageAdapter(canonical);
-      const pages = await scanNotebook(storage, []);
-      if (pages.length > 0) {
-        throw new RouterError(
-          'already-exists',
-          'New notebook folder must not contain pages',
-          canonical
-        );
-      }
-      const configPath = asRelPath('cartapacio.toml');
-      if ((await storage.stat(configPath)) === null) {
-        await storage.writeExclusive(configPath, new TextEncoder().encode(DEFAULT_CONFIG_TEMPLATE));
-      }
-    }
-    return canonical;
-  }
-
   private currentWorkspaceValue(): ActiveWorkspace | null {
     return this.currentId ? (this.workspaces.get(this.currentId) ?? null) : null;
   }
 
   private disposeWorkspace(ws: ActiveWorkspace): void {
+    this.watchRecovery.dispose(ws);
     ws.stopWatcher?.();
     this.registry.remove(ws.record.id);
     this.workspaces.delete(ws.record.id);
@@ -305,15 +283,18 @@ export class NotebookService {
     if (ws) this.disposeWorkspace(ws);
   }
 
-  private async handleWatch(ws: ActiveWorkspace): Promise<void> {
-    if (Date.now() < ws.suppressUntil) return;
+  private async handleWatch(ws: ActiveWorkspace, force = false): Promise<void> {
+    if (!this.workspaces.has(ws.record.id)) return;
+    if (!force && Date.now() < ws.suppressUntil) return;
     try {
       const previous = ws.generation;
       await this.refreshWorkspace(ws);
+      if (!this.workspaces.has(ws.record.id)) return;
       if (ws.generation !== previous && this.persistGuiState && this.currentId === ws.record.id) {
         this.emit('notebook:changed', { snapshot: this.snapshot(ws) }, undefined, ws.record.id);
       }
     } catch (error) {
+      if (!this.workspaces.has(ws.record.id)) return;
       this.emit('toast:error', {
         message: error instanceof Error ? error.message : 'Notebook refresh failed'
       });
@@ -334,9 +315,11 @@ export class NotebookService {
     await this.refreshWorkspace(ws);
     if (this.watcher) {
       this.watcher.registerWorkspace?.(ws.record.id, ws.root);
-      ws.stopWatcher = this.watcher.watch(ws.record.id, () => {
-        void this.handleWatch(ws);
-      });
+      ws.stopWatcher = this.watcher.watch(
+        ws.record.id,
+        () => this.watchRecovery.schedule(ws),
+        () => this.watchRecovery.schedule(ws, true)
+      );
     }
     if (!this.persistGuiState) {
       return { snapshot: this.snapshot(ws), opened: null, notices: [] };
@@ -418,22 +401,27 @@ export class NotebookService {
     rootInput: string,
     mode: 'open' | 'new' = 'open'
   ): Promise<NotebookOpenResult> {
-    const canonical = await this.validateRoot(rootInput, mode);
-    return this.openCanonical(canonical);
+    const { canonical, notices } = await validateNotebookRoot(rootInput, mode);
+    const result = await this.openCanonical(canonical);
+    return notices.length === 0 ? result : { ...result, notices: [...notices, ...result.notices] };
   }
 
   /** Get current snapshot, restoring the last notebook if none is open. */
-  async initialView(): Promise<NotebookOpenResult | null> {
+  async initialView(): Promise<NotebookOpenResult | NotebookStartupNoticeResult | null> {
     const active = this.currentWorkspaceValue();
     if (active) {
       return { snapshot: this.snapshot(active), opened: null, notices: [] };
     }
+    if (!this.persistGuiState) return null;
     const state = await this.readState();
-    if (state.lastNotebook && existsSync(state.lastNotebook)) {
+    if (state.lastNotebook) {
+      if (!existsSync(state.lastNotebook)) {
+        return { snapshot: null, opened: null, notices: ['last-notebook-unavailable'] };
+      }
       try {
         return await this.openNotebookPath(state.lastNotebook, 'open');
       } catch {
-        return null;
+        return { snapshot: null, opened: null, notices: ['last-notebook-unavailable'] };
       }
     }
     return null;

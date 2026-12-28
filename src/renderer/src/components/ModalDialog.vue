@@ -51,6 +51,17 @@ function onKeydown(event: KeyboardEvent): void {
     emit('close');
     return;
   }
+  if (event.altKey && !event.ctrlKey && !event.metaKey && event.key.length === 1) {
+    const key = event.key.toLocaleLowerCase();
+    const target = Array.from(
+      dialog.value?.querySelectorAll<HTMLElement>('[data-access-key]') ?? []
+    ).find((element) => element.dataset.accessKey?.toLocaleLowerCase() === key);
+    if (target && !(target as HTMLButtonElement).disabled) {
+      event.preventDefault();
+      target.focus();
+      return;
+    }
+  }
   if (event.key !== 'Tab') return;
   const items = focusables();
   if (items.length === 0) {

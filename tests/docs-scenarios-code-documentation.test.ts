@@ -136,7 +136,7 @@ describe('code documentation scenarios', () => {
     expect(classify).toContain(
       '/** Resolve a destination to a simple target or a structured link error. */'
     );
-    expect(classify).toContain("{ ok: false; error: 'missing' | 'escapes' }");
+    expect(classify).toMatch(/ok: false;[\s\S]{0,240}error: 'missing' \| 'escapes'/u);
     const toml = readRepo('src/core/config/toml.ts');
     expect(toml).toContain('Malformed TOML is reported as a');
     expect(toml).toContain('fatal parse error and never modifies the file.');
@@ -212,14 +212,58 @@ describe('code documentation scenarios', () => {
     expect(output).toContain('Failed to resolve link to "MissingSymbol"');
   });
 
+  it('rejects undocumented public items when TypeDoc runs with warnings as errors', () => {
+    const dir = tempDir('typedoc-undocumented');
+    mkdirSync(join(dir, 'src'));
+    writeFileSync(
+      join(dir, 'src', 'index.ts'),
+      '/** Entry module with an undocumented public API. */\n\n/** Documented value. */\nexport const documented = 1;\n\nexport const undocumented = 2;\n'
+    );
+    writeFileSync(
+      join(dir, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: {
+          target: 'ES2022',
+          module: 'ESNext',
+          moduleResolution: 'Bundler',
+          strict: true
+        },
+        include: ['src']
+      })
+    );
+    writeFileSync(
+      join(dir, 'typedoc.json'),
+      JSON.stringify({
+        name: 'documentation-missing-fixture',
+        entryPoints: ['src/index.ts'],
+        out: 'docs',
+        tsconfig: 'tsconfig.json',
+        excludePrivate: true,
+        excludeExternals: true,
+        validation: { notExported: false, invalidLink: true, notDocumented: true },
+        treatWarningsAsErrors: true,
+        disableSources: true
+      })
+    );
+    const result = spawnSync(process.execPath, [TYPEDOC, '--options', 'typedoc.json'], {
+      cwd: dir,
+      encoding: 'utf8'
+    });
+    const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
+    expect(result.status, output).not.toBe(0);
+    expect(output).toContain('undocumented');
+    expect(output).toContain('does not have any documentation');
+  });
+
   it('keeps test-only support code outside the documented core entrypoint', () => {
     const typedoc = JSON.parse(readRepo('typedoc.json')) as {
       entryPoints: string[];
-      validation: { invalidLink: boolean };
+      validation: { invalidLink: boolean; notDocumented: boolean };
       treatWarningsAsErrors: boolean;
     };
     expect(typedoc.entryPoints).toEqual(['src/core/index.ts']);
     expect(typedoc.validation.invalidLink).toBe(true);
+    expect(typedoc.validation.notDocumented).toBe(true);
     expect(typedoc.treatWarningsAsErrors).toBe(true);
     const typedocTsconfig = JSON.parse(readRepo('tsconfig.typedoc.json')) as {
       include: string[];

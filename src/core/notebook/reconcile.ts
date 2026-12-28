@@ -16,10 +16,15 @@ import { pageDisplayTitle } from './slug.js';
 
 /** Result of reconciling one workspace. */
 export interface ReconcileResult {
+  /** Documented `pages` property value. */
   pages: PageNode[];
+  /** Documented `index` property value. */
   index: IndexSnapshot;
+  /** Documented `reusedEntries` property value. */
   reusedEntries: number;
+  /** Documented `updatedEntries` property value. */
   updatedEntries: number;
+  /** Documented `pageCount` property value. */
   pageCount: number;
 }
 

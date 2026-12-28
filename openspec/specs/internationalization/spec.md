@@ -55,7 +55,7 @@ Calendar month and weekday names, date displays, and file size labels MUST be fo
 - **THEN** the size and its units use locale-aware formatting with the active locale's decimal separator
 
 ### Requirement: Typed domain failures and localized presentation
-Notebook domain errors MUST expose structured path-problem variants instead of free-form English reason strings. The presentation layer MUST map domain and runtime failures to complete localized user-facing messages, and MUST NOT concatenate an English prefix with a domain reason fragment or show raw English domain reasons in user-facing UI.
+Notebook domain errors MUST expose structured path-problem variants instead of free-form English reason strings. The presentation layer MUST map domain and runtime failures to complete localized user-facing messages that preserve existing UI state, wrapping technical filesystem detail in a localized template, and MUST NOT concatenate an English prefix with a domain reason fragment or show raw English domain reasons in user-facing UI.
 
 #### Scenario: Hidden path is reported as a complete message
 - **WHEN** a resource operation fails because the path contains a hidden component

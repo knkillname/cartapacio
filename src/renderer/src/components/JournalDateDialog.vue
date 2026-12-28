@@ -4,7 +4,9 @@ import { parseDateParts, type DateParts } from '@core/notebook/index';
 import { t } from '../i18n';
 import { useNotebookStore } from '../stores/notebook';
 import ModalDialog from './ModalDialog.vue';
+import MnemonicLabel from './MnemonicLabel.vue';
 import MonthCalendar from './MonthCalendar.vue';
+import { useSurfaceAccessKeys } from '../composables/useAccessKeys';
 
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ cancel: []; open: [date: DateParts] }>();
@@ -85,6 +87,7 @@ function selectedParts(): DateParts {
 }
 
 const selectedSummary = computed(() => selectedDate.value);
+const accessKeys = computed(() => useSurfaceAccessKeys([t('Cancel'), t('Open')]));
 
 function submit(): void {
   emit('open', selectedParts());
@@ -117,11 +120,23 @@ function onKeydown(event: KeyboardEvent): void {
       />
     </div>
     <template #footer>
-      <button type="button" class="cp-button" @click="emit('cancel')">
-        {{ t('Cancel') }}
+      <button
+        type="button"
+        class="cp-button"
+        :data-access-key="accessKeys[0] ?? undefined"
+        :aria-keyshortcuts="accessKeys[0] ? `Alt+${accessKeys[0]}` : undefined"
+        @click="emit('cancel')"
+      >
+        <MnemonicLabel :label="t('Cancel')" :mnemonic="accessKeys[0] ?? null" />
       </button>
-      <button type="button" class="cp-button cp-button--suggested" @click="submit">
-        {{ t('Open') }}
+      <button
+        type="button"
+        class="cp-button cp-button--suggested"
+        :data-access-key="accessKeys[1] ?? undefined"
+        :aria-keyshortcuts="accessKeys[1] ? `Alt+${accessKeys[1]}` : undefined"
+        @click="submit"
+      >
+        <MnemonicLabel :label="t('Open')" :mnemonic="accessKeys[1] ?? null" />
       </button>
     </template>
   </ModalDialog>

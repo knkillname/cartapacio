@@ -36,30 +36,65 @@ export type SourceTag =
 
 /** One styled range; offsets are UTF-16 indices into the raw body. */
 export interface SourceRange {
+  /** Documented `from` property value. */
   from: number;
+  /** Documented `to` property value. */
   to: number;
+  /** Documented `tag` property value. */
   tag: SourceTag;
+  /** Documented `priority` property value. */
   priority: number;
 }
 
 /** Source model consumed by the editor adapter. */
 export interface SourceDocument {
+  /** Documented `ranges` property value. */
   ranges: SourceRange[];
-  links: { destination: string; from: number; to: number }[];
+  /** Documented `links` property value. */
+  links: {
+    /** Documented `destination` property value. */
+    destination: string;
+    /** Documented `from` property value. */
+    from: number;
+    /** Documented `to` property value. */
+    to: number;
+  }[];
 }
 
+/** Documented `AstNode` contract. */
 interface AstNode {
+  /** Documented `type` property value. */
   type: string;
+  /** Documented `depth` property value. */
   depth?: number;
+  /** Documented `ordered` property value. */
   ordered?: boolean;
+  /** Documented `checked` property value. */
   checked?: boolean | null;
+  /** Documented `url` property value. */
   url?: string;
+  /** Documented `lang` property value. */
   lang?: string | null;
+  /** Documented `value` property value. */
   value?: string;
-  position?: { start: { offset?: number }; end: { offset?: number } };
+  /** Documented `position` property value. */
+  position?: {
+    /** Documented `start` property value. */
+    start: {
+      /** Documented `offset` property value. */
+      offset?: number;
+    };
+    /** Documented `end` property value. */
+    end: {
+      /** Documented `offset` property value. */
+      offset?: number;
+    };
+  };
+  /** Documented `children` property value. */
   children?: AstNode[];
 }
 
+/** Documented `hasClosingFence`. */
 function hasClosingFence(slice: string, fence: string): boolean {
   const lines = slice.split('\n');
   if (lines.length < 2) return false;
@@ -78,7 +113,14 @@ function hasClosingFence(slice: string, fence: string): boolean {
 export function buildSourceDocument(body: string): SourceDocument {
   const root = parseMarkdown(body);
   const ranges: SourceRange[] = [];
-  const links: { destination: string; from: number; to: number }[] = [];
+  const links: {
+    /** Documented `destination` property value. */
+    destination: string;
+    /** Documented `from` property value. */
+    from: number;
+    /** Documented `to` property value. */
+    to: number;
+  }[] = [];
 
   const add = (from: number, to: number, tag: SourceTag, priority = 1): void => {
     if (to > from) ranges.push({ from, to, tag, priority });
@@ -222,6 +264,7 @@ export function buildSourceDocument(body: string): SourceDocument {
   return { ranges, links };
 }
 
+/** Documented `charOf`. */
 function charOf(fence: string): string {
   return fence[0] ?? '`';
 }

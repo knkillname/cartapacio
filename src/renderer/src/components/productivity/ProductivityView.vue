@@ -152,7 +152,7 @@ function localizeDiagnostic(code: string): string {
     case 'follow-without-waiting':
       return t('Follow-up date without a waiting item');
     default:
-      return t('The configured note is not a valid Cartapacio note');
+      return t('The configured page is not a valid Cartapacio page');
   }
 }
 

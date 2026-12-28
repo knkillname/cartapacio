@@ -38,18 +38,29 @@ function note(title: string, body = `# ${title}\n`): string {
 class FakeWatcher implements ServiceWatcher {
   readonly available = true;
   private callback: ((batch: FileChange[]) => void) | null = null;
+  private errorCallback: ((error: Error) => void) | null = null;
 
   registerWorkspace(): void {}
-  watch(_workspaceId: WorkspaceId, onChange: (batch: FileChange[]) => void): () => void {
+  watch(
+    _workspaceId: WorkspaceId,
+    onChange: (batch: FileChange[]) => void,
+    onError?: (error: Error) => void
+  ): () => void {
     this.callback = onChange;
+    this.errorCallback = onError ?? null;
     return () => {
       this.callback = null;
+      this.errorCallback = null;
     };
   }
   suppress(): void {}
 
   trigger(): void {
     this.callback?.([]);
+  }
+
+  triggerError(message = 'watcher overflow'): void {
+    this.errorCallback?.(new Error(message));
   }
 }
 
@@ -139,6 +150,54 @@ describe('notebook performance safety scenarios', () => {
     watcher.trigger();
     await waitFor(() => events.some((event) => event.type === 'notebook:changed'));
     expect(service.snapshot(ws).generation).toBeGreaterThan(before.generation);
+  });
+
+  it('coalesces watcher overflow errors into a full reconcile and keeps later batches working', async () => {
+    const base = tempDir();
+    const root = join(base, 'Recovery');
+    mkdirSync(root);
+    writeFileSync(join(root, 'Recovery.md'), note('Recovery', '# Recovery\n'));
+    const watcher = new FakeWatcher();
+    const events: { type: string; data: unknown }[] = [];
+    const service = installService(base, watcher, events);
+    await service.init();
+    const opened = await service.openNotebookPath(root, 'open');
+    const ws = service.requireWorkspace(opened.snapshot.workspaceId);
+    const before = service.snapshot(ws).generation;
+
+    writeFileSync(join(root, 'Recovered.md'), note('Recovered', '# Recovered\n'));
+    watcher.triggerError('overflow');
+    watcher.triggerError('overflow');
+    await waitFor(() => events.some((event) => event.type === 'notebook:changed'));
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const afterRecovery = service.snapshot(ws);
+    expect(afterRecovery.generation).toBe(before + 1);
+    expect(afterRecovery.pages.map((page) => page.basePath)).toContain('Recovered');
+    expect(events.filter((event) => event.type === 'notebook:changed')).toHaveLength(1);
+
+    writeFileSync(join(root, 'Later.md'), note('Later', '# Later\n'));
+    watcher.trigger();
+    await waitFor(() => service.snapshot(ws).generation === afterRecovery.generation + 1);
+    expect(service.snapshot(ws).pages.map((page) => page.basePath)).toContain('Later');
+  });
+
+  it('drops queued overflow recovery after the workspace is disposed', async () => {
+    const base = tempDir();
+    const root = join(base, 'Disposed');
+    mkdirSync(root);
+    writeFileSync(join(root, 'Disposed.md'), note('Disposed', '# Disposed\n'));
+    const watcher = new FakeWatcher();
+    const events: { type: string; data: unknown }[] = [];
+    const service = installService(base, watcher, events);
+    await service.init();
+    const opened = await service.openNotebookPath(root, 'open');
+    const ws = service.requireWorkspace(opened.snapshot.workspaceId);
+    const generation = ws.generation;
+    watcher.triggerError('overflow');
+    service.close(ws);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(events).toEqual([]);
+    expect(ws.generation).toBe(generation);
   });
 
   it('never writes cache, index, or manifest files inside the notebook folder', async () => {

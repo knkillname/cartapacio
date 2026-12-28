@@ -9,9 +9,13 @@ import { pageDisplayTitle } from './slug.js';
 
 /** One navigable page target offered by the location bar. */
 export interface LocationTarget {
+  /** Documented `basePath` property value. */
   basePath: RelPath;
+  /** Documented `contentPath` property value. */
   contentPath: RelPath;
+  /** Documented `title` property value. */
   title: string;
+  /** Documented `pending` property value. */
   pending: boolean;
 }
 
@@ -53,6 +57,7 @@ export async function collectLocationTargets(
   return targets;
 }
 
+/** Documented `targetRank`. */
 function targetRank(
   target: LocationTarget,
   normalizedQuery: string,
@@ -82,7 +87,12 @@ export function suggestLocations(
     .split(/\s+/u)
     .map(normalizeText)
     .filter((token) => token !== '');
-  const matched: { rank: number; target: LocationTarget }[] = [];
+  const matched: {
+    /** Documented `rank` property value. */
+    rank: number;
+    /** Documented `target` property value. */
+    target: LocationTarget;
+  }[] = [];
   for (const target of targets) {
     const rank = targetRank(target, normalized, tokens);
     if (rank !== null) matched.push({ rank, target: { ...target } });

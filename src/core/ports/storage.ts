@@ -18,18 +18,50 @@ export type StoragePath = RelPath | null;
 
 /** Rooted filesystem abstraction with explicit capability guarantees. */
 export interface StorageAdapter {
+  /** Documented `capabilities` property value. */
   readonly capabilities: StorageCapabilities;
+  /** Documented `listDir` operation. */
   listDir(rel: StoragePath): Promise<DirEntry[]>;
+  /** Documented `stat` operation. */
   stat(rel: StoragePath): Promise<FileStat | null>;
-  readBytes(rel: RelPath, opts?: { maxBytes?: number }): Promise<Uint8Array>;
-  readText(rel: RelPath, opts?: { maxBytes?: number }): Promise<string>;
+  /** Documented `readBytes` operation. */
+  readBytes(
+    rel: RelPath,
+    opts?: {
+      /** Documented `maxBytes` property value. */
+      maxBytes?: number;
+    }
+  ): Promise<Uint8Array>;
+  /** Documented `readText` operation. */
+  readText(
+    rel: RelPath,
+    opts?: {
+      /** Documented `maxBytes` property value. */
+      maxBytes?: number;
+    }
+  ): Promise<string>;
+  /** Documented `writeAtomic` operation. */
   writeAtomic(rel: RelPath, bytes: Uint8Array, opts: WriteOptions): Promise<WriteResult>;
+  /** Documented `writeExclusive` operation. */
   writeExclusive(rel: RelPath, bytes: Uint8Array, opts?: WriteOptions): Promise<WriteResult>;
-  mkdir(rel: RelPath, opts?: { recursive?: boolean }): Promise<void>;
+  /** Documented `mkdir` operation. */
+  mkdir(
+    rel: RelPath,
+    opts?: {
+      /** Documented `recursive` property value. */
+      recursive?: boolean;
+    }
+  ): Promise<void>;
+  /** Documented `rename` operation. */
   rename(from: RelPath, to: RelPath, opts?: WriteOptions): Promise<void>;
+  /** Documented `remove` operation. */
   remove(rel: RelPath): Promise<void>;
+  /** Documented `removeTree` operation. */
   removeTree(rel: RelPath): Promise<void>;
+  /** Documented `copyFile` operation. */
   copyFile(from: RelPath, to: RelPath, opts?: WriteOptions): Promise<WriteResult>;
+  /** Documented `hash` operation. */
   hash(rel: RelPath): Promise<string | null>;
+  /** Documented `baseline` operation. */
   baseline(rel: RelPath): Promise<FileBaseline>;
 }

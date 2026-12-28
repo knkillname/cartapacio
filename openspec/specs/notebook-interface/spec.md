@@ -147,7 +147,7 @@ Pressing `Alt+Return` while a page is open in Read or Edit view MUST open the Pr
 - **THEN** no Properties dialog opens and page state does not change
 
 ### Requirement: Access keys for labelled controls
-Labelled controls and menu items MUST provide GNOME-style access keys with unique mnemonics within each window or dialog. Mnemonics MUST be shown with underlined labels or linked to the labelled input, and explicit accessible names MUST remain free of mnemonic markers.
+Labelled controls and menu items MUST provide GNOME-style access keys with unique mnemonics within each window or dialog. Mnemonics MUST be shown with underlined labels or linked to the labelled input, activating a menu mnemonic MUST perform the action, focusing a dialog mnemonic MUST move focus to its control, and explicit accessible names MUST remain free of mnemonic markers.
 
 #### Scenario: Menus expose access keys
 - **WHEN** the primary, page, or context menu is opened with the keyboard
@@ -162,7 +162,7 @@ Labelled controls and menu items MUST provide GNOME-style access keys with uniqu
 - **THEN** their accessible names contain the visible label without underscore or mnemonic markers
 
 ### Requirement: HIG interface text conventions
-User-facing interface text MUST follow GNOME writing style: header capitalization for headings, buttons, switches, menu items, and tooltips; sentence capitalization for explanatory text and field labels; typographic apostrophes (`’`) and ellipses (`…`); no trailing periods on headings, descriptions, or single-sentence messages; and no ellipsis on settings labels such as `Notebook Settings`.
+User-facing interface text MUST follow GNOME writing style: header capitalization for headings, buttons, switches, menu items, and tooltips; sentence capitalization for explanatory text and field labels; typographic apostrophes (`’`) and ellipses (`…`); no trailing periods on single-sentence headings, descriptions, placeholders, banners, toasts, or dialog messages unless the text contains multiple sentences; and no ellipsis on settings labels such as `Notebook Settings`.
 
 #### Scenario: Typographic punctuation and labels
 - **WHEN** the primary menu and user-facing messages are inspected
@@ -297,7 +297,7 @@ When opening or scanning a notebook fails, the application MUST show a brief toa
 - **THEN** a short toast error message appears and the previous notebook or placeholder page remains unchanged
 
 ### Requirement: Restore last notebook and window size
-The application MUST remember the last opened notebook and restore its window size and maximized state on the next launch using local user state outside the notebook, MUST NOT attempt to restore window position, and MUST NOT create or modify notebook configuration files merely by opening a notebook or changing window size.
+The application MUST remember the last opened notebook and restore its window size and maximized state on the next launch using local user state outside the notebook, MUST NOT attempt to restore window position, and MUST NOT create or modify notebook configuration files merely by opening a notebook or changing window size. If the remembered notebook is missing or unreadable, the application MUST show a brief localized toast and leave the notebook folder untouched.
 
 #### Scenario: Reopen last notebook on startup
 - **WHEN** the application starts after a notebook was previously opened and that folder is readable
@@ -312,7 +312,7 @@ The application MUST remember the last opened notebook and restore its window si
 - **THEN** no state files are created inside the notebook folder and no `cartapacio.toml` is created or modified
 
 ### Requirement: Page-first interface vocabulary
-All user-facing shell labels, tooltips, accessible names, placeholder guidance, dialogs, error messages, and toasts that refer to notebook content MUST use page terminology rather than note or folder terminology. Notebook container selects may still refer to the notebook folder.
+All user-facing shell labels, tooltips, accessible names, placeholder guidance, dialogs (including About), error messages, and toasts that refer to notebook content MUST use page terminology rather than note or folder terminology. Notebook container selects may still refer to the notebook folder.
 
 #### Scenario: Header actions use page vocabulary
 - **WHEN** a notebook or page is open in the main window

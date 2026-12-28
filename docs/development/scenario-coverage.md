@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Scenario Coverage
 created: 2026-12-27T22:45:00+00:00
-updated: 2026-12-28T05:45:00+00:00
+updated: 2026-12-28T06:15:08+00:00
 tags:
   - documentation
   - development
@@ -18,9 +18,9 @@ Scenario coverage measures how many OpenSpec scenarios have at least one **passi
 
 ```yaml
 policy:
-  minimumPercent: 95
+  minimumPercent: 99
   baseline:
-    covered: 950
+    covered: 966
     total: 970
 
 scenarios:
@@ -70,7 +70,7 @@ node scripts/check-spec-coverage.mjs --json
 
 - Coverage is `covered scenarios / total scenarios` across all main specs.
 - The minimum check uses exact integer basis-point arithmetic; the ratchet check uses cross-multiplication against the stored baseline ratio so coverage cannot decrease.
-- The policy was seeded from existing tests, then expanded with component/Playwright/installer tests and manual evidence: 950/970 scenarios have automated evidence (97.94 %), 4 host/visual scenarios are manual-only, and the policy is minimum 97 % with baseline 950/970. Raise the baseline after adding tests rather than lowering it.
+- The policy was seeded from existing tests, then expanded with component/Playwright/installer tests, manual evidence, and the spec-code alignment suite: 966/970 scenarios have automated evidence (99.59 %), 4 host/visual scenarios are manual-only, and the policy is minimum 99 % with baseline 966/970. Raise the baseline after adding tests rather than lowering it.
 - Manual-only scenarios are visible in reports and coverage totals do not count them as automated coverage.
 
 ## CI integration

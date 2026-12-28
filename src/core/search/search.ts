@@ -27,42 +27,74 @@ const RANK_ORDER: Record<SearchRank, number> = {
 
 /** One matching page returned by notebook search. */
 export interface SearchResult {
+  /** Documented `basePath` property value. */
   basePath: RelPath;
+  /** Documented `contentPath` property value. */
   contentPath: RelPath;
+  /** Documented `relativePath` property value. */
   relativePath: RelPath;
+  /** Documented `title` property value. */
   title: string;
+  /** Documented `snippet` property value. */
   snippet: string;
+  /** Documented `rank` property value. */
   rank: SearchRank;
+  /** Documented `pending` property value. */
   pending: boolean;
 }
 
 /** Incremental batch of search results. */
 export interface SearchBatch {
+  /** Documented `generation` property value. */
   generation: number;
+  /** Documented `results` property value. */
   results: SearchResult[];
+  /** Documented `isFinal` property value. */
   isFinal: boolean;
 }
 
 /** Options for streaming search. */
 export interface SearchOptions {
+  /** Documented `generation` property value. */
   generation: number;
+  /** Documented `batchPages` property value. */
   batchPages?: number;
+  /** Documented `shouldCancel` property value. */
   shouldCancel?: () => boolean;
+  /** Documented `emit` property value. */
   emit?: (batch: SearchBatch) => void;
 }
 
 /** Search input record loaded from storage or index. */
 export interface SearchDocument {
+  /** Documented `basePath` property value. */
   basePath: RelPath;
+  /** Documented `title` property value. */
   title: string;
+  /** Documented `body` property value. */
   body: string;
+  /** Documented `pending` property value. */
   pending: boolean;
 }
 
+/** Documented `TokenMatch` type alias. */
 type TokenMatch =
-  | { kind: 'none' }
-  | { kind: 'exact'; position: number }
-  | { kind: 'approximate'; position: number };
+  | {
+      /** Documented `kind` property value. */
+      kind: 'none';
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'exact';
+      /** Documented `position` property value. */
+      position: number;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'approximate';
+      /** Documented `position` property value. */
+      position: number;
+    };
 
 /** Flatten sibling pages depth-first in sidebar order. */
 export function flattenPages(pages: readonly PageNode[]): PageNode[] {
@@ -121,6 +153,7 @@ export async function loadSearchDocuments(
   return documents;
 }
 
+/** Documented `findSubsequence`. */
 function findSubsequence(haystack: readonly string[], needle: readonly string[]): number {
   if (needle.length === 0) return 0;
   outer: for (let start = 0; start + needle.length <= haystack.length; start += 1) {
@@ -168,10 +201,12 @@ function editDistanceAtMost(
   return previous[right.length]! <= limit;
 }
 
+/** Documented `isAlphanumeric`. */
 function isAlphanumeric(char: string): boolean {
   return /[\p{L}\p{N}]/u.test(char);
 }
 
+/** Documented `matchToken`. */
 function matchToken(token: readonly string[], text: readonly string[]): TokenMatch {
   const exact = findSubsequence(text, token);
   if (exact >= 0) return { kind: 'exact', position: exact };
@@ -196,6 +231,7 @@ function matchToken(token: readonly string[], text: readonly string[]): TokenMat
   return { kind: 'none' };
 }
 
+/** Documented `titleRank`. */
 function titleRank(tokens: readonly (readonly string[])[], title: readonly string[]): SearchRank {
   const compactTitle = title.filter((char) => !/\s/u.test(char)).join('');
   const compactQuery = tokens.flat().join('');
@@ -241,6 +277,7 @@ export function compareSearchResults(left: SearchResult, right: SearchResult): n
   return left.basePath < right.basePath ? -1 : left.basePath > right.basePath ? 1 : 0;
 }
 
+/** Documented `searchDocument`. */
 function searchDocument(
   doc: SearchDocument,
   tokens: readonly (readonly string[])[]

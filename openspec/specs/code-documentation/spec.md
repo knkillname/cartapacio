@@ -29,7 +29,7 @@ Non-exported types, helpers, and non-obvious algorithms MUST have concise docume
 - **THEN** a comment explains its role and any accessibility, focus, or security constraint it preserves
 
 ### Requirement: Documentation coverage enforcement
-Undocumented exported core library items MUST be reported by the lint or documentation validation configuration used during verification, with test-only support code exempted where appropriate.
+Undocumented exported core library items MUST fail strict documentation verification through the configured lint or TypeDoc validation settings, with test-only support code exempted where appropriate.
 
 #### Scenario: Missing public documentation is caught
 - **WHEN** an exported core item is added without documentation comments

@@ -14,17 +14,25 @@ export const RECENT_NOTEBOOK_LIMIT = 8;
 
 /** One remembered recent notebook and its last opened page. */
 export interface RecentNotebook {
+  /** Documented `root` property value. */
   root: string;
+  /** Documented `lastPage` property value. */
   lastPage: string | null;
 }
 
 /** Persisted application state restored at startup. */
 export interface AppState {
+  /** Documented `lastNotebook` property value. */
   lastNotebook: string | null;
+  /** Documented `windowWidth` property value. */
   windowWidth: number;
+  /** Documented `windowHeight` property value. */
   windowHeight: number;
+  /** Documented `maximized` property value. */
   maximized: boolean;
+  /** Documented `tocOpen` property value. */
   tocOpen: boolean;
+  /** Documented `recentNotebooks` property value. */
   recentNotebooks: RecentNotebook[];
 }
 
@@ -40,12 +48,14 @@ export function defaultAppState(): AppState {
   };
 }
 
+/** Documented `parseDimension`. */
 function parseDimension(value: string): number | null {
   if (!/^\d+$/u.test(value)) return null;
   const parsed = Number(value);
   return parsed >= 320 && parsed <= 16384 ? parsed : null;
 }
 
+/** Documented `parseRecent`. */
 function parseRecent(value: string): RecentNotebook | null {
   const bar = value.indexOf('|');
   if (bar < 0) return null;

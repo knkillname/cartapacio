@@ -110,7 +110,7 @@ describe('workspace and configuration service scenarios', () => {
     const second = makeService(base);
     await second.init();
     const restored = await second.initialView();
-    expect(restored?.snapshot.rootName).toBe('Remembered');
+    expect(restored?.snapshot?.rootName).toBe('Remembered');
     expect(restored?.opened).toEqual({
       basePath: 'Remembered',
       contentPath: 'Remembered.md',

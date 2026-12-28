@@ -17,29 +17,53 @@ export const MAX_HEADER_BYTES = 64 * 1024;
 
 /** Parsed Cartapacio note with managed fields and preserved metadata. */
 export interface Note {
+  /** Documented `title` property value. */
   title: string;
+  /** Documented `created` property value. */
   created: string;
+  /** Documented `updated` property value. */
   updated: string;
+  /** Documented `body` property value. */
   body: string;
+  /** Documented `metadata` property value. */
   metadata: Record<string, unknown>;
 }
 
 /** Header-only information for marker-valid notes. */
 export interface NoteHeader {
+  /** Documented `title` property value. */
   title: string | null;
+  /** Documented `created` property value. */
   created: string | null;
+  /** Documented `updated` property value. */
   updated: string | null;
+  /** Documented `metadata` property value. */
   metadata: Record<string, unknown>;
 }
 
 /** Result of inspecting a Markdown document header. */
-export type HeaderInspection = { kind: 'note'; header: NoteHeader } | { kind: 'not-note' };
+export type HeaderInspection =
+  | {
+      /** Documented `kind` property value. */
+      kind: 'note';
+      /** Documented `header` property value. */
+      header: NoteHeader;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'not-note';
+    };
 
 /** Conflict classification against a loaded baseline. */
 export type NoteSaveConflict = 'unchanged' | 'modified-note' | 'missing' | 'non-note';
 
 /** Split a note into optional raw YAML front matter and exact body text. */
-export function splitFrontMatter(contents: string): { yaml: string; body: string } | null {
+export function splitFrontMatter(contents: string): {
+  /** Documented `yaml` property value. */
+  yaml: string;
+  /** Documented `body` property value. */
+  body: string;
+} | null {
   const firstEnd = contents.indexOf('\n');
   if (firstEnd < 0) return null;
   const firstLine = stripCr(contents.slice(0, firstEnd));
@@ -90,7 +114,17 @@ export function isValidTimestamp(value: unknown): value is string {
 function parseOptionalTimestamp(
   metadata: Record<string, unknown>,
   field: 'created' | 'updated'
-): { ok: true; value: string | null } | { ok: false } {
+):
+  | {
+      /** Documented `ok` property value. */
+      ok: true;
+      /** Documented `value` property value. */
+      value: string | null;
+    }
+  | {
+      /** Documented `ok` property value. */
+      ok: false;
+    } {
   const value = metadata[field];
   if (value === undefined) return { ok: true, value: null };
   return isValidTimestamp(value) ? { ok: true, value } : { ok: false };

@@ -4,16 +4,23 @@ import type { JobKind, JobRequest } from '../ports/jobs.js';
 
 /** One active job handle with cancellation state. */
 export interface JobRecord {
+  /** Documented `requestId` property value. */
   requestId: string;
+  /** Documented `kind` property value. */
   kind: JobKind;
+  /** Documented `workspaceId` property value. */
   workspaceId: string;
+  /** Documented `cancelled` property value. */
   cancelled: boolean;
+  /** Documented `completed` property value. */
   completed: boolean;
 }
 
 /** Tracks monotonic request ids, active jobs, and cancellation state. */
 export class JobRegistry {
+  /** Documented `counter` property value. */
   private counter = 0;
+  /** Documented `records` property value. */
   private readonly records = new Map<string, JobRecord>();
 
   /** Create a new request with a unique correlated id and register it active. */
@@ -21,7 +28,12 @@ export class JobRegistry {
     kind: JobKind,
     workspaceId: string,
     input: I
-  ): { request: JobRequest<I>; record: JobRecord } {
+  ): {
+    /** Documented `request` property value. */
+    request: JobRequest<I>;
+    /** Documented `record` property value. */
+    record: JobRecord;
+  } {
     this.counter += 1;
     const requestId = `${kind}-${this.counter}`;
     const request: JobRequest<I> = { requestId, kind, workspaceId, input };

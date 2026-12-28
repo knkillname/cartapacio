@@ -13,15 +13,22 @@ export const REVIEW_SECTION_IDS = [
   'capture'
 ] as const;
 
+/** Documented `ReviewSectionId` type alias. */
 export type ReviewSectionId = (typeof REVIEW_SECTION_IDS)[number];
 
+/** Documented `ReviewProgress` contract. */
 export interface ReviewProgress {
+  /** Documented `currentSection` property value. */
   currentSection: ReviewSectionId;
+  /** Documented `completedSections` property value. */
   completedSections: ReviewSectionId[];
 }
 
+/** Documented `ProductivityReviewState` contract. */
 export interface ProductivityReviewState {
+  /** Documented `lastCompletedAt` property value. */
   lastCompletedAt: string | null;
+  /** Documented `inProgress` property value. */
   inProgress: ReviewProgress | null;
 }
 
@@ -30,10 +37,12 @@ export function defaultReviewState(): ProductivityReviewState {
   return { lastCompletedAt: null, inProgress: null };
 }
 
+/** Documented `isSection`. */
 function isSection(value: string): value is ReviewSectionId {
   return (REVIEW_SECTION_IDS as readonly string[]).includes(value);
 }
 
+/** Documented `isValidTimestamp`. */
 function isValidTimestamp(value: string): boolean {
   return !Number.isNaN(Date.parse(value));
 }

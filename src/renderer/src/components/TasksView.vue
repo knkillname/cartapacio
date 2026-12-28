@@ -63,7 +63,7 @@ function onRowClick(task: PendingTaskDto, event: MouseEvent): void {
       <button
         type="button"
         class="cp-task-open"
-        :aria-label="tf('Open source note: %1$s — %2$s', [task.text, task.noteTitle])"
+        :aria-label="tf('Open source page: %1$s — %2$s', [task.text, task.noteTitle])"
         @click.stop="tasks.openTask(task)"
       >
         <span class="cp-task-text">{{ task.text }}</span>

@@ -30,6 +30,7 @@ import JournalDateDialog from './components/JournalDateDialog.vue';
 import PropertiesDialog from './components/PropertiesDialog.vue';
 import TocPanel from './components/TocPanel.vue';
 import PreferencesDialog from './components/PreferencesDialog.vue';
+import AboutDialog from './components/AboutDialog.vue';
 import NotebookSettingsDialog from './components/NotebookSettingsDialog.vue';
 import LocationEntry from './components/LocationEntry.vue';
 import BreadcrumbsBar from './components/BreadcrumbsBar.vue';
@@ -69,6 +70,8 @@ const settings = useSettingsStore();
 const location = useLocationStore();
 const sidebarCollapsed = ref(false);
 const recentOpen = ref(false);
+const aboutOpen = ref(false);
+const appInfo = ref({ name: 'Cartapacio', version: '' });
 const journalDateOpen = ref(false);
 const contextOpen = ref(false);
 const contextX = ref(0);
@@ -155,7 +158,7 @@ onMounted(async () => {
     void notebook.openPath(path);
   });
   bridge.onOpenPathError((reason) => {
-    app.showToast(`Could not open folder: ${reason}`, { kind: 'error' });
+    app.showToast(`Could not open notebook: ${reason}`, { kind: 'error' });
   });
   bridge.onEvent((event: IpcEvent) => {
     if (event.type === 'appearance:changed' && event.data) {
@@ -174,6 +177,15 @@ onMounted(async () => {
   void app.initializeAppearance(bridge);
   void toc.initialize();
   void settings.initialize();
+  void bridge
+    .request<{ name?: string; version?: string }>('app:get-info')
+    .then((info) => {
+      appInfo.value = {
+        name: info?.name || 'Cartapacio',
+        version: info?.version || ''
+      };
+    })
+    .catch(() => undefined);
   void bridge
     .request<Record<string, unknown>>('app:get-platform-capabilities')
     .then((caps) => {
@@ -278,7 +290,7 @@ async function onMenuAction(id: string): Promise<void> {
   } else if (id === 'preferences') {
     await settings.openPreferences();
   } else if (id === 'about') {
-    app.showToast(t('This surface is implemented in a later milestone'), { kind: 'info' });
+    aboutOpen.value = true;
   }
 }
 
@@ -636,7 +648,7 @@ defineExpose({ setTheme });
         v-if="notebook.recoverySnapshots.length > 0"
         kind="warning"
         :title="t('Unsaved changes recovered')"
-        :message="t('Cartapacio found unsaved edits from a previous session.')"
+        :message="t('Cartapacio found unsaved edits from a previous session')"
       >
         <template #actions>
           <button
@@ -729,6 +741,12 @@ defineExpose({ setTheme });
       <ProductivityLayoutDialog />
       <PreferencesDialog />
       <NotebookSettingsDialog />
+      <AboutDialog
+        :open="aboutOpen"
+        :name="appInfo.name"
+        :version="appInfo.version"
+        @close="aboutOpen = false"
+      />
       <ToastHost />
     </template>
   </AppShell>

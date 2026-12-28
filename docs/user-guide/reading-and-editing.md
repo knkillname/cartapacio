@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Reading and Editing Pages
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-27T01:30:00+00:00
+updated: 2026-12-28T06:15:08+00:00
 tags:
   - documentation
   - user-guide

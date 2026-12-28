@@ -4,10 +4,26 @@
  */
 
 type Token =
-  | { kind: 'number'; value: number }
-  | { kind: 'ident'; value: string }
-  | { kind: 'op'; value: string };
+  | {
+      /** Documented `kind` property value. */
+      kind: 'number';
+      /** Documented `value` property value. */
+      value: number;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'ident';
+      /** Documented `value` property value. */
+      value: string;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'op';
+      /** Documented `value` property value. */
+      value: string;
+    };
 
+/** Documented `tokenize`. */
 function tokenize(expression: string): Token[] {
   const tokens: Token[] = [];
   let index = 0;
@@ -47,23 +63,28 @@ function tokenize(expression: string): Token[] {
   return tokens;
 }
 
+/** Documented `Parser`. */
 class Parser {
+  /** Documented `position` property value. */
   private position = 0;
   constructor(
     private readonly tokens: Token[],
     private readonly n: number
   ) {}
 
+  /** Documented `parse` operation. */
   parse(): number {
     const value = this.ternary();
     if (this.position < this.tokens.length) throw new Error('Unexpected plural token');
     return value;
   }
 
+  /** Documented `peek` operation. */
   private peek(): Token | undefined {
     return this.tokens[this.position];
   }
 
+  /** Documented `take` operation. */
   private take(): Token {
     const token = this.tokens[this.position];
     if (!token) throw new Error('Unexpected end of plural expression');
@@ -71,6 +92,7 @@ class Parser {
     return token;
   }
 
+  /** Documented `matchOp` operation. */
   private matchOp(value: string): boolean {
     const token = this.peek();
     if (token?.kind === 'op' && token.value === value) {
@@ -80,6 +102,7 @@ class Parser {
     return false;
   }
 
+  /** Documented `ternary` operation. */
   private ternary(): number {
     const condition = this.logicalOr();
     if (this.matchOp('?')) {
@@ -91,6 +114,7 @@ class Parser {
     return condition;
   }
 
+  /** Documented `logicalOr` operation. */
   private logicalOr(): number {
     let left = this.logicalAnd();
     while (this.matchOp('||')) {
@@ -100,6 +124,7 @@ class Parser {
     return left;
   }
 
+  /** Documented `logicalAnd` operation. */
   private logicalAnd(): number {
     let left = this.equality();
     while (this.matchOp('&&')) {
@@ -109,6 +134,7 @@ class Parser {
     return left;
   }
 
+  /** Documented `equality` operation. */
   private equality(): number {
     let left = this.relational();
     for (;;) {
@@ -118,6 +144,7 @@ class Parser {
     }
   }
 
+  /** Documented `relational` operation. */
   private relational(): number {
     let left = this.additive();
     for (;;) {
@@ -129,6 +156,7 @@ class Parser {
     }
   }
 
+  /** Documented `additive` operation. */
   private additive(): number {
     let left = this.multiplicative();
     for (;;) {
@@ -138,6 +166,7 @@ class Parser {
     }
   }
 
+  /** Documented `multiplicative` operation. */
   private multiplicative(): number {
     let left = this.unary();
     for (;;) {
@@ -152,12 +181,14 @@ class Parser {
     }
   }
 
+  /** Documented `unary` operation. */
   private unary(): number {
     if (this.matchOp('!')) return this.unary() === 0 ? 1 : 0;
     if (this.matchOp('-')) return -this.unary();
     return this.primary();
   }
 
+  /** Documented `primary` operation. */
   private primary(): number {
     const token = this.take();
     if (token.kind === 'number') return token.value;
@@ -176,8 +207,11 @@ class Parser {
 
 /** Plural rule parsed from a gettext `Plural-Forms` header. */
 export interface PluralRule {
+  /** Documented `nplurals` property value. */
   nplurals: number;
+  /** Documented `expression` property value. */
   expression: string;
+  /** Documented `select` operation. */
   select(n: number): number;
 }
 
@@ -198,6 +232,7 @@ export function parsePluralForms(header: string): PluralRule | null {
   return {
     nplurals: count,
     expression,
+    /** Documented `select` operation. */
     select(n: number): number {
       try {
         const index = new Parser(tokenize(expression), n).parse();

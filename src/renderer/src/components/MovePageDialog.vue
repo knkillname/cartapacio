@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import ModalDialog from './ModalDialog.vue';
+import MnemonicLabel from './MnemonicLabel.vue';
 import type { PageDto } from '@core/model/app';
 import { t } from '../i18n';
+import { useSurfaceAccessKeys } from '../composables/useAccessKeys';
 
 const props = defineProps<{
   open: boolean;
@@ -12,6 +14,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ cancel: []; submit: [newParentBase: string | null] }>();
+const accessKeys = computed(() => useSurfaceAccessKeys([t('Destination'), t('Cancel'), t('Move')]));
 const selected = ref<string | null>(null);
 
 interface Destination {
@@ -55,8 +58,16 @@ function submit(): void {
 
 <template>
   <ModalDialog :open="open" :title="t('Move Page')" @close="emit('cancel')">
-    <fieldset class="cp-destination-list" tabindex="-1" data-autofocus>
-      <legend class="cp-field-label">{{ t('Destination') }}</legend>
+    <fieldset
+      class="cp-destination-list"
+      tabindex="-1"
+      data-autofocus
+      :data-access-key="accessKeys[0] ?? undefined"
+      :aria-keyshortcuts="accessKeys[0] ? `Alt+${accessKeys[0]}` : undefined"
+    >
+      <legend class="cp-field-label">
+        <MnemonicLabel :label="t('Destination')" :mnemonic="accessKeys[0] ?? null" />
+      </legend>
       <label
         v-for="destination in destinations"
         :key="destination.label"
@@ -68,9 +79,23 @@ function submit(): void {
     </fieldset>
     <p v-if="error" class="cp-field-error" role="alert">{{ error }}</p>
     <template #footer>
-      <button type="button" class="cp-button" @click="emit('cancel')">{{ t('Cancel') }}</button>
-      <button type="button" class="cp-button cp-button--suggested" @click="submit">
-        {{ t('Move') }}
+      <button
+        type="button"
+        class="cp-button"
+        :data-access-key="accessKeys[1] ?? undefined"
+        :aria-keyshortcuts="accessKeys[1] ? `Alt+${accessKeys[1]}` : undefined"
+        @click="emit('cancel')"
+      >
+        <MnemonicLabel :label="t('Cancel')" :mnemonic="accessKeys[1] ?? null" />
+      </button>
+      <button
+        type="button"
+        class="cp-button cp-button--suggested"
+        :data-access-key="accessKeys[2] ?? undefined"
+        :aria-keyshortcuts="accessKeys[2] ? `Alt+${accessKeys[2]}` : undefined"
+        @click="submit"
+      >
+        <MnemonicLabel :label="t('Move')" :mnemonic="accessKeys[2] ?? null" />
       </button>
     </template>
   </ModalDialog>

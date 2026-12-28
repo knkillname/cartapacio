@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { t } from '../i18n';
+import MnemonicLabel from './MnemonicLabel.vue';
+import { useSurfaceAccessKeys } from '../composables/useAccessKeys';
 
 export interface ContextMenuItem {
   id: string;
@@ -18,6 +20,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ select: [id: string]; close: [] }>();
 const menu = ref<HTMLElement | null>(null);
+const mnemonics = computed(() => useSurfaceAccessKeys(props.items.map((item) => item.label)));
 
 function focusItem(index: number): void {
   if (!menu.value) return;
@@ -31,6 +34,16 @@ function focusItem(index: number): void {
 
 function onKeydown(event: KeyboardEvent): void {
   if (!props.open) return;
+  if (event.altKey && !event.ctrlKey && !event.metaKey && event.key.length === 1) {
+    const key = event.key.toLocaleLowerCase();
+    const index = mnemonics.value.findIndex((mnemonic) => mnemonic === key);
+    const item = index >= 0 ? props.items[index] : undefined;
+    if (item && !item.disabled) {
+      event.preventDefault();
+      select(item);
+      return;
+    }
+  }
   const buttons = Array.from(
     menu.value?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ?? []
   );
@@ -91,16 +104,18 @@ function select(item: ContextMenuItem): void {
       :style="{ left: `${x}px`, top: `${y}px` }"
     >
       <button
-        v-for="item in items"
+        v-for="(item, index) in items"
         :key="item.id"
         type="button"
         role="menuitem"
         class="cp-menu-item"
         :class="{ 'cp-menu-item--destructive': item.destructive }"
         :disabled="item.disabled"
+        :data-access-key="mnemonics[index] ?? undefined"
+        :aria-keyshortcuts="mnemonics[index] ? `Alt+${mnemonics[index]}` : undefined"
         @click="select(item)"
       >
-        {{ item.label }}
+        <MnemonicLabel :label="item.label" :mnemonic="mnemonics[index] ?? null" />
       </button>
     </div>
   </Teleport>

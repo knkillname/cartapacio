@@ -62,13 +62,13 @@ function attachCode(error: unknown): Error & { code?: string } {
   const messages: Record<string, string> = {
     'invalid-path': t('The productivity layout needs a valid configuration'),
     'invalid-input': t('Check the entered values and try again'),
-    'not-found': t('That note or item no longer exists'),
-    'not-a-note': t('The configured note is not a valid Cartapacio note'),
-    conflict: t('The note changed outside this view. Refresh and try again.'),
-    'not-active-project': t('That note is not an active project'),
+    'not-found': t('That page or item no longer exists'),
+    'not-a-note': t('The configured page is not a valid Cartapacio page'),
+    conflict: t('The page changed outside this view. Refresh and try again.'),
+    'not-active-project': t('That page is not an active project'),
     'open-tasks': t('This project still has open tasks'),
     'source-removal-failed': t('The item was copied but could not be removed from the inbox'),
-    'already-exists': t('A note already exists at that location'),
+    'already-exists': t('A page already exists at that location'),
     io: t('The operation could not be saved. Check the notebook and try again.'),
     unsupported: t('This operation is not supported')
   };

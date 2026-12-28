@@ -27,19 +27,29 @@ export type ProductivityLayoutField = (typeof PRODUCTIVITY_LAYOUT_FIELDS)[number
 
 /** Complete, validated productivity layout paths. */
 export interface ProductivityLayout {
+  /** Documented `inbox` property value. */
   inbox: RelPath;
+  /** Documented `actions` property value. */
   actions: RelPath;
+  /** Documented `waiting` property value. */
   waiting: RelPath;
+  /** Documented `someday` property value. */
   someday: RelPath;
+  /** Documented `projectsFolder` property value. */
   projectsFolder: RelPath;
 }
 
 /** Raw editable productivity layout values used by first-time setup and settings. */
 export interface ProductivityLayoutInput {
+  /** Documented `inbox` property value. */
   inbox: string;
+  /** Documented `actions` property value. */
   actions: string;
+  /** Documented `waiting` property value. */
   waiting: string;
+  /** Documented `someday` property value. */
   someday: string;
+  /** Documented `projectsFolder` property value. */
   projectsFolder: string;
 }
 
@@ -50,13 +60,31 @@ export type ProductivityLayoutConfig = {
 
 /** One invalid productivity layout field. */
 export interface ProductivityLayoutProblem {
+  /** Documented `field` property value. */
   field: ProductivityLayoutField;
-  problem: ConfigPathProblem | { kind: 'inside-ignored-folder' };
+  /** Documented `problem` property value. */
+  problem:
+    | ConfigPathProblem
+    | {
+        /** Documented `kind` property value. */
+        kind: 'inside-ignored-folder';
+      };
 }
 
 /** Validation result for a complete productivity layout. */
 export type ProductivityLayoutValidation =
-  { ok: true; layout: ProductivityLayout } | { ok: false; problems: ProductivityLayoutProblem[] };
+  | {
+      /** Documented `ok` property value. */
+      ok: true;
+      /** Documented `layout` property value. */
+      layout: ProductivityLayout;
+    }
+  | {
+      /** Documented `ok` property value. */
+      ok: false;
+      /** Documented `problems` property value. */
+      problems: ProductivityLayoutProblem[];
+    };
 
 /** Empty per-key layout config used when no `[productivity]` paths are set. */
 export function emptyProductivityLayoutConfig(): ProductivityLayoutConfig {

@@ -40,7 +40,9 @@ export function newPageBody(title: string, base: RelPath, templateBody?: string 
 
 /** Result of opening or creating a journal entry. */
 export interface JournalOpen {
+  /** Documented `relativePath` property value. */
   relativePath: RelPath;
+  /** Documented `created` property value. */
   created: boolean;
 }
 

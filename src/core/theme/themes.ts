@@ -5,32 +5,52 @@
 
 import { rgb, type Rgb } from './color.js';
 
+/** Documented `ThemePolarity` type alias. */
 export type ThemePolarity = 'light' | 'dark';
 
+/** Documented `SyntaxAnchorPalette` contract. */
 export interface SyntaxAnchorPalette {
+  /** Documented `keyword` property value. */
   keyword: Rgb;
+  /** Documented `type_name` property value. */
   type_name: Rgb;
+  /** Documented `function` property value. */
   function: Rgb;
+  /** Documented `string` property value. */
   string: Rgb;
+  /** Documented `number` property value. */
   number: Rgb;
+  /** Documented `comment` property value. */
   comment: Rgb;
 }
 
 /** Static semantic colors for one named theme before contrast enforcement. */
 export interface ThemeSpec {
+  /** Documented `polarity` property value. */
   polarity: ThemePolarity;
+  /** Documented `pageBackground` property value. */
   pageBackground: Rgb;
+  /** Documented `pageInk` property value. */
   pageInk: Rgb;
+  /** Documented `codeSurface` property value. */
   codeSurface: Rgb;
+  /** Documented `codeBlockSurface` property value. */
   codeBlockSurface: Rgb;
+  /** Documented `codeBlockInk` property value. */
   codeBlockInk: Rgb;
+  /** Documented `heading` property value. */
   heading: Rgb;
+  /** Documented `link` property value. */
   link: Rgb;
+  /** Documented `taskChecked` property value. */
   taskChecked: Rgb;
+  /** Documented `taskUnchecked` property value. */
   taskUnchecked: Rgb;
+  /** Documented `syntax` property value. */
   syntax: SyntaxAnchorPalette;
 }
 
+/** Documented `ColorThemeId` type alias. */
 export type ColorThemeId =
   | 'automatic'
   | 'dracula'
@@ -48,13 +68,19 @@ export type ColorThemeId =
   | 'zim-dark'
   | 'zim-light';
 
+/** Documented `ColorThemeDescriptor` contract. */
 export interface ColorThemeDescriptor {
+  /** Documented `id` property value. */
   id: ColorThemeId;
+  /** Documented `label` property value. */
   label: string;
+  /** Documented `polarity` property value. */
   polarity: ThemePolarity | null;
+  /** Documented `spec` property value. */
   spec: ThemeSpec | null;
 }
 
+/** Documented `spec`. */
 function spec(
   polarity: ThemePolarity,
   pageBackground: Rgb,
@@ -83,6 +109,7 @@ function spec(
   };
 }
 
+/** Documented `syn`. */
 function syn(
   keyword: Rgb,
   type_name: Rgb,

@@ -5,20 +5,25 @@
 
 import type { JsonSchema, PromptDescriptor, ResourceDescriptor, ToolDescriptor } from './types.js';
 
+/** Documented `SchemaMap` type alias. */
 type SchemaMap = Record<string, JsonSchema>;
 
+/** Documented `text`. */
 function text(description?: string): JsonSchema {
   return description ? { type: 'string', description } : { type: 'string' };
 }
 
+/** Documented `nullableText`. */
 function nullableText(description?: string): JsonSchema {
   return description ? { type: ['string', 'null'], description } : { type: ['string', 'null'] };
 }
 
+/** Documented `flag`. */
 function flag(description?: string): JsonSchema {
   return description ? { type: 'boolean', description } : { type: 'boolean' };
 }
 
+/** Documented `count`. */
 function count(description?: string): JsonSchema {
   return {
     type: 'integer',
@@ -26,10 +31,12 @@ function count(description?: string): JsonSchema {
   };
 }
 
+/** Documented `listOf`. */
 function listOf(items: JsonSchema, description?: string): JsonSchema {
   return description ? { type: 'array', items, description } : { type: 'array', items };
 }
 
+/** Documented `object`. */
 function object(
   properties: SchemaMap,
   required: string[] = [],

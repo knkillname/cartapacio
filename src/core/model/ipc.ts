@@ -87,23 +87,33 @@ export type IpcEventType = (typeof IPC_EVENTS)[number];
 
 /** Request envelope sent from renderer to main. */
 export interface IpcRequest {
+  /** Documented `requestId` property value. */
   requestId: string;
+  /** Documented `channel` property value. */
   channel: IpcChannel;
+  /** Documented `workspaceId` property value. */
   workspaceId?: WorkspaceId;
+  /** Documented `payload` property value. */
   payload?: unknown;
 }
 
 /** Successful response envelope. */
 export interface IpcSuccessResponse {
+  /** Documented `requestId` property value. */
   requestId: string;
+  /** Documented `ok` property value. */
   ok: true;
+  /** Documented `value` property value. */
   value: unknown;
 }
 
 /** Failed response envelope. */
 export interface IpcFailureResponse {
+  /** Documented `requestId` property value. */
   requestId: string;
+  /** Documented `ok` property value. */
   ok: false;
+  /** Documented `error` property value. */
   error: CoreError;
 }
 
@@ -112,25 +122,38 @@ export type IpcResponse = IpcSuccessResponse | IpcFailureResponse;
 
 /** Event envelope sent from main to renderer. */
 export interface IpcEvent {
+  /** Documented `type` property value. */
   type: IpcEventType;
+  /** Documented `requestId` property value. */
   requestId?: string;
+  /** Documented `workspaceId` property value. */
   workspaceId?: WorkspaceId;
+  /** Documented `data` property value. */
   data?: unknown;
 }
 
 /** Typed bridge exposed as `window.cartapacio` in the renderer. */
 export interface CartapacioBridge {
+  /** Documented `platform` property value. */
   readonly platform: string;
+  /** Documented `appReady` operation. */
   appReady(): void;
+  /** Documented `request` operation. */
   request<T = unknown>(
     channel: IpcChannel,
     payload?: unknown,
     workspaceId?: WorkspaceId
   ): Promise<T>;
+  /** Documented `cancel` operation. */
   cancel(requestId: string): Promise<boolean>;
+  /** Documented `onEvent` operation. */
   onEvent(listener: (event: IpcEvent) => void): () => void;
+  /** Documented `resolveClose` operation. */
   resolveClose(allowed: boolean): void;
+  /** Documented `onBeforeClose` operation. */
   onBeforeClose(listener: () => void): () => void;
+  /** Documented `onOpenPath` operation. */
   onOpenPath(listener: (path: string) => void): () => void;
+  /** Documented `onOpenPathError` operation. */
   onOpenPathError(listener: (reason: string) => void): () => void;
 }

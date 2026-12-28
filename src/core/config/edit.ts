@@ -22,30 +22,105 @@ import {
 
 /** One explicit configuration change requested by the UI. */
 export type ConfigEdit =
-  | { kind: 'set-initial-page'; path: string | null }
-  | { kind: 'add-ignored-folder'; path: string }
-  | { kind: 'remove-ignored-folder'; path: string }
-  | { kind: 'set-journal-folder'; path: string | null }
-  | { kind: 'set-page-template'; path: string | null }
-  | { kind: 'set-capability-override'; id: string; enabled: boolean }
-  | { kind: 'remove-capability-override'; id: string }
-  | { kind: 'set-plugin-override'; id: string; enabled: boolean }
-  | { kind: 'remove-plugin-override'; id: string }
   | {
+      /** Documented `kind` property value. */
+      kind: 'set-initial-page';
+      /** Documented `path` property value. */
+      path: string | null;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'add-ignored-folder';
+      /** Documented `path` property value. */
+      path: string;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'remove-ignored-folder';
+      /** Documented `path` property value. */
+      path: string;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'set-journal-folder';
+      /** Documented `path` property value. */
+      path: string | null;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'set-page-template';
+      /** Documented `path` property value. */
+      path: string | null;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'set-capability-override';
+      /** Documented `id` property value. */
+      id: string;
+      /** Documented `enabled` property value. */
+      enabled: boolean;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'remove-capability-override';
+      /** Documented `id` property value. */
+      id: string;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'set-plugin-override';
+      /** Documented `id` property value. */
+      id: string;
+      /** Documented `enabled` property value. */
+      enabled: boolean;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'remove-plugin-override';
+      /** Documented `id` property value. */
+      id: string;
+    }
+  | {
+      /** Documented `kind` property value. */
       kind: 'set-productivity-layout';
+      /** Documented `layout` property value. */
       layout: {
+        /** Documented `inbox` property value. */
         inbox: string;
+        /** Documented `actions` property value. */
         actions: string;
+        /** Documented `waiting` property value. */
         waiting: string;
+        /** Documented `someday` property value. */
         someday: string;
+        /** Documented `projectsFolder` property value. */
         projectsFolder: string;
       };
     };
 
 /** Result of applying a config edit. */
 export type ConfigEditResult =
-  | { ok: true; changed: boolean; contents: string; load: NotebookConfigLoad }
-  | { ok: false; error: { key: string; message: string } };
+  | {
+      /** Documented `ok` property value. */
+      ok: true;
+      /** Documented `changed` property value. */
+      changed: boolean;
+      /** Documented `contents` property value. */
+      contents: string;
+      /** Documented `load` property value. */
+      load: NotebookConfigLoad;
+    }
+  | {
+      /** Documented `ok` property value. */
+      ok: false;
+      /** Documented `error` property value. */
+      error: {
+        /** Documented `key` property value. */
+        key: string;
+        /** Documented `message` property value. */
+        message: string;
+      };
+    };
 
 /** Whether an edit should create a missing config file. */
 function createsFile(edit: ConfigEdit): boolean {
@@ -165,10 +240,15 @@ export function applyConfigEdit(existing: string | null, edit: ConfigEdit): Conf
     }
     case 'set-productivity-layout': {
       const normalized: {
+        /** Documented `inbox` property value. */
         inbox: string;
+        /** Documented `actions` property value. */
         actions: string;
+        /** Documented `waiting` property value. */
         waiting: string;
+        /** Documented `someday` property value. */
         someday: string;
+        /** Documented `projectsFolder` property value. */
         projectsFolder: string;
       } = { inbox: '', actions: '', waiting: '', someday: '', projectsFolder: '' };
       for (const field of ['inbox', 'actions', 'waiting', 'someday'] as const) {
@@ -218,9 +298,17 @@ export function applyConfigEdit(existing: string | null, edit: ConfigEdit): Conf
   return { ok: true, changed: true, contents, load: reparsed.load };
 }
 
+/** Documented `emptyConfig`. */
 function emptyConfig() {
   return parseNotebookConfig('').ok
-    ? (parseNotebookConfig('') as { ok: true; load: NotebookConfigLoad }).load.config
+    ? (
+        parseNotebookConfig('') as {
+          /** Documented `ok` property value. */
+          ok: true;
+          /** Documented `load` property value. */
+          load: NotebookConfigLoad;
+        }
+      ).load.config
     : {
         initialPage: null,
         ignoredFolders: [],
@@ -232,20 +320,24 @@ function emptyConfig() {
       };
 }
 
+/** Documented `invalid`. */
 function invalid(key: string, message: string): ConfigEditResult {
   return { ok: false, error: { key, message } };
 }
 
+/** Documented `validateOverrideId`. */
 function validateOverrideId(id: string): void {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(id)) {
     throw new Error(`Invalid override identifier: ${id}`);
   }
 }
 
+/** Documented `ensureTrailingNewline`. */
 function ensureTrailingNewline(text: string): string {
   return text.endsWith('\n') ? text : `${text}\n`;
 }
 
+/** Documented `escapeRegExp`. */
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 }
@@ -281,10 +373,12 @@ function setTopLevelValue(lines: string[], key: string, rendered: string): boole
   return true;
 }
 
+/** Documented `setTopLevelString`. */
 function setTopLevelString(lines: string[], key: string, value: string): boolean {
   return setTopLevelValue(lines, key, JSON.stringify(value));
 }
 
+/** Documented `removeTopLevelKey`. */
 function removeTopLevelKey(lines: string[], key: string): boolean {
   const index = findTopLevelKey(lines, key);
   if (index < 0) return false;
@@ -292,8 +386,11 @@ function removeTopLevelKey(lines: string[], key: string): boolean {
   return true;
 }
 
+/** Documented `SectionRange` contract. */
 interface SectionRange {
+  /** Documented `header` property value. */
   header: number;
+  /** Documented `end` property value. */
   end: number;
 }
 

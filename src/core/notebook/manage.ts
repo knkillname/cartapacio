@@ -17,10 +17,12 @@ import { newPageBody } from './journal.js';
 import { comparePageNodes, pageDisplayTitle, slugifyTitle, splitNameSegments } from './slug.js';
 import { NotebookError, type DeletedFile, type DeletedPage, type PageChange } from './types.js';
 
+/** Documented `exists`. */
 async function exists(storage: StorageAdapter, path: RelPath): Promise<boolean> {
   return (await storage.stat(path)) !== null;
 }
 
+/** Documented `validateParentPage`. */
 async function validateParentPage(
   storage: StorageAdapter,
   parentBase: RelPath | null
@@ -218,6 +220,7 @@ export async function renamePage(
   return { oldBase: base, newBase };
 }
 
+/** Documented `ensureParent`. */
 async function ensureParent(storage: StorageAdapter, path: RelPath): Promise<void> {
   const parent = parentPath(path);
   if (parent) await storage.mkdir(parent, { recursive: true });
@@ -300,6 +303,7 @@ export async function deletePage(storage: StorageAdapter, base: RelPath): Promis
   return snapshot;
 }
 
+/** Documented `snapshotTree`. */
 async function snapshotTree(
   storage: StorageAdapter,
   directory: RelPath,

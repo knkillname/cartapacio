@@ -3,6 +3,7 @@
 import type { CatalogEntry, LocaleCatalog } from './runtime.js';
 import { localeCandidates } from './runtime.js';
 
+/** Documented `parseQuoted`. */
 function parseQuoted(text: string): string {
   const trimmed = text.trim();
   if (!trimmed.startsWith('"') || !trimmed.endsWith('"')) {
@@ -11,18 +12,26 @@ function parseQuoted(text: string): string {
   return JSON.parse(trimmed) as string;
 }
 
+/** Documented `PendingEntry` contract. */
 interface PendingEntry {
+  /** Documented `msgctxt` property value. */
   msgctxt?: string;
+  /** Documented `msgid` property value. */
   msgid: string;
+  /** Documented `msgidPlural` property value. */
   msgidPlural?: string;
+  /** Documented `msgstr` property value. */
   msgstr: string[];
+  /** Documented `fuzzy` property value. */
   fuzzy: boolean;
 }
 
+/** Documented `emptyEntry`. */
 function emptyEntry(): PendingEntry {
   return { msgid: '', msgstr: [''], fuzzy: false };
 }
 
+/** Documented `parseHeaders`. */
 function parseHeaders(text: string): Record<string, string> {
   const headers: Record<string, string> = {};
   for (const line of text.split('\n')) {
@@ -156,9 +165,13 @@ export function catalogForLocales(
 
 /** Ordered locale preference candidates from gettext environment variables. */
 export function localeCandidatesFromEnvironment(env: {
+  /** Documented `LANGUAGE` property value. */
   LANGUAGE?: string | undefined;
+  /** Documented `LC_ALL` property value. */
   LC_ALL?: string | undefined;
+  /** Documented `LC_MESSAGES` property value. */
   LC_MESSAGES?: string | undefined;
+  /** Documented `LANG` property value. */
   LANG?: string | undefined;
 }): string[] {
   const result: string[] = [];

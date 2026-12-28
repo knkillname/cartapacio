@@ -17,112 +17,192 @@ import type {
   ProjectStatus
 } from './metadata.js';
 
+/** Documented `ProductivityDiagnosticEntry` contract. */
 export interface ProductivityDiagnosticEntry extends ProductivityDiagnostic {
+  /** Documented `path` property value. */
   path: RelPath;
+  /** Documented `lineNumber` property value. */
   lineNumber?: number;
 }
 
+/** Documented `ProductivityInboxItem` contract. */
 export interface ProductivityInboxItem {
+  /** Documented `notePath` property value. */
   notePath: RelPath;
+  /** Documented `text` property value. */
   text: string;
+  /** Documented `lineNumber` property value. */
   lineNumber: number;
+  /** Documented `blockStart` property value. */
   blockStart: number;
+  /** Documented `blockEnd` property value. */
   blockEnd: number;
+  /** Documented `blockText` property value. */
   blockText: string;
 }
 
+/** Documented `ProductivityActionKind` type alias. */
 export type ProductivityActionKind = 'next' | 'waiting' | 'scheduled';
 
+/** Documented `ProductivityAction` contract. */
 export interface ProductivityAction {
+  /** Documented `notePath` property value. */
   notePath: RelPath;
+  /** Documented `noteTitle` property value. */
   noteTitle: string;
+  /** Documented `sourceKind` property value. */
   sourceKind: 'project' | 'actions' | 'waiting';
+  /** Documented `kind` property value. */
   kind: ProductivityActionKind;
+  /** Documented `text` property value. */
   text: string;
+  /** Documented `lineNumber` property value. */
   lineNumber: number;
+  /** Documented `blockStart` property value. */
   blockStart: number;
+  /** Documented `blockEnd` property value. */
   blockEnd: number;
+  /** Documented `blockText` property value. */
   blockText: string;
+  /** Documented `markerStart` property value. */
   markerStart: number;
+  /** Documented `markerEnd` property value. */
   markerEnd: number;
+  /** Documented `contexts` property value. */
   contexts: string[];
+  /** Documented `minutes` property value. */
   minutes: number | null;
+  /** Documented `energy` property value. */
   energy: EnergyLevel | null;
+  /** Documented `waiting` property value. */
   waiting: boolean;
+  /** Documented `followUp` property value. */
   followUp: string | null;
+  /** Documented `scheduled` property value. */
   scheduled: string | null;
+  /** Documented `diagnostics` property value. */
   diagnostics: ProductivityDiagnostic[];
 }
 
+/** Documented `ProductivityProject` contract. */
 export interface ProductivityProject {
+  /** Documented `path` property value. */
   path: RelPath;
+  /** Documented `title` property value. */
   title: string;
+  /** Documented `outcome` property value. */
   outcome: string;
+  /** Documented `status` property value. */
   status: ProjectStatus;
+  /** Documented `openTaskCount` property value. */
   openTaskCount: number;
+  /** Documented `nextActionCount` property value. */
   nextActionCount: number;
+  /** Documented `waitingCount` property value. */
   waitingCount: number;
+  /** Documented `scheduledCount` property value. */
   scheduledCount: number;
+  /** Documented `stalled` property value. */
   stalled: boolean;
 }
 
+/** Documented `ProductivitySomedayItem` contract. */
 export interface ProductivitySomedayItem {
+  /** Documented `notePath` property value. */
   notePath: RelPath;
+  /** Documented `text` property value. */
   text: string;
+  /** Documented `lineNumber` property value. */
   lineNumber: number;
+  /** Documented `blockStart` property value. */
   blockStart: number;
+  /** Documented `blockEnd` property value. */
   blockEnd: number;
+  /** Documented `blockText` property value. */
   blockText: string;
 }
 
+/** Documented `ProductivityOverview` contract. */
 export interface ProductivityOverview {
+  /** Documented `inbox` property value. */
   inbox: ProductivityInboxItem[];
+  /** Documented `nextActions` property value. */
   nextActions: ProductivityAction[];
+  /** Documented `projects` property value. */
   projects: ProductivityProject[];
+  /** Documented `waiting` property value. */
   waiting: ProductivityAction[];
+  /** Documented `scheduled` property value. */
   scheduled: ProductivityAction[];
+  /** Documented `someday` property value. */
   someday: ProductivitySomedayItem[];
+  /** Documented `diagnostics` property value. */
   diagnostics: ProductivityDiagnosticEntry[];
 }
 
+/** Documented `NextActionFilters` contract. */
 export interface NextActionFilters {
+  /** Documented `context` property value. */
   context?: string | null;
+  /** Documented `maxMinutes` property value. */
   maxMinutes?: number | null;
+  /** Documented `energy` property value. */
   energy?: EnergyLevel | null;
 }
 
+/** Documented `FilteredNextActions` contract. */
 export interface FilteredNextActions {
+  /** Documented `matching` property value. */
   matching: ProductivityAction[];
+  /** Documented `other` property value. */
   other: ProductivityAction[];
 }
 
+/** Documented `TodayView` contract. */
 export interface TodayView {
+  /** Documented `scheduledToday` property value. */
   scheduledToday: ProductivityAction[];
+  /** Documented `scheduledOverdue` property value. */
   scheduledOverdue: ProductivityAction[];
+  /** Documented `waitingDue` property value. */
   waitingDue: ProductivityAction[];
 }
 
+/** Documented `ReviewSignals` contract. */
 export interface ReviewSignals {
+  /** Documented `inboxCount` property value. */
   inboxCount: number;
+  /** Documented `stalledProjects` property value. */
   stalledProjects: ProductivityProject[];
+  /** Documented `waiting` property value. */
   waiting: ProductivityAction[];
+  /** Documented `waitingDue` property value. */
   waitingDue: ProductivityAction[];
+  /** Documented `scheduledToday` property value. */
   scheduledToday: ProductivityAction[];
+  /** Documented `scheduledOverdue` property value. */
   scheduledOverdue: ProductivityAction[];
+  /** Documented `upcomingScheduled` property value. */
   upcomingScheduled: ProductivityAction[];
+  /** Documented `someday` property value. */
   someday: ProductivitySomedayItem[];
 }
 
+/** Documented `LoadedOptionalNote` contract. */
 interface LoadedOptionalNote {
+  /** Documented `note` property value. */
   note: Note | null;
+  /** Documented `title` property value. */
   title: string;
 }
 
+/** Documented `noteTitle`. */
 function noteTitle(note: Note, path: RelPath): string {
   const base = pageBaseFromContent(path) ?? path;
   return pageDisplayTitle(note.title, base);
 }
 
+/** Documented `loadOptionalNote`. */
 async function loadOptionalNote(
   storage: StorageAdapter,
   path: RelPath,
@@ -144,6 +224,7 @@ async function loadOptionalNote(
   return { note, title: noteTitle(note, path) };
 }
 
+/** Documented `actionFromTask`. */
 function actionFromTask(
   notePath: RelPath,
   noteTitleValue: string,
@@ -183,6 +264,7 @@ function actionFromTask(
   };
 }
 
+/** Documented `taskItems`. */
 function taskItems(note: Note): ReturnType<typeof scanTopLevelListItems> {
   return scanTopLevelListItems(note.body).filter(
     (item) => item.task && !item.checked && item.markerStart !== null && item.markerEnd !== null
@@ -195,7 +277,10 @@ export async function readProductivityOverview(
   pages: readonly PageNode[],
   layout: ProductivityLayout,
   now: string,
-  options: { shouldCancel?: () => boolean } = {}
+  options: {
+    /** Documented `shouldCancel` property value. */
+    shouldCancel?: () => boolean;
+  } = {}
 ): Promise<ProductivityOverview> {
   const overview: ProductivityOverview = {
     inbox: [],
@@ -336,6 +421,7 @@ export async function readProductivityOverview(
   return overview;
 }
 
+/** Documented `pushAction`. */
 function pushAction(overview: ProductivityOverview, action: ProductivityAction): void {
   if (action.kind === 'waiting') overview.waiting.push(action);
   else if (action.kind === 'scheduled') overview.scheduled.push(action);

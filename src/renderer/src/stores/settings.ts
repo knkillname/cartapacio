@@ -1,5 +1,6 @@
 /** Renderer settings store: Preferences and Notebook Settings dialogs with live updates. */
 
+import { presentError } from '../errors';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import type { AppPreferencesDto, NotebookSnapshotDto } from '@core/model/app';
@@ -9,7 +10,7 @@ import { useAppStore } from './app';
 import { useNotebookStore } from './notebook';
 
 function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
+  return presentError(error, fallback);
 }
 
 export const useSettingsStore = defineStore('settings', () => {

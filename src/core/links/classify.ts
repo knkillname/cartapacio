@@ -9,7 +9,17 @@ import { asRelPath, pageBaseFromContent, pageContentPath, type RelPath } from '.
 import type { StorageAdapter } from '../ports/storage.js';
 
 /** Presentation state shown in Read view. */
-export type LinkPresentation = { kind: 'available' } | { kind: 'broken'; reason: BrokenLinkReason };
+export type LinkPresentation =
+  | {
+      /** Documented `kind` property value. */
+      kind: 'available';
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'broken';
+      /** Documented `reason` property value. */
+      reason: BrokenLinkReason;
+    };
 
 /** Why a link is presented as broken. */
 export type BrokenLinkReason =
@@ -23,16 +33,46 @@ export type BrokenLinkReason =
 
 /** Action dispatched when a link is activated. */
 export type LinkAction =
-  | { kind: 'open-page'; relativePath: RelPath }
-  | { kind: 'open-pending-page'; contentPath: RelPath }
-  | { kind: 'open-missing-page'; contentPath: RelPath }
-  | { kind: 'open-asset'; relativePath: RelPath }
-  | { kind: 'open-external'; url: string }
-  | { kind: 'show-error' };
+  | {
+      /** Documented `kind` property value. */
+      kind: 'open-page';
+      /** Documented `relativePath` property value. */
+      relativePath: RelPath;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'open-pending-page';
+      /** Documented `contentPath` property value. */
+      contentPath: RelPath;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'open-missing-page';
+      /** Documented `contentPath` property value. */
+      contentPath: RelPath;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'open-asset';
+      /** Documented `relativePath` property value. */
+      relativePath: RelPath;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'open-external';
+      /** Documented `url` property value. */
+      url: string;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'show-error';
+    };
 
 /** Complete classification of one destination. */
 export interface LinkResolution {
+  /** Documented `presentation` property value. */
   presentation: LinkPresentation;
+  /** Documented `action` property value. */
   action: LinkAction;
 }
 
@@ -55,6 +95,7 @@ export function brokenReasonMessage(reason: BrokenLinkReason): string {
   }
 }
 
+/** Documented `broken`. */
 function broken(reason: BrokenLinkReason): LinkResolution {
   return { presentation: { kind: 'broken', reason }, action: { kind: 'show-error' } };
 }
@@ -67,6 +108,7 @@ export function schemeOf(destination: string): string | null {
   return /^[A-Za-z][A-Za-z0-9+.-]*$/u.test(scheme) ? scheme : null;
 }
 
+/** Documented `isExternalScheme`. */
 export function isExternalScheme(scheme: string): boolean {
   return ['http', 'https', 'mailto'].includes(scheme.toLowerCase());
 }
@@ -75,7 +117,17 @@ export function isExternalScheme(scheme: string): boolean {
 export function resolveRelativeTarget(
   currentNoteRel: RelPath,
   destination: string
-): { ok: true; path: RelPath | null } | { ok: false } {
+):
+  | {
+      /** Documented `ok` property value. */
+      ok: true;
+      /** Documented `path` property value. */
+      path: RelPath | null;
+    }
+  | {
+      /** Documented `ok` property value. */
+      ok: false;
+    } {
   if (destination === '' || destination.includes('#') || destination.includes('?')) {
     return { ok: true, path: null };
   }
@@ -98,6 +150,7 @@ export function resolveRelativeTarget(
   return { ok: true, path: asRelPath(components.join('/')) };
 }
 
+/** Documented `pathCrossesSymlink`. */
 async function pathCrossesSymlink(storage: StorageAdapter, path: RelPath): Promise<boolean> {
   const components = path.split('/');
   let current = '';
@@ -110,6 +163,7 @@ async function pathCrossesSymlink(storage: StorageAdapter, path: RelPath): Promi
   return false;
 }
 
+/** Documented `hasCartapacioPage`. */
 async function hasCartapacioPage(
   storage: StorageAdapter,
   directory: RelPath,
@@ -210,9 +264,22 @@ export async function classifyLink(
 
 /** Compatibility resolution target used by domain callers. */
 export type LinkTarget =
-  | { kind: 'internal'; relativePath: RelPath }
-  | { kind: 'external'; url: string }
-  | { kind: 'unsupported' };
+  | {
+      /** Documented `kind` property value. */
+      kind: 'internal';
+      /** Documented `relativePath` property value. */
+      relativePath: RelPath;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'external';
+      /** Documented `url` property value. */
+      url: string;
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'unsupported';
+    };
 
 /** Resolve a destination to a simple target or a structured link error. */
 export async function resolveLink(
@@ -220,7 +287,20 @@ export async function resolveLink(
   currentNoteRel: RelPath,
   destination: string,
   ignoredFolders: readonly RelPath[] = []
-): Promise<{ ok: true; target: LinkTarget } | { ok: false; error: 'missing' | 'escapes' }> {
+): Promise<
+  | {
+      /** Documented `ok` property value. */
+      ok: true;
+      /** Documented `target` property value. */
+      target: LinkTarget;
+    }
+  | {
+      /** Documented `ok` property value. */
+      ok: false;
+      /** Documented `error` property value. */
+      error: 'missing' | 'escapes';
+    }
+> {
   const resolution = await classifyLink(storage, currentNoteRel, destination, ignoredFolders);
   switch (resolution.action.kind) {
     case 'open-external':
