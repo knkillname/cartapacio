@@ -9266,8 +9266,8 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/docs-scenarios-project-documentation.test.ts
-        title: project documentation scenarios keeps README as a concise entry point to
-          docs, quick install, release history, and license
+        title: project documentation scenarios keeps README as a concise visual entry point
+          to docs, quick install, release history, and license
   - spec: project-documentation
     requirement: Concise README documentation entry point
     scenario: README keeps the quick install entry
@@ -9275,8 +9275,8 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/docs-scenarios-project-documentation.test.ts
-        title: project documentation scenarios keeps README as a concise entry point to
-          docs, quick install, release history, and license
+        title: project documentation scenarios keeps README as a concise visual entry point
+          to docs, quick install, release history, and license
   - spec: project-documentation
     requirement: Concise README documentation entry point
     scenario: README links release and license files
@@ -9284,8 +9284,8 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/docs-scenarios-project-documentation.test.ts
-        title: project documentation scenarios keeps README as a concise entry point to
-          docs, quick install, release history, and license
+        title: project documentation scenarios keeps README as a concise visual entry point
+          to docs, quick install, release history, and license
   - spec: project-documentation
     requirement: Documentation updates in every OpenSpec change
     scenario: New change task list includes documentation update

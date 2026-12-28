@@ -1,4 +1,12 @@
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -107,8 +115,19 @@ describe('project documentation scenarios', () => {
     expect(pageInfo).toContain('**Related Pages**');
   });
 
-  it('keeps README as a concise entry point to docs, quick install, release history, and license', () => {
+  it('keeps README as a concise visual entry point to docs, quick install, release history, and license', () => {
     const readme = readRepo('README.md');
+    expect(readme).toContain('## Why Cartapacio?');
+    expect(readme).toContain('## A notebook is just a folder');
+    expect(readme).toContain('![Cartapacio showing a rendered Markdown page');
+    expect(readme).toContain('docs/assets/readme-screenshot.png');
+    const screenshotPath = join(ROOT, 'docs', 'assets', 'readme-screenshot.png');
+    expect(existsSync(screenshotPath)).toBe(true);
+    const screenshot = readFileSync(screenshotPath);
+    expect(screenshot.length).toBeGreaterThan(10_000);
+    expect([...screenshot.subarray(0, 8)]).toEqual([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a
+    ]);
     expect(readme).toContain('[Cartapacio Documentation notebook](docs/home.md)');
     expect(readme).toContain('[Installation](docs/installation.md)');
     expect(readme).toContain('[development guide](docs/development.md)');

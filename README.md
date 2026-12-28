@@ -1,12 +1,27 @@
 # Cartapacio
 
-Cartapacio is a calm, local-first Markdown notebook with a GNOME HIG / Adwaita-inspired interface built with Electron, Vue 3, and TypeScript. Your notebook is an ordinary folder of portable Markdown pages; there is no database, manifest, network service, or separate native application backend.
+**A calm, local-first Markdown notebook for your desktop.**
+
+![Cartapacio showing a rendered Markdown page with the page sidebar and Contents panel](docs/assets/readme-screenshot.png)
+
+Cartapacio turns an ordinary folder into a thoughtful notebook. Your pages stay plain UTF-8 Markdown files — no database, no manifest, no lock-in — wrapped in a quiet GNOME HIG / Adwaita-inspired interface built with Electron, Vue 3, and TypeScript.
+
+> **Your notebook is just a folder.** Read, sync, version, and edit it with any tool you already use.
+
+## Why Cartapacio?
+
+- **Read first, edit when ready.** Pages render as calm, readable documents with line-length-aware typography, light/dark and high-contrast support, and a focused raw-Markdown editor with explicit saving.
+- **Everything is a page.** Organize nested pages and bundles of assets in a plain sidebar, follow relative links, keep backlinks and page facts in Properties, and search titles and bodies with `Ctrl+F`.
+- **Offline, but capable.** GitHub-style tables, a collapsible Contents panel, bundled KaTeX math, Mermaid diagrams, page information, Journal, and Productivity work entirely on your machine — no network fetches for content or assets.
+- **Kind to your files.** Atomic permission-preserving saves, Trash with exact-byte restore, crash recovery, conflict handling, and a local XDG state directory keep your notebooks portable and safe.
+- **Quietly powerful.** Capture ideas with Productivity, track Markdown tasks where you need them, switch the interface between English, Spanish, French, German, Brazilian Portuguese, and Italian, and automate workflows through the local stdio MCP server.
 
 ## Highlights
 
-- Plain-folder Markdown pages with YAML front matter, bundles, pages, assets, links, tags, journal entries, search, tasks, Trash/undo, and crash recovery.
+- Plain-folder Markdown pages with YAML front matter, nested pages, bundles, assets, links, tags, journal entries, search, tasks, Trash/undo, and crash recovery.
 - Sandboxed Electron renderer and typed preload IPC around a pure, isomorphic TypeScript core; no local HTTP loopback server and no third-party plugin runtime.
 - Offline Read-view capabilities: GitHub-style tables, table of contents, bundled KaTeX math, Mermaid diagrams, and page information in Properties.
+- Default-enabled Journal and Productivity plugins, with optional notebook-scoped Tasks Explorer and global Breadcrumbs.
 - Complete translations for Spanish, French, German, Brazilian Portuguese, and Italian alongside English, with locale-aware dates/calendar/file sizes and localized installer output.
 - Local stdio MCP server (`cartapacio-mcp`) for authorized notebooks with CRUD/search/task/resource/Trash/config tools, resources, prompts, and a generated OpenMCP 1.0.0 description (`openmcp.json`); no HTTP loopback server or network access.
 - Ubuntu 26.04 release tarballs and Debian packages with checksums, Electron fuses, AppArmor/setuid sandbox handling, and a checksum-verified user-local installer/updater. macOS runs the same codebase for development; browser and Android degraded adapters are conditional post-1.0 work.
@@ -32,6 +47,19 @@ sudo apt install ./cartapacio_<version>_amd64.deb
 ```
 
 Rerunning the install command updates or repairs the user-local installation while preserving notebooks, preferences, and state. Installer options include `--version VERSION`, `--prefix DIR`, and `--no-modify-path`. See [Installation](docs/installation.md) for release layout, `.deb` upgrade/removal commands, runtime dependencies, and localized installer output.
+
+## A notebook is just a folder
+
+```text
+My Notebook/
+├── Welcome.md
+├── Projects.md
+├── Projects/
+│   └── Plan.md
+└── Reading list.md
+```
+
+Open the folder in Cartapacio, or edit the same files in your favorite editor, sync them with Git, or copy them to another machine. The files remain readable Markdown before, during, and after Cartapacio.
 
 ## Development
 
