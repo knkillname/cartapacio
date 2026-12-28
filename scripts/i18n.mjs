@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PO_DIR = join(ROOT, 'po');
 const POT = join(PO_DIR, 'cartapacio.pot');
-const POTFILES = join(ROOT, 'POTFILES');
+const POTFILES = join(PO_DIR, 'POTFILES');
 const DESKTOP_TEMPLATE = join(ROOT, 'packaging', 'io.github.cartapacio.Cartapacio.desktop.in');
 
 /** Unquote one PO string literal. */
@@ -153,7 +153,7 @@ function validateCatalog(locale, parsed) {
 
 /** Read POTFILES non-comment entries. */
 function potFiles() {
-  if (!existsSync(POTFILES)) throw new Error('POTFILES is missing');
+  if (!existsSync(POTFILES)) throw new Error('po/POTFILES is missing');
   return readFileSync(POTFILES, 'utf8')
     .split(/\r?\n/)
     .map((line) => line.trim())

@@ -89,7 +89,7 @@ export default [
     }
   },
   {
-    files: ['tests/**/*.ts', 'scripts/**/*.mjs', '*.config.ts'],
+    files: ['tests/**/*.ts', 'scripts/**/*.mjs', 'config/*.config.ts'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
     rules: { '@typescript-eslint/no-explicit-any': 'off' }
   }

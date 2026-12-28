@@ -137,7 +137,7 @@ beforeAll(() => {
 });
 
 function copyI18nSourceTree(destination: string, includePackaging = false): void {
-  for (const entry of ['POTFILES', 'install.sh', 'po', 'packaging']) {
+  for (const entry of ['install.sh', 'po', 'packaging']) {
     cpSync(join(ROOT, entry), join(destination, entry), { recursive: true });
   }
   mkdirSync(join(destination, 'scripts'), { recursive: true });
@@ -156,7 +156,7 @@ function copyI18nSourceTree(destination: string, includePackaging = false): void
       cpSync(join(ROOT, entry), target, { recursive: true });
     }
   }
-  const potfiles = readFileSync(join(ROOT, 'POTFILES'), 'utf8')
+  const potfiles = readFileSync(join(ROOT, 'po', 'POTFILES'), 'utf8')
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line !== '' && !line.startsWith('#'));

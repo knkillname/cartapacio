@@ -1,6 +1,6 @@
 {
-  "entryPoints": ["src/core/index.ts"],
-  "out": "out/docs",
+  "entryPoints": ["../src/core/index.ts"],
+  "out": "../out/docs",
   "tsconfig": "tsconfig.typedoc.json",
   "excludePrivate": true,
   "excludeExternals": true,

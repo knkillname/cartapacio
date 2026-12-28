@@ -225,18 +225,63 @@ describe('app-shell scenarios', () => {
     }
   });
 
+  it('keeps standard root entry points and groups tool configuration under config/', () => {
+    for (const file of [
+      'AGENTS.md',
+      'CHANGELOG.md',
+      'LICENSE',
+      'README.md',
+      '.gitignore',
+      'install.sh',
+      'openmcp.json',
+      'package-lock.json',
+      'package.json',
+      'tsconfig.json'
+    ]) {
+      expect(existsSync(join(ROOT, file)), file).toBe(true);
+    }
+    for (const file of [
+      'config/electron.vite.config.ts',
+      'config/eslint.config.js',
+      'config/playwright.config.ts',
+      'config/prettier.json',
+      'config/prettierignore',
+      'config/tsconfig.typedoc.json',
+      'config/typedoc.json',
+      'config/vitest.config.ts',
+      'po/POTFILES'
+    ]) {
+      expect(existsSync(join(ROOT, file)), file).toBe(true);
+    }
+    for (const removed of [
+      'electron.vite.config.ts',
+      'eslint.config.js',
+      'playwright.config.ts',
+      'prettier.json',
+      '.prettierrc.json',
+      '.prettierignore',
+      'tsconfig.typedoc.json',
+      'typedoc.json',
+      'vitest.config.ts',
+      'POTFILES',
+      'cartapacio.md'
+    ]) {
+      expect(existsSync(join(ROOT, removed)), removed).toBe(false);
+    }
+  });
+
   it('keeps strict ESLint, Prettier, TypeScript, and Vitest configuration in the repository', () => {
     for (const file of [
-      'eslint.config.js',
-      '.prettierrc.json',
+      'config/eslint.config.js',
+      'config/prettier.json',
       'tsconfig.json',
-      'tsconfig.typedoc.json',
-      'vitest.config.ts',
+      'config/tsconfig.typedoc.json',
+      'config/vitest.config.ts',
       'package.json'
     ]) {
       expect(existsSync(join(ROOT, file)), file).toBe(true);
     }
-    const eslint = readRepo('eslint.config.js');
+    const eslint = readRepo('config/eslint.config.js');
     expect(eslint).toContain("from '@eslint/js'");
     expect(eslint).toContain("from 'typescript-eslint'");
     expect(eslint).toContain("from 'eslint-plugin-vue'");
@@ -245,7 +290,7 @@ describe('app-shell scenarios', () => {
     expect(eslint).toContain('Core must stay isomorphic: no node built-ins.');
     expect(eslint).toContain('Renderer must not import Node built-ins');
     expect(eslint).toContain("group: ['electron', 'electron/*']");
-    const prettier = JSON.parse(readRepo('.prettierrc.json')) as Record<string, unknown>;
+    const prettier = JSON.parse(readRepo('config/prettier.json')) as Record<string, unknown>;
     expect(prettier).toMatchObject({
       singleQuote: true,
       trailingComma: 'none',
@@ -261,16 +306,20 @@ describe('app-shell scenarios', () => {
       exactOptionalPropertyTypes: true,
       noEmit: true
     });
-    const vitest = readRepo('vitest.config.ts');
+    const vitest = readRepo('config/vitest.config.ts');
     expect(vitest).toContain("include: ['tests/**/*.test.ts']");
     expect(vitest).toContain("outputFile: 'out/test-results/vitest.json'");
     const packageJson = JSON.parse(readRepo('package.json')) as {
       scripts: Record<string, string>;
     };
-    expect(packageJson.scripts.lint).toBe('eslint . && node scripts/check-tsconfig.mjs');
-    expect(packageJson.scripts.format).toBe('prettier --write .');
+    expect(packageJson.scripts.lint).toBe(
+      'eslint --config config/eslint.config.js . && node scripts/check-tsconfig.mjs'
+    );
+    expect(packageJson.scripts.format).toBe(
+      'prettier --config config/prettier.json --ignore-path config/prettierignore --write .'
+    );
     expect(packageJson.scripts.typecheck).toBe('vue-tsc --noEmit');
-    expect(packageJson.scripts.test).toBe('vitest run');
+    expect(packageJson.scripts.test).toBe('vitest run --config config/vitest.config.ts');
   });
 
   it('keeps every repository source file within the 1000-line limit', () => {

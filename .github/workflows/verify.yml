@@ -45,7 +45,7 @@ jobs:
 
       - name: Run Playwright Electron smoke tests when configured
         run: |
-          if [ -f playwright.config.ts ] || [ -f playwright.config.js ]; then
+          if [ -f config/playwright.config.ts ]; then
             xvfb-run -a npm run test:e2e
           fi
 

@@ -45,7 +45,7 @@ function createI18nFixture(label: string): {
   mkdirSync(join(root, 'po', 'es', 'LC_MESSAGES'), { recursive: true });
   const script = join(root, 'scripts', 'i18n.mjs');
   copyFileSync(join(ROOT, 'scripts', 'i18n.mjs'), script);
-  const potfiles = join(root, 'POTFILES');
+  const potfiles = join(root, 'po', 'POTFILES');
   writeFileSync(potfiles, 'install.sh\npackaging/io.github.cartapacio.Cartapacio.desktop.in\n');
   writeFileSync(join(root, 'install.sh'), '#!/bin/sh\nexit 0\n');
   writeFileSync(

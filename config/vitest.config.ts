@@ -2,12 +2,15 @@ import { resolve } from 'node:path';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vitest/config';
 
+const projectRoot = resolve(__dirname, '..');
+
 export default defineConfig({
+  root: projectRoot,
   plugins: [vue()],
   resolve: {
     alias: {
-      '@core': resolve(__dirname, 'src/core'),
-      '@renderer': resolve(__dirname, 'src/renderer/src')
+      '@core': resolve(projectRoot, 'src/core'),
+      '@renderer': resolve(projectRoot, 'src/renderer/src')
     }
   },
   test: {

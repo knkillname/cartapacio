@@ -45,7 +45,9 @@ describe('development environment scenarios', () => {
 
     expect(PACKAGE.devDependencies.electron).toMatch(/^\^?\d+\.\d+\.\d+/);
     expect(PACKAGE.devDependencies['electron-vite']).toMatch(/^\^?\d+\.\d+\.\d+/);
-    expect(PACKAGE.scripts.build).toBe('electron-vite build');
+    expect(PACKAGE.scripts.build).toBe(
+      'electron-vite build --config config/electron.vite.config.ts'
+    );
     const tool = join(ROOT, 'node_modules', '.bin', 'electron-vite');
     expect(existsSync(tool)).toBe(true);
     const version = run(tool, ['--version']);

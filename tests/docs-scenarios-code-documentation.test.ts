@@ -70,7 +70,7 @@ function precedingBlockComment(lines: string[], declarationIndex: number): strin
 function runTypeDoc(outDir: string): { status: number; output: string } {
   const result = spawnSync(
     process.execPath,
-    [TYPEDOC, '--options', 'typedoc.json', '--out', outDir],
+    [TYPEDOC, '--options', 'config/typedoc.json', '--out', outDir],
     { cwd: ROOT, encoding: 'utf8' }
   );
   return {
@@ -256,21 +256,21 @@ describe('code documentation scenarios', () => {
   });
 
   it('keeps test-only support code outside the documented core entrypoint', () => {
-    const typedoc = JSON.parse(readRepo('typedoc.json')) as {
+    const typedoc = JSON.parse(readRepo('config/typedoc.json')) as {
       entryPoints: string[];
       validation: { invalidLink: boolean; notDocumented: boolean };
       treatWarningsAsErrors: boolean;
     };
-    expect(typedoc.entryPoints).toEqual(['src/core/index.ts']);
+    expect(typedoc.entryPoints).toEqual(['../src/core/index.ts']);
     expect(typedoc.validation.invalidLink).toBe(true);
     expect(typedoc.validation.notDocumented).toBe(true);
     expect(typedoc.treatWarningsAsErrors).toBe(true);
-    const typedocTsconfig = JSON.parse(readRepo('tsconfig.typedoc.json')) as {
+    const typedocTsconfig = JSON.parse(readRepo('config/tsconfig.typedoc.json')) as {
       include: string[];
       exclude: string[];
     };
-    expect(typedocTsconfig.include).toEqual(['src/core/**/*.ts']);
-    expect(typedocTsconfig.exclude).toContain('tests');
+    expect(typedocTsconfig.include).toEqual(['../src/core/**/*.ts']);
+    expect(typedocTsconfig.exclude).toContain('../tests');
     const support = readRepo('tests/helpers/memory-storage.ts');
     expect(support).toContain('export class MemoryStorageAdapter');
     expect(support.trimStart().startsWith('/**')).toBe(false);

@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: API Documentation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-28T06:15:08+00:00
+updated: 2026-12-28T21:10:00+00:00
 tags:
   - documentation
   - development
@@ -10,14 +10,14 @@ tags:
 
 # API Documentation
 
-Cartapacio is a TypeScript codebase. Every module starts with a TSDoc overview comment describing its responsibility and purity boundary, and exported core APIs carry TSDoc on public types, functions, and constants. The isomorphic core under `src/core/` is the published TypeDoc entry point (`src/core/index.ts`, configured by `typedoc.json`).
+Cartapacio is a TypeScript codebase. Every module starts with a TSDoc overview comment describing its responsibility and purity boundary, and exported core APIs carry TSDoc on public types, functions, and constants. The isomorphic core under `src/core/` is the published TypeDoc entry point (`src/core/index.ts`, configured by `config/typedoc.json`).
 
 Generate API documentation into the ignored `out/docs/` directory with:
 
 ```bash
 npm run docs:check
 # or open the generated HTML after building
-npx typedoc --options typedoc.json && xdg-open out/docs/index.html
+npx typedoc --options config/typedoc.json && xdg-open out/docs/index.html
 ```
 
 `npm run docs:check` is part of `scripts/verify.sh` and runs TypeDoc with `validation.invalidLink: true`, `validation.notDocumented: true`, and `treatWarningsAsErrors: true`, so broken `{@link ...}` references, undocumented exported core declarations, unresolved exports, and documentation warnings fail verification. Private and external declarations are excluded from the published output, while module overviews remain visible for contributors reading the source. `tests/docs-scenarios-code-documentation.test.ts` includes a contract fixture proving that an undocumented exported declaration fails strict TypeDoc with warnings as errors.

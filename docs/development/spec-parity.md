@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-28T20:49:08+00:00
+updated: 2026-12-28T21:10:00+00:00
 tags:
   - documentation
   - development
@@ -56,6 +56,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 - Updated the devcontainer to install both required development CLIs (`opencode` and `openspec`) on `PATH`, expose host Wayland/X11 and runtime-directory session mounts, and request software rendering when no GPU is available.
 - The documentation notebook rewrite (`OS-43`) and this audit keep all relative links, front matter timestamps, live examples, and README entry points validated by `tests/docs.test.ts`.
 
+- Repository root organization (`organize-root-files`) grouped build/lint/test/docs/format configs under `config/`, moved gettext inventory to `po/POTFILES`, removed the stray empty root note, and kept standard root entry points in place while updating scripts, CI, tests, and docs.
 - Plugin default update (`update-plugin-defaults`) changed the compiled descriptor defaults so `tasks-explorer` is disabled by default and `productivity` is enabled by default, while preserving explicit stored preferences, notebook overrides, baseline Markdown task-list rendering, Productivity first-use setup, and all non-plugin defaults.
 - Spec-code alignment change (`align-specs-with-code`) implemented the remaining automated gaps: the bundled-icon About dialog, page-first vocabulary and HIG single-sentence text contract, per-surface GNOME access keys with mnemonic-free accessible names, adaptive Read-view table width with reset/recalculation, structured path-problem/filesystem error localization across all five catalogs, strict TypeDoc `notDocumented` enforcement with a failing-fixture contract test, `New Page`/`New Subpage` creation semantics alignment, non-fatal default-config and missing-last-notebook startup notices, and coalesced watcher overflow/error recovery. Full reports cover 966/970 automated scenarios (99.59 %) with the four host/visual scenarios retained as manual-only evidence, baseline 966/970, and minimum 99 %.
 - Productivity plugin parity audit (`add-productivity-plugin`) added a first-party notebook plugin with localized layout suggestions for all six interface languages, explicit format-preserving path configuration, editor-coordinated capture, destination-first clarification, portable Markdown metadata, situational views, resumable app-local review state, accessibility/localization coverage, and read-only/capture MCP tools with a proposal-only prompt; its default state was later enabled by `update-plugin-defaults`.

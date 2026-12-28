@@ -26,8 +26,9 @@
     "src/**/*.ts",
     "src/**/*.vue",
     "tests/**/*.ts",
-    "electron.vite.config.ts",
-    "vitest.config.ts",
+    "config/electron.vite.config.ts",
+    "config/playwright.config.ts",
+    "config/vitest.config.ts",
     "scripts/**/*.mjs"
   ],
   "exclude": ["node_modules", "out", "dist"]
