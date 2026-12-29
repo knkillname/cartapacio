@@ -12,6 +12,7 @@ import './styles/trash.css';
 import './styles/journal.css';
 import './styles/properties.css';
 import './styles/capabilities.css';
+import './styles/github-markdown.css';
 import './styles/math.css';
 import './styles/mermaid.css';
 import './styles/editor.css';

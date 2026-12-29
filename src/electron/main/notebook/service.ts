@@ -807,7 +807,9 @@ export class NotebookService {
   }
 
   async pageProperties(ws: ActiveWorkspace, basePath: string): Promise<PagePropertiesDto> {
-    return getPropertiesOperation(ws, basePath);
+    return getPropertiesOperation(ws, basePath, {
+      githubMarkdown: this.effectiveFor(ws).plugins.active.has('github-markdown')
+    });
   }
 
   async savePageTags(
@@ -818,7 +820,8 @@ export class NotebookService {
     return savePageTagsOperation(ws, basePath, tags, nowIso(), {
       suppress: (...paths) => this.suppress(ws, ...paths),
       refresh: () => this.refreshWorkspace(ws),
-      snapshot: () => this.snapshot(ws)
+      snapshot: () => this.snapshot(ws),
+      githubMarkdown: this.effectiveFor(ws).plugins.active.has('github-markdown')
     });
   }
 

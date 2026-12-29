@@ -1,8 +1,8 @@
 policy:
   minimumPercent: 99
   baseline:
-    covered: 993
-    total: 997
+    covered: 1021
+    total: 1025
 scenarios:
   - spec: productivity-workflow
     requirement: Productivity plugin identity and activation
@@ -10191,3 +10191,431 @@ scenarios:
         file: tests/unit-core/scenario-coverage.test.ts
         title: scenario coverage calculation and policy wires link-only verification and
           full CI coverage gates
+  - spec: github-markdown
+    requirement: GitHub Markdown profile and fallback
+    scenario: GitHub extensions render while active
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile renders GitHub extensions while active and
+          leaves existing capabilities composed
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering renders active extensions, accessible
+          footnotes and alerts, sanitized HTML, autolinks, and emoji
+  - spec: github-markdown
+    requirement: GitHub Markdown profile and fallback
+    scenario: Existing capabilities compose with GitHub Markdown
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile renders GitHub extensions while active and
+          leaves existing capabilities composed
+      - type: test
+        runner: playwright
+        file: tests/e2e/app.spec.ts
+        title: launches sandboxed, renders a notebook page, toggles Read/Edit, and opens
+          Preferences
+  - spec: github-markdown
+    requirement: GitHub Markdown profile and fallback
+    scenario: Disabled plugin preserves literal syntax
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile leaves GitHub-only syntax literal when the
+          plugin is disabled
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering falls back to ordinary Markdown and
+          literal GitHub syntax when disabled, then re-renders live
+      - type: test
+        runner: playwright
+        file: tests/e2e/app.spec.ts
+        title: keeps GitHub Markdown syntax as literal fallback when the plugin is
+          disabled for the notebook
+  - spec: github-markdown
+    requirement: GFM strikethrough and autolink literals
+    scenario: Strikethrough renders semantically
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile renders GitHub extensions while active and
+          leaves existing capabilities composed
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering renders active extensions, accessible
+          footnotes and alerts, sanitized HTML, autolinks, and emoji
+  - spec: github-markdown
+    requirement: GFM strikethrough and autolink literals
+    scenario: Autolink literals become external links
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile marks GFM autolink literals while respecting
+          code, punctuation, and explicit links
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering renders active extensions, accessible
+          footnotes and alerts, sanitized HTML, autolinks, and emoji
+  - spec: github-markdown
+    requirement: GFM strikethrough and autolink literals
+    scenario: Code and explicit links are not autolinked
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile marks GFM autolink literals while respecting
+          code, punctuation, and explicit links
+  - spec: github-markdown
+    requirement: GitHub alerts
+    scenario: Supported alert types render as callouts
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile normalizes supported GitHub alerts and
+          preserves unknown or inline markers as blockquotes
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering renders active extensions, accessible
+          footnotes and alerts, sanitized HTML, autolinks, and emoji
+  - spec: github-markdown
+    requirement: GitHub alerts
+    scenario: Unknown alert marker falls back to blockquote
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile normalizes supported GitHub alerts and
+          preserves unknown or inline markers as blockquotes
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering renders active extensions, accessible
+          footnotes and alerts, sanitized HTML, autolinks, and emoji
+  - spec: github-markdown
+    requirement: GitHub alerts
+    scenario: Disabled plugin keeps alert syntax visible
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile leaves GitHub-only syntax literal when the
+          plugin is disabled
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering falls back to ordinary Markdown and
+          literal GitHub syntax when disabled, then re-renders live
+      - type: test
+        runner: playwright
+        file: tests/e2e/app.spec.ts
+        title: keeps GitHub Markdown syntax as literal fallback when the plugin is
+          disabled for the notebook
+  - spec: github-markdown
+    requirement: Footnotes
+    scenario: Footnote reference and definition render
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile orders footnotes by first reference and
+          fails safely for missing or unused definitions
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering renders active extensions, accessible
+          footnotes and alerts, sanitized HTML, autolinks, and emoji
+  - spec: github-markdown
+    requirement: Footnotes
+    scenario: Missing or malformed footnote stays literal
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile keeps missing, malformed, and code-context
+          footnotes literal without throwing
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile orders footnotes by first reference and
+          fails safely for missing or unused definitions
+  - spec: github-markdown
+    requirement: Footnotes
+    scenario: Footnote controls are accessible
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering renders active extensions, accessible
+          footnotes and alerts, sanitized HTML, autolinks, and emoji
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering keeps GitHub Markdown presentation
+          themed, high-contrast aware, and keyboard operable
+      - type: test
+        runner: playwright
+        file: tests/e2e/app.spec.ts
+        title: launches sandboxed, renders a notebook page, toggles Read/Edit, and opens
+          Preferences
+  - spec: github-markdown
+    requirement: Sanitized GitHub-style HTML
+    scenario: Safe HTML subset renders
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile sanitizes safe HTML into allowlisted nodes
+          and escapes unsafe markup
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering renders active extensions, accessible
+          footnotes and alerts, sanitized HTML, autolinks, and emoji
+  - spec: github-markdown
+    requirement: Sanitized GitHub-style HTML
+    scenario: Unsafe HTML is neutralized
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile sanitizes safe HTML into allowlisted nodes
+          and escapes unsafe markup
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering renders active extensions, accessible
+          footnotes and alerts, sanitized HTML, autolinks, and emoji
+      - type: test
+        runner: playwright
+        file: tests/e2e/app.spec.ts
+        title: launches sandboxed, renders a notebook page, toggles Read/Edit, and opens
+          Preferences
+  - spec: github-markdown
+    requirement: Sanitized GitHub-style HTML
+    scenario: Disabled plugin escapes raw HTML
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile leaves GitHub-only syntax literal when the
+          plugin is disabled
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering falls back to ordinary Markdown and
+          literal GitHub syntax when disabled, then re-renders live
+      - type: test
+        runner: playwright
+        file: tests/e2e/app.spec.ts
+        title: keeps GitHub Markdown syntax as literal fallback when the plugin is
+          disabled for the notebook
+  - spec: github-markdown
+    requirement: Offline emoji shortcodes
+    scenario: Known emoji shortcode resolves
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile resolves bundled emoji outside code and URLs
+          and keeps unknown shortcodes literal
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering renders active extensions, accessible
+          footnotes and alerts, sanitized HTML, autolinks, and emoji
+  - spec: github-markdown
+    requirement: Offline emoji shortcodes
+    scenario: Unknown or code-context shortcodes stay literal
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile resolves bundled emoji outside code and URLs
+          and keeps unknown shortcodes literal
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering renders active extensions, accessible
+          footnotes and alerts, sanitized HTML, autolinks, and emoji
+  - spec: github-markdown
+    requirement: Offline emoji shortcodes
+    scenario: Emoji rendering stays offline
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile resolves bundled emoji outside code and URLs
+          and keeps unknown shortcodes literal
+      - type: test
+        runner: playwright
+        file: tests/e2e/app.spec.ts
+        title: launches sandboxed, renders a notebook page, toggles Read/Edit, and opens
+          Preferences
+  - spec: github-markdown
+    requirement: Accessible themed GitHub Markdown rendering
+    scenario: Alert and footnote presentation follows appearance settings
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering keeps GitHub Markdown presentation
+          themed, high-contrast aware, and keyboard operable
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering renders active extensions, accessible
+          footnotes and alerts, sanitized HTML, autolinks, and emoji
+  - spec: github-markdown
+    requirement: Accessible themed GitHub Markdown rendering
+    scenario: Keyboard interaction remains complete
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering keeps GitHub Markdown presentation
+          themed, high-contrast aware, and keyboard operable
+      - type: test
+        runner: playwright
+        file: tests/e2e/app.spec.ts
+        title: launches sandboxed, renders a notebook page, toggles Read/Edit, and opens
+          Preferences
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering renders active extensions, accessible
+          footnotes and alerts, sanitized HTML, autolinks, and emoji
+  - spec: shell-plugins
+    requirement: Built-in GitHub Markdown plugin
+    scenario: GitHub Markdown plugin is registered enabled
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown plugin registration registers and resolves the
+          default-enabled notebook GitHub Markdown plugin
+      - type: test
+        runner: vitest
+        file: tests/unit-core/config.test.ts
+        title: feature registry and settings resolution registers valid capabilities and
+          plugins with expected scopes/defaults
+  - spec: shell-plugins
+    requirement: Built-in GitHub Markdown plugin
+    scenario: Localized plugin identity
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown-i18n.test.ts
+        title: GitHub Markdown localization completeness translates the GitHub Markdown
+          plugin identity in every shipped locale
+      - type: test
+        runner: vitest
+        file: tests/unit-core/productivity-i18n.test.ts
+        title: productivity localization completeness translates every shell plugin
+          label and description in every shipped locale
+  - spec: shell-plugins
+    requirement: Built-in GitHub Markdown plugin
+    scenario: Notebook override disables GitHub Markdown immediately
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/github-markdown.test.ts
+        title: GitHub Markdown plugin persisted override scenarios registers
+          github-markdown active by default and applies notebook overrides
+          without touching note bytes
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering disables and re-enables GitHub
+          Markdown immediately from Notebook Settings without changing the open
+          page
+  - spec: shell-plugins
+    requirement: Built-in GitHub Markdown plugin
+    scenario: Notebook override re-enables GitHub Markdown immediately
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/github-markdown.test.ts
+        title: GitHub Markdown plugin persisted override scenarios registers
+          github-markdown active by default and applies notebook overrides
+          without touching note bytes
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering disables and re-enables GitHub
+          Markdown immediately from Notebook Settings without changing the open
+          page
+  - spec: shell-plugins
+    requirement: Built-in GitHub Markdown plugin
+    scenario: Disabling preserves open page content
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering disables and re-enables GitHub
+          Markdown immediately from Notebook Settings without changing the open
+          page
+      - type: test
+        runner: vitest
+        file: tests/electron/github-markdown.test.ts
+        title: GitHub Markdown plugin persisted override scenarios registers
+          github-markdown active by default and applies notebook overrides
+          without touching note bytes
+  - spec: markdown-notes
+    requirement: Strict Markdown document parsing
+    scenario: GitHub Markdown plugin extends the parsed model
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile renders GitHub extensions while active and
+          leaves existing capabilities composed
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile preserves source positions and skips
+          autolinks and footnote anchors during link rewrites
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile rewrites explicit links while keeping bare
+          URLs and footnote source bytes intact
+  - spec: markdown-links
+    requirement: Only Markdown links are interactive
+    scenario: GFM autolink opens externally
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering renders active extensions, accessible
+          footnotes and alerts, sanitized HTML, autolinks, and emoji
+      - type: test
+        runner: vitest
+        file: tests/unit-core/github-markdown.test.ts
+        title: GitHub Markdown core profile marks GFM autolink literals while respecting
+          code, punctuation, and explicit links
+  - spec: note-editor
+    requirement: Read view Markdown rendering
+    scenario: GitHub Markdown renders in Read view
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/github-markdown.test.ts
+        title: GitHub Markdown Read view rendering renders active extensions, accessible
+          footnotes and alerts, sanitized HTML, autolinks, and emoji
+      - type: test
+        runner: playwright
+        file: tests/e2e/app.spec.ts
+        title: launches sandboxed, renders a notebook page, toggles Read/Edit, and opens
+          Preferences

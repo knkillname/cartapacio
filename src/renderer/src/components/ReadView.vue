@@ -30,9 +30,11 @@ function annotateHeadings(node: MdNode, state: { ordinal: number }): MdNode {
 
 const root = computed(() => {
   const features = store.snapshot?.config.activeFeatures ?? [];
+  const plugins = store.snapshot?.config.activePlugins ?? [];
   const parsed = parseMarkdown(props.body, {
     tables: features.includes('tables'),
-    math: features.includes('math')
+    math: features.includes('math'),
+    githubMarkdown: plugins.includes('github-markdown')
   }) as unknown as MdNode;
   return annotateHeadings(parsed, { ordinal: 0 });
 });

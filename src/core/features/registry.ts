@@ -172,6 +172,14 @@ export const SHELL_PLUGINS: readonly ShellPluginDescriptor[] = [
     availability: { kind: 'available' }
   },
   {
+    id: 'github-markdown',
+    label: 'GitHub Markdown',
+    description: 'Render GitHub-flavored Markdown, alerts, footnotes, and safe HTML in Read view',
+    defaultEnabled: true,
+    scope: 'notebook',
+    availability: { kind: 'available' }
+  },
+  {
     id: 'breadcrumbs',
     label: 'Breadcrumbs',
     description: 'Show clickable page hierarchy breadcrumbs below the header',

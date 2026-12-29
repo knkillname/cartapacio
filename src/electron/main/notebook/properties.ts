@@ -15,7 +15,8 @@ import { RouterError } from '../ipc/router.js';
 /** Read properties and derived Page Information for one page without writing. */
 export async function getPropertiesOperation(
   ws: ActiveWorkspace,
-  basePath: string
+  basePath: string,
+  options: { githubMarkdown?: boolean } = {}
 ): Promise<PagePropertiesDto> {
   let base: RelPath;
   try {
@@ -44,7 +45,8 @@ export async function getPropertiesOperation(
   const tags = note ? getTags(note.metadata) : [];
   const information = await computePageInformation(ws.storage, ws.pages, base, {
     ignoredFolders: ws.ignoredFolders,
-    titles: ws.titles
+    titles: ws.titles,
+    ...(options.githubMarkdown !== undefined ? { githubMarkdown: options.githubMarkdown } : {})
   });
   const displayTitle = ws.titles.get(String(base)) ?? pageDisplayTitle(note?.title ?? '', base);
   const created = note && typeof note.metadata.created === 'string' ? note.metadata.created : null;
@@ -72,6 +74,7 @@ export async function savePageTagsOperation(
     suppress: (...paths: string[]) => void;
     refresh: () => Promise<void>;
     snapshot: () => NotebookSnapshotDto;
+    githubMarkdown?: boolean;
   }
 ): Promise<SavePageTagsResultDto> {
   let base: RelPath;
@@ -97,7 +100,11 @@ export async function savePageTagsOperation(
   }
   await hooks.refresh();
   return {
-    properties: await getPropertiesOperation(ws, basePath),
+    properties: await getPropertiesOperation(
+      ws,
+      basePath,
+      hooks.githubMarkdown !== undefined ? { githubMarkdown: hooks.githubMarkdown } : {}
+    ),
     snapshot: hooks.snapshot()
   };
 }

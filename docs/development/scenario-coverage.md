@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Scenario Coverage
 created: 2026-12-27T22:45:00+00:00
-updated: 2026-12-28T18:20:00+00:00
+updated: 2026-12-28T23:45:00+00:00
 tags:
   - documentation
   - development
@@ -70,7 +70,7 @@ node scripts/check-spec-coverage.mjs --json
 
 - Coverage is `covered scenarios / total scenarios` across all main specs.
 - The minimum check uses exact integer basis-point arithmetic; the ratchet check uses cross-multiplication against the stored baseline ratio so coverage cannot decrease.
-- The policy was seeded from existing tests, then expanded with component/Playwright/installer tests, manual evidence, and the spec-code alignment suite: 993/997 scenarios have automated evidence (99.60 %), 4 host/visual scenarios are manual-only, and the policy is minimum 99 % with baseline 993/997. Raise the baseline after adding tests rather than lowering it.
+- The policy was seeded from existing tests, then expanded with component/Playwright/installer tests, manual evidence, and the spec-code alignment suite: 1021/1025 scenarios have automated evidence (99.61 %), 4 host/visual scenarios are manual-only, and the policy is minimum 99 % with baseline 1021/1025. Raise the baseline after adding tests rather than lowering it.
 - Manual-only scenarios are visible in reports and coverage totals do not count them as automated coverage.
 
 ## CI integration

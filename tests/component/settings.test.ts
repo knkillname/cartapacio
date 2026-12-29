@@ -366,8 +366,10 @@ describe('Notebook Settings dialog', () => {
     const dialog = document.body.querySelector(
       '[role="dialog"][aria-label="Notebook Settings"]'
     ) as HTMLElement;
+    expect(notebook.snapshot?.config.activePlugins).toContain('github-markdown');
     expect(switchInput(overrideRow(dialog, 'Tasks Explorer')).checked).toBe(false);
     expect(switchInput(overrideRow(dialog, 'Productivity')).checked).toBe(true);
+    expect(switchInput(overrideRow(dialog, 'GitHub Markdown')).checked).toBe(true);
     expect(switchInput(overrideRow(dialog, 'Journal')).checked).toBe(true);
     wrapper.unmount();
   });

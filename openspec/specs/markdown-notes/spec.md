@@ -50,14 +50,14 @@ If a `.md` file has malformed YAML front matter or invalid managed fields, it MU
 - **THEN** the file is not loaded as a note, its bytes remain unchanged, and inside a page bundle it is treated as an asset while outside any bundle it is ignored
 
 ### Requirement: Strict Markdown document parsing
-The Markdown parser MUST parse note bodies using strict CommonMark rules, with task lists and any explicitly enabled registered capability extensions (including default-enabled GitHub-style pipe tables), into blocks and inline spans without CamelCase or non-Markdown automatic link syntax. With all optional capabilities disabled, notes retain the strict CommonMark baseline.
+The Markdown parser MUST parse note bodies with strict CommonMark, task lists, enabled registered capability extensions (including GitHub-style pipe tables), and the active GitHub Markdown plugin's extensions into blocks and inline spans. CamelCase stays plain; when that plugin is disabled or unavailable, bare URLs and GitHub-only syntax stay plain or ordinary Markdown, and with all optional features disabled the strict CommonMark baseline remains.
 
 #### Scenario: Standard Markdown constructs parse
 - **WHEN** the parser reads headings, lists, emphasis, code blocks, blockquotes, and standard Markdown links
 - **THEN** each construct is represented in the document model as its corresponding standard Markdown structure
 
 #### Scenario: CamelCase and bare URLs stay plain text
-- **WHEN** the body contains `SomePageName` or a bare `https://example.com` outside Markdown link syntax
+- **WHEN** the body contains `SomePageName` or, while the GitHub Markdown plugin is disabled or unavailable, a bare `https://example.com` outside Markdown link syntax
 - **THEN** the parser represents them as plain text rather than links
 
 #### Scenario: Disabled optional capabilities keep literal syntax
@@ -71,6 +71,10 @@ The Markdown parser MUST parse note bodies using strict CommonMark rules, with t
 #### Scenario: Pipe tables parse only when Tables is enabled
 - **WHEN** the Tables capability is enabled and the body contains a GitHub-style pipe table with a header row and delimiter alignments
 - **THEN** the parser emits a table block with column alignments, header cells, and body rows of inline spans, while disabling Tables leaves the same source as ordinary paragraph text
+
+#### Scenario: GitHub Markdown plugin extends the parsed model
+- **WHEN** the GitHub Markdown plugin is active and the body contains strikethrough, autolink literals, footnotes, a GitHub alert blockquote, safe HTML, or emoji shortcodes
+- **THEN** the parser emits the corresponding GitHub Markdown nodes without modifying the original note bytes or front matter
 
 ### Requirement: Recognized tags metadata
 The note codec MUST recognize a YAML `tags` sequence of strings as editable page tags while preserving any existing non-list or non-string `tags` value untouched.

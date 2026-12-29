@@ -33,8 +33,11 @@ export const useTocStore = defineStore('toc', () => {
       return [];
     }
     const features = notebook.snapshot?.config.activeFeatures ?? [];
+    const plugins = notebook.snapshot?.config.activePlugins ?? [];
     const root = parseMarkdown(notebook.activePage.body, {
-      tables: features.includes('tables')
+      tables: features.includes('tables'),
+      math: features.includes('math'),
+      githubMarkdown: plugins.includes('github-markdown')
     });
     return collectHeadings(root)
       .filter((heading) => heading.text !== '')

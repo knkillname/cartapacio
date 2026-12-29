@@ -2766,3 +2766,43 @@ msgstr "Impossible de créer la configuration par défaut du carnet ; ouverture 
 #: src/renderer/src/stores/notebook.ts:800
 msgid "Last notebook is unavailable; choose a notebook to continue"
 msgstr "Le dernier carnet n’est pas disponible ; choisissez un carnet pour continuer"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Note"
+msgstr "Note"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Tip"
+msgstr "Astuce"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Important"
+msgstr "Important"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Warning"
+msgstr "Avertissement"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Caution"
+msgstr "Attention"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Footnote %1$d"
+msgstr "Note de bas de page %1$d"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Footnotes"
+msgstr "Notes de bas de page"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Back to footnote %1$d"
+msgstr "Retour à la note de bas de page %1$d"
+
+#: src/core/features/registry.ts
+msgid "GitHub Markdown"
+msgstr "Markdown GitHub"
+
+#: src/core/features/registry.ts
+msgid "Render GitHub-flavored Markdown, alerts, footnotes, and safe HTML in Read view"
+msgstr "Affiche du Markdown de style GitHub, des alertes, des notes de bas de page et du HTML sûr en vue Lecture"

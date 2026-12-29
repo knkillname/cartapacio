@@ -1,0 +1,163 @@
+/* Accessible, theme-aware GitHub Markdown plugin presentation. */
+.cp-read-view .cp-alert {
+  margin: 0 0 1em;
+  padding: var(--cp-space-3) var(--cp-space-4);
+  border-left: 4px solid var(--cp-rule, var(--cp-chrome-border));
+  border-radius: var(--cp-radius-sm);
+  background: var(--cp-code-surface, rgba(127, 127, 127, 0.12));
+  color: inherit;
+}
+
+.cp-read-view .cp-alert--note {
+  border-left-color: var(--cp-link, var(--cp-accent));
+}
+
+.cp-read-view .cp-alert--tip {
+  border-left-color: var(--cp-task-checked, var(--cp-success));
+  border-left-style: dashed;
+}
+
+.cp-read-view .cp-alert--important {
+  border-left-color: var(--cp-heading, var(--cp-link));
+  border-left-style: double;
+  border-left-width: 6px;
+}
+
+.cp-read-view .cp-alert--warning {
+  border-left-color: var(--cp-warning, #9c6e03);
+  border-left-style: dotted;
+  border-left-width: 5px;
+}
+
+.cp-read-view .cp-alert--caution {
+  border-left-color: var(--cp-danger, #c01c28);
+  border-left-style: double;
+  border-left-width: 6px;
+}
+
+.cp-alert-title {
+  display: flex;
+  align-items: center;
+  gap: var(--cp-space-2);
+  font-weight: 700;
+  margin-bottom: var(--cp-space-1);
+}
+
+.cp-alert-title .cp-icon {
+  flex: none;
+}
+
+.cp-alert-body > :last-child {
+  margin-bottom: 0;
+}
+
+.cp-read-view .cp-strikethrough {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+.cp-read-view .cp-emoji {
+  font-family: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
+  font-style: normal;
+}
+
+.cp-read-view .cp-safe-html--mark {
+  background: var(--cp-code-surface, rgba(127, 127, 127, 0.14));
+  color: inherit;
+  padding: 0 0.12em;
+}
+
+.cp-read-view .cp-safe-html--kbd {
+  font-family: var(--cp-font-mono);
+  font-size: 0.9em;
+  padding: 0.08em 0.38em;
+  border: 1px solid var(--cp-rule, var(--cp-chrome-border));
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--cp-code-surface, rgba(127, 127, 127, 0.14));
+}
+
+.cp-read-view .cp-safe-html--code {
+  font-family: var(--cp-font-mono);
+  font-size: 0.9em;
+  padding: 0.1em 0.3em;
+  background: var(--cp-code-surface, rgba(127, 127, 127, 0.14));
+  border-radius: 4px;
+}
+
+.cp-read-view .cp-safe-html--details {
+  margin: 0 0 1em;
+  padding: var(--cp-space-2) var(--cp-space-3);
+  border: 1px solid var(--cp-rule, var(--cp-chrome-border));
+  border-radius: var(--cp-radius-sm);
+}
+
+.cp-read-view .cp-safe-html--summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.cp-read-view .cp-safe-html--summary:focus-visible,
+.cp-footnote-link:focus-visible,
+.cp-footnote-backref:focus-visible {
+  outline: var(--cp-focus-ring);
+  outline-offset: 2px;
+}
+
+.cp-footnote-ref {
+  line-height: 0;
+  vertical-align: super;
+  font-size: 0.78em;
+}
+
+.cp-read-view .cp-footnote-link,
+.cp-read-view .cp-footnote-backref {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--cp-link, var(--cp-accent));
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.cp-footnote-link {
+  min-width: 1.2em;
+}
+
+.cp-footnotes {
+  margin-top: var(--cp-space-5);
+  padding-top: var(--cp-space-3);
+  border-top: 1px solid var(--cp-rule, var(--cp-chrome-border));
+  color: var(--cp-secondary-ink, inherit);
+  font-size: 0.92em;
+}
+
+.cp-footnotes-heading {
+  margin: 0 0 var(--cp-space-2);
+  font-size: 1.05em;
+  color: var(--cp-heading, inherit);
+}
+
+.cp-footnote-list {
+  margin: 0;
+  padding-left: 1.6em;
+}
+
+.cp-footnote-item {
+  margin: 0.35em 0;
+}
+
+.cp-footnote-item:focus {
+  outline: var(--cp-focus-ring);
+  outline-offset: 3px;
+}
+
+.cp-footnote-item > p:last-of-type {
+  display: inline;
+}
+
+.cp-footnote-backref {
+  margin-left: var(--cp-space-2);
+  white-space: nowrap;
+}

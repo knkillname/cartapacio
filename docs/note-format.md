@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Note Format
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-27T12:30:00+00:00
+updated: 2026-12-28T23:45:00+00:00
 tags:
   - documentation
   - note-format
@@ -34,7 +34,7 @@ Body text.
 - `tags` is recognized as an editable list of string tags when it is a YAML sequence of strings; other `tags` shapes are preserved untouched.
 - Unknown YAML keys and values are preserved; comments and scalar formatting may be reserialized. The optional Productivity plugin reads a `productivity` mapping with `outcome` and `status` (`active`, `someday`, or `done`) on project notes and locale-neutral inline task annotations such as `#ctx/phone`, `#time/15m`, `#energy/high`, `#waiting`, `#follow/YYYY-MM-DD`, and `#scheduled/YYYY-MM-DD`; these values remain ordinary Markdown and are not a separate storage format.
 - Existing note saves replace the file through a sibling temporary file, preserve the original permission bits, and flush both file data and parent directory metadata before reporting success. Failed saves remove temporary artifacts and leave the original note unchanged.
-- Markdown follows strict CommonMark. CamelCase words and bare URLs remain plain text. The default-enabled **Tables** capability adds GitHub-style pipe tables in Read view, while Edit view always shows the raw table source.
+- Markdown follows strict CommonMark with baseline task lists. CamelCase words remain plain text. The default-enabled **Tables** capability adds GitHub-style pipe tables in Read view, and the default-enabled **GitHub Markdown** notebook plugin adds GitHub alerts, footnotes, strikethrough, autolink literals, sanitized safe HTML, and offline emoji shortcodes in Read view. Disabling **GitHub Markdown** leaves GitHub-only syntax as ordinary Markdown or literal text and bare URLs non-interactive; disabling **Tables** leaves pipe-table source as ordinary paragraph text. Edit view always shows the raw Markdown source unchanged.
 - Read view renders only the Markdown body with no separate static title heading; sidebar labels and the window title still use the resolved display title, and Edit view keeps its inline title field.
 
 The pages in this documentation notebook follow this format: each carries `mime: application/x-cartapacio-note` plus `title`, `created`, `updated`, and `tags` in YAML front matter, and starts with a level-one heading matching its title.

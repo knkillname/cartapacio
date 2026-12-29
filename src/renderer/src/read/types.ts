@@ -15,6 +15,14 @@ export interface MdNode {
   alt?: string | null;
   headingOrdinal?: number;
   mathDisplay?: boolean;
+  alertKind?: string;
+  footnoteNumber?: number;
+  footnoteRefId?: string;
+  footnoteRefCount?: number;
+  tag?: string;
+  attrs?: Record<string, boolean>;
+  autolink?: boolean;
+  shortcode?: string;
   children?: MdNode[];
 }
 

@@ -2772,3 +2772,43 @@ msgstr "Die Standardkonfiguration des Notizbuchs konnte nicht erstellt werden; e
 #: src/renderer/src/stores/notebook.ts:800
 msgid "Last notebook is unavailable; choose a notebook to continue"
 msgstr "Das letzte Notizbuch ist nicht verfügbar; wählen Sie ein Notizbuch aus, um fortzufahren"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Note"
+msgstr "Hinweis"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Tip"
+msgstr "Tipp"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Important"
+msgstr "Wichtig"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Warning"
+msgstr "Warnung"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Caution"
+msgstr "Vorsicht"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Footnote %1$d"
+msgstr "Fußnote %1$d"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Footnotes"
+msgstr "Fußnoten"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Back to footnote %1$d"
+msgstr "Zurück zur Fußnote %1$d"
+
+#: src/core/features/registry.ts
+msgid "GitHub Markdown"
+msgstr "GitHub-Markdown"
+
+#: src/core/features/registry.ts
+msgid "Render GitHub-flavored Markdown, alerts, footnotes, and safe HTML in Read view"
+msgstr "Rendert GitHub-artiges Markdown, Hinweise, Fußnoten und sicheres HTML in der Leseansicht"

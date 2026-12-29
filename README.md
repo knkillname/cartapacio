@@ -22,7 +22,8 @@ Cartapacio is a personal desktop wiki that turns an ordinary folder into a thoug
 - 📝 Plain-folder Markdown wiki pages with YAML front matter, nested pages, bundles, assets, links, tags, journal entries, search, tasks, Trash/undo, and crash recovery.
 - 🛡️ Sandboxed Electron renderer and typed preload IPC around a pure, isomorphic TypeScript core; no local HTTP loopback server and no third-party plugin runtime.
 - 🧮 Offline Read-view capabilities: GitHub-style tables, table of contents, bundled KaTeX math, Mermaid diagrams, and page information in Properties.
-- 📅 Default-enabled Journal and Productivity plugins, with optional notebook-scoped Tasks Explorer and global Breadcrumbs.
+- 🐙 GitHub Markdown plugin with alerts, footnotes, strikethrough, autolink literals, sanitized safe HTML, and bundled offline emoji shortcodes.
+- 📅 Default-enabled Journal, Productivity, and GitHub Markdown plugins, with optional notebook-scoped Tasks Explorer and global Breadcrumbs.
 - 🌍 Complete translations for Spanish, French, German, Brazilian Portuguese, and Italian alongside English, with locale-aware dates/calendar/file sizes and localized installer output.
 - 🤖 Local stdio MCP server (`cartapacio-mcp`) for authorized notebooks with CRUD/search/task/resource/Trash/config tools, resources, prompts, and a generated OpenMCP 1.0.0 description (`openmcp.json`); no HTTP loopback server or network access.
 - 📦 Ubuntu 26.04 release tarballs and Debian packages with checksums, Electron fuses, AppArmor/setuid sandbox handling, and a checksum-verified user-local installer/updater. macOS runs the same codebase for development; browser and Android degraded adapters are conditional post-1.0 work.

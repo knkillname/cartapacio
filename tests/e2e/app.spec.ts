@@ -10,13 +10,18 @@ interface Fixture {
   cleanup: () => void;
 }
 
-function createFixture(): Fixture {
+function createFixture(githubMarkdown = true): Fixture {
   const base = mkdtempSync(join(tmpdir(), 'cartapacio-e2e-'));
   const appDir = join(base, 'app');
   mkdirSync(appDir, { recursive: true });
   const home = join(base, 'home');
   mkdirSync(join(home, '.config'), { recursive: true });
-  writeFileSync(join(appDir, 'cartapacio.toml'), 'initial_page = "Welcome.md"\n');
+  writeFileSync(
+    join(appDir, 'cartapacio.toml'),
+    githubMarkdown
+      ? 'initial_page = "Welcome.md"\n'
+      : 'initial_page = "Welcome.md"\n[plugins]\ngithub-markdown = false\n'
+  );
   writeFileSync(
     join(appDir, 'Welcome.md'),
     `---
@@ -37,6 +42,20 @@ Hello from **Cartapacio** E2E.
 | Feature | State |
 | :--- | ---: |
 | Tables | Ready |
+
+~~Crossed out~~ and https://example.com and :smile:.
+
+> [!TIP]
+> **Alert body**
+
+See note[^1].
+
+[^1]: Footnote body.
+
+<details open><summary>More</summary>Hidden content</details>
+
+<mark onclick="window.__xss = 1">Marked</mark>
+<script>window.__xss = 1</script>
 `
   );
   return {
@@ -113,6 +132,10 @@ test.describe('Cartapacio Electron shell', () => {
     const app = await launchFixture(fixture.appDir);
     try {
       const page = await app.firstWindow({ timeout: 30000 });
+      const remoteRequests: string[] = [];
+      page.on('request', (request) => {
+        if (/^https?:/u.test(request.url())) remoteRequests.push(request.url());
+      });
       await page.waitForLoadState('domcontentloaded');
       const document = page.getByRole('document', { name: 'Page content' });
       await expect(document.getByRole('heading', { name: 'Welcome' })).toBeVisible();
@@ -122,6 +145,33 @@ test.describe('Cartapacio Electron shell', () => {
       expect(await page.title()).toBe('Cartapacio');
       expect(await app.evaluate(({ Menu }) => Menu.getApplicationMenu())).toBeNull();
       expect(await page.getByRole('table').count()).toBe(1);
+
+      await expect(document.locator('del.cp-strikethrough')).toHaveText('Crossed out');
+      await expect(document.locator('a[href="https://example.com"]')).toBeVisible();
+      await expect(document.locator('.cp-emoji[aria-label=":smile:"]')).toHaveText('😄');
+      const alert = page.getByRole('note', { name: 'Tip' });
+      await expect(alert).toBeVisible();
+      await expect(alert).toContainText('Alert body');
+      await expect(page.locator('section.cp-footnotes[aria-label="Footnotes"]')).toBeVisible();
+      const footnote = page.getByRole('button', { name: 'Footnote 1', exact: true });
+      await footnote.focus();
+      await page.keyboard.press('Enter');
+      await expect(document.locator('#footnote-1')).toBeFocused();
+      const backref = page.getByRole('button', { name: 'Back to footnote 1', exact: true });
+      await backref.focus();
+      await page.keyboard.press('Enter');
+      await expect(footnote).toBeFocused();
+      const details = document.locator('details.cp-safe-html--details');
+      await expect(details).toHaveAttribute('open', '');
+      await expect(details.locator('summary')).toHaveText('More');
+      await expect(details).toContainText('Hidden content');
+      await expect(document.locator('mark')).toHaveText('Marked');
+      expect(await document.locator('mark').getAttribute('onclick')).toBeNull();
+      expect(await document.locator('script').count()).toBe(0);
+      expect(
+        await page.evaluate(() => (window as unknown as { __xss?: unknown }).__xss)
+      ).toBeUndefined();
+      expect(remoteRequests).toEqual([]);
 
       const security = await page.evaluate(() => ({
         bridge: typeof (window as unknown as { cartapacio?: { request?: unknown } }).cartapacio
@@ -229,6 +279,38 @@ test.describe('Cartapacio Electron shell', () => {
       await startReview.focus();
       await page.keyboard.press('Space');
       await expect(page.getByText('0 of 6 sections reviewed')).toBeVisible();
+    } finally {
+      await app.close();
+      fixture.cleanup();
+    }
+  });
+
+  test('keeps GitHub Markdown syntax as literal fallback when the plugin is disabled for the notebook', async () => {
+    const fixture = createFixture(false);
+    const app = await launchFixture(fixture.appDir);
+    try {
+      const page = await app.firstWindow({ timeout: 30000 });
+      await page.waitForLoadState('domcontentloaded');
+      const document = page.getByRole('document', { name: 'Page content' });
+      await expect(document.getByRole('heading', { name: 'Welcome' })).toBeVisible();
+      expect(await document.locator('del').count()).toBe(0);
+      expect(await document.locator('aside.cp-alert').count()).toBe(0);
+      expect(await document.locator('section.cp-footnotes').count()).toBe(0);
+      expect(await document.locator('details').count()).toBe(0);
+      expect(await document.locator('.cp-emoji').count()).toBe(0);
+      await expect(document.locator('blockquote.cp-quote')).toContainText('[!TIP]');
+      await expect(document.locator('blockquote.cp-quote')).toContainText('Alert body');
+      const text = await document.textContent();
+      expect(text).toContain('~~Crossed out~~');
+      expect(text).toContain('https://example.com');
+      expect(text).toContain(':smile:');
+      expect(text).toContain('[^1]');
+      expect(text).toContain('[^1]: Footnote body.');
+      expect(text).toContain('<details open>');
+      expect(await document.locator('script').count()).toBe(0);
+      expect(
+        await page.evaluate(() => (window as unknown as { __xss?: unknown }).__xss)
+      ).toBeUndefined();
     } finally {
       await app.close();
       fixture.cleanup();

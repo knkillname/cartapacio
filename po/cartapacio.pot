@@ -2670,3 +2670,43 @@ msgstr ""
 #: src/renderer/src/stores/notebook.ts:800
 msgid "Last notebook is unavailable; choose a notebook to continue"
 msgstr ""
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Note"
+msgstr ""
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Tip"
+msgstr ""
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Important"
+msgstr ""
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Warning"
+msgstr ""
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Caution"
+msgstr ""
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Footnote %1$d"
+msgstr ""
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Footnotes"
+msgstr ""
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Back to footnote %1$d"
+msgstr ""
+
+#: src/core/features/registry.ts
+msgid "GitHub Markdown"
+msgstr ""
+
+#: src/core/features/registry.ts
+msgid "Render GitHub-flavored Markdown, alerts, footnotes, and safe HTML in Read view"
+msgstr ""

@@ -155,6 +155,13 @@ describe('documentation notebook', () => {
 
     const links = readPage('user-guide/links.md');
     expect(links).toContain('[Managing Pages](managing-pages.md)');
+
+    const github = readPage('user-guide/github-markdown.md');
+    expect(github).toContain('> [!NOTE]');
+    expect(github).toContain('~~This text is struck through~~');
+    expect(github).toContain('<details open>');
+    expect(github).toContain(':sparkles:');
+    expect(github).toContain('[^first]');
   });
 
   it('documents the Electron/Vue/TypeScript stack and current tooling without legacy guidance', () => {

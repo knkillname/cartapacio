@@ -4,7 +4,12 @@
  */
 
 import { classifyLink } from '../links/classify.js';
-import { collectHeadings, extractLinks, parseMarkdown } from '../document/markdown.js';
+import {
+  collectHeadings,
+  extractLinks,
+  parseMarkdown,
+  type MarkdownFeatures
+} from '../document/markdown.js';
 import {
   createNote,
   getTags,
@@ -68,6 +73,8 @@ export interface PageInformationOptions {
   ignoredFolders?: readonly RelPath[];
   /** Documented `titles` property value. */
   titles?: ReadonlyMap<string, string>;
+  /** Documented `githubMarkdown` property value. */
+  githubMarkdown?: boolean;
 }
 
 /** Documented `LoadedPage` contract. */
@@ -155,8 +162,14 @@ export async function computePageInformation(
     };
   };
 
+  const parseFeatures = () => {
+    const features: MarkdownFeatures = { tables: true, math: true };
+    if (options.githubMarkdown !== undefined) features.githubMarkdown = options.githubMarkdown;
+    return features;
+  };
+
   const internalTargets = async (sourcePath: RelPath, body: string): Promise<RelPath[]> => {
-    const root = parseMarkdown(body, { tables: true, math: true });
+    const root = parseMarkdown(body, parseFeatures());
     const destinations = extractLinks(root)
       .filter((entry) => entry.kind === 'link')
       .map((entry) => entry.destination);
@@ -236,7 +249,7 @@ export async function computePageInformation(
       ? targetNote.metadata.updated
       : null;
   const headingCount = targetNote
-    ? collectHeadings(parseMarkdown(targetNote.body, { tables: true, math: true })).length
+    ? collectHeadings(parseMarkdown(targetNote.body, parseFeatures())).length
     : 0;
   const wordCount = targetNote
     ? targetNote.body.split(/\s+/u).filter((word) => word !== '').length

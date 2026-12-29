@@ -54,8 +54,15 @@ describe('UI text contract', () => {
       'Add Ignored Folder',
       '%1$s — Link target is in an ignored folder'
     ];
+    // GitHub alert marker `[!NOTE]` uses the standardized GitHub title "Note".
+    const allowedNoteMessages = ['Note'];
     for (const msgid of messages.keys()) {
-      if (/\b(?:note|notes)\b/iu.test(msgid)) noteOffenders.push(msgid);
+      if (
+        /\b(?:note|notes)\b/iu.test(msgid) &&
+        !allowedNoteMessages.some((allowed) => msgid === allowed)
+      ) {
+        noteOffenders.push(msgid);
+      }
       if (
         /\bfolder\b/iu.test(msgid) &&
         !allowedFolderMessages.some((allowed) => msgid === allowed)

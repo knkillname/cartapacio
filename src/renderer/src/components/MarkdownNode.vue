@@ -9,6 +9,7 @@ import {
 import type { LinkResolution } from '@core/links/index';
 import type { MdNode, ReadContext } from '../read/types';
 import { t, tf } from '../i18n';
+import Icon, { type IconName } from './Icon.vue';
 import MathNode from './MathNode.vue';
 import MermaidNode from './MermaidNode.vue';
 
@@ -76,6 +77,78 @@ const image = computed(() => {
   return { src: props.ctx.assetUrl(state.action.relativePath), alt };
 });
 
+const SAFE_HTML_TAGS = new Set([
+  'details',
+  'summary',
+  'kbd',
+  'mark',
+  'sub',
+  'sup',
+  'br',
+  'hr',
+  'del',
+  's',
+  'ins',
+  'em',
+  'strong',
+  'code',
+  'p',
+  'blockquote'
+]);
+
+function safeHtmlTag(tag: string | undefined): string {
+  const normalized = (tag ?? '').toLowerCase();
+  return SAFE_HTML_TAGS.has(normalized) ? normalized : 'span';
+}
+
+function alertTitle(kind: string | undefined): string {
+  switch (kind) {
+    case 'NOTE':
+      return t('Note');
+    case 'TIP':
+      return t('Tip');
+    case 'IMPORTANT':
+      return t('Important');
+    case 'WARNING':
+      return t('Warning');
+    case 'CAUTION':
+      return t('Caution');
+    default:
+      return t('Note');
+  }
+}
+
+function alertIcon(kind: string | undefined): IconName {
+  switch (kind) {
+    case 'TIP':
+      return 'tip';
+    case 'IMPORTANT':
+      return 'important';
+    case 'WARNING':
+      return 'warning';
+    case 'CAUTION':
+      return 'caution';
+    default:
+      return 'note';
+  }
+}
+
+function focusElementById(id: string): void {
+  if (typeof document === 'undefined') return;
+  const element = document.getElementById(id);
+  if (!element) return;
+  element.scrollIntoView?.({ block: 'start' });
+  element.focus();
+}
+
+function focusFootnote(number: number): void {
+  focusElementById(`footnote-${number}`);
+}
+
+function focusFootnoteRef(number: number): void {
+  focusElementById(`footnote-ref-${number}-1`);
+}
+
 function onLinkClick(event: MouseEvent): void {
   event.preventDefault();
   const destination = props.node.url ?? '';
@@ -131,6 +204,21 @@ function onLinkClick(event: MouseEvent): void {
       :ctx="ctx"
     />
   </em>
+  <del v-else-if="node.type === 'delete'" class="cp-strikethrough">
+    <MarkdownNode
+      v-for="(child, index) in node.children ?? []"
+      :key="index"
+      :node="child"
+      :ctx="ctx"
+    />
+  </del>
+  <span
+    v-else-if="node.type === 'emoji'"
+    class="cp-emoji"
+    role="img"
+    :aria-label="node.shortcode ? `:${node.shortcode}:` : (node.value ?? '')"
+    >{{ node.value ?? '' }}</span
+  >
   <code v-else-if="node.type === 'inlineCode'" class="cp-inline-code">{{ node.value ?? '' }}</code>
   <MathNode v-else-if="node.type === 'inlineMath'" :tex="node.value ?? ''" :display="false" />
   <MathNode v-else-if="node.type === 'math'" :tex="node.value ?? ''" :display="true" />
@@ -140,6 +228,27 @@ function onLinkClick(event: MouseEvent): void {
     :key="index"
     :class="segment.role ? `cp-syntax-${segment.role}` : undefined"
   >{{ segment.text }}</span></code></pre>
+  <aside
+    v-else-if="node.type === 'githubAlert'"
+    class="cp-alert"
+    :class="`cp-alert--${(node.alertKind ?? 'NOTE').toLowerCase()}`"
+    :data-alert-kind="node.alertKind"
+    role="note"
+    :aria-label="alertTitle(node.alertKind)"
+  >
+    <div class="cp-alert-title">
+      <Icon :name="alertIcon(node.alertKind)" :size="18" />
+      <span>{{ alertTitle(node.alertKind) }}</span>
+    </div>
+    <div class="cp-alert-body">
+      <MarkdownNode
+        v-for="(child, index) in node.children ?? []"
+        :key="index"
+        :node="child"
+        :ctx="ctx"
+      />
+    </div>
+  </aside>
   <blockquote v-else-if="node.type === 'blockquote'" class="cp-quote">
     <MarkdownNode
       v-for="(child, index) in node.children ?? []"
@@ -190,6 +299,17 @@ function onLinkClick(event: MouseEvent): void {
       />
     </div>
   </li>
+  <sup v-else-if="node.type === 'footnoteReference'" class="cp-footnote-ref">
+    <button
+      type="button"
+      class="cp-footnote-link"
+      :id="node.footnoteRefId"
+      :aria-label="tf('Footnote %1$d', [node.footnoteNumber ?? 0])"
+      @click="focusFootnote(node.footnoteNumber ?? 0)"
+    >
+      {{ node.footnoteNumber ?? 0 }}
+    </button>
+  </sup>
   <a
     v-else-if="node.type === 'link'"
     :href="node.url ?? undefined"
@@ -220,9 +340,55 @@ function onLinkClick(event: MouseEvent): void {
   </template>
   <hr v-else-if="node.type === 'thematicBreak'" class="cp-rule" />
   <br v-else-if="node.type === 'break'" />
-  <template v-else-if="node.type === 'html'">
+  <template v-else-if="node.type === 'html' || node.type === 'rawHtml'">
     <span class="cp-raw-html">{{ node.value ?? '' }}</span>
   </template>
+  <component
+    :is="safeHtmlTag(node.tag)"
+    v-else-if="node.type === 'safeHtml'"
+    class="cp-safe-html"
+    :class="`cp-safe-html--${safeHtmlTag(node.tag)}`"
+    v-bind="node.attrs?.open ? { open: true } : {}"
+  >
+    <MarkdownNode
+      v-for="(child, index) in node.children ?? []"
+      :key="index"
+      :node="child"
+      :ctx="ctx"
+    />
+  </component>
+  <section
+    v-else-if="node.type === 'githubFootnotes'"
+    class="cp-footnotes"
+    role="doc-endnotes"
+    :aria-label="t('Footnotes')"
+  >
+    <h2 class="cp-footnotes-heading">{{ t('Footnotes') }}</h2>
+    <ol class="cp-footnote-list">
+      <li
+        v-for="definition in node.children ?? []"
+        :key="definition.footnoteNumber ?? 0"
+        :id="`footnote-${definition.footnoteNumber ?? 0}`"
+        class="cp-footnote-item"
+        tabindex="-1"
+      >
+        <MarkdownNode
+          v-for="(child, index) in definition.children ?? []"
+          :key="index"
+          :node="child"
+          :ctx="ctx"
+        />
+        <button
+          type="button"
+          class="cp-footnote-backref"
+          :aria-label="tf('Back to footnote %1$d', [definition.footnoteNumber ?? 0])"
+          @click="focusFootnoteRef(definition.footnoteNumber ?? 0)"
+        >
+          ↩
+        </button>
+      </li>
+    </ol>
+  </section>
   <div v-else-if="node.type === 'table'" class="cp-table-wrap">
     <table class="cp-table">
       <thead>

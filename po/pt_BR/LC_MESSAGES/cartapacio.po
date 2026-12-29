@@ -2752,3 +2752,43 @@ msgstr "Não foi possível criar a configuração padrão do caderno; abrindo co
 #: src/renderer/src/stores/notebook.ts:800
 msgid "Last notebook is unavailable; choose a notebook to continue"
 msgstr "O último caderno não está disponível; escolha um caderno para continuar"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Note"
+msgstr "Nota"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Tip"
+msgstr "Dica"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Important"
+msgstr "Importante"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Warning"
+msgstr "Aviso"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Caution"
+msgstr "Cuidado"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Footnote %1$d"
+msgstr "Nota de rodapé %1$d"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Footnotes"
+msgstr "Notas de rodapé"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Back to footnote %1$d"
+msgstr "Voltar para a nota de rodapé %1$d"
+
+#: src/core/features/registry.ts
+msgid "GitHub Markdown"
+msgstr "Markdown do GitHub"
+
+#: src/core/features/registry.ts
+msgid "Render GitHub-flavored Markdown, alerts, footnotes, and safe HTML in Read view"
+msgstr "Renderiza Markdown no estilo do GitHub, alertas, notas de rodapé e HTML seguro na visualização de leitura"

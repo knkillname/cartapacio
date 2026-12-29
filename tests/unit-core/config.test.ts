@@ -160,6 +160,7 @@ describe('feature registry and settings resolution', () => {
       ['tasks-explorer', 'notebook', false],
       ['journal', 'notebook', true],
       ['productivity', 'notebook', true],
+      ['github-markdown', 'notebook', true],
       ['breadcrumbs', 'global', false]
     ]);
     expect(() => validateCapabilityDescriptors([{ ...CAPABILITIES[0]!, id: 'Bad_ID' }])).toThrow();
@@ -172,16 +173,22 @@ describe('feature registry and settings resolution', () => {
     expect(pluginActive(defaultPlugins, 'tasks-explorer')).toBe(false);
     expect(pluginActive(defaultPlugins, 'journal')).toBe(true);
     expect(pluginActive(defaultPlugins, 'productivity')).toBe(true);
+    expect(pluginActive(defaultPlugins, 'github-markdown')).toBe(true);
     expect(pluginActive(defaultPlugins, 'breadcrumbs')).toBe(false);
     expect(setRequested(requested, 'unknown', true)).toBe(false);
 
     const config = defaultNotebookConfig();
     config.ignoredFolders = [];
     config.capabilityOverrides = { mermaid: false, unknown: false };
-    config.pluginOverrides = { 'tasks-explorer': false, breadcrumbs: true };
+    config.pluginOverrides = {
+      'tasks-explorer': false,
+      'github-markdown': false,
+      breadcrumbs: true
+    };
     const settings = resolveNotebookSettings(requested, config);
     expect(featureActive(settings.features, 'mermaid')).toBe(false);
     expect(pluginActive(settings.plugins, 'tasks-explorer')).toBe(false);
+    expect(pluginActive(settings.plugins, 'github-markdown')).toBe(false);
     expect(pluginActive(settings.plugins, 'breadcrumbs')).toBe(false);
     expect(requested.values.mermaid).toBe(true);
     expect(settings.pluginOverrides.has('tasks-explorer')).toBe(true);

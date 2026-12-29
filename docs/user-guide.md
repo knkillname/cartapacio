@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: User Guide
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-28T22:05:00+00:00
+updated: 2026-12-28T23:45:00+00:00
 tags:
   - documentation
   - user-guide
@@ -24,6 +24,7 @@ Cartapacio opens a folder as your personal desktop wiki of Markdown pages and ke
 - [Preferences, Capabilities, and Plugins](user-guide/preferences-and-plugins.md) — choose the Color Theme and global shell plugins, and configure capabilities and notebook-scoped plugins per notebook.
 - [Table of Contents](user-guide/table-of-contents.md) — navigate long pages with the right-hand Contents panel.
 - [Tables](user-guide/tables.md) — render GitHub-style pipe tables in Read view.
+- [GitHub Markdown](user-guide/github-markdown.md) — render GitHub alerts, footnotes, strikethrough, autolinks, safe HTML, and offline emoji with the default-enabled notebook plugin.
 - [LaTeX Math](user-guide/latex-math.md) — render inline and display formulas.
 - [Mermaid Diagrams](user-guide/mermaid-diagrams.md) — render fenced Mermaid diagrams.
 - [Page Information](user-guide/page-information.md) — inspect backlinks, related pages, and page facts in Properties.

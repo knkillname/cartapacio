@@ -1,9 +1,10 @@
 /**
  * Strict CommonMark parsing and document model helpers.
  *
- * Baseline parsing enables CommonMark plus task-list markers. Table and math
- * extensions are enabled only when the caller's active capability features
- * request them, so disabled syntax stays ordinary Markdown.
+ * Baseline parsing enables CommonMark plus task-list markers. Table, math, and
+ * GitHub Markdown extensions are enabled only when the caller's active
+ * capability/plugin state requests them, so disabled syntax stays ordinary
+ * Markdown or literal text.
  */
 
 import type {
@@ -13,18 +14,25 @@ import type {
   Link,
   ListItem,
   Parent,
+  PhrasingContent,
   Root,
-  RootContent,
-  PhrasingContent
+  RootContent
 } from 'mdast';
 import { fromMarkdown } from 'mdast-util-from-markdown';
+import { gfmAutolinkLiteralFromMarkdown } from 'mdast-util-gfm-autolink-literal';
+import { gfmFootnoteFromMarkdown } from 'mdast-util-gfm-footnote';
+import { gfmStrikethroughFromMarkdown } from 'mdast-util-gfm-strikethrough';
 import { gfmTaskListItemFromMarkdown } from 'mdast-util-gfm-task-list-item';
 import { gfmTableFromMarkdown } from 'mdast-util-gfm-table';
 import { mathFromMarkdown } from 'mdast-util-math';
+import { gfmAutolinkLiteral } from 'micromark-extension-gfm-autolink-literal';
+import { gfmFootnote } from 'micromark-extension-gfm-footnote';
+import { gfmStrikethrough } from 'micromark-extension-gfm-strikethrough';
 import { gfmTaskListItem } from 'micromark-extension-gfm-task-list-item';
 import { gfmTable } from 'micromark-extension-gfm-table';
 import { math } from 'micromark-extension-math';
 import type { Extension } from 'micromark-util-types';
+import { normalizeGithubMarkdown } from './github-markdown.js';
 
 /** Capability-driven parser switches. */
 export interface MarkdownFeatures {
@@ -32,6 +40,8 @@ export interface MarkdownFeatures {
   tables?: boolean;
   /** Documented `math` property value. */
   math?: boolean;
+  /** Documented `githubMarkdown` property value. */
+  githubMarkdown?: boolean;
 }
 
 /** Heading metadata used for TOC entries and heading navigation. */
@@ -84,12 +94,52 @@ export function parseMarkdown(body: string, features: MarkdownFeatures = {}): Ro
     micromarkExtensions.push(math());
     mdastExtensions.push(mathFromMarkdown());
   }
+  if (features.githubMarkdown) {
+    micromarkExtensions.push(gfmStrikethrough(), gfmAutolinkLiteral(), gfmFootnote());
+    mdastExtensions.push(
+      gfmStrikethroughFromMarkdown(),
+      gfmAutolinkLiteralFromMarkdown(),
+      gfmFootnoteFromMarkdown()
+    );
+  }
   const root = fromMarkdown(body, {
     extensions: micromarkExtensions,
     mdastExtensions: mdastExtensions as never
   });
   if (features.math) normalizeMathNodes(root as unknown as AstNode, body);
+  if (features.githubMarkdown) normalizeGithubMarkdown(root, body);
+  else restoreFootnoteLikeReferences(root as unknown as AstNode, body);
   return root;
+}
+
+/** Keep disabled footnote-like references and definitions visible as literal source text. */
+function restoreFootnoteLikeReferences(node: AstNode, body: string): void {
+  if (!node.children) return;
+  const next: AstNode[] = [];
+  for (const child of node.children) {
+    const identifier = typeof child.identifier === 'string' ? child.identifier : '';
+    if (
+      (child.type === 'linkReference' || child.type === 'definition') &&
+      identifier.startsWith('^')
+    ) {
+      const start = child.position?.start.offset;
+      const end = child.position?.end.offset;
+      const fallback =
+        child.type === 'definition'
+          ? `[${child.label ?? identifier}]:`
+          : `[${child.label ?? identifier}]`;
+      const raw = start !== undefined && end !== undefined ? body.slice(start, end) : fallback;
+      if (child.type === 'definition') {
+        next.push({ type: 'paragraph', children: [{ type: 'text', value: raw }] });
+      } else {
+        next.push({ type: 'text', value: raw });
+      }
+      continue;
+    }
+    restoreFootnoteLikeReferences(child, body);
+    next.push(child);
+  }
+  node.children = next;
 }
 
 /** Documented `isDoubleDollarMath`. */

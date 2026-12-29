@@ -88,6 +88,8 @@ interface AstLike {
   type: string;
   /** Documented `url` property value. */
   url?: string;
+  /** Documented `autolink` property value. */
+  autolink?: boolean;
   /** Documented `children` property value. */
   children?: AstLike[];
   /** Documented `position` property value. */
@@ -159,9 +161,17 @@ export function destinationRewrites(
   noteRel: RelPath,
   replacement: (noteRel: RelPath, destination: string) => string | null
 ): DestinationRewrite[] {
-  const root = parseMarkdown(body, { tables: true, math: true }) as unknown as AstLike;
+  const root = parseMarkdown(body, {
+    tables: true,
+    math: true,
+    githubMarkdown: true
+  }) as unknown as AstLike;
   const rewrites: DestinationRewrite[] = [];
   const walk = (node: AstLike): void => {
+    if (node.type === 'link' && node.autolink) {
+      for (const child of node.children ?? []) walk(child);
+      return;
+    }
     if (node.type === 'link' || node.type === 'image') {
       const destination = node.url ?? '';
       const newDestination = replacement(noteRel, destination);

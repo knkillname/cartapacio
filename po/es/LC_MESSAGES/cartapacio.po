@@ -2762,3 +2762,43 @@ msgstr "No se pudo crear la configuración predeterminada del cuaderno; se abrir
 #: src/renderer/src/stores/notebook.ts:800
 msgid "Last notebook is unavailable; choose a notebook to continue"
 msgstr "El último cuaderno no está disponible; elige un cuaderno para continuar"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Note"
+msgstr "Nota"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Tip"
+msgstr "Consejo"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Important"
+msgstr "Importante"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Warning"
+msgstr "Advertencia"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Caution"
+msgstr "Precaución"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Footnote %1$d"
+msgstr "Nota al pie %1$d"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Footnotes"
+msgstr "Notas al pie"
+
+#: src/renderer/src/components/MarkdownNode.vue
+msgid "Back to footnote %1$d"
+msgstr "Volver a la nota al pie %1$d"
+
+#: src/core/features/registry.ts
+msgid "GitHub Markdown"
+msgstr "Markdown de GitHub"
+
+#: src/core/features/registry.ts
+msgid "Render GitHub-flavored Markdown, alerts, footnotes, and safe HTML in Read view"
+msgstr "Renderiza Markdown al estilo de GitHub, alertas, notas al pie y HTML seguro en la vista de lectura"
