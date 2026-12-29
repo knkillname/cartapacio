@@ -115,6 +115,7 @@ function buildReleaseFixture(): ReleaseFixture {
 }
 
 beforeAll(() => {
+  if (process.platform !== 'linux') return;
   fixture = buildReleaseFixture();
 });
 
@@ -342,7 +343,7 @@ function assertDefaultLayout(home: string): void {
   }
 }
 
-describe('release installer scenarios', () => {
+describe.skipIf(process.platform !== 'linux')('release installer scenarios', () => {
   it('latest release installation downloads and verifies the matching latest release asset', () => {
     const home = tempDir('home-latest');
     mkdirSync(home, { recursive: true });

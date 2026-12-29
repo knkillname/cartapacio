@@ -25,7 +25,8 @@
     "openmcp:generate": "npm run build --silent && node out/main/mcp.js --print-openmcp > openmcp.json",
     "check:scenarios": "node scripts/check-spec-coverage.mjs",
     "check:scenarios:links": "node scripts/check-spec-coverage.mjs --links-only",
-    "update:scenario-baseline": "node scripts/check-spec-coverage.mjs --update-baseline"
+    "update:scenario-baseline": "node scripts/check-spec-coverage.mjs --update-baseline",
+    "verify:platform": "bash scripts/verify-platform.sh"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

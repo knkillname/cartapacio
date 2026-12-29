@@ -1,10 +1,12 @@
 /**
  * Electron lifecycle coordination helpers kept independent from Electron APIs
- * for testability: CLI path forwarding, close/flush guard, and window state.
+ * for testability: renderer URL resolution, CLI/Finder path forwarding, close/
+ * flush guard, and window state.
  */
 
 import { existsSync, lstatSync, realpathSync, statSync } from 'node:fs';
 import { basename, isAbsolute, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 /** Result of parsing a notebook folder argument from process argv. */
 export type OpenPathResult =
@@ -42,6 +44,90 @@ export function parseOpenPathArg(
   const raw = args[0]!;
   const absolute = isAbsolute(raw) ? raw : resolve(cwd, raw);
   return validateOpenPath(absolute);
+}
+
+/** Options for resolving the trusted renderer entry URL. */
+export interface RendererUrlOptions {
+  /** Development renderer URL from electron-vite, when running unpackaged. */
+  devUrl?: string | undefined;
+  /** Absolute filesystem path to the built renderer index.html. */
+  rendererHtmlPath: string;
+}
+
+/** Resolve the trusted renderer URL without unsafe path interpolation. */
+export function resolveRendererUrl(options: RendererUrlOptions): string {
+  const devUrl = options.devUrl?.trim();
+  if (devUrl) return devUrl;
+  return pathToFileURL(resolve(options.rendererHtmlPath)).href;
+}
+
+/** Outcome of validating and queuing one macOS Finder open-file path. */
+export type OpenFileHandleResult =
+  { kind: 'queued'; path: string } | { kind: 'rejected'; reason: string };
+
+/**
+ * Queue/validate macOS Finder open-file folder requests arriving before or after
+ * renderer readiness. Invalid paths are queued as errors instead of being opened,
+ * so the renderer still authorizes every accepted folder through normal IPC.
+ */
+export class MacOpenFileQueue {
+  private pendingPaths: string[] = [];
+  private pendingErrors: string[] = [];
+  private pathListener: ((path: string) => void) | null = null;
+  private errorListener: ((reason: string) => void) | null = null;
+  private ready = false;
+
+  handle(rawPath: string): OpenFileHandleResult {
+    const result = validateOpenPath(rawPath);
+    if (result.kind === 'ok') {
+      this.deliverPath(result.path);
+      return { kind: 'queued', path: result.path };
+    }
+    const reason = result.kind === 'invalid' ? result.reason : 'invalid path';
+    this.deliverError(reason);
+    return { kind: 'rejected', reason };
+  }
+
+  setPathListener(listener: (path: string) => void): void {
+    this.pathListener = listener;
+    this.flush(this.pendingPaths, listener);
+  }
+
+  setErrorListener(listener: (reason: string) => void): void {
+    this.errorListener = listener;
+    this.flush(this.pendingErrors, listener);
+  }
+
+  setReady(ready: boolean): void {
+    this.ready = ready;
+    if (ready) {
+      if (this.pathListener) this.flush(this.pendingPaths, this.pathListener);
+      if (this.errorListener) this.flush(this.pendingErrors, this.errorListener);
+    }
+  }
+
+  pendingPathCount(): number {
+    return this.pendingPaths.length;
+  }
+
+  pendingErrorCount(): number {
+    return this.pendingErrors.length;
+  }
+
+  private deliverPath(path: string): void {
+    if (this.ready && this.pathListener) this.pathListener(path);
+    else this.pendingPaths.push(path);
+  }
+
+  private deliverError(reason: string): void {
+    if (this.ready && this.errorListener) this.errorListener(reason);
+    else this.pendingErrors.push(reason);
+  }
+
+  private flush<T>(pending: T[], listener: (value: T) => void): void {
+    if (!this.ready) return;
+    for (const item of pending.splice(0)) listener(item);
+  }
 }
 
 /** Queue/forward notebook open requests received while the window/renderer is busy. */

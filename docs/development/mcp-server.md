@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: MCP Server and OpenMCP
 created: 2026-12-27T05:00:00+00:00
-updated: 2026-12-28T20:49:08+00:00
+updated: 2026-12-29T02:45:00+00:00
 tags:
   - documentation
   - development
@@ -73,7 +73,7 @@ The offline tests compare `openmcp.json` with the shared catalog and validate th
 
 ## Limitations
 
-- The CLI targets Node.js 22+ on Ubuntu 26.04 and macOS development hosts; the Electron desktop app remains independent of a system Node runtime.
+- The CLI targets Node.js 22+ on Ubuntu 26.04 and macOS hosts; the Electron desktop app remains independent of a system Node runtime.
 - Only stdio transport is implemented. There is no HTTP/WebSocket/remote transport, authentication server, or network access.
 - App-wide visual preferences (theme and global plugin switches) are not exposed over MCP; global preferences are not modified by any tool. Productivity activation is resolved read-only from app preferences plus notebook overrides, and productivity review progress is app-local desktop state not written by MCP.
 - Trash operations are scoped to authorized roots; permanently deleting other notebooks' Trash entries or emptying it app-wide is intentionally unavailable to MCP clients.

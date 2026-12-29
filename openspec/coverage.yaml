@@ -1,8 +1,8 @@
 policy:
   minimumPercent: 99
   baseline:
-    covered: 1034
-    total: 1038
+    covered: 1053
+    total: 1057
 scenarios:
   - spec: productivity-workflow
     requirement: Productivity plugin identity and activation
@@ -10764,3 +10764,281 @@ scenarios:
         file: tests/electron/rpm-packaging.test.ts
         title: RPM packaging documents the Fedora container validation and CI dry-run
           artifact workflow
+  - spec: macos-release
+    requirement: macOS Electron host parity
+    scenario: Locale and appearance work without Linux environment variables
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/locale-adapter.test.ts
+        title: host locale directory resolution and catalog loading resolves packaged
+          macOS resources from injected Electron locale values without LANG
+      - type: test
+        runner: vitest
+        file: tests/electron/platform-adapters.test.ts
+        title: appearance adapter maps theme polarity, reads nativeTheme, subscribes,
+          and avoids gsettings off Linux
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-release-workflows.test.ts
+        title: macOS host and CI verification workflow uses file URLs, Finder open-file
+          queueing, Electron locale inputs, and preserved macOS lifecycle
+  - spec: macos-release
+    requirement: macOS Electron host parity
+    scenario: Storage and security remain isolated
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/node-storage.test.ts
+        title: platform storage roots uses userData/cache roots on macOS and lazily
+          creates adapters
+      - type: test
+        runner: vitest
+        file: tests/electron/ipc-security.test.ts
+        title: Electron security policy helpers allows only same-origin or same-file
+          navigation
+      - type: test
+        runner: vitest
+        file: tests/electron/platform-adapters.test.ts
+        title: opener and asset protocol declares Linux and macOS platform capabilities
+      - type: test
+        runner: vitest
+        file: tests/electron/lifecycle.test.ts
+        title: Electron lifecycle helpers resolves renderer URLs with pathToFileURL
+          for spaced and Unicode paths
+  - spec: macos-release
+    requirement: macOS Finder folder opening
+    scenario: Finder opens a notebook folder
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/lifecycle.test.ts
+        title: Electron lifecycle helpers queues macOS open-file folders before readiness
+          and rejects invalid targets safely
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-release-workflows.test.ts
+        title: macOS host and CI verification workflow uses file URLs, Finder open-file
+          queueing, Electron locale inputs, and preserved macOS lifecycle
+  - spec: macos-release
+    requirement: macOS app bundle staging and ZIP packaging
+    scenario: Ubuntu fixture staging validates the bundle contract
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-packaging.test.ts
+        title: macOS app bundle staging stages a Cartapacio.app fixture with identity,
+          icon, resources, locales, license, and MCP launcher
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-packaging.test.ts
+        title: macOS app bundle staging rejects invalid architectures, missing icons,
+          and incomplete Electron fixtures before producing an app
+  - spec: macos-release
+    requirement: macOS app bundle staging and ZIP packaging
+    scenario: macOS runner builds launchable ZIP archives
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-packaging.test.ts
+        title: macOS native finalization ad-hoc signs, verifies, zips, and checksums
+          without calling notarization tools
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-release-workflows.test.ts
+        title: macOS host and CI verification workflow runs macOS arm64 and x64
+          verification jobs with E2E, ad-hoc packaging, installer smoke, and dry-run
+          artifacts
+      - type: manual
+        document: docs/development/verification.md
+        section: macOS verification and CI dry-run artifacts
+  - spec: macos-release
+    requirement: macOS one-line installer
+    scenario: Latest release installs with one bash command
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-macos.test.ts
+        title: macOS one-line installer latest release resolves the tag, verifies
+          checksum/signature/notarization, and installs default layout
+  - spec: macos-release
+    requirement: macOS one-line installer
+    scenario: Pinned version and custom prefix work
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-macos.test.ts
+        title: macOS one-line installer pinned version and custom prefix select x64,
+          skip PATH changes, and repair same-version installs without touching user
+          data
+  - spec: macos-release
+    requirement: macOS one-line installer
+    scenario: Checksum or signature failure aborts installation
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-macos.test.ts
+        title: macOS one-line installer checksum, missing-checksum, invalid-archive,
+          and signature/Gatekeeper/notarization failures preserve existing installs
+  - spec: macos-release
+    requirement: macOS in-place updates and reinstall
+    scenario: Rerunning the installer updates or repairs the app
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-macos.test.ts
+        title: macOS one-line installer pinned version and custom prefix select x64,
+          skip PATH changes, and repair same-version installs without touching user
+          data
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-macos.test.ts
+        title: macOS one-line installer keeps at most one PATH block across repeated
+          installs and honors --no-modify-path
+  - spec: macos-release
+    requirement: macOS in-place updates and reinstall
+    scenario: Failed update leaves previous installation untouched
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-macos.test.ts
+        title: macOS one-line installer checksum, missing-checksum, invalid-archive,
+          and signature/Gatekeeper/notarization failures preserve existing installs
+  - spec: macos-release
+    requirement: macOS Developer ID signing and hardened runtime
+    scenario: Unsigned development CI remains testable
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-packaging.test.ts
+        title: macOS native finalization ad-hoc signs, verifies, zips, and checksums
+          without calling notarization tools
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-release-workflows.test.ts
+        title: macOS host and CI verification workflow runs macOS arm64 and x64
+          verification jobs with E2E, ad-hoc packaging, installer smoke, and dry-run
+          artifacts
+  - spec: macos-release
+    requirement: macOS Developer ID signing and hardened runtime
+    scenario: Missing signing credentials fail release closed
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-packaging.test.ts
+        title: macOS native finalization fails closed when signing or notarization
+          credentials are missing before running tools
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-release-workflows.test.ts
+        title: macOS host and CI verification workflow release workflow fails closed
+          on missing secrets, signs Developer ID, notarizes, validates, and publishes
+          mac ZIPs
+  - spec: macos-release
+    requirement: macOS notarization and verification
+    scenario: Signed tag release is notarized and verified
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-packaging.test.ts
+        title: macOS native finalization Developer ID signs with hardened runtime,
+          notarizes, staples, verifies, and redacts secrets
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-release-workflows.test.ts
+        title: macOS host and CI verification workflow release workflow fails closed
+          on missing secrets, signs Developer ID, notarizes, validates, and publishes
+          mac ZIPs
+  - spec: macos-release
+    requirement: macOS notarization and verification
+    scenario: Missing notarization credentials fail release closed
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-packaging.test.ts
+        title: macOS native finalization fails closed when signing or notarization
+          credentials are missing before running tools
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-release-workflows.test.ts
+        title: macOS host and CI verification workflow release workflow fails closed
+          on missing secrets, signs Developer ID, notarizes, validates, and publishes
+          mac ZIPs
+  - spec: macos-release
+    requirement: macOS release assets and publication
+    scenario: Release publishes both macOS architectures
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-release-workflows.test.ts
+        title: macOS host and CI verification workflow release workflow fails closed
+          on missing secrets, signs Developer ID, notarizes, validates, and publishes
+          mac ZIPs
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-packaging.test.ts
+        title: release packaging and Debian scenarios publish validation rejects missing
+          or invalid Debian packages before publishing
+  - spec: macos-release
+    requirement: macOS release assets and publication
+    scenario: Missing or invalid macOS asset blocks publication
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-packaging.test.ts
+        title: release packaging and Debian scenarios publish validation rejects missing
+          or invalid Debian packages before publishing
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-release-workflows.test.ts
+        title: macOS host and CI verification workflow release workflow fails closed
+          on missing secrets, signs Developer ID, notarizes, validates, and publishes
+          mac ZIPs
+  - spec: macos-release
+    requirement: macOS CI verification and Ubuntu-local testability
+    scenario: macOS runners execute the cross-platform gates
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-release-workflows.test.ts
+        title: macOS host and CI verification workflow runs macOS arm64 and x64
+          verification jobs with E2E, ad-hoc packaging, installer smoke, and dry-run
+          artifacts
+      - type: manual
+        document: docs/development/verification.md
+        section: macOS verification and CI dry-run artifacts
+  - spec: macos-release
+    requirement: macOS CI verification and Ubuntu-local testability
+    scenario: CI dry run uploads downloadable macOS artifacts
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-release-workflows.test.ts
+        title: macOS host and CI verification workflow runs macOS arm64 and x64
+          verification jobs with E2E, ad-hoc packaging, installer smoke, and dry-run
+          artifacts
+      - type: manual
+        document: docs/development/verification.md
+        section: macOS verification and CI dry-run artifacts
+  - spec: macos-release
+    requirement: macOS CI verification and Ubuntu-local testability
+    scenario: Ubuntu validates macOS logic without macOS tools
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-packaging.test.ts
+        title: macOS app bundle staging stages a Cartapacio.app fixture with identity,
+          icon, resources, locales, license, and MCP launcher
+      - type: test
+        runner: vitest
+        file: tests/electron/macos-packaging.test.ts
+        title: macOS native finalization Developer ID signs with hardened runtime,
+          notarizes, staples, verifies, and redacts secrets
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-macos.test.ts
+        title: macOS one-line installer latest release resolves the tag, verifies
+          checksum/signature/notarization, and installs default layout
+      - type: manual
+        document: docs/development/verification.md
+        section: macOS verification and CI dry-run artifacts

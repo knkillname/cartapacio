@@ -1,9 +1,10 @@
-/** Host locale directory resolution and compiled catalog loading. */
+/** Host locale directory resolution, Electron/macOS preferences, and compiled catalog loading. */
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import {
   createI18n,
+  localeCandidates,
   localeCandidatesFromEnvironment,
   parseCatalogJson,
   type I18n,
@@ -27,6 +28,8 @@ export interface LocaleAdapterOptions {
   execPath?: string;
   resourcesPath?: string;
   isPackaged?: boolean;
+  appLocale?: string;
+  preferredLanguages?: readonly string[];
   directoryExists?: (path: string) => boolean;
   readTextFile?: (path: string) => string | null;
 }
@@ -104,10 +107,30 @@ export interface HostLocale {
   locale: string;
 }
 
+/** Ordered catalog candidates from injected Electron/macOS locale values. */
+export function localeCandidatesFromElectron(options: {
+  appLocale?: string | undefined;
+  preferredLanguages?: readonly string[] | undefined;
+}): string[] {
+  const result: string[] = [];
+  const add = (raw: string | undefined): void => {
+    if (!raw) return;
+    for (const candidate of localeCandidates(raw)) {
+      if (!result.includes(candidate)) result.push(candidate);
+    }
+  };
+  for (const language of options.preferredLanguages ?? []) add(language);
+  add(options.appLocale);
+  return result;
+}
+
 /** Resolve preferred locales and catalog directory, falling back to English source strings. */
 export function loadHostLocale(options: LocaleAdapterOptions = {}): HostLocale {
   const env = options.env ?? process.env;
   const preferred = localeCandidatesFromEnvironment(env);
+  for (const candidate of localeCandidatesFromElectron(options)) {
+    if (!preferred.includes(candidate)) preferred.push(candidate);
+  }
   const directory = resolveLocaleDirectory(options);
   const readTextFile = options.readTextFile ?? defaultReadTextFile;
   let catalog: LocaleCatalog | null = null;

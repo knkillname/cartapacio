@@ -1,14 +1,17 @@
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   CloseCoordinator,
   DEFAULT_WINDOW_STATE,
+  MacOpenFileQueue,
   OpenPathQueue,
   WindowStateTracker,
   normalizeWindowState,
   parseOpenPathArg,
+  resolveRendererUrl,
   validateOpenPath
 } from '../../src/electron/main/lifecycle.js';
 
@@ -46,6 +49,60 @@ describe('Electron lifecycle helpers', () => {
     expect(parseOpenPathArg(['electron', join(root, 'missing')], root).kind).toBe('invalid');
     expect(parseOpenPathArg(['electron', link], root).kind).toBe('invalid');
     expect(validateOpenPath('')).toEqual({ kind: 'invalid', reason: 'empty path' });
+  });
+
+  it('resolves renderer URLs with pathToFileURL for spaced and Unicode paths', () => {
+    const root = makeTemp();
+    const renderer = join(root, 'My App', 'renderer', 'index.html');
+    expect(resolveRendererUrl({ rendererHtmlPath: renderer })).toBe(pathToFileURL(renderer).href);
+    expect(resolveRendererUrl({ rendererHtmlPath: renderer })).toContain('My%20App');
+    expect(
+      resolveRendererUrl({ devUrl: 'http://localhost:5173', rendererHtmlPath: renderer })
+    ).toBe('http://localhost:5173');
+    expect(resolveRendererUrl({ devUrl: '  ', rendererHtmlPath: renderer })).toBe(
+      pathToFileURL(renderer).href
+    );
+  });
+
+  it('queues macOS open-file folders before readiness and rejects invalid targets safely', () => {
+    const root = makeTemp();
+    const notebook = join(root, 'notebook');
+    mkdirSync(notebook);
+    const hidden = join(root, '.hidden');
+    mkdirSync(hidden);
+    const link = join(root, 'link');
+    symlinkSync(notebook, link);
+    const file = join(root, 'note.md');
+    writeFileSync(file, '# note\n');
+    const queue = new MacOpenFileQueue();
+    const accepted: string[] = [];
+    const rejected: string[] = [];
+    queue.setPathListener((path) => accepted.push(path));
+    queue.setErrorListener((reason) => rejected.push(reason));
+
+    expect(queue.handle(notebook)).toEqual({ kind: 'queued', path: notebook });
+    expect(queue.handle(hidden)).toMatchObject({ kind: 'rejected', reason: 'hidden path' });
+    expect(queue.handle(link)).toMatchObject({ kind: 'rejected', reason: 'symlink path' });
+    expect(queue.handle(file)).toMatchObject({
+      kind: 'rejected',
+      reason: 'path is not a directory'
+    });
+    expect(queue.handle(join(root, 'missing'))).toMatchObject({
+      kind: 'rejected',
+      reason: 'path does not exist'
+    });
+    expect(accepted).toEqual([]);
+    expect(rejected).toEqual([]);
+    expect(queue.pendingPathCount()).toBe(1);
+    expect(queue.pendingErrorCount()).toBe(4);
+
+    queue.setReady(true);
+    expect(accepted).toEqual([notebook]);
+    expect(rejected).toHaveLength(4);
+    expect(queue.handle(notebook)).toEqual({ kind: 'queued', path: notebook });
+    expect(accepted).toEqual([notebook, notebook]);
+    expect(queue.pendingPathCount()).toBe(0);
+    expect(queue.pendingErrorCount()).toBe(0);
   });
 
   it('queues second-instance paths until the renderer is ready and forwards them in order', () => {

@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Installation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-29T01:35:00+00:00
+updated: 2026-12-29T02:45:00+00:00
 tags:
   - documentation
   - installation
@@ -10,7 +10,7 @@ tags:
 
 # Installation
 
-Cartapacio is a calm, personal desktop wiki for local Markdown pages, targeting Ubuntu 26.04 with Electron 45, Vue 3, and TypeScript. You can install a published release with one command or build and run it from source.
+Cartapacio is a calm, personal desktop wiki for local Markdown pages, targeting Ubuntu 26.04 with Electron 45, Vue 3, and TypeScript and offering a direct-download macOS build. You can install a published release with one command on Linux or macOS, download a package archive, or build and run it from source.
 
 ## Install a release
 
@@ -39,7 +39,35 @@ Use the `aarch64` RPM on `aarch64` machines. The RPM installs `/usr/bin/cartapac
 
 To upgrade or reinstall, download the newer RPM and checksum and run `sudo dnf upgrade ./cartapacio-<newer-version>-1.<arch>.rpm` (or `sudo dnf reinstall ./cartapacio-<version>-1.<arch>.rpm` for the same version). Remove it with `sudo dnf remove cartapacio`; removal preserves notebooks, preferences, state, and Trash outside the package. The package is validated in Fedora 43 in CI; on Ubuntu 26.04 you can build and inspect the RPM structurally with `rpmbuild`/`rpm` tools, while the real install/launch/uninstall check runs in the Fedora CI container.
 
-### Install with the one-line installer
+### Install on macOS with the one-line installer
+
+Direct GitHub Releases are the only macOS distribution channel: there is no Mac App Store listing, DMG, or packaged installer. On macOS, install the latest release with one bash command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install-macos.sh | bash
+```
+
+Or with `wget`:
+
+```bash
+wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install-macos.sh | bash
+```
+
+The script detects `arm64` or `x64` (`x86_64`), resolves the latest release tag, downloads `Cartapacio-<version>-arm64.zip` or `Cartapacio-<version>-x64.zip` with its `.sha256` checksum from GitHub Releases, and verifies the SHA-256 checksum plus the app code signature, Gatekeeper assessment, and notarization ticket before touching an existing installation. It installs `Cartapacio.app` and the `cartapacio-mcp` launcher under `--prefix`, defaulting to `~/Applications` (`~/Applications/Cartapacio.app` and `~/Applications/bin/cartapacio-mcp`), and adds that `bin` directory to your zsh or bash shell configuration when needed. The MCP launcher requires Node.js 22 or newer on `PATH`; desktop installation does not require Node.js.
+
+Pass options after `bash -s --`:
+
+```bash
+# Install a specific release tag
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install-macos.sh | bash -s -- --version 1.0.0
+
+# Install under a custom prefix without changing shell configuration
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install-macos.sh | bash -s -- --prefix "$HOME/apps/cartapacio" --no-modify-path
+```
+
+Supported options are `--version VERSION`, `--prefix DIR`, and `--no-modify-path`. Rerunning the command updates or reinstalls the same or a newer version and repairs a damaged or incomplete app atomically; notebooks, preferences, window state, and Trash live under `~/Library/Application Support/cartapacio` (or your notebook folders) outside the application bundle and are preserved. A failed download, checksum, signature, Gatekeeper, notarization, or archive validation exits non-zero before replacing the existing app or launcher. Official tag releases are signed with a Developer ID Application certificate under the hardened runtime, notarized with Apple notarization, stapled, and verified before publication.
+
+### Install on Linux with the one-line installer
 
 Install the latest Cartapacio release on Ubuntu 26.04 with one command:
 
@@ -86,9 +114,11 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-Validate metadata locally with `bash scripts/check-release-metadata.sh v1.0.0`. The `.github/workflows/release.yml` workflow gates publication on the reusable verify workflow and metadata check, then builds Ubuntu 26.04 Electron releases for `x86_64` and `aarch64` using `scripts/package-release.sh` (which stages the Electron app bundle, launcher, icon, LICENSE, localized desktop entry and catalogs, builds the tarball, delegates `.deb` creation to `scripts/build-deb.sh`, and delegates `.rpm` creation to `scripts/build-rpm.sh`), validates shipped translation catalogs and headers before building, compiles `.po` sources for the locales listed in `po/LINGUAS` into staged `.mo`/`.json` catalogs, validates RPM metadata and the real package in a Fedora container, packages everything with checksums, re-validates the complete asset set, and creates the GitHub Release. Each release publishes `cartapacio-linux-x86_64.tar.gz`, `cartapacio-linux-aarch64.tar.gz`, `cartapacio_<version>_amd64.deb`, `cartapacio_<version>_arm64.deb`, `cartapacio-<version>-1.x86_64.rpm`, `cartapacio-<version>-1.aarch64.rpm`, their `.sha256` checksum files, and one small locale asset per shipped locale: `cartapacio-locale-es.mo`, `cartapacio-locale-fr.mo`, `cartapacio-locale-de.mo`, `cartapacio-locale-pt_BR.mo`, and `cartapacio-locale-it.mo`. Release archives contain the compiled catalogs for all shipped locales under `share/locale/` and JSON catalogs under the app resources. Only `.pot`/`.po` text sources are stored in the repository; compiled catalogs are generated during release packaging.
+Validate metadata locally with `bash scripts/check-release-metadata.sh v1.0.0`. The `.github/workflows/release.yml` workflow gates publication on the reusable verify workflow and metadata check, then builds Ubuntu 26.04 Electron releases for `x86_64` and `aarch64` using `scripts/package-release.sh` (which stages the Electron app bundle, launcher, icon, LICENSE, localized desktop entry and catalogs, builds the tarball, delegates `.deb` creation to `scripts/build-deb.sh`, and delegates `.rpm` creation to `scripts/build-rpm.sh`), validates shipped translation catalogs and headers before building, compiles `.po` sources for the locales listed in `po/LINGUAS` into staged `.mo`/`.json` catalogs, validates RPM metadata and the real package in a Fedora container, packages everything with checksums, re-validates the complete asset set, and creates the GitHub Release. Each release publishes `cartapacio-linux-x86_64.tar.gz`, `cartapacio-linux-aarch64.tar.gz`, `cartapacio_<version>_amd64.deb`, `cartapacio_<version>_arm64.deb`, `cartapacio-<version>-1.x86_64.rpm`, `cartapacio-<version>-1.aarch64.rpm`, `Cartapacio-<version>-arm64.zip`, `Cartapacio-<version>-x64.zip`, their matching `.sha256` checksum files, and one small locale asset per shipped locale: `cartapacio-locale-es.mo`, `cartapacio-locale-fr.mo`, `cartapacio-locale-de.mo`, `cartapacio-locale-pt_BR.mo`, and `cartapacio-locale-it.mo`. Release archives contain the compiled catalogs for all shipped locales under `share/locale/` (Linux) and `Contents/Resources/locale` (macOS) plus JSON catalogs under the app resources. Only `.pot`/`.po` text sources are stored in the repository; compiled catalogs are generated during release packaging.
 
-The verification workflow runs on push, pull request, and manual `workflow_dispatch` and uploads an unsigned dry-run RPM plus checksum as a downloadable `rpm-dry-run` Actions artifact; download it from the workflow run's Artifacts section and inspect it with `rpm -qp` or install it in a Fedora container without creating a release tag. See [CHANGELOG.md](https://github.com/knkillname/cartapacio/blob/main/CHANGELOG.md) for the release history and the [Release Checklist](development/release-checklist.md) for the pre-release verification steps.
+The macOS release job runs on GitHub-hosted `macos-15` (arm64) and `macos-15-intel` (x64) runners. It stages `Cartapacio.app` with `scripts/package-macos.mjs` (identity, `Info.plist`, `.icns` icon, bundled renderer/main resources, locale catalogs, LICENSE, and `cartapacio-mcp` launcher) and finalizes it with `scripts/finalize-macos.mjs --mode developer-id`, which signs with the Developer ID Application identity under the hardened runtime using `packaging/macos/entitlements.plist`, notarizes with `xcrun notarytool`, staples and validates the ticket, verifies with `codesign`/`spctl`/`stapler`, and creates the checksummed ZIP. Configure these GitHub repository secrets for tag releases: `MACOS_CERTIFICATE_P12` (base64-encoded `.p12` Developer ID Application certificate), `MACOS_CERTIFICATE_PASSWORD`, `MACOS_SIGNING_IDENTITY`, `MACOS_NOTARY_APPLE_ID`, `MACOS_NOTARY_TEAM_ID`, and `MACOS_NOTARY_PASSWORD` (an app-specific password). Missing secrets fail the macOS release job before signing or publishing, and ZIP/checksum/notarization/bundle validation failures block `publish`. Release publication re-validates every Linux, RPM, and macOS asset, including both macOS ZIP checksums and ZIP contents, before creating or updating the GitHub Release.
+
+The verification workflow runs on push, pull request, and manual `workflow_dispatch` and on those same macOS arm64/x64 runners builds unsigned/ad-hoc ZIPs without needing signing secrets. It uploads `macos-dry-run-arm64` and `macos-dry-run-x64` Actions artifacts containing the ad-hoc `Cartapacio-<version>-<arch>.zip`, its `.sha256`, and a validation log; download them from the workflow run's Artifacts section to inspect with `shasum -a 256 -c` and `unzip -l` or to smoke-test locally on a Mac without creating a release tag. These dry-run artifacts are not Developer ID signed or notarized and are not official releases. The same verification workflow uploads unsigned dry-run RPMs and checksums as `rpm-dry-run-<arch>` artifacts for inspection with `rpm -qp` or installation in a Fedora container. See [CHANGELOG.md](https://github.com/knkillname/cartapacio/blob/main/CHANGELOG.md) for the release history and the [Release Checklist](development/release-checklist.md) for the pre-release verification steps.
 
 ## Prerequisites for running from source
 
@@ -99,7 +129,7 @@ npm ci
 npm run dev
 ```
 
-Run the strict verification gate with `bash scripts/verify.sh`; build a release tarball, `.deb`, and `.rpm` with `bash scripts/package-release.sh --arch x86_64 --output dist` (the default Electron dist path is `node_modules/electron/dist`; override with `CARTAPACIO_ELECTRON_DIST` for fixtures). Run `bash scripts/build-rpm.sh --stage <staged-tree> --version <version> --arch x86_64 --output dist/cartapacio-<version>-1.x86_64.rpm` to build an RPM from an existing staged tree. The packaged desktop launcher resolves both `/usr/lib` and `/usr/lib64` bundles and sets `CARTAPACIO_LOCALEDIR` to the installed `share/locale` directory; the Debian package installs an AppArmor profile plus a setuid `chrome-sandbox` fallback, while the RPM relies on its `%post` setuid fallback and Fedora CI validation.
+Run the strict verification gate with `bash scripts/verify.sh`; build a release tarball, `.deb`, and `.rpm` with `bash scripts/package-release.sh --arch x86_64 --output dist` (the default Electron dist path is `node_modules/electron/dist`; override with `CARTAPACIO_ELECTRON_DIST` for fixtures). Run `bash scripts/build-rpm.sh --stage <staged-tree> --version <version> --arch x86_64 --output dist/cartapacio-<version>-1.x86_64.rpm` to build an RPM from an existing staged tree. The packaged desktop launcher resolves both `/usr/lib` and `/usr/lib64` bundles and sets `CARTAPACIO_LOCALEDIR` to the installed `share/locale` directory; the Debian package installs an AppArmor profile plus a setuid `chrome-sandbox` fallback, while the RPM relies on its `%post` setuid fallback and Fedora CI validation. On Ubuntu, macOS host/staging/finalizer/installer logic runs as fixture and fake-tool tests without macOS tools; real macOS bundle build, ad-hoc signing, Electron E2E, installer/update smoke, and signed tag notarization run in the GitHub-hosted macOS CI jobs rather than on an Ubuntu workstation. Run the platform-neutral gate with `bash scripts/verify-platform.sh` (used by the macOS CI jobs), and run `node scripts/package-macos.mjs --arch arm64 --output dist` plus `node scripts/finalize-macos.mjs --mode adhoc --app dist/Cartapacio.app --arch arm64 --output-dir dist` on a Mac to stage and ad-hoc package locally.
 
 Run the local MCP server from source with Node.js 22+ after building:
 

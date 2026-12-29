@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-28T21:10:00+00:00
+updated: 2026-12-29T02:45:00+00:00
 tags:
   - documentation
   - development
@@ -12,6 +12,10 @@ tags:
 # Platform Spikes and ADRs
 
 This page records the platform decisions that bound the Electron + Vue + TypeScript implementation. Each decision names the capability guarantee, fallback, and verification obligation.
+
+## macOS direct-download release implementation
+
+- Decision: Added macOS host parity (`resolveRendererUrl` with `pathToFileURL`, `MacOpenFileQueue` for pre/post-ready Finder folders, Electron app/preferred-language locale candidates, packaged `resources/locale` resolution), a cross-platform `scripts/package-macos.mjs` staging pipeline for `Cartapacio.app` (`Info.plist` template, hardened-runtime entitlements, `.icns` icon, renderer/main resources, locale catalogs, LICENSE, and `cartapacio-mcp` wrapper), and `scripts/finalize-macos.mjs` for ad-hoc or Developer ID hardened-runtime signing, notarization/stapling, verification, checksummed ZIP creation, and secret redaction with fail-closed credentials. Added `install-macos.sh` with architecture selection, latest-tag resolution, SHA-256/code-signature/Gatekeeper/notarization verification, atomic app/launcher replacement, same-version repair, idempotent PATH management, and user-data preservation. Added hosted `macos-15`/`macos-15-intel` verification jobs with platform-neutral `scripts/verify-platform.sh`, Electron E2E, ad-hoc dry-run artifacts/logs, `scripts/macos-ci-smoke.sh`, Linux-only test guards, and fail-closed Developer ID tag publication of both macOS ZIPs. Ubuntu validates host helpers, fixture staging, fake-tool finalization, stubbed installer paths, and workflow contracts without macOS tools.
 
 ## MCP server and OpenMCP implementation
 
@@ -190,7 +194,7 @@ This page records the platform decisions that bound the Electron + Vue + TypeScr
 - Decision: Single-instance lock forwards argv folder paths; `before-quit`/window-close performs a renderer flush handshake and blocks close on failure; window state saves size/maximized only. Appearance events flow `nativeTheme` (plus optional Linux-only `gsettings`) through the host adapter and preload bridge to Pinia.
 - Security baseline: `contextIsolation`, `sandbox`, no `nodeIntegration`, typed preload IPC with schema and workspace authorization, CSP with `connect-src 'none'`, navigation/window-open/permission denial, hardened fuses, no local HTTP loopback server.
 - External openers allow `http`, `https`, and `mailto` only; `openPath` accepts canonical regular non-symlink assets and denies executables/launchers. Custom asset protocol resolves canonical roots, rejects hidden/traversal/symlink components, and serves supported images only.
-- Ubuntu 26.04 Electron sandbox packaging may need an AppArmor profile or root-owned setuid helper; release packaging must test and declare it. macOS is a development target first; no Linux `gsettings` subprocess runs on macOS.
+- Ubuntu 26.04 Electron sandbox packaging may need an AppArmor profile or root-owned setuid helper; release packaging must test and declare it. macOS loads the renderer through `pathToFileURL`, queues Finder `open-file` folders before/after readiness, uses Electron preferred-language locale data, signs/notarizes a staged `Cartapacio.app` into GitHub Release ZIPs, and never runs the Linux `gsettings` subprocess.
 
 ## Markdown, editor, TOML, YAML, and rendering performance
 

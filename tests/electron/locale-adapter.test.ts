@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   loadCatalogFromDirectory,
   loadHostLocale,
+  localeCandidatesFromElectron,
   resolveLocaleDirectory
 } from '../../src/electron/main/adapters/locale.js';
 
@@ -114,6 +115,44 @@ describe('host locale directory resolution and catalog loading', () => {
     });
     expect(malformed.i18n.t('Search Pages')).toBe('Search Pages');
     expect(malformed.locale).toBe('en');
+  });
+
+  it('resolves packaged macOS resources from injected Electron locale values without LANG', () => {
+    const resources = join(tempDir('mac-resources'), 'Contents', 'Resources');
+    const localeDir = join(resources, 'locale');
+    mkdirSync(localeDir, { recursive: true });
+    writeFileSync(join(localeDir, 'cartapacio.es.json'), catalogJson('es', 'ES'));
+    writeFileSync(join(localeDir, 'cartapacio.fr.json'), catalogJson('fr', 'FR'));
+    expect(
+      localeCandidatesFromElectron({
+        appLocale: 'es-ES',
+        preferredLanguages: ['fr-FR', 'es-ES', 'en-US']
+      })
+    ).toEqual(['fr_FR', 'fr', 'es_ES', 'es']);
+
+    const loaded = loadHostLocale({
+      env: {},
+      platform: 'darwin',
+      isPackaged: true,
+      resourcesPath: resources,
+      appLocale: 'es-ES',
+      preferredLanguages: ['es-MX', 'en-US']
+    });
+    expect(loaded.directory).toBe(localeDir);
+    expect(loaded.locale).toBe('es');
+    expect(loaded.preferred).toEqual(['es_MX', 'es', 'es_ES']);
+    expect(loaded.i18n.t('Search Pages')).toBe('ES');
+
+    const viaFallback = loadHostLocale({
+      env: { LANGUAGE: 'it_IT' },
+      platform: 'darwin',
+      isPackaged: true,
+      resourcesPath: resources,
+      appLocale: 'es-ES',
+      preferredLanguages: ['fr-FR']
+    });
+    expect(viaFallback.locale).toBe('fr');
+    expect(viaFallback.preferred).toEqual(['it_IT', 'it', 'fr_FR', 'fr', 'es_ES', 'es']);
   });
 
   it('prefers LANGUAGE, then LC_ALL, LC_MESSAGES, and LANG locale candidates', () => {

@@ -70,7 +70,7 @@ function createFixture() {
   return { base, dist };
 }
 
-describe('Linux release packaging', () => {
+describe.skipIf(process.platform !== 'linux')('Linux release packaging', () => {
   it('builds checksummed Electron tarball, localized assets, and Debian package from staged inputs', () => {
     const { base, dist } = createFixture();
     const archive = join(dist, 'cartapacio-linux-x86_64.tar.gz');

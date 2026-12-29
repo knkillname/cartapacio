@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Development
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-29T01:35:00+00:00
+updated: 2026-12-29T02:45:00+00:00
 tags:
   - documentation
   - development
@@ -20,18 +20,18 @@ Cartapacio is a personal desktop wiki implemented as one TypeScript codebase wit
 - `src/renderer/src/` — sandboxed Vue 3 + Pinia application: components, stores, CodeMirror 6 editor integration, Read-view rendering (including bundled KaTeX and the offline Mermaid SVG renderer), i18n runtime, and CSS design tokens/styles.
 - `tests/` — Vitest unit, contract, component, Electron host, packaging, docs-notebook, and platform-spike suites. Playwright Electron E2E tests run separately with `npm run test:e2e` when configured.
 - `docs/` — this Cartapacio documentation notebook, validated by `tests/docs.test.ts`.
-- `packaging/` and `scripts/` — desktop/AppArmor/fuses/RPM templates, deterministic tarball/`.deb`/`.rpm` release packaging, installer, strict verification, gettext tooling, and release metadata checks.
+- `packaging/` and `scripts/` — Linux desktop/AppArmor/fuses/RPM templates, macOS `Info.plist`/entitlements templates, deterministic tarball/`.deb`/`.rpm` and macOS `.app`/ZIP packaging, Linux and macOS installers, strict verification gates, gettext tooling, and release metadata checks.
 
 ## Running and building
 
-Use Node.js 22+ (Node 24 in CI) and install dependencies with `npm ci`. Electron is a dev dependency and is downloaded by its install script; the repository does not commit Electron binaries. Run the development application with `npm run dev`, build production main/preload/renderer output with `npm run build`, and run the strict verification gate with `bash scripts/verify.sh`. Packaging is documented in [Installation](installation.md) and [Verification](development/verification.md).
+Use Node.js 22+ (Node 24 in CI) and install dependencies with `npm ci`. Electron is a dev dependency and is downloaded by its install script; the repository does not commit Electron binaries. Run the development application with `npm run dev`, build production main/preload/renderer output with `npm run build`, and run the strict verification gate with `bash scripts/verify.sh`. The platform-neutral gate (`bash scripts/verify-platform.sh`) runs the same formatting, lint, typecheck, limits, Vitest, build, TypeDoc, OpenSpec, scenario-link, and i18n checks on macOS CI runners; run it locally on Ubuntu when validating cross-platform guards. Packaging is documented in [Installation](installation.md) and [Verification](development/verification.md).
 
 The core is deliberately portable: Electron adapters implement the ports in `src/core/ports/`, and the Vue renderer imports pure core modules directly for theme, i18n, markdown, search, and model logic while privileged operations go through typed preload IPC. There is no Rust backend, no third-party plugin runtime, no local HTTP loopback server, and no network fetching for content or assets.
 
 ## Platform and degraded-support notes
 
 - **Ubuntu 26.04 (primary release target):** full XDG storage roots, Electron sandbox/AppArmor or setuid `chrome-sandbox` handling, native folder chooser/opener, file watcher, and packaged `.deb`/RPM/tarball releases with complete locale catalogs. RPM packages are built from the same staged Electron tree and validated for real install, launch, reinstall, and removal in a Fedora 43 CI container; Ubuntu 26.04 covers structural `rpmbuild`/`rpm` fixture tests, and no local Fedora machine is required.
-- **macOS (secondary development target):** runs the same Electron + Vue + TypeScript codebase, maps app storage through Electron `app.getPath` roots instead of XDG, and runs no Linux `gsettings` subprocess. macOS release signing/notarization and host UI smoke checks are manual development limitations until a macOS release is planned.
+- **macOS (direct GitHub download target):** runs the same Electron + Vue + TypeScript codebase, loads the renderer through a valid `pathToFileURL` URL, accepts Finder `open-file` notebook folders before and after readiness, maps app storage through Electron `app.getPath` roots instead of XDG, resolves locale from Electron/macOS preferred languages when environment variables are absent, and runs no Linux `gsettings` subprocess. Release builds stage `Cartapacio.app` with `scripts/package-macos.mjs`, finalize ad-hoc or Developer ID signing/notarization/stapling and checksummed ZIP creation with `scripts/finalize-macos.mjs`, and install/update from GitHub Releases with `install-macos.sh`; there is no Mac App Store, DMG, or other store channel. Ubuntu 26.04 runs deterministic fixture staging, fake-tool finalizer, installer stub, and workflow-contract tests; real macOS bundling, E2E, ad-hoc packaging, installer smoke, and signed/notarized tag verification run on GitHub-hosted `macos-15`/`macos-15-intel` runners rather than a local Mac.
 - **Browser and Android (future degraded adapters, post-1.0):** conditional OpenSpec changes are required before implementation. Browser File System Access + IndexedDB + `matchMedia` + polling and Android Capacitor/SAF can use the same core ports, but cannot promise POSIX atomic rename, fsync, permission-bit preservation, symlink semantics, or reliable background watchers. The UI negotiates capability flags and must surface those degraded guarantees instead of silently relaxing storage safety.
 
 ## Contributor guides

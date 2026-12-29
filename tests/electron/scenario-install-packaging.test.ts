@@ -133,6 +133,7 @@ function buildPackagingFixture(): PackagingFixture {
 }
 
 beforeAll(() => {
+  if (process.platform !== 'linux') return;
   fixture = buildPackagingFixture();
 });
 
@@ -169,7 +170,7 @@ function copyI18nSourceTree(destination: string, includePackaging = false): void
   }
 }
 
-describe('release packaging and Debian scenarios', () => {
+describe.skipIf(process.platform !== 'linux')('release packaging and Debian scenarios', () => {
   it('release workflow rejects a tag version mismatch before building or publishing', () => {
     const root = tempDir('metadata-mismatch');
     writeFileSync(
@@ -371,6 +372,24 @@ describe('release packaging and Debian scenarios', () => {
     cpSync(join(ROOT, 'po', 'LINGUAS'), join(repo, 'po', 'LINGUAS'));
     cpSync(fixture.dist, join(repo, 'dist'), { recursive: true });
 
+    for (const arch of ['arm64', 'x64']) {
+      const source = join(repo, `macos-source-${arch}`);
+      const contents = join(source, 'Cartapacio.app', 'Contents');
+      mkdirSync(join(contents, 'MacOS'), { recursive: true });
+      mkdirSync(join(contents, 'Resources', 'app', 'out', 'main'), { recursive: true });
+      mkdirSync(join(contents, 'Resources', 'locale'), { recursive: true });
+      writeFileSync(join(contents, 'Info.plist'), '<plist/>\n');
+      writeFileSync(join(contents, 'MacOS', 'Cartapacio'), '#!/bin/sh\nexit 0\n');
+      writeFileSync(join(contents, 'MacOS', 'cartapacio-mcp'), '#!/bin/sh\nexit 0\n');
+      writeFileSync(join(contents, 'Resources', 'app', 'out', 'main', 'mcp.js'), '// mcp\n');
+      writeFileSync(join(contents, 'Resources', 'locale', 'cartapacio.es.json'), '{}\n');
+      const archiveName = `Cartapacio-1.0.0-${arch}.zip`;
+      const archive = join(repo, 'dist', archiveName);
+      mustRun('zip', ['-qr', archive, 'Cartapacio.app'], { cwd: source });
+      const hash = createHash('sha256').update(readFileSync(archive)).digest('hex');
+      writeFileSync(join(repo, 'dist', `${archiveName}.sha256`), `${hash}  ${archiveName}\n`);
+    }
+
     const release = parse(readFileSync(join(ROOT, '.github/workflows/release.yml'), 'utf8')) as {
       jobs: {
         publish: {
@@ -437,6 +456,28 @@ describe('release packaging and Debian scenarios', () => {
     writeFileSync(rpmArm64, originalRpmArm64);
     writeFileSync(shaRpmArm64, originalShaRpmArm64);
 
+    const macArm64 = join(repo, 'dist', 'Cartapacio-1.0.0-arm64.zip');
+    const macArm64Sha = `${macArm64}.sha256`;
+    const originalMacArm64 = readFileSync(macArm64);
+    const originalMacArm64Sha = readFileSync(macArm64Sha, 'utf8');
+    rmSync(macArm64);
+    const missingMacZip = validate();
+    expect(missingMacZip.status).not.toBe(0);
+    writeFileSync(macArm64, originalMacArm64);
+
+    const macX64 = join(repo, 'dist', 'Cartapacio-1.0.0-x64.zip');
+    const macX64Sha = `${macX64}.sha256`;
+    const originalMacX64 = readFileSync(macX64);
+    const originalMacX64Sha = readFileSync(macX64Sha, 'utf8');
+    writeFileSync(macX64, 'not a zip archive\n');
+    const garbageMacHash = createHash('sha256').update(readFileSync(macX64)).digest('hex');
+    writeFileSync(macX64Sha, `${garbageMacHash}  Cartapacio-1.0.0-x64.zip\n`);
+    const invalidMacZip = validate();
+    expect(invalidMacZip.status).not.toBe(0);
+    writeFileSync(macX64, originalMacX64);
+    writeFileSync(macX64Sha, originalMacX64Sha);
+
+    writeFileSync(macArm64Sha, originalMacArm64Sha);
     const healthyAgain = validate();
     expect(healthyAgain.status, healthyAgain.stderr).toBe(0);
   });

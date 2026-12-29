@@ -123,7 +123,7 @@ function buildRpm(
   return rpm;
 }
 
-describe('RPM packaging', () => {
+describe.skipIf(process.platform !== 'linux')('RPM packaging', () => {
   it('builds a checksummed native RPM with metadata, payload layout, dependencies, and scriptlet', () => {
     const base = tempDir('rpm-build');
     const stage = createStage(base);
@@ -353,10 +353,13 @@ describe('RPM packaging', () => {
     ]) {
       expect(smoke, command).toContain(command);
     }
-    const smokeRunner = readFileSync(join(ROOT, 'scripts/rpm-smoke.mjs'), 'utf8');
+    const smokeRunner = readFileSync(join(ROOT, 'scripts/packaged-app-smoke.mjs'), 'utf8');
     expect(smokeRunner).not.toContain('playwright');
     expect(smokeRunner).toContain('Target.attachToTarget');
     expect(smokeRunner).toContain('Page content');
+    expect(readFileSync(join(ROOT, 'scripts/rpm-smoke.mjs'), 'utf8')).toContain(
+      './packaged-app-smoke.mjs'
+    );
 
     const release = parse(readFileSync(join(ROOT, '.github/workflows/release.yml'), 'utf8')) as {
       on: { push: { tags: string[] } };

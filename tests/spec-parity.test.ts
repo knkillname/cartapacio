@@ -22,7 +22,7 @@ describe('spec parity checklist', () => {
   const parity = readFileSync(PARITY_PAGE, 'utf8');
 
   it('accounts for every adapted spec requirement and scenario with matching counts', () => {
-    expect(specIds.length).toBe(34);
+    expect(specIds.length).toBe(35);
     let totalRequirements = 0;
     let totalScenarios = 0;
     for (const id of specIds) {

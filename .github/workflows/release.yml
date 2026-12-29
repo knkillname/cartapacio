@@ -136,11 +136,131 @@ jobs:
             dist/cartapacio-locale-*.mo
           if-no-files-found: error
 
+  macos:
+    needs:
+      - verify
+      - metadata
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install macOS packaging dependencies
+        run: |
+          brew install gettext
+          echo "$(brew --prefix gettext)/bin" >> "$GITHUB_PATH"
+
+      - name: Install Node dependencies and Electron runtime
+        run: |
+          npm ci
+          node -e "require('electron')"
+
+      - name: Validate release tag metadata
+        run: bash scripts/check-release-metadata.sh "${GITHUB_REF_NAME}"
+
+      - name: Fail closed when macOS signing and notarization secrets are missing
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          MACOS_NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
+          MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
+          MACOS_NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD MACOS_SIGNING_IDENTITY MACOS_NOTARY_APPLE_ID MACOS_NOTARY_TEAM_ID MACOS_NOTARY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              printf '::error::Missing required macOS release secret: %s\n' "$name" >&2
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ] || exit 1
+
+      - name: Validate translation catalogs
+        run: bash scripts/i18n.sh check
+
+      - name: Build production bundles
+        run: npm run build
+
+      - name: Import Developer ID certificate into a temporary keychain
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keychain_path="$RUNNER_TEMP/cartapacio-signing.keychain-db"
+          keychain_password=$(openssl rand -hex 24)
+          printf '%s' "$MACOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cartapacio-cert.p12"
+          security create-keychain -p "$keychain_password" "$keychain_path"
+          security set-keychain-settings -lut 21600 "$keychain_path"
+          security unlock-keychain -p "$keychain_password" "$keychain_path"
+          security import "$RUNNER_TEMP/cartapacio-cert.p12" -k "$keychain_path" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain_path"
+          rm -f "$RUNNER_TEMP/cartapacio-cert.p12"
+          echo "MACOS_KEYCHAIN_PATH=$keychain_path" >> "$GITHUB_ENV"
+
+      - name: Stage signed and notarized macOS package
+        env:
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          MACOS_NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
+          MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
+          MACOS_NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          arch="${{ matrix.arch }}"
+          node scripts/package-macos.mjs --arch "$arch" --version "$version" --output dist --skip-build
+          node scripts/finalize-macos.mjs --mode developer-id --app dist/Cartapacio.app --version "$version" --arch "$arch" --output-dir dist
+
+      - name: Validate signed macOS ZIP assets
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          arch="${{ matrix.arch }}"
+          zip="dist/Cartapacio-${version}-${arch}.zip"
+          test -f "$zip"
+          test -f "${zip}.sha256"
+          (cd dist && shasum -a 256 -c "$(basename "${zip}.sha256")")
+          unzip -tq "$zip"
+          unzip -l "$zip" | grep -q 'Cartapacio.app/Contents/MacOS/Cartapacio'
+          unzip -l "$zip" | grep -q 'Cartapacio.app/Contents/MacOS/cartapacio-mcp'
+          unzip -l "$zip" | grep -q 'Cartapacio.app/Contents/Resources/locale/cartapacio.es.json'
+
+      - name: Clean up temporary signing keychain
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -n "${MACOS_KEYCHAIN_PATH:-}" ] && [ -f "$MACOS_KEYCHAIN_PATH" ]; then
+            security delete-keychain "$MACOS_KEYCHAIN_PATH" || true
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-macos-${{ matrix.arch }}
+          path: |
+            dist/Cartapacio-*.zip
+            dist/Cartapacio-*.zip.sha256
+          if-no-files-found: error
+
   publish:
     needs:
       - verify
       - metadata
       - build
+      - macos
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -154,7 +274,7 @@ jobs:
       - name: Install RPM validation tooling
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends rpm cpio
+          sudo apt-get install --yes --no-install-recommends rpm cpio unzip
 
       - name: Validate complete release asset set before publishing
         run: |
@@ -182,6 +302,15 @@ jobs:
             rpm -qp --requires "$rpm" | grep -qx nodejs
             rpm -qpl "$rpm" | grep -qx '/usr/bin/cartapacio-mcp'
           done
+          for mac_arch in arm64 x64; do
+            mac_zip="dist/Cartapacio-${version}-${mac_arch}.zip"
+            test -f "$mac_zip"
+            (cd dist && sha256sum -c "Cartapacio-${version}-${mac_arch}.zip.sha256")
+            unzip -tq "$mac_zip" >/dev/null
+            unzip -l "$mac_zip" | grep -q 'Cartapacio.app/Contents/MacOS/Cartapacio'
+            unzip -l "$mac_zip" | grep -q 'Cartapacio.app/Contents/MacOS/cartapacio-mcp'
+            unzip -l "$mac_zip" | grep -q 'Cartapacio.app/Contents/Resources/locale/cartapacio.es.json'
+          done
           while IFS= read -r locale || [ -n "$locale" ]; do
             locale=${locale%%#*}
             locale=$(printf '%s' "$locale" | tr -d '[:space:]')
@@ -195,7 +324,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          assets=(dist/cartapacio-linux-*.tar.gz dist/cartapacio-linux-*.tar.gz.sha256 dist/cartapacio_*.deb dist/cartapacio_*.deb.sha256 dist/cartapacio-*.rpm dist/cartapacio-*.rpm.sha256 dist/cartapacio-locale-*.mo)
+          assets=(dist/cartapacio-linux-*.tar.gz dist/cartapacio-linux-*.tar.gz.sha256 dist/cartapacio_*.deb dist/cartapacio_*.deb.sha256 dist/cartapacio-*.rpm dist/cartapacio-*.rpm.sha256 dist/Cartapacio-*.zip dist/Cartapacio-*.zip.sha256 dist/cartapacio-locale-*.mo)
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
           else

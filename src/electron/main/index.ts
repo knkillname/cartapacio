@@ -53,9 +53,11 @@ import {
 } from '../../core/storage/index.js';
 import {
   CloseCoordinator,
+  MacOpenFileQueue,
   OpenPathQueue,
   WindowStateTracker,
-  parseOpenPathArg
+  parseOpenPathArg,
+  resolveRendererUrl
 } from './lifecycle.js';
 
 const APP_ID = 'io.github.cartapacio.Cartapacio';
@@ -114,6 +116,7 @@ let allowClose = false;
 let quitting = false;
 let currentState = loadState();
 const openQueue = new OpenPathQueue();
+const macOpenFileQueue = new MacOpenFileQueue();
 const closeCoordinator = new CloseCoordinator();
 let stateTracker: WindowStateTracker;
 const platformPaths = new NodePlatformPaths();
@@ -269,8 +272,10 @@ function createWindow(): BrowserWindow {
   });
   if (currentState.maximized) window.maximize();
   window.once('ready-to-show', () => window.show());
-  const devUrl = process.env.ELECTRON_RENDERER_URL;
-  const appUrl = devUrl ?? `file://${join(__dirname, '../renderer/index.html')}`;
+  const appUrl = resolveRendererUrl({
+    devUrl: process.env.ELECTRON_RENDERER_URL,
+    rendererHtmlPath: join(__dirname, '../renderer/index.html')
+  });
   lockdownBrowserWindow(window, appUrl);
   window.webContents.on('did-fail-load', () => undefined);
 
@@ -312,11 +317,7 @@ function createWindow(): BrowserWindow {
     });
   });
 
-  if (process.env.ELECTRON_RENDERER_URL) {
-    void window.loadURL(process.env.ELECTRON_RENDERER_URL);
-  } else {
-    void window.loadFile(join(__dirname, '../renderer/index.html'));
-  }
+  void window.loadURL(appUrl);
   return window;
 }
 
@@ -349,6 +350,7 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.on('app:renderer-ready', (event) => {
     rendererReady = true;
     openQueue.setReady(true);
+    macOpenFileQueue.setReady(true);
     const parsed = parseOpenPathArg(process.argv, process.cwd(), process.defaultApp === true);
     if (parsed.kind === 'ok') openQueue.submit(parsed.path);
     else if (parsed.kind === 'invalid') {
@@ -371,6 +373,21 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
 
+  macOpenFileQueue.setPathListener((path) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('lifecycle:open-path', path);
+    }
+  });
+  macOpenFileQueue.setErrorListener((reason) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('lifecycle:open-path-error', reason);
+    }
+  });
+  app.on('open-file', (event, filePath) => {
+    event.preventDefault();
+    macOpenFileQueue.handle(filePath);
+  });
+
   app.whenReady().then(async () => {
     if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
     hostLocale = loadHostLocale({
@@ -378,7 +395,9 @@ if (!app.requestSingleInstanceLock()) {
       cwd: process.cwd(),
       isPackaged: app.isPackaged,
       resourcesPath: process.resourcesPath,
-      execPath: process.execPath
+      execPath: process.execPath,
+      appLocale: app.getLocale(),
+      preferredLanguages: app.getPreferredSystemLanguages()
     });
     jobRunner.setUtilityAvailable(true);
     const appearance = new ElectronThemeProvider({

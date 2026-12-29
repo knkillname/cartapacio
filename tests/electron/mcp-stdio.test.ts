@@ -166,69 +166,72 @@ describe('MCP production bundle and CLI', () => {
 });
 
 describe('MCP stdio server integration', () => {
-  it('runs the MCP launcher and stdio handshake from an unpacked release layout', () => {
-    const base = tempDir('mcp-release');
-    const electron = join(base, 'electron-dist');
-    mkdirSync(join(electron, 'resources'), { recursive: true });
-    writeFileSync(join(electron, 'electron'), '#!/bin/sh\nexit 0\n');
-    chmodSync(join(electron, 'electron'), 0o755);
-    writeFileSync(join(electron, 'resources', 'default_app.asar'), 'default');
-    const dist = join(base, 'dist');
-    execFileSync('bash', ['scripts/package-release.sh', '--arch', 'x86_64', '--output', dist], {
-      cwd: ROOT,
-      stdio: 'ignore',
-      env: {
-        ...process.env,
-        CARTAPACIO_SKIP_BUILD: '1',
-        CARTAPACIO_OUT_DIR: join(ROOT, 'out'),
-        CARTAPACIO_ELECTRON_DIST: electron
-      }
-    });
-    execFileSync('tar', ['-xzf', join(dist, 'cartapacio-linux-x86_64.tar.gz'), '-C', base]);
-    const releaseDir = join(base, 'cartapacio-linux-x86_64');
-    const launcher = join(releaseDir, 'cartapacio-mcp');
-    const notebook = join(base, 'Notebook');
-    mkdirSync(notebook);
-    writeFileSync(join(notebook, 'Welcome.md'), note('Welcome'));
-    const env: Record<string, string> = {};
-    for (const [key, value] of Object.entries(process.env)) {
-      if (value !== undefined) env[key] = value;
-    }
-    Object.assign(env, {
-      XDG_CONFIG_HOME: join(base, 'xdg-config'),
-      XDG_STATE_HOME: join(base, 'xdg-state'),
-      XDG_DATA_HOME: join(base, 'xdg-data'),
-      XDG_CACHE_HOME: join(base, 'xdg-cache')
-    });
-    expect(execFileSync(launcher, ['--help'], { encoding: 'utf8', env })).toContain('--notebook');
-    const input = [
-      JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'initialize',
-        params: {
-          protocolVersion: '2025-11-25',
-          capabilities: {},
-          clientInfo: { name: 'release-probe', version: '1.0.0' }
+  it.skipIf(process.platform !== 'linux')(
+    'runs the MCP launcher and stdio handshake from an unpacked release layout',
+    () => {
+      const base = tempDir('mcp-release');
+      const electron = join(base, 'electron-dist');
+      mkdirSync(join(electron, 'resources'), { recursive: true });
+      writeFileSync(join(electron, 'electron'), '#!/bin/sh\nexit 0\n');
+      chmodSync(join(electron, 'electron'), 0o755);
+      writeFileSync(join(electron, 'resources', 'default_app.asar'), 'default');
+      const dist = join(base, 'dist');
+      execFileSync('bash', ['scripts/package-release.sh', '--arch', 'x86_64', '--output', dist], {
+        cwd: ROOT,
+        stdio: 'ignore',
+        env: {
+          ...process.env,
+          CARTAPACIO_SKIP_BUILD: '1',
+          CARTAPACIO_OUT_DIR: join(ROOT, 'out'),
+          CARTAPACIO_ELECTRON_DIST: electron
         }
-      }),
-      JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
-      JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
-    ].join('\n');
-    const probe = spawnSync(launcher, ['--notebook', notebook], {
-      input: `${input}\n`,
-      encoding: 'utf8',
-      env,
-      cwd: ROOT
-    });
-    expect(probe.status).toBe(0);
-    const responses = probe.stdout
-      .split(/\r?\n/u)
-      .filter((line) => line.trim() !== '')
-      .map((line) => JSON.parse(line) as { id?: number; result?: { tools?: unknown[] } });
-    expect(responses.some((response) => response.id === 1)).toBe(true);
-    expect(responses.find((response) => response.id === 2)?.result?.tools).toHaveLength(29);
-  });
+      });
+      execFileSync('tar', ['-xzf', join(dist, 'cartapacio-linux-x86_64.tar.gz'), '-C', base]);
+      const releaseDir = join(base, 'cartapacio-linux-x86_64');
+      const launcher = join(releaseDir, 'cartapacio-mcp');
+      const notebook = join(base, 'Notebook');
+      mkdirSync(notebook);
+      writeFileSync(join(notebook, 'Welcome.md'), note('Welcome'));
+      const env: Record<string, string> = {};
+      for (const [key, value] of Object.entries(process.env)) {
+        if (value !== undefined) env[key] = value;
+      }
+      Object.assign(env, {
+        XDG_CONFIG_HOME: join(base, 'xdg-config'),
+        XDG_STATE_HOME: join(base, 'xdg-state'),
+        XDG_DATA_HOME: join(base, 'xdg-data'),
+        XDG_CACHE_HOME: join(base, 'xdg-cache')
+      });
+      expect(execFileSync(launcher, ['--help'], { encoding: 'utf8', env })).toContain('--notebook');
+      const input = [
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'initialize',
+          params: {
+            protocolVersion: '2025-11-25',
+            capabilities: {},
+            clientInfo: { name: 'release-probe', version: '1.0.0' }
+          }
+        }),
+        JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+        JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
+      ].join('\n');
+      const probe = spawnSync(launcher, ['--notebook', notebook], {
+        input: `${input}\n`,
+        encoding: 'utf8',
+        env,
+        cwd: ROOT
+      });
+      expect(probe.status).toBe(0);
+      const responses = probe.stdout
+        .split(/\r?\n/u)
+        .filter((line) => line.trim() !== '')
+        .map((line) => JSON.parse(line) as { id?: number; result?: { tools?: unknown[] } });
+      expect(responses.some((response) => response.id === 1)).toBe(true);
+      expect(responses.find((response) => response.id === 2)?.result?.tools).toHaveLength(29);
+    }
+  );
   it('serves CRUD tools, resources, prompts, and safety rules over stdio', async () => {
     const base = tempDir();
     const first = join(base, 'First');

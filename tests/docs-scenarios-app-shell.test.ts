@@ -135,51 +135,58 @@ describe('app-shell scenarios', () => {
     expect(iconSource).not.toContain('gtk-');
   });
 
-  it('packages the bundled Electron runtime with declared Ubuntu 26.04 system dependencies', () => {
-    const base = tempDir('deb-runtime');
-    const stage = createDebStage(base, '#!/bin/sh\nexit 0\n');
-    const deb = buildDeb(base, stage);
-    const info = execFileSync('dpkg-deb', ['--info', deb], { encoding: 'utf8' });
-    for (const dependency of [
-      'libgtk-3-0t64',
-      'libnss3',
-      'libasound2t64',
-      'libgbm1',
-      'libxss1',
-      'libxtst6',
-      'libatspi2.0-0',
-      'nodejs'
-    ]) {
-      expect(info, dependency).toContain(dependency);
+  it.skipIf(process.platform !== 'linux')(
+    'packages the bundled Electron runtime with declared Ubuntu 26.04 system dependencies',
+    () => {
+      const base = tempDir('deb-runtime');
+      const stage = createDebStage(base, '#!/bin/sh\nexit 0\n');
+      const deb = buildDeb(base, stage);
+      const info = execFileSync('dpkg-deb', ['--info', deb], { encoding: 'utf8' });
+      for (const dependency of [
+        'libgtk-3-0t64',
+        'libnss3',
+        'libasound2t64',
+        'libgbm1',
+        'libxss1',
+        'libxtst6',
+        'libatspi2.0-0',
+        'nodejs'
+      ]) {
+        expect(info, dependency).toContain(dependency);
+      }
+      expect(info).not.toContain('libgtk-4-1');
+      expect(info).not.toContain('libadwaita-1-0');
+      const contents = execFileSync('dpkg-deb', ['--contents', deb], { encoding: 'utf8' });
+      expect(contents).toContain('./usr/lib/cartapacio/cartapacio');
+      expect(contents).toContain('./usr/lib/cartapacio/resources/app/package.json');
+      expect(contents).toContain('./usr/lib/cartapacio/resources/locale/cartapacio.es.json');
+      const packageScript = readRepo('scripts/package-release.sh');
+      expect(packageScript).toContain('cp -a "$ELECTRON_DIST/." "$TOP/lib/cartapacio/"');
+      expect(packageScript).toContain('rm -f "$TOP/lib/cartapacio/resources/default_app.asar"');
+      expect(packageScript).toContain('resources/locale/cartapacio.${locale}.json');
+      expect(packageScript).toContain('share/locale/${locale}/LC_MESSAGES/cartapacio.mo');
     }
-    expect(info).not.toContain('libgtk-4-1');
-    expect(info).not.toContain('libadwaita-1-0');
-    const contents = execFileSync('dpkg-deb', ['--contents', deb], { encoding: 'utf8' });
-    expect(contents).toContain('./usr/lib/cartapacio/cartapacio');
-    expect(contents).toContain('./usr/lib/cartapacio/resources/app/package.json');
-    expect(contents).toContain('./usr/lib/cartapacio/resources/locale/cartapacio.es.json');
-    const packageScript = readRepo('scripts/package-release.sh');
-    expect(packageScript).toContain('cp -a "$ELECTRON_DIST/." "$TOP/lib/cartapacio/"');
-    expect(packageScript).toContain('rm -f "$TOP/lib/cartapacio/resources/default_app.asar"');
-    expect(packageScript).toContain('resources/locale/cartapacio.${locale}.json');
-    expect(packageScript).toContain('share/locale/${locale}/LC_MESSAGES/cartapacio.mo');
-  });
+  );
 
-  it('verifies dynamic library dependencies from the packaged Electron binary through dpkg-shlibdeps', () => {
-    const probe = spawnSync('dpkg-shlibdeps', ['--version'], { encoding: 'utf8' });
-    expect(probe.status).toBe(0);
-    const base = tempDir('deb-shlibs');
-    const stage = createDebStage(base, readFileSync(process.execPath));
-    const deb = buildDeb(base, stage);
-    const info = execFileSync('dpkg-deb', ['--info', deb], { encoding: 'utf8' });
-    expect(info).toMatch(/Depends:.*libgtk-3-0t64/u);
-    expect(info).toMatch(/Depends:.*libc6/u);
-    const buildScript = readRepo('scripts/build-deb.sh');
-    expect(buildScript).toContain(
-      'dpkg-shlibdeps -O usr/lib/cartapacio/cartapacio --ignore-missing-info'
-    );
-    expect(buildScript).toContain('merge_depends "$BASE_DEPENDS" "$SHLIBS_DEPENDS"');
-  }, 120000);
+  it.skipIf(process.platform !== 'linux')(
+    'verifies dynamic library dependencies from the packaged Electron binary through dpkg-shlibdeps',
+    () => {
+      const probe = spawnSync('dpkg-shlibdeps', ['--version'], { encoding: 'utf8' });
+      expect(probe.status).toBe(0);
+      const base = tempDir('deb-shlibs');
+      const stage = createDebStage(base, readFileSync(process.execPath));
+      const deb = buildDeb(base, stage);
+      const info = execFileSync('dpkg-deb', ['--info', deb], { encoding: 'utf8' });
+      expect(info).toMatch(/Depends:.*libgtk-3-0t64/u);
+      expect(info).toMatch(/Depends:.*libc6/u);
+      const buildScript = readRepo('scripts/build-deb.sh');
+      expect(buildScript).toContain(
+        'dpkg-shlibdeps -O usr/lib/cartapacio/cartapacio --ignore-missing-info'
+      );
+      expect(buildScript).toContain('merge_depends "$BASE_DEPENDS" "$SHLIBS_DEPENDS"');
+    },
+    120000
+  );
 
   it('runs the ordered strict verification commands from scripts/verify.sh', () => {
     const script = readRepo('scripts/verify.sh');
