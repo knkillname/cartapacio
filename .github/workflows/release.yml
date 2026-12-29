@@ -351,6 +351,7 @@ jobs:
 
       - name: Validate signed Windows ZIP and run installer smoke
         shell: pwsh
+        timeout-minutes: 10
         run: |
           $ErrorActionPreference = 'Stop'
           $version = $env:GITHUB_REF_NAME -replace '^v', ''

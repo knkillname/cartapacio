@@ -269,6 +269,7 @@ jobs:
 
       - name: Build, validate, and smoke-test Windows ZIP
         shell: pwsh
+        timeout-minutes: 10
         run: |
           $ErrorActionPreference = 'Stop'
           $version = node -p "require('./package.json').version"

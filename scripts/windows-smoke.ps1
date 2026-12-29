@@ -233,10 +233,18 @@ Windows packaged app smoke fixture.
       -KeyExportPolicy Exportable `
       -NotAfter (Get-Date).AddDays(1)
     $cerPath = Join-Path $smokeRoot 'ci-smoke.cer'
-    Write-Host '  exporting and trusting ephemeral certificate...'
+    Write-Host '  exporting ephemeral certificate...'
     Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
-    Import-Certificate -FilePath $cerPath -CertStoreLocation 'Cert:\CurrentUser\Root' | Out-Null
-    Import-Certificate -FilePath $cerPath -CertStoreLocation 'Cert:\CurrentUser\TrustedPublisher' | Out-Null
+    Write-Host '  trusting ephemeral certificate as root...'
+    & certutil.exe -user -addstore -f Root $cerPath | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+      throw 'Windows smoke: failed to trust ephemeral root certificate'
+    }
+    Write-Host '  trusting ephemeral certificate as publisher...'
+    & certutil.exe -user -addstore -f TrustedPublisher $cerPath | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+      throw 'Windows smoke: failed to trust ephemeral publisher certificate'
+    }
     $signedParent = Join-Path $smokeRoot 'signed-release'
     New-Item -ItemType Directory -Force -Path $signedParent | Out-Null
     $signedBundle = Join-Path $signedParent 'Cartapacio-win32-x64'
