@@ -29,7 +29,12 @@ async function main(): Promise<void> {
     throw new Error('At least one --notebook <path> argument is required');
   }
   const runtime = new McpRuntime();
-  await runtime.start(options.notebooks);
+  try {
+    await runtime.start(options.notebooks);
+  } catch (error) {
+    runtime.close();
+    throw error;
+  }
   const server = createMcpServer(runtime);
   const transport = new StdioServerTransport();
   await server.connect(transport);
@@ -50,6 +55,7 @@ async function main(): Promise<void> {
   const close = (): void => {
     if (closing) return;
     closing = true;
+    runtime.close();
     void server.close().finally(() => {
       process.exitCode = 0;
     });

@@ -49,7 +49,7 @@ export const CLI_HELP = `Usage: cartapacio-mcp --notebook <path> [--notebook <pa
        cartapacio-mcp --print-openmcp
        cartapacio-mcp --version
 
-Local stdio-only MCP server for explicitly authorized Cartapacio notebooks.
+Local stdio-only MCP server for explicitly authorized Cartapacio notebook folders and .zip files.
 Requires Node.js 22 or newer. Protocol messages use stdin/stdout; diagnostics use stderr.
 `;
 

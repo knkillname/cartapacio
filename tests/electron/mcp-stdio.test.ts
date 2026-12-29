@@ -16,6 +16,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NOTE_MIME } from '../../src/core/document/index.js';
+import {
+  encodeZipEntry,
+  readZipArchive,
+  writeZipArchive
+} from '../../src/electron/main/adapters/zip-codec.js';
 
 const ROOT = process.cwd();
 const CLI = resolve(ROOT, 'out/main/mcp.js');
@@ -164,6 +169,110 @@ describe('MCP production bundle and CLI', () => {
     }
     expect(stderr).not.toContain('"jsonrpc"');
   });
+  it('serves an authorized ZIP notebook root and releases its lock on clean EOF', async () => {
+    const base = tempDir('mcp-zip-stdio');
+    const archivePath = join(base, 'Zipped.zip');
+    const home = `---\nmime: ${NOTE_MIME}\ntitle: Zipped\ncreated: ${NOW}\nupdated: ${NOW}\n---\n# Zipped\n\nArchive body.\n`;
+    writeFileSync(
+      archivePath,
+      writeZipArchive([encodeZipEntry('Home.md', new TextEncoder().encode(home))])
+    );
+    const archiveBefore = readFileSync(archivePath);
+    const env: Record<string, string> = {};
+    for (const [key, value] of Object.entries(process.env)) {
+      if (value !== undefined) env[key] = value;
+    }
+    Object.assign(env, {
+      HOME: base,
+      USERPROFILE: base,
+      APPDATA: join(base, 'appdata'),
+      LOCALAPPDATA: join(base, 'localappdata'),
+      XDG_CONFIG_HOME: join(base, 'xdg-config'),
+      XDG_STATE_HOME: join(base, 'xdg-state'),
+      XDG_DATA_HOME: join(base, 'xdg-data'),
+      XDG_CACHE_HOME: join(base, 'xdg-cache')
+    });
+    const child = spawn(process.execPath, [CLI, '--notebook', archivePath], {
+      cwd: ROOT,
+      env,
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk: string) => {
+      stderr += chunk;
+    });
+    const responses = (): { id?: number; result?: Record<string, unknown> }[] =>
+      stdout
+        .split(/\r?\n/u)
+        .map((line) => line.trim())
+        .filter((line) => line !== '')
+        .map((line) => JSON.parse(line) as { id?: number; result?: Record<string, unknown> });
+    const waitForId = async (id: number): Promise<Record<string, unknown>> => {
+      const deadline = Date.now() + 5000;
+      while (!responses().some((response) => response.id === id)) {
+        if (Date.now() > deadline)
+          throw new Error(`Timed out waiting for MCP id ${id}: ${stdout} ${stderr}`);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      return responses().find((response) => response.id === id)!.result ?? {};
+    };
+    const closePromise = new Promise<number | null>((resolve) => {
+      child.on('exit', (code) => resolve(code));
+    });
+    child.stdin.write(
+      `${JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2025-11-25',
+          capabilities: {},
+          clientInfo: { name: 'zip-probe', version: '1.0.0' }
+        }
+      })}\n`
+    );
+    await waitForId(1);
+    child.stdin.write(
+      `${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`
+    );
+    child.stdin.write(
+      `${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_notebooks', arguments: {} } })}\n`
+    );
+    const listed = await waitForId(2);
+    const structured = listed.structuredContent as {
+      notebooks: { workspaceId: string; name: string; root: string }[];
+    };
+    expect(structured.notebooks).toHaveLength(1);
+    expect(structured.notebooks[0]).toMatchObject({ name: 'Zipped', root: archivePath });
+    child.stdin.write(
+      `${JSON.stringify({
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: {
+          name: 'read_page',
+          arguments: { workspaceId: structured.notebooks[0]!.workspaceId, path: 'Home' }
+        }
+      })}\n`
+    );
+    const read = await waitForId(3);
+    expect(JSON.stringify(read)).toContain('Archive body.');
+    child.stdin.end();
+    expect(await closePromise).toBe(0);
+    expect(stderr).not.toContain('"jsonrpc"');
+    expect(existsSync(join(base, '.Zipped.zip.cartapacio-lock'))).toBe(false);
+    expect(readFileSync(archivePath).equals(archiveBefore)).toBe(true);
+    expect(readZipArchive(readFileSync(archivePath)).map((entry) => entry.name)).toEqual([
+      'Home.md'
+    ]);
+  });
+
   it('rejects invalid arguments and missing/invalid roots before serving', () => {
     const bad = spawnSync(process.execPath, [CLI], { encoding: 'utf8' });
     expect(bad.status).not.toBe(0);
@@ -171,6 +280,13 @@ describe('MCP production bundle and CLI', () => {
     const unknown = spawnSync(process.execPath, [CLI, '--bogus'], { encoding: 'utf8' });
     expect(unknown.status).not.toBe(0);
     expect(unknown.stderr).toContain('Unknown option');
+    const brokenZip = join(tempDir('mcp-bad-zip'), 'Broken.zip');
+    writeFileSync(brokenZip, 'not a zip');
+    const badZip = spawnSync(process.execPath, [CLI, '--notebook', brokenZip], {
+      encoding: 'utf8'
+    });
+    expect(badZip.status).not.toBe(0);
+    expect(badZip.stderr).toContain('Invalid ZIP notebook');
   });
 });
 

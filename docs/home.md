@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Documentation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-29T12:05:00+00:00
+updated: 2026-12-29T13:00:00+00:00
 tags:
   - documentation
   - index
@@ -29,7 +29,7 @@ This `docs/` folder is itself a Cartapacio wiki: open it in Cartapacio to browse
 - **Plain-folder personal wiki** — open any folder and browse its pages and subpages in a nested sidebar tree.
 - **Read-first Markdown pages** — open pages as rendered Markdown documents with enabled optional capabilities and switch to Edit mode to edit raw Markdown with YAML front matter.
 - **Page management** — create, rename inline, move, and delete pages with their complete bundles of subpages and assets, explicit saving, undo, and inline validation, in folder notebooks or live-editable single-file `.zip` notebooks.
-- **Single-file `.zip` notebooks** — open or create a standard ZIP notebook with a HIG folder/ZIP chooser, Zip64 support, strict archive validation, atomic full-archive commits, cooperative writer locking, strict external-change conflicts, hidden per-notebook Trash, and temporary resource extraction cleanup; folder notebooks remain supported unchanged.
+- **Single-file `.zip` notebooks** — open or create a standard ZIP notebook with a HIG folder/ZIP chooser, Zip64 support, strict archive validation, atomic full-archive commits, cooperative writer locking, strict external-change conflicts, hidden per-notebook Trash, and temporary resource extraction cleanup; folder notebooks remain supported unchanged, and the local stdio MCP server can authorize folder or `.zip` notebook roots with coordinated locking and strict conflict handling.
 - **Page metadata** — edit page tags and inspect capability-enabled page information in the Properties dialog while managed timestamps and unknown YAML stay safe.
 - **Pending tasks** — with Tasks Explorer enabled in Notebook Settings, see every open `- [ ]` task across the notebook and mark it done from one place.
 - **Journal** — jump to today's entry or pick a date; entries are stored as normal pages under `Journal/YYYY/MM/`.

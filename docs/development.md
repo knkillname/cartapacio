@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Development
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-29T12:05:00+00:00
+updated: 2026-12-29T13:00:00+00:00
 tags:
   - documentation
   - development
@@ -50,7 +50,7 @@ The core is deliberately portable: Electron adapters implement the ports in `src
 - [OpenSpec Workflow](development/openspec-workflow.md) — proposals, specs, tasks, and validation.
 - [Spec Parity Audit](development/spec-parity.md) — OS-44 requirement/scenario evidence matrix and manual/platform limitations.
 - [Scenario Coverage](development/scenario-coverage.md) — manifest, test evidence links, coverage percentage, threshold/ratchet policy, and runner reports.
-- [MCP Server and OpenMCP](development/mcp-server.md) — local stdio MCP server, tools/resources/prompts, authorized roots, and OpenMCP 1.0.0 description.
+- [MCP Server and OpenMCP](development/mcp-server.md) — local stdio MCP server, tools/resources/prompts, authorized folder and `.zip` roots with cooperative locking, and OpenMCP 1.0.0 description.
 
 See [Note Format](note-format.md) for the file format, [Installation](installation.md) for prerequisites, and [Collaborating](collaborating.md) for contribution expectations.
 

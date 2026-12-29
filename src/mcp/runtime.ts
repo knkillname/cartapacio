@@ -75,11 +75,46 @@ export class McpRuntime {
     }
     const added = notebookPaths.map((path) => this.roots.add(path));
     await this.service.init();
-    for (const root of added) {
-      const opened = await this.service.openNotebookPath(root.root, 'open');
-      const ws = this.service.requireWorkspace(opened.snapshot.workspaceId);
-      this.active.set(root.workspaceId, { root, ws });
+    const opened: RuntimeWorkspace[] = [];
+    try {
+      for (const root of added) {
+        let result;
+        try {
+          result = await this.service.openNotebookPath(root.root, 'open');
+        } catch (error) {
+          throw new McpError(
+            'invalid-root',
+            error instanceof Error ? error.message : 'Could not open authorized notebook'
+          );
+        }
+        const ws = this.service.requireWorkspace(result.snapshot.workspaceId);
+        const entry = { root, ws };
+        opened.push(entry);
+        this.active.set(root.workspaceId, entry);
+      }
+    } catch (error) {
+      for (const entry of opened) {
+        try {
+          this.service.close(entry.ws);
+        } catch {
+          // best-effort rollback of previously opened roots
+        }
+      }
+      this.active.clear();
+      throw error;
     }
+  }
+
+  /** Release all active workspaces, archive locks, and workspace timers. */
+  close(): void {
+    for (const entry of [...this.active.values()]) {
+      try {
+        this.service.close(entry.ws);
+      } catch {
+        // best-effort shutdown cleanup
+      }
+    }
+    this.active.clear();
   }
 
   private workspace(workspaceId: string): RuntimeWorkspace {
@@ -98,7 +133,7 @@ export class McpRuntime {
     ws: ActiveWorkspace;
     basePath: RelPath;
     contentPath: RelPath;
-    absolute: string;
+    absolute: string | null;
   } {
     const basePath = safeBasePath(rawPath);
     const contentPath = pageContentPath(basePath);

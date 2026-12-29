@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-29T12:30:00+00:00
+updated: 2026-12-29T13:00:00+00:00
 tags:
   - documentation
   - development
@@ -11,7 +11,7 @@ tags:
 
 # Spec Parity Audit
 
-This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 37 specifications, 354 requirements, and 1194 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
+This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 37 specifications, 354 requirements, and 1199 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
 
 ## Specification coverage
 
@@ -29,7 +29,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `markdown-capabilities` | 8 | 24 | `tests/unit-core/config.test.ts`, `tests/unit-core/document.test.ts`, `tests/component/settings.test.ts`, `tests/docs.test.ts` | Visual generated settings rows/high-contrast inspection |
 | `markdown-links` | 15 | 37 | `tests/unit-core/links-tasks.test.ts`, `tests/component/read-view.test.ts`, `tests/component/github-markdown.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/electron/platform-adapters.test.ts`, `tests/electron/ipc-security.test.ts` | Pointer/OS handler and external-launch checks |
 | `markdown-notes` | 9 | 30 | `tests/unit-core/note.test.ts`, `tests/fixtures.test.ts`, `tests/unit-core/github-markdown.test.ts`, `tests/electron/node-storage.test.ts` | Automated flows plus host UI checklist |
-| `mcp-server` | 12 | 43 | `tests/unit-core/mcp-catalog.test.ts`, `tests/unit-core/mcp-omd.test.ts`, `tests/electron/mcp-roots.test.ts`, `tests/electron/mcp-runtime-service.test.ts`, `tests/electron/mcp-stdio.test.ts`, `tests/electron/mcp-productivity.test.ts` | Node 22+ host and MCP client smoke/stdin EOF checks; no HTTP/network transport |
+| `mcp-server` | 12 | 48 | `tests/unit-core/mcp-catalog.test.ts`, `tests/unit-core/mcp-omd.test.ts`, `tests/electron/mcp-roots.test.ts`, `tests/electron/mcp-runtime-service.test.ts`, `tests/electron/mcp-archive.test.ts`, `tests/electron/mcp-trash-plugin.test.ts`, `tests/electron/mcp-stdio.test.ts`, `tests/electron/mcp-productivity.test.ts` | Node 22+ host and MCP client smoke/stdin EOF checks; no HTTP/network transport |
 | `mermaid-diagrams` | 9 | 27 | `tests/component/mermaid.test.ts`, `tests/docs.test.ts` | Automated flows plus host UI checklist |
 | `note-editor` | 32 | 112 | `tests/component/editor-save.test.ts`, `tests/component/editor-styling.test.ts`, `tests/component/read-view.test.ts`, `tests/component/github-markdown.test.ts`, `tests/component/scenario-editor-read-content.test.ts`, `tests/component/shell.test.ts`, `tests/component/trash-recovery.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/e2e/scenario-ui.spec.ts` | Interactive focus/scroll/selection/OS dialog checks |
 | `note-management` | 11 | 47 | `tests/component/page-management.test.ts`, `tests/component/scenario-nav-management.test.ts`, `tests/component/notebook-ui.test.ts`, `tests/unit-core/notebook-core.test.ts`, `tests/electron/notebook-service.test.ts` | Interactive dialog/context-menu/OS chooser checks |
@@ -84,6 +84,8 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 - **Hosted CI and package installation:** GitHub-hosted workflow execution, tag publication, and system-wide `apt install`/`remove` smoke checks require a hosted Ubuntu 26.04 runner/desktop and are not performed inside this container. Local dry-run packaging, checksum verification, `.deb` metadata/contents/checksum extraction, metadata guards, and prefix installer/update flows are automated and recorded in the release checklist.
 - **Devcontainer and CI image rebuild:** Docker is not available in this workspace; the `.devcontainer` configuration and Dockerfile are validated statically by `tests/electron/release-readiness.test.ts`, and a clean devcontainer rebuild on Ubuntu 26.04 remains a host/CI validation step.
 - **Documentation coverage enforcement:** TypeDoc runs with `validation.invalidLink`, `validation.notDocumented`, and `treatWarningsAsErrors` enabled, all exported core declarations carry TSDoc, and a contract fixture proves missing public documentation fails strict documentation checks. The only manual/visual checks remaining are the host-dependent desktop, locale, and high-contrast scenarios listed above.
+
+- MCP archive extension (`extend-mcp-server-to-zip-notebooks`) allowed authorized `.zip` notebook roots alongside folders, reusing the shared workspace factory and headless `NotebookService` with strict archive startup validation, cooperative sidecar writer lock coordination and shutdown rollback, archive-internal Trash/config entries, and strict external-change conflicts; added MCP archive root/runtime/stdio lock lifecycle coverage.
 
 ## Result
 

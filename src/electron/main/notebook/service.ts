@@ -367,13 +367,13 @@ export class NotebookService {
     if (this.persistGuiState) this.currentId = ws.record.id;
     await this.refreshWorkspace(ws);
     const notices = await this.trash.prepareWorkspace(ws);
-    if (ws.kind === 'archive') {
+    if (ws.kind === 'archive' && this.persistGuiState) {
       ws.stopWatcher = watchArchiveWorkspace(
         ws,
         (target) => this.handleArchiveExternalChange(target),
         (message) => this.emit('toast:error', { message })
       );
-    } else if (this.watcher) {
+    } else if (ws.kind === 'folder' && this.watcher) {
       this.watcher.registerWorkspace?.(ws.record.id, ws.root);
       ws.stopWatcher = this.watcher.watch(
         ws.record.id,

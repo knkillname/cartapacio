@@ -363,7 +363,7 @@ describe('ZIP notebook workspaces', () => {
     service.close(service.requireWorkspace(opened.snapshot.workspaceId));
   });
 
-  it('runs scan, search, and tasks jobs against archives and rejects ZIP MCP roots', async () => {
+  it('runs scan, search, and tasks jobs against archives and authorizes valid ZIP MCP roots', async () => {
     const base = tempDir();
     const archivePath = join(base, 'Jobs.zip');
     writeArchive(archivePath, {
@@ -420,7 +420,11 @@ describe('ZIP notebook workspaces', () => {
       )
     ).rejects.toThrow('cancelled');
     const { AuthorizedRoots } = await import('../../src/mcp/roots.js');
-    expect(() => new AuthorizedRoots(base).add(archivePath)).toThrow(/not a folder/iu);
+    expect(new AuthorizedRoots(base).add(archivePath)).toMatchObject({
+      root: archivePath,
+      name: 'Jobs',
+      kind: 'archive'
+    });
   });
 });
 
