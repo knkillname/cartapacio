@@ -6,7 +6,7 @@
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 interface LineLimitViolation {
@@ -42,7 +42,9 @@ function walk(dir: string): void {
       walk(full);
     } else if ([...EXTENSIONS].some((ext) => entry.endsWith(ext))) {
       const lines = readFileSync(full, 'utf8').split('\n').length;
-      if (lines > LIMIT) violations.push({ file: relative(ROOT, full), lines });
+      if (lines > LIMIT) {
+        violations.push({ file: relative(ROOT, full).split(sep).join('/'), lines });
+      }
     }
   }
 }

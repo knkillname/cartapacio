@@ -278,9 +278,13 @@ describe('Edit view source styling', () => {
         new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options })
       );
     };
+    const redo = (): void => {
+      if (process.platform === 'win32') press('y', { ctrlKey: true });
+      else press('z', { ctrlKey: true, shiftKey: true });
+    };
     press('z', { ctrlKey: true });
     expect(handle.getValue()).toBe('hello');
-    press('z', { ctrlKey: true, shiftKey: true });
+    redo();
     expect(handle.getValue()).toBe('hello world');
 
     // Styling context updates preserve document, cursor, and undo history.
@@ -292,7 +296,7 @@ describe('Edit view source styling', () => {
     expect(handle.getValue()).toBe('hello');
 
     // External document replacement is not added to undo history.
-    press('z', { ctrlKey: true, shiftKey: true });
+    redo();
     handle.setValue('replaced');
     expect(handle.getValue()).toBe('replaced');
     press('z', { ctrlKey: true });

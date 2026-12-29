@@ -230,10 +230,10 @@ describe('platform storage roots', () => {
         home: '/home/user'
       })
     ).toEqual({
-      config: '/home/user/.config/cartapacio',
-      state: '/home/user/.local/state/cartapacio',
-      data: '/home/user/.local/share/cartapacio',
-      cache: '/home/user/.cache/cartapacio'
+      config: join('/home/user', '.config', 'cartapacio'),
+      state: join('/home/user', '.local', 'state', 'cartapacio'),
+      data: join('/home/user', '.local', 'share', 'cartapacio'),
+      cache: join('/home/user', '.cache', 'cartapacio')
     });
     expect(
       resolveAppRoots({
@@ -246,10 +246,10 @@ describe('platform storage roots', () => {
         }
       })
     ).toEqual({
-      config: '/cfg/cartapacio',
-      state: '/st/cartapacio',
-      data: '/data/cartapacio',
-      cache: '/cache/cartapacio'
+      config: join('/cfg', 'cartapacio'),
+      state: join('/st', 'cartapacio'),
+      data: join('/data', 'cartapacio'),
+      cache: join('/cache', 'cartapacio')
     });
   });
 
@@ -264,10 +264,10 @@ describe('platform storage roots', () => {
         home: 'C:/Users/user'
       })
     ).toEqual({
-      config: 'C:/Users/user/AppData/Roaming/cartapacio/config',
-      state: 'C:/Users/user/AppData/Roaming/cartapacio/state',
-      data: 'C:/Users/user/AppData/Roaming/cartapacio/data',
-      cache: 'C:/Users/user/AppData/Local/Cartapacio/Cache/cartapacio'
+      config: join('C:/Users/user/AppData/Roaming', 'cartapacio', 'config'),
+      state: join('C:/Users/user/AppData/Roaming', 'cartapacio', 'state'),
+      data: join('C:/Users/user/AppData/Roaming', 'cartapacio', 'data'),
+      cache: join('C:/Users/user/AppData/Local', 'Cartapacio', 'Cache', 'cartapacio')
     });
   });
 
@@ -281,10 +281,10 @@ describe('platform storage roots', () => {
         cacheDir: '/Users/user/Library/Caches'
       })
     ).toEqual({
-      config: '/Users/user/Library/Application Support/cartapacio/config',
-      state: '/Users/user/Library/Application Support/cartapacio/state',
-      data: '/Users/user/Library/Application Support/cartapacio/data',
-      cache: '/Users/user/Library/Caches/cartapacio'
+      config: join('/Users/user/Library/Application Support', 'cartapacio', 'config'),
+      state: join('/Users/user/Library/Application Support', 'cartapacio', 'state'),
+      data: join('/Users/user/Library/Application Support', 'cartapacio', 'data'),
+      cache: join('/Users/user/Library/Caches', 'cartapacio')
     });
     const base = tempDir();
     const paths = new NodePlatformPaths({

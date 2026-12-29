@@ -6,7 +6,7 @@
  */
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseDocument } from 'yaml';
 import type { Document } from 'yaml';
 import { scenarioKey } from './scenarios.ts';
@@ -70,7 +70,8 @@ function normalizeRepoPath(value: unknown): RepoPathResult {
 function repoFileExists(repoRoot: string, relativePath: string): boolean {
   const absolute = resolve(repoRoot, relativePath);
   const root = resolve(repoRoot);
-  if (absolute !== root && !absolute.startsWith(`${root}/`)) return false;
+  const rel = relative(root, absolute);
+  if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return false;
   try {
     return existsSync(absolute) && statSync(absolute).isFile();
   } catch {

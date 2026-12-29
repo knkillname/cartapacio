@@ -2,7 +2,7 @@
 # Build a Linux Electron release tarball, checksum, Debian and RPM packages, and locale assets.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-TSX_LOADER="${CARTAPACIO_TSX_LOADER:-$ROOT/node_modules/tsx/dist/loader.mjs}"
+TSX_LOADER="${CARTAPACIO_TSX_LOADER:-$(cd "$ROOT" && node -p "require('node:url').pathToFileURL(require.resolve('tsx')).href")}"
 VERSION=$(node -p "require('${ROOT}/package.json').version")
 ARCH=""
 OUTPUT_DIR="$ROOT/dist"
