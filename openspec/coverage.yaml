@@ -12483,3 +12483,41 @@ scenarios:
         runner: vitest
         file: tests/electron/release-readiness.test.ts
         title: "CI workflows and devcontainer enables every platform verification job and builds a Debian package dry-run artifact on Ubuntu 26.04"
+  - spec: release-installer
+    requirement: User-local AppArmor sandbox integration
+    scenario: Interactive restricted Ubuntu install configures AppArmor
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-installer-apparmor.test.ts
+        title: release installer AppArmor sandbox scenarios installs and reloads a
+          user AppArmor sandbox profile when unprivileged user namespaces are
+          restricted
+  - spec: release-installer
+    requirement: User-local AppArmor sandbox integration
+    scenario: Matching AppArmor profile avoids repeated sudo
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-installer-apparmor.test.ts
+        title: release installer AppArmor sandbox scenarios installs and reloads a
+          user AppArmor sandbox profile when unprivileged user namespaces are
+          restricted
+  - spec: release-installer
+    requirement: User-local AppArmor sandbox integration
+    scenario: Non-interactive install skips AppArmor prompt
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-installer-apparmor.test.ts
+        title: release installer AppArmor sandbox scenarios skips AppArmor prompts
+          non-interactively and warns when profile installation fails
+  - spec: release-installer
+    requirement: User-local AppArmor sandbox integration
+    scenario: AppArmor profile failure warns without aborting installation
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-installer-apparmor.test.ts
+        title: release installer AppArmor sandbox scenarios skips AppArmor prompts
+          non-interactively and warns when profile installation fails

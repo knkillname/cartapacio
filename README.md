@@ -44,6 +44,8 @@ or with `curl`:
 curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-linux.sh | bash
 ```
 
+On Ubuntu systems that restrict unprivileged user namespaces, the installer prompts for administrator permission through `sudo` to install a per-user AppArmor sandbox profile for the installed app; if the profile cannot be installed it prints a warning and you can install the `.deb` package instead.
+
 ### 🍎 macOS installer
 
 On macOS (arm64 or x64), install the ad-hoc signed release from GitHub with one bash command:

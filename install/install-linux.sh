@@ -87,6 +87,81 @@ select_download_tool() {
   fi
 }
 
+write_apparmor_profile() {
+  local destination=$1
+  local binary=$2
+  local escaped=$binary
+  escaped=${escaped//\\/\\\\}
+  escaped=${escaped//\"/\\\"}
+  cat >"$destination" <<PROFILE
+abi <abi/4.0>,
+include <tunables/global>
+
+profile ${APP_ID}-user "${escaped}" flags=(unconfined) {
+  userns,
+  include <abstractions/base>
+}
+PROFILE
+}
+
+warn_sandbox_profile_failure() {
+  printf '%s\n' "$(translate 'Warning: Could not install the AppArmor sandbox profile. Cartapacio may fail to start from the application grid; rerun this installer from a terminal or install the Debian package.')" >&2
+}
+
+install_sandbox_profile() {
+  [ "${CARTAPACIO_SKIP_SANDBOX_PROFILE:-0}" = "1" ] && return 0
+  local restrict_file="${CARTAPACIO_APPARMOR_RESTRICT_FILE:-/proc/sys/kernel/apparmor_restrict_unprivileged_userns}"
+  [ -r "$restrict_file" ] || return 0
+  [ "$(cat "$restrict_file" 2>/dev/null || true)" = "1" ] || return 0
+
+  local parser="${CARTAPACIO_APPARMOR_PARSER:-}"
+  if [ -z "$parser" ]; then
+    if command -v apparmor_parser >/dev/null 2>&1; then
+      parser=$(command -v apparmor_parser)
+    elif [ -x /usr/sbin/apparmor_parser ]; then
+      parser=/usr/sbin/apparmor_parser
+    elif [ -x /sbin/apparmor_parser ]; then
+      parser=/sbin/apparmor_parser
+    else
+      return 0
+    fi
+  fi
+
+  local profile_dir="${CARTAPACIO_APPARMOR_PROFILE_DIR:-/etc/apparmor.d}"
+  local profile_path="${profile_dir}/${APP_ID}-user"
+  local temp_profile="${TMP_DIR}/apparmor-profile"
+  write_apparmor_profile "$temp_profile" "${APP_DIR}/cartapacio"
+  if [ -r "$profile_path" ] &&
+    [ "$(cat "$profile_path" 2>/dev/null || true)" = "$(cat "$temp_profile")" ]; then
+    return 0
+  fi
+
+  local sudo_cmd="${CARTAPACIO_SUDO:-}"
+  if [ "$EUID" -ne 0 ]; then
+    if [ -z "$sudo_cmd" ]; then
+      if [ ! -t 1 ] || ! { : </dev/tty; } 2>/dev/null; then
+        return 0
+      fi
+      if ! command -v sudo >/dev/null 2>&1; then
+        warn_sandbox_profile_failure
+        return 0
+      fi
+      sudo_cmd=sudo
+    fi
+    printf '%s\n' "$(translate 'Ubuntu restricts the Electron sandbox. Installing the AppArmor profile requires administrator permission.')"
+    if ! "$sudo_cmd" install -m 0644 "$temp_profile" "$profile_path" >/dev/null 2>&1 ||
+      ! "$sudo_cmd" "$parser" -r "$profile_path" >/dev/null 2>&1; then
+      warn_sandbox_profile_failure
+    fi
+    return 0
+  fi
+
+  if ! install -m 0644 "$temp_profile" "$profile_path" >/dev/null 2>&1 ||
+    ! "$parser" -r "$profile_path" >/dev/null 2>&1; then
+    warn_sandbox_profile_failure
+  fi
+}
+
 reset_base_url() {
   if [ -n "${CARTAPACIO_DOWNLOAD_BASE:-}" ]; then
     BASE_URL=${CARTAPACIO_DOWNLOAD_BASE%/}
@@ -492,6 +567,8 @@ fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
   gtk-update-icon-cache -q -t "${PREFIX}/share/icons/hicolor" >/dev/null 2>&1 || true
 fi
+
+install_sandbox_profile
 
 path_has_dir() {
   case ":${PATH:-}:" in

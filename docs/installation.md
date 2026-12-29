@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Installation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-29T19:30:00+00:00
+updated: 2026-12-29T19:45:00+00:00
 tags:
   - documentation
   - installation
@@ -104,6 +104,8 @@ curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/
 ```
 
 The installer detects `x86_64` or `aarch64`, downloads the matching `cartapacio-linux-<arch>.tar.gz` archive and its SHA-256 checksum from the latest GitHub release, verifies the archive, and installs the launchers under `~/.local/bin/cartapacio` and `~/.local/bin/cartapacio-mcp`, the Electron application bundle under `~/.local/lib/cartapacio/`, the generated localized desktop launcher and icon in the user's XDG data directories, and compiled translation catalogs under `~/.local/share/locale/<locale>/LC_MESSAGES/cartapacio.mo`. The installed launcher resolves the app bundle and exports `CARTAPACIO_LOCALEDIR` for the installed locale directory. It adds `~/.local/bin` to your shell configuration when needed. The installed desktop entry preserves `Exec="<installed-binary>" %f` and `MimeType=inode/directory;`, so opening a notebook folder from the file manager or desktop launcher passes that folder to the same path-opening flow as running `cartapacio /path/to/notebook` in a terminal; forwarding to an already running window uses Electron's single-instance lock and `second-instance` forwarding.
+
+On Ubuntu systems that restrict unprivileged user namespaces (`kernel.apparmor_restrict_unprivileged_userns=1`), the installer generates a per-user AppArmor profile for `<prefix>/lib/cartapacio/cartapacio` and prompts for administrator permission through `sudo` to install and reload `/etc/apparmor.d/io.github.cartapacio.Cartapacio-user`; this allows Electron's sandbox to start Cartapacio from the desktop application grid. An already matching profile is reused without asking again. Non-interactive installs skip the prompt, and if the profile cannot be installed the installer keeps the app files installed and prints a warning with the Debian package alternative.
 
 The installer itself supports localized help, diagnostics, progress, update, and success output in Spanish (`es`), French (`fr`), German (`de`), Brazilian Portuguese (`pt_BR`), and Italian (`it`). When the system `gettext` command is available, it resolves the active locale from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, and `LANG`, normalizes regional identifiers such as `pt-BR` to `pt_BR`, and downloads the matching `cartapacio-locale-<locale>.mo` asset from the selected release. If `gettext` is unavailable, no matching or valid catalog exists, the locale is unsupported or English, or the asset cannot be downloaded, the installer silently continues in English with identical output flow, file handling, and safety guarantees. `gettext` is optional and is not added as a required Cartapacio runtime dependency.
 

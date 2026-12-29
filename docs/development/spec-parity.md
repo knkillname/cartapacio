@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-29T19:30:00+00:00
+updated: 2026-12-29T19:45:00+00:00
 tags:
   - documentation
   - development
@@ -11,7 +11,7 @@ tags:
 
 # Spec Parity Audit
 
-This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 37 specifications, 356 requirements, and 1205 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
+This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 37 specifications, 357 requirements, and 1209 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
 
 ## Specification coverage
 
@@ -46,7 +46,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `productivity-workflow` | 14 | 65 | `tests/unit-core/productivity-layout.test.ts`, `tests/unit-core/productivity-core.test.ts`, `tests/unit-core/productivity-i18n.test.ts`, `tests/component/productivity-store.test.ts`, `tests/component/productivity-ui.test.ts`, `tests/electron/productivity-service.test.ts`, `tests/electron/mcp-productivity.test.ts`, `tests/e2e/app.spec.ts` | Host keyboard/high-contrast/locale visual checks plus GNOME file chooser checks |
 | `project-documentation` | 5 | 16 | `tests/docs.test.ts`, `tests/spikes.test.ts` | Docs open in Cartapacio notebook visual check |
 | `reading-themes` | 7 | 28 | `tests/unit-core/theme.test.ts`, `tests/unit-core/storage.test.ts`, `tests/component/appearance-i18n.test.ts`, `tests/component/settings.test.ts`, `tests/component/editor-styling.test.ts`, `tests/component/shell.test.ts` | Visual contrast/theme polarity and large-text checks |
-| `release-installer` | 10 | 35 | `tests/electron/release-packaging.test.ts`, `tests/electron/mcp-stdio.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/docs.test.ts` | Host apt install/upgrade/remove and real tag workflow publication |
+| `release-installer` | 11 | 39 | `tests/electron/release-packaging.test.ts`, `tests/electron/mcp-stdio.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/docs.test.ts`, `tests/electron/scenario-install-installer.test.ts` | Host apt install/upgrade/remove, GNOME grid launch with user AppArmor profile, and real tag workflow publication |
 | `release-readiness` | 6 | 18 | `tests/electron/release-readiness.test.ts`, `tests/electron/release-packaging.test.ts`, `tests/unit-core/scenario-coverage.test.ts`, `scripts/release/check-release-metadata.sh` | GitHub Actions hosted run and release publication |
 | `rpm-packaging` | 4 | 11 | `tests/electron/rpm-packaging.test.ts`, `tests/electron/release-packaging.test.ts`, `tests/electron/scenario-install-packaging.test.ts`, `scripts/release/linux/rpm-fedora-smoke.sh` | Fedora 43 container install/launch/reinstall/remove and GitHub Actions artifact checks |
 | `spec-scenario-coverage` | 6 | 23 | `tests/unit-core/scenario-coverage.test.ts`, `scripts/coverage/check-spec-coverage.ts`, `scripts/coverage/spec-scenario-coverage/coverage.ts`, `scripts/coverage/spec-scenario-coverage/manifest.ts`, `scripts/coverage/spec-scenario-coverage/reports.ts` | CI hosted run and Playwright/Vitest report generation |

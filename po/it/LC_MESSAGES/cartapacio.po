@@ -2875,3 +2875,9 @@ msgstr "Scegli se creare il quaderno in una cartella o come file ZIP"
 #: src/electron/main/index.ts
 msgid "ZIP Notebooks"
 msgstr "Quaderni ZIP"
+#: install/install-linux.sh
+msgid "Ubuntu restricts the Electron sandbox. Installing the AppArmor profile requires administrator permission."
+msgstr "Ubuntu limita il sandbox di Electron. L'installazione del profilo AppArmor richiede i permessi di amministratore."
+#: install/install-linux.sh
+msgid "Warning: Could not install the AppArmor sandbox profile. Cartapacio may fail to start from the application grid; rerun this installer from a terminal or install the Debian package."
+msgstr "Avviso: impossibile installare il profilo sandbox AppArmor. Cartapacio potrebbe non avviarsi dalla griglia delle applicazioni; esegui di nuovo questo installer da un terminale o installa il pacchetto Debian."

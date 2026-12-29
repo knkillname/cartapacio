@@ -7,9 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
+### Fixed
 
-- No unreleased changes yet.
+- Fixed launching Cartapacio from the application grid on Ubuntu installations that restrict unprivileged user namespaces by having the one-line installer configure a per-user AppArmor sandbox profile.
 
 ## [1.0.0] - 2026-12-29
 
