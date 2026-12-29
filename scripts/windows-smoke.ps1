@@ -236,12 +236,12 @@ Windows packaged app smoke fixture.
     Write-Host '  exporting ephemeral certificate...'
     Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
     Write-Host '  trusting ephemeral certificate as root...'
-    & certutil.exe -user -addstore -f Root $cerPath | Out-Null
+    & certutil.exe -addstore -f Root $cerPath | Out-Null
     if ($LASTEXITCODE -ne 0) {
       throw 'Windows smoke: failed to trust ephemeral root certificate'
     }
     Write-Host '  trusting ephemeral certificate as publisher...'
-    & certutil.exe -user -addstore -f TrustedPublisher $cerPath | Out-Null
+    & certutil.exe -addstore -f TrustedPublisher $cerPath | Out-Null
     if ($LASTEXITCODE -ne 0) {
       throw 'Windows smoke: failed to trust ephemeral publisher certificate'
     }
@@ -389,10 +389,12 @@ Windows packaged app smoke fixture.
   Write-Host "Windows installer smoke passed for $Version (x64, mode $Mode)"
 } finally {
   if ($cert) {
-    foreach ($store in @('My', 'Root', 'TrustedPublisher')) {
-      $certPath = "Cert:\CurrentUser\$store\$($cert.Thumbprint)"
-      if (Test-Path -LiteralPath $certPath) {
-        Remove-Item -LiteralPath $certPath -Force -ErrorAction SilentlyContinue
+    foreach ($location in @('CurrentUser', 'LocalMachine')) {
+      foreach ($store in @('My', 'Root', 'TrustedPublisher')) {
+        $certPath = "Cert:\$location\$store\$($cert.Thumbprint)"
+        if (Test-Path -LiteralPath $certPath) {
+          Remove-Item -LiteralPath $certPath -Force -ErrorAction SilentlyContinue
+        }
       }
     }
   }
