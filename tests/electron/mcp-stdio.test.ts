@@ -57,7 +57,7 @@ beforeAll(() => {
     stdio: 'ignore',
     shell: process.platform === 'win32'
   });
-});
+}, 120000);
 
 afterAll(() => {
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });

@@ -125,7 +125,7 @@ msgstr "Hola %2$s"
     );
     const badFormat = runI18nScript(baseline.script, baseline.root);
     expect(badFormat.status).not.toBe(0);
-    expect(badFormat.stderr).toContain('po/es/LC_MESSAGES/cartapacio.po');
+    expect(badFormat.stderr.replaceAll('\\', '/')).toContain('po/es/LC_MESSAGES/cartapacio.po');
   });
 
   it('rejects a stale template when translatable source strings changed', () => {
