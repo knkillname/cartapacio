@@ -200,7 +200,7 @@ describe('NodeStorageAdapter Windows filesystem compatibility', () => {
     await expect(
       adapter.copyFile(asRelPath('Page.md'), asRelPath('folder/page.md'))
     ).rejects.toThrow(/Case collision/);
-    expect(existsSync(join(root, 'folder'))).toBe(false);
+    expect(readdirSync(join(root, 'Folder'))).toEqual([]);
   });
 
   it('rejects symlink and junction components for writes, reads, and directory listings', async () => {
