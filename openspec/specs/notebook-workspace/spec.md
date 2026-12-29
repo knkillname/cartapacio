@@ -1,7 +1,7 @@
 # notebook-workspace Specification
 
 ## Purpose
-Opens and validates a local folder as a notebook and discovers its non-hidden folder hierarchy and Markdown notes for the application.
+Opens and validates a local folder or `.zip` notebook workspace and discovers its non-hidden folder hierarchy and Markdown notes for the application.
 
 ## Requirements
 

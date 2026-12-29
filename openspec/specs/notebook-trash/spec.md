@@ -1,7 +1,7 @@
 # notebook-trash Specification
 
 ## Purpose
-Retains deleted pages and page resources in an app-wide trash outside notebooks so users can restore exact files or permanently remove them after the toast undo is gone.
+Retains deleted pages and page resources per notebook through a notebook-scoped `trash` plugin in a reserved hidden Trash subtree so users can restore exact files or permanently remove them after the toast undo is gone, with optional age-based automatic expiration.
 
 ## Requirements
 
