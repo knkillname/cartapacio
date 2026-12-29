@@ -225,6 +225,7 @@ Windows packaged app smoke fixture.
     }
 
     Write-Host 'Creating an ephemeral trusted certificate and signed local smoke fixture...'
+    Write-Host '  generating ephemeral code-signing certificate...'
     $cert = New-SelfSignedCertificate `
       -Type CodeSigningCert `
       -Subject 'CN=Cartapacio CI Smoke' `
@@ -232,13 +233,16 @@ Windows packaged app smoke fixture.
       -KeyExportPolicy Exportable `
       -NotAfter (Get-Date).AddDays(1)
     $cerPath = Join-Path $smokeRoot 'ci-smoke.cer'
+    Write-Host '  exporting and trusting ephemeral certificate...'
     Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
     Import-Certificate -FilePath $cerPath -CertStoreLocation 'Cert:\CurrentUser\Root' | Out-Null
     Import-Certificate -FilePath $cerPath -CertStoreLocation 'Cert:\CurrentUser\TrustedPublisher' | Out-Null
     $signedParent = Join-Path $smokeRoot 'signed-release'
     New-Item -ItemType Directory -Force -Path $signedParent | Out-Null
     $signedBundle = Join-Path $signedParent 'Cartapacio-win32-x64'
+    Write-Host '  copying extracted bundle for signing...'
     Copy-Item -LiteralPath $extractedBundle -Destination $signedBundle -Recurse -Force
+    Write-Host '  signing Cartapacio.exe with ephemeral certificate...'
     Set-AuthenticodeSignature `
       -LiteralPath (Join-Path $signedBundle 'Cartapacio.exe') `
       -Certificate $cert `
@@ -249,6 +253,7 @@ Windows packaged app smoke fixture.
     }
     $downloadDist = Join-Path $smokeRoot 'signed-dist'
     New-Item -ItemType Directory -Force -Path $downloadDist | Out-Null
+    Write-Host '  finalizing signed smoke ZIP...'
     & node --import $tsxLoader $finalizeScript --mode unsigned --bundle $signedBundle --version $Version --arch x64 --output-dir $downloadDist
     if ($LASTEXITCODE -ne 0) {
       throw 'Windows smoke: finalizing signed smoke fixture failed'
