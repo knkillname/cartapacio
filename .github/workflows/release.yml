@@ -86,20 +86,20 @@ jobs:
           arch="${{ matrix.arch }}"
           if [ "$arch" = "x86_64" ]; then deb_arch=amd64; platform=linux/amd64; else deb_arch=arm64; platform=linux/arm64; fi
           (cd dist && sha256sum -c "cartapacio-linux-${arch}.tar.gz.sha256")
-          tar -tzf "dist/cartapacio-linux-${arch}.tar.gz" | grep -qx "cartapacio-linux-${arch}/cartapacio-mcp"
+          tar -tzf "dist/cartapacio-linux-${arch}.tar.gz" | grep -Fx "cartapacio-linux-${arch}/cartapacio-mcp" >/dev/null
           deb="dist/cartapacio_${version}_${deb_arch}.deb"
           test -f "$deb"
           (cd dist && sha256sum -c "cartapacio_${version}_${deb_arch}.deb.sha256")
           dpkg-deb --info "$deb" >/dev/null
-          dpkg-deb --contents "$deb" | grep -q './usr/bin/cartapacio-mcp'
+          dpkg-deb --contents "$deb" | grep -F './usr/bin/cartapacio-mcp' >/dev/null
           rpm="dist/cartapacio-${version}-1.${arch}.rpm"
           test -f "$rpm"
           (cd dist && sha256sum -c "cartapacio-${version}-1.${arch}.rpm.sha256")
-          rpm -qp --qf '%{NAME} %{VERSION} %{ARCH}\n' "$rpm" | grep -qx "cartapacio ${version} ${arch}"
-          rpm -qp --requires "$rpm" | grep -qx nodejs
-          rpm -qpl "$rpm" | grep -qx '/usr/bin/cartapacio-mcp'
-          rpm -qpl "$rpm" | grep -q '/usr/lib64/cartapacio/cartapacio'
-          if rpm -qpl "$rpm" | grep -q 'apparmor'; then
+          rpm -qp --qf '%{NAME} %{VERSION} %{ARCH}\n' "$rpm" | grep -Fx "cartapacio ${version} ${arch}" >/dev/null
+          rpm -qp --requires "$rpm" | grep -Fx nodejs >/dev/null
+          rpm -qpl "$rpm" | grep -Fx '/usr/bin/cartapacio-mcp' >/dev/null
+          rpm -qpl "$rpm" | grep -F '/usr/lib64/cartapacio/cartapacio' >/dev/null
+          if rpm -qpl "$rpm" | grep -F 'apparmor' >/dev/null; then
             printf 'RPM must not install Debian AppArmor metadata\n' >&2
             exit 1
           fi
@@ -235,9 +235,9 @@ jobs:
           test -f "${zip}.sha256"
           (cd dist && shasum -a 256 -c "$(basename "${zip}.sha256")")
           unzip -tq "$zip"
-          unzip -l "$zip" | grep -q 'Cartapacio.app/Contents/MacOS/Cartapacio'
-          unzip -l "$zip" | grep -q 'Cartapacio.app/Contents/MacOS/cartapacio-mcp'
-          unzip -l "$zip" | grep -q 'Cartapacio.app/Contents/Resources/locale/cartapacio.es.json'
+          unzip -l "$zip" | grep -F 'Cartapacio.app/Contents/MacOS/Cartapacio' >/dev/null
+          unzip -l "$zip" | grep -F 'Cartapacio.app/Contents/MacOS/cartapacio-mcp' >/dev/null
+          unzip -l "$zip" | grep -F 'Cartapacio.app/Contents/Resources/locale/cartapacio.es.json' >/dev/null
 
       - name: Clean up temporary signing keychain
         if: always()
@@ -406,41 +406,41 @@ jobs:
             test -f "dist/cartapacio-linux-${arch}.tar.gz"
             test -f "dist/cartapacio-linux-${arch}.tar.gz.sha256"
             (cd dist && sha256sum -c "cartapacio-linux-${arch}.tar.gz.sha256")
-            tar -tzf "dist/cartapacio-linux-${arch}.tar.gz" | grep -qx "cartapacio-linux-${arch}/cartapacio-mcp"
+            tar -tzf "dist/cartapacio-linux-${arch}.tar.gz" | grep -Fx "cartapacio-linux-${arch}/cartapacio-mcp" >/dev/null
           done
           for deb_arch in amd64 arm64; do
             deb="dist/cartapacio_${version}_${deb_arch}.deb"
             test -f "$deb"
             (cd dist && sha256sum -c "cartapacio_${version}_${deb_arch}.deb.sha256")
             dpkg-deb --info "$deb" >/dev/null
-            dpkg-deb --contents "$deb" | grep -q './usr/bin/cartapacio-mcp'
+            dpkg-deb --contents "$deb" | grep -F './usr/bin/cartapacio-mcp' >/dev/null
           done
           for rpm_arch in x86_64 aarch64; do
             rpm="dist/cartapacio-${version}-1.${rpm_arch}.rpm"
             test -f "$rpm"
             (cd dist && sha256sum -c "cartapacio-${version}-1.${rpm_arch}.rpm.sha256")
-            rpm -qp --qf '%{NAME} %{VERSION} %{ARCH}\n' "$rpm" | grep -qx "cartapacio ${version} ${rpm_arch}"
-            rpm -qp --requires "$rpm" | grep -qx nodejs
-            rpm -qpl "$rpm" | grep -qx '/usr/bin/cartapacio-mcp'
+            rpm -qp --qf '%{NAME} %{VERSION} %{ARCH}\n' "$rpm" | grep -Fx "cartapacio ${version} ${rpm_arch}" >/dev/null
+            rpm -qp --requires "$rpm" | grep -Fx nodejs >/dev/null
+            rpm -qpl "$rpm" | grep -Fx '/usr/bin/cartapacio-mcp' >/dev/null
           done
           for mac_arch in arm64 x64; do
             mac_zip="dist/Cartapacio-${version}-${mac_arch}.zip"
             test -f "$mac_zip"
             (cd dist && sha256sum -c "Cartapacio-${version}-${mac_arch}.zip.sha256")
             unzip -tq "$mac_zip" >/dev/null
-            unzip -l "$mac_zip" | grep -q 'Cartapacio.app/Contents/MacOS/Cartapacio'
-            unzip -l "$mac_zip" | grep -q 'Cartapacio.app/Contents/MacOS/cartapacio-mcp'
-            unzip -l "$mac_zip" | grep -q 'Cartapacio.app/Contents/Resources/locale/cartapacio.es.json'
+            unzip -l "$mac_zip" | grep -F 'Cartapacio.app/Contents/MacOS/Cartapacio' >/dev/null
+            unzip -l "$mac_zip" | grep -F 'Cartapacio.app/Contents/MacOS/cartapacio-mcp' >/dev/null
+            unzip -l "$mac_zip" | grep -F 'Cartapacio.app/Contents/Resources/locale/cartapacio.es.json' >/dev/null
           done
           win_zip="dist/Cartapacio-${version}-win32-x64.zip"
           test -f "$win_zip"
           (cd dist && sha256sum -c "Cartapacio-${version}-win32-x64.zip.sha256")
           unzip -tq "$win_zip" >/dev/null
-          unzip -l "$win_zip" | grep -q 'Cartapacio-win32-x64/Cartapacio.exe'
-          unzip -l "$win_zip" | grep -q 'Cartapacio-win32-x64/cartapacio-mcp.cmd'
-          unzip -l "$win_zip" | grep -q 'Cartapacio-win32-x64/Cartapacio.ico'
-          unzip -l "$win_zip" | grep -q 'Cartapacio-win32-x64/LICENSE'
-          unzip -l "$win_zip" | grep -q 'Cartapacio-win32-x64/resources/locale/cartapacio.es.json'
+          unzip -l "$win_zip" | grep -F 'Cartapacio-win32-x64/Cartapacio.exe' >/dev/null
+          unzip -l "$win_zip" | grep -F 'Cartapacio-win32-x64/cartapacio-mcp.cmd' >/dev/null
+          unzip -l "$win_zip" | grep -F 'Cartapacio-win32-x64/Cartapacio.ico' >/dev/null
+          unzip -l "$win_zip" | grep -F 'Cartapacio-win32-x64/LICENSE' >/dev/null
+          unzip -l "$win_zip" | grep -F 'Cartapacio-win32-x64/resources/locale/cartapacio.es.json' >/dev/null
           while IFS= read -r locale || [ -n "$locale" ]; do
             locale=${locale%%#*}
             locale=$(printf '%s' "$locale" | tr -d '[:space:]')

@@ -451,10 +451,7 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
     );
     const validationScript = steps[validationIndex]?.run ?? '';
     const env = { ...process.env, GITHUB_REF_NAME: 'v1.0.0' };
-    // Keep the workflow's checks but avoid SIGPIPE failures from `tar | grep -q` on the
-    // small fixture archive; the Debian checks below still fail on their own status.
-    const isolatedScript = validationScript.replace('set -euo pipefail', 'set -eu');
-    const validate = () => run(BASH, ['-c', isolatedScript], { cwd: repo, env });
+    const validate = () => run(BASH, ['-c', validationScript], { cwd: repo, env });
 
     const healthy = validate();
     expect(healthy.status, healthy.stderr).toBe(0);

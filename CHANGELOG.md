@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Fixed Windows verification failures by opening temporary files with `r+` before `fsyncSync` in `ZipStorageAdapter` and `FolderTrashArea`, and by guarding POSIX-only test assumptions in archive and MCP suites.
+- Fixed pipefail failures in Linux/release artifact validation by avoiding early-closing `grep -q` pipelines against `tar`/`rpm`/`unzip`/`dpkg-deb` output.
 
 ### Added
 

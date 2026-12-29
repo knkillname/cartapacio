@@ -103,16 +103,16 @@ jobs:
           archive="dist/cartapacio-linux-${arch}.tar.gz"
           test -f "$archive"
           (cd dist && sha256sum -c "cartapacio-linux-${arch}.tar.gz.sha256")
-          tar -tzf "$archive" | grep -qx "cartapacio-linux-${arch}/cartapacio-mcp"
+          tar -tzf "$archive" | grep -Fx "cartapacio-linux-${arch}/cartapacio-mcp" >/dev/null
           deb="dist/cartapacio_${version}_${deb_arch}.deb"
           test -f "$deb"
           (cd dist && sha256sum -c "cartapacio_${version}_${deb_arch}.deb.sha256")
           test "$(dpkg-deb --field "$deb" Package)" = "cartapacio"
           test "$(dpkg-deb --field "$deb" Version)" = "$version"
           test "$(dpkg-deb --field "$deb" Architecture)" = "$deb_arch"
-          dpkg-deb --field "$deb" Depends | grep -q 'nodejs'
+          dpkg-deb --field "$deb" Depends | grep -F 'nodejs' >/dev/null
           dpkg-deb --info "$deb" >/dev/null
-          dpkg-deb --ctrl-tarfile "$deb" | tar -t | grep -Eq '(^|/)md5sums$'
+          dpkg-deb --ctrl-tarfile "$deb" | tar -t | grep -E '(^|/)md5sums$' >/dev/null
           contents=$(dpkg-deb --contents "$deb")
           for required in \
             ./usr/bin/cartapacio \
@@ -123,7 +123,7 @@ jobs:
             ./usr/share/locale/es/LC_MESSAGES/cartapacio.mo \
             ./etc/apparmor.d/io.github.cartapacio.Cartapacio \
             ./usr/share/doc/cartapacio/LICENSE; do
-            printf '%s\n' "$contents" | grep -Fq -- "$required" || {
+            printf '%s\n' "$contents" | grep -F -- "$required" >/dev/null || {
               printf 'Missing Debian package path: %s\n' "$required" >&2
               exit 1
             }
@@ -131,9 +131,9 @@ jobs:
           rpm="dist/cartapacio-${version}-1.${arch}.rpm"
           test -f "$rpm"
           (cd dist && sha256sum -c "cartapacio-${version}-1.${arch}.rpm.sha256")
-          rpm -qp --qf '%{NAME} %{VERSION} %{ARCH}\n' "$rpm" | grep -qx "cartapacio ${version} ${arch}"
-          rpm -qp --requires "$rpm" | grep -qx nodejs
-          rpm -qpl "$rpm" | grep -qx '/usr/bin/cartapacio-mcp'
+          rpm -qp --qf '%{NAME} %{VERSION} %{ARCH}\n' "$rpm" | grep -Fx "cartapacio ${version} ${arch}" >/dev/null
+          rpm -qp --requires "$rpm" | grep -Fx nodejs >/dev/null
+          rpm -qpl "$rpm" | grep -Fx '/usr/bin/cartapacio-mcp' >/dev/null
 
       - name: Validate RPM install launch reinstall and remove in Fedora
         run: |
