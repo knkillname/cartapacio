@@ -1,4 +1,12 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,7 +26,7 @@ import { getPlatformCapabilities } from '../../src/electron/main/adapters/platfo
 
 const temps: string[] = [];
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'cartapacio-adapters-'));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'cartapacio-adapters-')));
   temps.push(dir);
   return dir;
 }

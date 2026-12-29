@@ -1,5 +1,13 @@
 import { EventEmitter } from 'node:events';
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, type watch } from 'node:fs';
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+  type watch
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,7 +20,7 @@ import { NodeStorageAdapter } from '../../src/electron/main/adapters/node-storag
 const NOW = '2026-12-26T00:00:00+00:00';
 const temps: string[] = [];
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'cartapacio-watch-'));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'cartapacio-watch-')));
   temps.push(dir);
   return dir;
 }

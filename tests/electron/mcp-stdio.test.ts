@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   readdirSync,
   rmSync,
   writeFileSync
@@ -22,7 +23,7 @@ const NOW = '2026-12-27T00:00:00+00:00';
 const temps: string[] = [];
 
 function tempDir(label = 'mcp-stdio'): string {
-  const dir = mkdtempSync(join(tmpdir(), `cartapacio-${label}-`));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), `cartapacio-${label}-`)));
   temps.push(dir);
   return dir;
 }

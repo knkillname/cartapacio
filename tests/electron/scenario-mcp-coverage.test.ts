@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync
 } from 'node:fs';
@@ -23,7 +24,7 @@ const OLD = '2026-01-01T00:00:00+00:00';
 const temps: string[] = [];
 
 function tempDir(label = 'mcp-scenarios'): string {
-  const dir = mkdtempSync(join(tmpdir(), `cartapacio-${label}-`));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), `cartapacio-${label}-`)));
   temps.push(dir);
   return dir;
 }

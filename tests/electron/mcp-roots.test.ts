@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -6,7 +6,7 @@ import { AuthorizedRoots } from '../../src/mcp/roots.js';
 
 const temps: string[] = [];
 function tempDir(label = 'roots'): string {
-  const dir = mkdtempSync(join(tmpdir(), `cartapacio-${label}-`));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), `cartapacio-${label}-`)));
   temps.push(dir);
   return dir;
 }

@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync
@@ -25,7 +26,7 @@ interface ReleaseFixture {
 }
 
 function tempDir(label: string): string {
-  const dir = mkdtempSync(join(tmpdir(), `cartapacio-${label}-`));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), `cartapacio-${label}-`)));
   temps.push(dir);
   return dir;
 }

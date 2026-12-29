@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   unlinkSync,
   writeFileSync
@@ -21,7 +22,7 @@ const NOW = '2026-12-26T00:00:00+00:00';
 const temps: string[] = [];
 
 function tempDir(label = 'workspace'): string {
-  const dir = mkdtempSync(join(tmpdir(), `cartapacio-${label}-`));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), `cartapacio-${label}-`)));
   temps.push(dir);
   return dir;
 }

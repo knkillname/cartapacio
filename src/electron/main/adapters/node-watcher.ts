@@ -5,7 +5,7 @@
  */
 
 import { existsSync, readdirSync, statSync, watch, type FSWatcher } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import type { FileChange, WorkspaceId } from '../../../core/model/types.js';
 import type { FileWatcher } from '../../../core/ports/watcher.js';
 import { asRelPath } from '../../../core/model/paths.js';
@@ -131,6 +131,9 @@ export class NodeFileWatcher implements FileWatcher {
       const full = join(root, rel);
       let nextKind: FileChange['kind'];
       if (!existsSync(full)) {
+        // macOS FSEvents can replay phantom paths for the watched directory itself;
+        // only report deletion for files previously known or queued in this workspace.
+        if (!active.known.has(rel) && !active.pending.has(rel)) return;
         nextKind = 'deleted';
         active.known.delete(rel);
       } else {
@@ -161,9 +164,10 @@ export class NodeFileWatcher implements FileWatcher {
             notifyError(new Error('File watcher events are unavailable'));
             return;
           }
-          const full = join(dir, filename.toString());
+          const rawName = filename.toString();
+          const full = isAbsolute(rawName) ? rawName : join(dir, rawName);
           const rel = relative(root, full).split(sep).join('/');
-          if (this.isHidden(rel)) return;
+          if (rel === '' || rel === '..' || rel.startsWith('../') || this.isHidden(rel)) return;
           enqueue(rel);
           if (event === 'rename' && existsSync(full)) {
             try {

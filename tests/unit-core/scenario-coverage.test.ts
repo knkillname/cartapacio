@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -9,7 +9,7 @@ const CLI = resolve(ROOT, 'scripts/check-spec-coverage.mjs');
 const temps: string[] = [];
 
 function tempRepo(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'cartapacio-scenario-coverage-'));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'cartapacio-scenario-coverage-')));
   temps.push(dir);
   return dir;
 }
