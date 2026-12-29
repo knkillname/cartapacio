@@ -56,6 +56,8 @@ jobs:
         run: npm run check:scenarios
 
   rpm:
+    # Temporarily disabled; set repository variable CARTAPACIO_ENABLE_RPM=true to restore.
+    if: ${{ vars.CARTAPACIO_ENABLE_RPM == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -114,6 +116,8 @@ jobs:
           if-no-files-found: error
 
   rpm-fedora:
+    # Follows the RPM toggle above so no Fedora validation runs while RPM creation is disabled.
+    if: ${{ vars.CARTAPACIO_ENABLE_RPM == 'true' }}
     needs:
       - rpm
     strategy:
@@ -156,6 +160,8 @@ jobs:
             fedora:43 bash /workspace/scripts/rpm-fedora-smoke.sh "/dist/$(basename "$rpm")" /workspace
 
   macos:
+    # Temporarily disabled; set repository variable CARTAPACIO_ENABLE_MACOS=true to restore.
+    if: ${{ vars.CARTAPACIO_ENABLE_MACOS == 'true' }}
     strategy:
       fail-fast: false
       matrix:

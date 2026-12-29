@@ -389,11 +389,16 @@ Windows packaged app smoke fixture.
   Write-Host "Windows installer smoke passed for $Version (x64, mode $Mode)"
 } finally {
   if ($cert) {
-    foreach ($location in @('CurrentUser', 'LocalMachine')) {
-      foreach ($store in @('My', 'Root', 'TrustedPublisher')) {
-        $certPath = "Cert:\$location\$store\$($cert.Thumbprint)"
-        if (Test-Path -LiteralPath $certPath) {
-          Remove-Item -LiteralPath $certPath -Force -ErrorAction SilentlyContinue
+    foreach ($certPath in @(
+        "Cert:\CurrentUser\My\$($cert.Thumbprint)",
+        "Cert:\LocalMachine\Root\$($cert.Thumbprint)",
+        "Cert:\LocalMachine\TrustedPublisher\$($cert.Thumbprint)"
+      )) {
+      if (Test-Path -LiteralPath $certPath) {
+        try {
+          Remove-Item -LiteralPath $certPath -Force -ErrorAction Stop
+        } catch {
+          Write-Warning "Windows smoke: could not remove temporary certificate $certPath"
         }
       }
     }
