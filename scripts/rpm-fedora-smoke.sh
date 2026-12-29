@@ -5,6 +5,7 @@ set -euo pipefail
 
 RPM_PATH="${1:-}"
 WORKSPACE="${2:-/workspace}"
+TSX_LOADER="${CARTAPACIO_TSX_LOADER:-$WORKSPACE/node_modules/tsx/dist/loader.mjs}"
 [ -n "$RPM_PATH" ] && [ -f "$RPM_PATH" ] || {
   printf 'Usage: rpm-fedora-smoke.sh <rpm-path> [workspace]\n' >&2
   exit 2
@@ -79,7 +80,7 @@ run_test env \
   XDG_STATE_HOME="$TEST_HOME/.local/state" \
   XDG_DATA_HOME="$TEST_HOME/.local/share" \
   XDG_CACHE_HOME="$TEST_HOME/.cache" \
-  xvfb-run -a node "$WORKSPACE/scripts/rpm-smoke.mjs" \
+  xvfb-run -a node --import "$TSX_LOADER" "$WORKSPACE/scripts/rpm-smoke.ts" \
     /usr/lib64/cartapacio/cartapacio "$TEST_HOME/notebook" \
   >/tmp/cartapacio-rpm-smoke.log 2>&1 || {
   cat /tmp/cartapacio-rpm-smoke.log >&2

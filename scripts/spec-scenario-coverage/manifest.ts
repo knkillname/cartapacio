@@ -8,16 +8,50 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseDocument } from 'yaml';
-import { scenarioKey } from './scenarios.mjs';
+import type { Document } from 'yaml';
+import { scenarioKey } from './scenarios.ts';
+import type {
+  CoverageDiagnostic,
+  CoverageManifest,
+  CoveragePolicy,
+  Evidence,
+  ManifestScenario,
+  Runner,
+  ScenarioTuple
+} from './types.ts';
 
-const RUNNERS = new Set(['vitest', 'playwright']);
+const RUNNERS = new Set<string>(['vitest', 'playwright']);
 
-function diagnostic(code, message, extra = {}) {
+/** Result of loading and validating a coverage manifest. */
+export interface ManifestLoadResult {
+  manifest: CoverageManifest | null;
+  document: Document | null;
+  errors: CoverageDiagnostic[];
+}
+
+/** Normalized repo-relative path validation result. */
+type RepoPathResult = { ok: true; path: string } | { ok: false; message: string };
+
+/** Return whether a value is a non-array record. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Return whether a value is a supported runner name. */
+function isRunner(value: unknown): value is Runner {
+  return typeof value === 'string' && RUNNERS.has(value);
+}
+
+function diagnostic(
+  code: string,
+  message: string,
+  extra: Partial<CoverageDiagnostic> = {}
+): CoverageDiagnostic {
   return { code, message, ...extra };
 }
 
 /** Validate and normalize a repo-relative POSIX path. */
-function normalizeRepoPath(value) {
+function normalizeRepoPath(value: unknown): RepoPathResult {
   if (typeof value !== 'string') return { ok: false, message: 'path must be a string' };
   let normalized = value.trim();
   while (normalized.startsWith('./')) normalized = normalized.slice(2);
@@ -33,7 +67,7 @@ function normalizeRepoPath(value) {
 }
 
 /** Return whether a repo-relative path resolves to an existing regular file inside the repo. */
-function repoFileExists(repoRoot, relativePath) {
+function repoFileExists(repoRoot: string, relativePath: string): boolean {
   const absolute = resolve(repoRoot, relativePath);
   const root = resolve(repoRoot);
   if (absolute !== root && !absolute.startsWith(`${root}/`)) return false;
@@ -45,11 +79,11 @@ function repoFileExists(repoRoot, relativePath) {
 }
 
 /** Verify that a Markdown document contains a heading whose text equals section. */
-function documentHasSection(filePath, section) {
+function documentHasSection(filePath: string, section: string): boolean {
   try {
     for (const line of readFileSync(filePath, 'utf8').split(/\r?\n/u)) {
       const match = /^#{1,6}\s+(.+?)\s*#*\s*$/u.exec(line);
-      if (match && match[1].trim() === section) return true;
+      if (match?.[1]?.trim() === section) return true;
     }
   } catch {
     return false;
@@ -57,8 +91,8 @@ function documentHasSection(filePath, section) {
   return false;
 }
 
-function validatePolicy(raw, errors) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+function validatePolicy(raw: unknown, errors: CoverageDiagnostic[]): CoveragePolicy | null {
+  if (!isRecord(raw)) {
     errors.push(
       diagnostic('policy-invalid', 'policy must be a mapping with minimumPercent and baseline')
     );
@@ -81,8 +115,8 @@ function validatePolicy(raw, errors) {
   }
   const baseline = raw.baseline;
   let baselineValid = false;
-  let baselineValue = null;
-  if (!baseline || typeof baseline !== 'object' || Array.isArray(baseline)) {
+  let baselineValue: CoveragePolicy['baseline'] | null = null;
+  if (!isRecord(baseline)) {
     errors.push(
       diagnostic(
         'policy-baseline-invalid',
@@ -93,6 +127,8 @@ function validatePolicy(raw, errors) {
     const covered = baseline.covered;
     const total = baseline.total;
     baselineValid =
+      typeof covered === 'number' &&
+      typeof total === 'number' &&
       Number.isInteger(covered) &&
       Number.isInteger(total) &&
       covered >= 0 &&
@@ -105,11 +141,14 @@ function validatePolicy(raw, errors) {
           'policy.baseline.covered and total must be integers with 0 <= covered <= total and total > 0'
         )
       );
-    } else {
+    } else if (typeof covered === 'number' && typeof total === 'number') {
       baselineValue = { covered, total };
     }
   }
-  return minimumValid && baselineValid
+  return minimumValid &&
+    baselineValid &&
+    baselineValue !== null &&
+    typeof minimumPercent === 'number'
     ? {
         minimumPercent,
         minimumBasisPoints: Math.round(minimumPercent * 100),
@@ -118,8 +157,13 @@ function validatePolicy(raw, errors) {
     : null;
 }
 
-function validateTestEvidence(item, context, repoRoot, errors) {
-  if (typeof item.runner !== 'string' || !RUNNERS.has(item.runner)) {
+function validateTestEvidence(
+  item: Record<string, unknown>,
+  context: string,
+  repoRoot: string,
+  errors: CoverageDiagnostic[]
+): Evidence | null {
+  if (!isRunner(item.runner)) {
     errors.push(
       diagnostic(
         'evidence-runner-invalid',
@@ -164,7 +208,12 @@ function validateTestEvidence(item, context, repoRoot, errors) {
   };
 }
 
-function validateManualEvidence(item, context, repoRoot, errors) {
+function validateManualEvidence(
+  item: Record<string, unknown>,
+  context: string,
+  repoRoot: string,
+  errors: CoverageDiagnostic[]
+): Evidence | null {
   const normalizedPath = normalizeRepoPath(item.document);
   if (!normalizedPath.ok) {
     errors.push(
@@ -207,17 +256,22 @@ function validateManualEvidence(item, context, repoRoot, errors) {
   return { type: 'manual', document: normalizedPath.path, section: item.section.trim() };
 }
 
-function validateEvidence(raw, context, repoRoot, errors) {
+function validateEvidence(
+  raw: unknown,
+  context: string,
+  repoRoot: string,
+  errors: CoverageDiagnostic[]
+): Evidence[] {
   if (!Array.isArray(raw) || raw.length === 0) {
     errors.push(
       diagnostic('evidence-invalid', `${context}: evidence must be a non-empty array`, { context })
     );
     return [];
   }
-  const evidence = [];
+  const evidence: Evidence[] = [];
   for (const [index, item] of raw.entries()) {
     const itemContext = `${context} evidence[${index}]`;
-    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    if (!isRecord(item)) {
       errors.push(diagnostic('evidence-invalid', `${itemContext}: must be an object`, { context }));
       continue;
     }
@@ -244,8 +298,16 @@ function validateEvidence(raw, context, repoRoot, errors) {
  * Parse and validate manifest YAML against extracted scenarios.
  * Returns the original YAML document for baseline-preserving updates.
  */
-export function loadAndValidateManifest({ repoRoot, raw, scenarios }) {
-  const errors = [];
+export function loadAndValidateManifest({
+  repoRoot,
+  raw,
+  scenarios
+}: {
+  repoRoot: string;
+  raw: string;
+  scenarios: readonly ScenarioTuple[];
+}): ManifestLoadResult {
+  const errors: CoverageDiagnostic[] = [];
   const document = parseDocument(raw);
   if (document.errors.length > 0) {
     for (const error of document.errors) {
@@ -253,7 +315,7 @@ export function loadAndValidateManifest({ repoRoot, raw, scenarios }) {
     }
     return { manifest: null, document: null, errors };
   }
-  let root;
+  let root: unknown;
   try {
     root = document.toJS();
   } catch (error) {
@@ -265,7 +327,7 @@ export function loadAndValidateManifest({ repoRoot, raw, scenarios }) {
     );
     return { manifest: null, document: null, errors };
   }
-  if (!root || typeof root !== 'object' || Array.isArray(root)) {
+  if (!isRecord(root)) {
     errors.push(diagnostic('manifest-invalid', 'Manifest root must be a mapping'));
     return { manifest: null, document: null, errors };
   }
@@ -275,13 +337,13 @@ export function loadAndValidateManifest({ repoRoot, raw, scenarios }) {
     errors.push(diagnostic('manifest-scenarios-invalid', 'scenarios must be an array'));
     return { manifest: null, document, errors };
   }
-  const scenarioMap = new Map();
+  const scenarioMap = new Map<string, ScenarioTuple>();
   for (const tuple of scenarios) scenarioMap.set(scenarioKey(tuple), tuple);
-  const seen = new Set();
-  const entries = [];
+  const seen = new Set<string>();
+  const entries: ManifestScenario[] = [];
   for (const [index, rawEntry] of rawScenarios.entries()) {
     const context = `scenarios[${index}]`;
-    if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) {
+    if (!isRecord(rawEntry)) {
       errors.push(diagnostic('manifest-scenario-invalid', `${context} must be an object`));
       continue;
     }
@@ -304,7 +366,7 @@ export function loadAndValidateManifest({ repoRoot, raw, scenarios }) {
       );
       continue;
     }
-    const tuple = { spec, requirement, scenario };
+    const tuple: ScenarioTuple = { spec, requirement, scenario };
     const key = scenarioKey(tuple);
     if (seen.has(key)) {
       errors.push(
@@ -335,14 +397,19 @@ export function loadAndValidateManifest({ repoRoot, raw, scenarios }) {
     );
     entries.push({ ...tuple, evidence });
   }
-  if (errors.length > 0 || policy === null) {
-    return { manifest: { policy, scenarios: entries }, document, errors };
-  }
   return { manifest: { policy, scenarios: entries }, document, errors };
 }
 
 /** Read and validate a manifest file; unreadable files become diagnostics. */
-export function loadManifest({ repoRoot, manifestPath, scenarios }) {
+export function loadManifest({
+  repoRoot,
+  manifestPath,
+  scenarios
+}: {
+  repoRoot: string;
+  manifestPath: string;
+  scenarios: readonly ScenarioTuple[];
+}): ManifestLoadResult {
   if (!repoFileExists(repoRoot, manifestPath)) {
     return {
       manifest: null,
@@ -350,7 +417,7 @@ export function loadManifest({ repoRoot, manifestPath, scenarios }) {
       errors: [diagnostic('manifest-missing', `Coverage manifest not found: ${manifestPath}`)]
     };
   }
-  let raw;
+  let raw: string;
   try {
     raw = readFileSync(join(repoRoot, manifestPath), 'utf8');
   } catch (error) {
@@ -369,7 +436,7 @@ export function loadManifest({ repoRoot, manifestPath, scenarios }) {
 }
 
 /** Update only baseline metadata in a parsed YAML document, preserving other content. */
-export function updateBaselineDocument(document, covered, total) {
+export function updateBaselineDocument(document: Document, covered: number, total: number): string {
   document.setIn(['policy', 'baseline', 'covered'], covered);
   document.setIn(['policy', 'baseline', 'total'], total);
   const text = document.toString();

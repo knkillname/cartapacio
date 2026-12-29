@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-29T02:45:00+00:00
+updated: 2026-12-29T04:05:40+00:00
 tags:
   - documentation
   - development
@@ -15,7 +15,7 @@ This page records the platform decisions that bound the Electron + Vue + TypeScr
 
 ## macOS direct-download release implementation
 
-- Decision: Added macOS host parity (`resolveRendererUrl` with `pathToFileURL`, `MacOpenFileQueue` for pre/post-ready Finder folders, Electron app/preferred-language locale candidates, packaged `resources/locale` resolution), a cross-platform `scripts/package-macos.mjs` staging pipeline for `Cartapacio.app` (`Info.plist` template, hardened-runtime entitlements, `.icns` icon, renderer/main resources, locale catalogs, LICENSE, and `cartapacio-mcp` wrapper), and `scripts/finalize-macos.mjs` for ad-hoc or Developer ID hardened-runtime signing, notarization/stapling, verification, checksummed ZIP creation, and secret redaction with fail-closed credentials. Added `install-macos.sh` with architecture selection, latest-tag resolution, SHA-256/code-signature/Gatekeeper/notarization verification, atomic app/launcher replacement, same-version repair, idempotent PATH management, and user-data preservation. Added hosted `macos-15`/`macos-15-intel` verification jobs with platform-neutral `scripts/verify-platform.sh`, Electron E2E, ad-hoc dry-run artifacts/logs, `scripts/macos-ci-smoke.sh`, Linux-only test guards, and fail-closed Developer ID tag publication of both macOS ZIPs. Ubuntu validates host helpers, fixture staging, fake-tool finalization, stubbed installer paths, and workflow contracts without macOS tools.
+- Decision: Added macOS host parity (`resolveRendererUrl` with `pathToFileURL`, `MacOpenFileQueue` for pre/post-ready Finder folders, Electron app/preferred-language locale candidates, packaged `resources/locale` resolution), a cross-platform `scripts/package-macos.ts` staging pipeline for `Cartapacio.app` (`Info.plist` template, hardened-runtime entitlements, `.icns` icon, renderer/main resources, locale catalogs, LICENSE, and `cartapacio-mcp` wrapper), and `scripts/finalize-macos.ts` for ad-hoc or Developer ID hardened-runtime signing, notarization/stapling, verification, checksummed ZIP creation, and secret redaction with fail-closed credentials. Added `install-macos.sh` with architecture selection, latest-tag resolution, SHA-256/code-signature/Gatekeeper/notarization verification, atomic app/launcher replacement, same-version repair, idempotent PATH management, and user-data preservation. Added hosted `macos-15`/`macos-15-intel` verification jobs with platform-neutral `scripts/verify-platform.sh`, Electron E2E, ad-hoc dry-run artifacts/logs, `scripts/macos-ci-smoke.sh`, Linux-only test guards, and fail-closed Developer ID tag publication of both macOS ZIPs. Ubuntu validates host helpers, fixture staging, fake-tool finalization, stubbed installer paths, and workflow contracts without macOS tools.
 
 ## MCP server and OpenMCP implementation
 
@@ -43,7 +43,7 @@ This page records the platform decisions that bound the Electron + Vue + TypeScr
 
 ## Localization completeness and accessibility implementation
 
-- Decision: Added pure locale-aware formatting helpers in core i18n (`intlLocaleTag`, `formatLocaleDateTime`, `formatCalendarMonth`, `weekdayLabelsMonday`, `formatLocaleFileSize`) backed by `Intl` and wired them into MonthCalendar, Trash/Properties/Recovery timestamps, and Resources file sizes. Expanded PO/POT/compiled-JSON catalogs with complete translations in `es`/`fr`/`de`/`pt_BR`/`it` for all newly introduced UI messages (dialogs, task/resource/search accessible labels, placeholders, settings/content toasts) and localized remaining Vue shell/dialog/sidebar/context-menu/markdown/task/resource strings with existing or added complete messages; `po/POTFILES` now inventories renderer Vue/TS sources with gettext calls and `scripts/i18n.mjs check` validates template/catalog format, plurals, headers, source-only rules, and coverage. Locale-aware calendar/list/task/properties/location UI now renders month and weekday names, timestamps, and file sizes from active locale, with plural/placeholder/mnemonic runtime checks and multi-locale Spanish component tests covering translated accessible labels, fallback, and locale data. Documented TypeScript/Vue locale verification record in `docs/development/locale-verification.md`; keyboard/focus/aria/reduced-motion/high-contrast CSS invariants retained across new dialogs/views.
+- Decision: Added pure locale-aware formatting helpers in core i18n (`intlLocaleTag`, `formatLocaleDateTime`, `formatCalendarMonth`, `weekdayLabelsMonday`, `formatLocaleFileSize`) backed by `Intl` and wired them into MonthCalendar, Trash/Properties/Recovery timestamps, and Resources file sizes. Expanded PO/POT/compiled-JSON catalogs with complete translations in `es`/`fr`/`de`/`pt_BR`/`it` for all newly introduced UI messages (dialogs, task/resource/search accessible labels, placeholders, settings/content toasts) and localized remaining Vue shell/dialog/sidebar/context-menu/markdown/task/resource strings with existing or added complete messages; `po/POTFILES` now inventories renderer Vue/TS sources with gettext calls and `scripts/i18n.ts check` validates template/catalog format, plurals, headers, source-only rules, and coverage. Locale-aware calendar/list/task/properties/location UI now renders month and weekday names, timestamps, and file sizes from active locale, with plural/placeholder/mnemonic runtime checks and multi-locale Spanish component tests covering translated accessible labels, fallback, and locale data. Documented TypeScript/Vue locale verification record in `docs/development/locale-verification.md`; keyboard/focus/aria/reduced-motion/high-contrast CSS invariants retained across new dialogs/views.
 
 ## Header location entry and Breadcrumbs plugin implementation
 
@@ -151,7 +151,7 @@ This page records the platform decisions that bound the Electron + Vue + TypeScr
 
 ## i18n runtime and catalog tooling implementation
 
-- Decision: `src/core/i18n` implements safe gettext lookup/fallback, positional printf formatting, a non-eval plural-forms evaluator (including multi-category rules), locale normalization, and mnemonic stripping/allocation. `scripts/i18n.mjs`/`scripts/i18n.sh` implement check/extract/compile/desktop for TS/Vue/shell/desktop sources with source-only catalog rules and compiled output only in ignored directories.
+- Decision: `src/core/i18n` implements safe gettext lookup/fallback, positional printf formatting, a non-eval plural-forms evaluator (including multi-category rules), locale normalization, and mnemonic stripping/allocation. `scripts/i18n.ts`/`scripts/i18n.sh` implement check/extract/compile/desktop for TS/Vue/shell/desktop sources with source-only catalog rules and compiled output only in ignored directories.
 
 ## Theme and typography implementation
 

@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Locale Verification
 created: 2026-12-18T23:50:00+00:00
-updated: 2026-12-28T20:49:08+00:00
+updated: 2026-12-29T04:05:40+00:00
 tags:
   - documentation
   - development
@@ -25,7 +25,7 @@ Validate catalogs and compile local development catalogs before launching the El
 
 ```bash
 scripts/i18n.sh check
-node scripts/i18n.mjs compile target/locale
+node --import tsx scripts/i18n.ts compile target/locale
 npm test -- tests/unit-core/i18n.test.ts tests/unit-core/i18n-tooling.test.ts tests/component/appearance-i18n.test.ts tests/unit-core/productivity-i18n.test.ts tests/component/productivity-ui.test.ts tests/docs.test.ts
 ```
 

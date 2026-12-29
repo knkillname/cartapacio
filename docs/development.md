@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Development
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-29T02:45:00+00:00
+updated: 2026-12-29T04:05:40+00:00
 tags:
   - documentation
   - development
@@ -31,7 +31,7 @@ The core is deliberately portable: Electron adapters implement the ports in `src
 ## Platform and degraded-support notes
 
 - **Ubuntu 26.04 (primary release target):** full XDG storage roots, Electron sandbox/AppArmor or setuid `chrome-sandbox` handling, native folder chooser/opener, file watcher, and packaged `.deb`/RPM/tarball releases with complete locale catalogs. RPM packages are built from the same staged Electron tree and validated for real install, launch, reinstall, and removal in a Fedora 43 CI container; Ubuntu 26.04 covers structural `rpmbuild`/`rpm` fixture tests, and no local Fedora machine is required.
-- **macOS (direct GitHub download target):** runs the same Electron + Vue + TypeScript codebase, loads the renderer through a valid `pathToFileURL` URL, accepts Finder `open-file` notebook folders before and after readiness, maps app storage through Electron `app.getPath` roots instead of XDG, resolves locale from Electron/macOS preferred languages when environment variables are absent, and runs no Linux `gsettings` subprocess. Release builds stage `Cartapacio.app` with `scripts/package-macos.mjs`, finalize ad-hoc or Developer ID signing/notarization/stapling and checksummed ZIP creation with `scripts/finalize-macos.mjs`, and install/update from GitHub Releases with `install-macos.sh`; there is no Mac App Store, DMG, or other store channel. Ubuntu 26.04 runs deterministic fixture staging, fake-tool finalizer, installer stub, and workflow-contract tests; real macOS bundling, E2E, ad-hoc packaging, installer smoke, and signed/notarized tag verification run on GitHub-hosted `macos-15`/`macos-15-intel` runners rather than a local Mac.
+- **macOS (direct GitHub download target):** runs the same Electron + Vue + TypeScript codebase, loads the renderer through a valid `pathToFileURL` URL, accepts Finder `open-file` notebook folders before and after readiness, maps app storage through Electron `app.getPath` roots instead of XDG, resolves locale from Electron/macOS preferred languages when environment variables are absent, and runs no Linux `gsettings` subprocess. Release builds stage `Cartapacio.app` with `scripts/package-macos.ts`, finalize ad-hoc or Developer ID signing/notarization/stapling and checksummed ZIP creation with `scripts/finalize-macos.ts`, and install/update from GitHub Releases with `install-macos.sh`; there is no Mac App Store, DMG, or other store channel. Ubuntu 26.04 runs deterministic fixture staging, fake-tool finalizer, installer stub, and workflow-contract tests; real macOS bundling, E2E, ad-hoc packaging, installer smoke, and signed/notarized tag verification run on GitHub-hosted `macos-15`/`macos-15-intel` runners rather than a local Mac.
 - **Browser and Android (future degraded adapters, post-1.0):** conditional OpenSpec changes are required before implementation. Browser File System Access + IndexedDB + `matchMedia` + polling and Android Capacitor/SAF can use the same core ports, but cannot promise POSIX atomic rename, fsync, permission-bit preservation, symlink semantics, or reliable background watchers. The UI negotiates capability flags and must surface those degraded guarantees instead of silently relaxing storage safety.
 
 ## Contributor guides

@@ -15,6 +15,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { nodeTsArgs } from '../helpers/tsx.js';
 
 const ROOT = process.cwd();
 const BASH = '/bin/bash';
@@ -103,7 +104,7 @@ function buildReleaseFixture(): ReleaseFixture {
   mustRun(BASH, ['scripts/package-release.sh', '--arch', 'x86_64', '--output', dist], env);
 
   const localeOut = join(base, 'locale');
-  mustRun(process.execPath, ['scripts/i18n.mjs', 'compile', localeOut]);
+  mustRun(process.execPath, nodeTsArgs('scripts/i18n.ts', ['compile', localeOut]));
   const locales = shippedLocales();
   for (const locale of locales) {
     cpSync(

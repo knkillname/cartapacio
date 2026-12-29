@@ -6,7 +6,7 @@
  * Cartapacio identity, Info.plist template, .icns icon, bundled main/preload/
  * renderer output, compiled locale catalogs, LICENSE, and cartapacio-mcp
  * launcher. Native signing/notarization/ZIP finalization is delegated to
- * scripts/finalize-macos.mjs so Ubuntu can test staging with fixtures.
+ * scripts/finalize-macos.ts so Ubuntu can test staging with fixtures.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -29,19 +29,37 @@ import {
   defaultMacArchitecture,
   isMacArchitecture,
   readPackageVersion
-} from './macos-release-common.mjs';
+} from './macos-release-common.ts';
+import type { MacArchitecture } from './macos-release-common.ts';
+import { nodeTsArgs } from './tooling-runtime.ts';
+
 const APP_NAME = 'Cartapacio';
 const BUNDLE_ID = 'io.github.cartapacio.Cartapacio';
 const EXECUTABLE = 'Cartapacio';
 const ICON_FILE = 'Cartapacio.icns';
 const TEMPLATE = join(ROOT, 'packaging', 'macos', 'Info.plist.in');
 
-function fail(message) {
+interface PackageMacOptions {
+  arch: MacArchitecture;
+  output: string;
+  version: string;
+  electronApp: string;
+  outDir: string;
+  icon: string;
+  localeDir: string;
+  skipBuild: boolean;
+}
+
+interface RawPackageMacOptions extends Omit<PackageMacOptions, 'arch'> {
+  arch: string;
+}
+
+function fail(message: string): never {
   console.error(`macOS packaging failed: ${message}`);
   process.exit(1);
 }
 
-function xmlEscape(value) {
+function xmlEscape(value: string): string {
   return value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -50,8 +68,8 @@ function xmlEscape(value) {
     .replaceAll("'", '&apos;');
 }
 
-function parseArgs(argv) {
-  const options = {
+function parseArgs(argv: string[]): PackageMacOptions {
+  const options: RawPackageMacOptions = {
     arch: defaultMacArchitecture(),
     output: join(ROOT, 'dist'),
     version: '',
@@ -93,7 +111,7 @@ function parseArgs(argv) {
       case '-h':
       case '--help':
         console.log(
-          'Usage: node scripts/package-macos.mjs [--arch arm64|x64] [--output DIR] [--version VERSION] [--electron-app PATH] [--skip-build] [--locale-dir DIR] [--icon FILE] [--out-dir DIR]'
+          'Usage: node --import tsx scripts/package-macos.ts [--arch arm64|x64] [--output DIR] [--version VERSION] [--electron-app PATH] [--skip-build] [--locale-dir DIR] [--icon FILE] [--out-dir DIR]'
         );
         process.exit(0);
         break;
@@ -105,10 +123,14 @@ function parseArgs(argv) {
     fail(`unsupported macOS architecture: ${options.arch || '(empty)'}`);
   }
   if (!options.version) options.version = readPackageVersion();
-  return options;
+  return { ...options, arch: options.arch };
 }
 
-function run(command, args, options = {}) {
+function run(
+  command: string,
+  args: readonly string[],
+  options: { cwd?: string; env?: NodeJS.ProcessEnv } = {}
+): string {
   const result = spawnSync(command, args, {
     cwd: options.cwd ?? ROOT,
     encoding: 'utf8',
@@ -122,14 +144,14 @@ function run(command, args, options = {}) {
   return result.stdout ?? '';
 }
 
-function shippedLocales() {
+function shippedLocales(): string[] {
   return readFileSync(join(ROOT, 'po', 'LINGUAS'), 'utf8')
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line !== '' && !line.startsWith('#'));
 }
 
-function validateElectronApp(appPath) {
+function validateElectronApp(appPath: string): void {
   const contents = join(appPath, 'Contents');
   const executable = join(contents, 'MacOS', 'Electron');
   const resources = join(contents, 'Resources');
@@ -144,7 +166,7 @@ function validateElectronApp(appPath) {
   }
 }
 
-function validateInputs(options) {
+function validateInputs(options: PackageMacOptions): void {
   if (!options.skipBuild) run('npm', ['run', 'build']);
   for (const required of [
     'main/index.js',
@@ -166,18 +188,18 @@ function validateInputs(options) {
   if (!existsSync(TEMPLATE)) fail(`Info.plist template is missing: ${TEMPLATE}`);
 }
 
-function resolveLocales(options, workDir) {
+function resolveLocales(options: PackageMacOptions, workDir: string): string {
   if (options.localeDir) {
     if (!existsSync(options.localeDir)) fail(`Locale directory is missing: ${options.localeDir}`);
     return resolve(options.localeDir);
   }
   const output = join(workDir, 'locale');
   mkdirSync(output, { recursive: true });
-  run(process.execPath, [join(ROOT, 'scripts', 'i18n.mjs'), 'compile', output]);
+  run(process.execPath, nodeTsArgs(join(ROOT, 'scripts', 'i18n.ts'), ['compile', output]));
   return output;
 }
 
-function writeInfoPlist(appPath, version) {
+function writeInfoPlist(appPath: string, version: string): void {
   const template = readFileSync(TEMPLATE, 'utf8');
   const rendered = template
     .replaceAll('@APP_NAME@', xmlEscape(APP_NAME))
@@ -188,7 +210,7 @@ function writeInfoPlist(appPath, version) {
   writeFileSync(join(appPath, 'Contents', 'Info.plist'), rendered);
 }
 
-function bundleResources(appPath, options, localeDir) {
+function bundleResources(appPath: string, options: PackageMacOptions, localeDir: string): void {
   const contents = join(appPath, 'Contents');
   const resources = join(contents, 'Resources');
   const appResources = join(resources, 'app');
@@ -230,7 +252,7 @@ function bundleResources(appPath, options, localeDir) {
   }
 }
 
-function writeMcpLauncher(appPath) {
+function writeMcpLauncher(appPath: string): void {
   const launcher = join(appPath, 'Contents', 'MacOS', 'cartapacio-mcp');
   writeFileSync(
     launcher,
@@ -254,7 +276,7 @@ exec node "$ENTRY" "$@"
   chmodSync(launcher, 0o755);
 }
 
-function stageApp(options) {
+function stageApp(options: PackageMacOptions): string {
   const workRoot = mkdtempSync(join(tmpdir(), 'cartapacio-macos-stage-'));
   try {
     const workingApp = join(workRoot, 'Cartapacio.app');

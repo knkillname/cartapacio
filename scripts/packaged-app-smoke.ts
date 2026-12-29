@@ -9,9 +9,26 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 
+/** Minimal CDP response shape consumed by the smoke test. */
+interface CdpResponse {
+  id?: unknown;
+  error?: { message?: unknown };
+  result?: Record<string, unknown>;
+}
+
+/** Typed Chrome DevTools Protocol client used by the smoke test. */
+interface CdpClient {
+  send(
+    method: string,
+    params?: Record<string, unknown>,
+    sessionId?: string
+  ): Promise<Record<string, unknown>>;
+  close(): void;
+}
+
 const [executable, notebookDir] = process.argv.slice(2);
 if (!executable || !notebookDir) {
-  console.error('Usage: packaged-app-smoke.mjs <executable> <notebook-directory>');
+  console.error('Usage: packaged-app-smoke.ts <executable> <notebook-directory>');
   process.exit(2);
 }
 
@@ -25,11 +42,11 @@ const child = spawn(
 );
 
 let logs = '';
-const debuggerUrl = await new Promise((resolve, reject) => {
+const debuggerUrl = await new Promise<string>((resolve, reject) => {
   const timer = setTimeout(() => {
     reject(new Error(`Packaged app did not expose a DevTools endpoint:\n${logs}`));
   }, 30000);
-  const onData = (chunk) => {
+  const onData = (chunk: Buffer | string): void => {
     logs += chunk.toString();
     const match = /DevTools listening on (ws:\/\/\S+)/u.exec(logs);
     if (match?.[1]) {
@@ -37,8 +54,8 @@ const debuggerUrl = await new Promise((resolve, reject) => {
       resolve(match[1]);
     }
   };
-  child.stdout.on('data', onData);
-  child.stderr.on('data', onData);
+  child.stdout?.on('data', onData);
+  child.stderr?.on('data', onData);
   child.once('exit', (code, signal) => {
     clearTimeout(timer);
     reject(new Error(`Packaged app exited before DevTools (${code ?? signal}):\n${logs}`));
@@ -49,10 +66,17 @@ const debuggerUrl = await new Promise((resolve, reject) => {
   });
 });
 
-function connectCdp(url) {
+function connectCdp(url: string): Promise<CdpClient> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
-    const pending = new Map();
+    const pending = new Map<
+      number,
+      {
+        resolve: (value: Record<string, unknown>) => void;
+        reject: (error: Error) => void;
+        method: string;
+      }
+    >();
     let nextId = 1;
     socket.addEventListener('open', () => {
       resolve({
@@ -61,7 +85,7 @@ function connectCdp(url) {
           nextId += 1;
           return new Promise((resolveCall, rejectCall) => {
             pending.set(id, { resolve: resolveCall, reject: rejectCall, method });
-            const message = { id, method, params };
+            const message: Record<string, unknown> = { id, method, params };
             if (sessionId) message.sessionId = sessionId;
             socket.send(JSON.stringify(message));
           });
@@ -72,9 +96,9 @@ function connectCdp(url) {
       });
     });
     socket.addEventListener('message', (event) => {
-      let message;
+      let message: CdpResponse;
       try {
-        message = JSON.parse(String(event.data));
+        message = JSON.parse(String(event.data)) as CdpResponse;
       } catch {
         return;
       }
@@ -82,8 +106,10 @@ function connectCdp(url) {
       const entry = pending.get(message.id);
       if (!entry) return;
       pending.delete(message.id);
-      if (message.error) entry.reject(new Error(`${entry.method}: ${message.error.message}`));
-      else entry.resolve(message.result ?? {});
+      if (message.error) {
+        const detail = message.error.message;
+        entry.reject(new Error(`${entry.method}: ${String(detail ?? '')}`));
+      } else entry.resolve(message.result ?? {});
     });
     socket.addEventListener('error', () => {
       for (const entry of pending.values()) entry.reject(new Error('DevTools socket error'));
@@ -93,21 +119,36 @@ function connectCdp(url) {
   });
 }
 
-let cdp;
+interface TargetInfo {
+  type?: unknown;
+  targetId?: unknown;
+}
+
+let cdp: CdpClient | undefined;
 try {
   cdp = await connectCdp(debuggerUrl);
-  let target;
+  let target: TargetInfo | undefined;
   const targetDeadline = Date.now() + 15000;
   while (!target && Date.now() < targetDeadline) {
-    const { targetInfos } = await cdp.send('Target.getTargets');
-    target = targetInfos?.find((info) => info.type === 'page');
+    const response = await cdp.send('Target.getTargets');
+    const targetInfos = Array.isArray(response.targetInfos) ? response.targetInfos : [];
+    target = targetInfos.find(
+      (info): info is TargetInfo =>
+        typeof info === 'object' &&
+        info !== null &&
+        'type' in info &&
+        (info as TargetInfo).type === 'page'
+    );
     if (!target) await new Promise((resolve) => setTimeout(resolve, 150));
   }
-  if (!target) throw new Error(`No renderer page target was exposed:\n${logs}`);
-  const { sessionId } = await cdp.send('Target.attachToTarget', {
+  if (!target || typeof target.targetId !== 'string') {
+    throw new Error(`No renderer page target was exposed:\n${logs}`);
+  }
+  const attached = await cdp.send('Target.attachToTarget', {
     targetId: target.targetId,
     flatten: true
   });
+  const sessionId = typeof attached.sessionId === 'string' ? attached.sessionId : undefined;
   let heading = '';
   let details = '';
   const deadline = Date.now() + 20000;
@@ -122,10 +163,15 @@ try {
         },
         sessionId
       );
-      const value = result.result?.value;
+      const remote = result.result;
+      const value =
+        typeof remote === 'object' && remote !== null && 'value' in remote
+          ? (remote as { value?: unknown }).value
+          : undefined;
       if (value && typeof value === 'object') {
-        heading = typeof value.heading === 'string' ? value.heading : '';
-        details = typeof value.body === 'string' ? value.body : '';
+        const record = value as Record<string, unknown>;
+        heading = typeof record.heading === 'string' ? record.heading : '';
+        details = typeof record.body === 'string' ? record.body : '';
         if (heading !== '') break;
       }
     } catch (error) {

@@ -17,6 +17,7 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "paths": {
       "@core/*": ["./src/core/*"],
       "@renderer/*": ["./src/renderer/src/*"]
@@ -27,9 +28,10 @@
     "src/**/*.vue",
     "tests/**/*.ts",
     "config/electron.vite.config.ts",
+    "config/eslint.config.ts",
     "config/playwright.config.ts",
     "config/vitest.config.ts",
-    "scripts/**/*.mjs"
+    "scripts/**/*.ts"
   ],
   "exclude": ["node_modules", "out", "dist"]
 }

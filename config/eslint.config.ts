@@ -1,9 +1,14 @@
 import js from '@eslint/js';
-import tseslint from 'typescript-eslint';
+import type { Linter } from 'eslint';
 import pluginVue from 'eslint-plugin-vue';
 import globals from 'globals';
+import tseslint from 'typescript-eslint';
 
-export default [
+/**
+ * Flat ESLint configuration for the strict TypeScript repository.
+ * Keeps core isomorphic, renderer sandboxed from Node/Electron, and scripts typed.
+ */
+const config: Linter.Config[] = [
   {
     ignores: [
       'node_modules/**',
@@ -89,8 +94,13 @@ export default [
     }
   },
   {
-    files: ['tests/**/*.ts', 'scripts/**/*.mjs', 'config/*.config.ts'],
-    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+    files: ['tests/**/*.ts', 'scripts/**/*.ts', 'config/*.config.ts'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } }
+  },
+  {
+    files: ['tests/**/*.ts', 'config/*.config.ts'],
     rules: { '@typescript-eslint/no-explicit-any': 'off' }
   }
 ];
+
+export default config;

@@ -93,8 +93,8 @@ describe('macOS host and CI verification workflow', () => {
     expect(allText).toContain('scripts/verify-platform.sh');
     expect(allText).toContain('npm run test:e2e');
     expect(allText).not.toContain('xvfb-run');
-    expect(allText).toContain('scripts/package-macos.mjs');
-    expect(allText).toContain('scripts/finalize-macos.mjs');
+    expect(allText).toContain('scripts/package-macos.ts');
+    expect(allText).toContain('scripts/finalize-macos.ts');
     expect(allText).toContain('--mode adhoc');
     expect(allText).toContain('scripts/macos-ci-smoke.sh');
     expect(allText).not.toContain('gh release');
@@ -117,7 +117,7 @@ describe('macOS host and CI verification workflow', () => {
       'Documents/Notebook/Journal.md',
       'preferences.conf',
       'Cartapacio.app/Contents/MacOS/Cartapacio',
-      'packaged-app-smoke.mjs'
+      'packaged-app-smoke.ts'
     ]) {
       expect(smoke, token).toContain(token);
     }
@@ -134,7 +134,7 @@ describe('macOS host and CI verification workflow', () => {
       'npm run build',
       'npm run docs:check',
       'openspec validate --all --strict',
-      'node scripts/check-spec-coverage.mjs --links-only',
+      'node --import "$TSX_LOADER" scripts/check-spec-coverage.ts --links-only',
       'scripts/i18n.sh check'
     ]) {
       expect(platformScript, command).toContain(command);
@@ -219,8 +219,8 @@ describe('macOS host and CI verification workflow', () => {
     expect(macText).toContain('npm run build');
     expect(macText).toContain('security import');
     expect(macText).toContain('security delete-keychain');
-    expect(macText).toContain('scripts/package-macos.mjs');
-    expect(macText).toContain('scripts/finalize-macos.mjs');
+    expect(macText).toContain('scripts/package-macos.ts');
+    expect(macText).toContain('scripts/finalize-macos.ts');
     expect(macText).toContain('--mode developer-id');
     expect(macText).toContain('shasum -a 256 -c');
     expect(macText).toContain('unzip -tq');
@@ -258,7 +258,7 @@ describe('macOS host and CI verification workflow', () => {
     expect(publishScript).toContain('dist/Cartapacio-*.zip.sha256');
     expect(publishScript).toContain('gh release');
     expect(readRepo('.github/workflows/release.yml')).not.toMatch(/hdiutil|\.dmg|\bDMG\b/u);
-    expect(readRepo('scripts/finalize-macos.mjs')).not.toMatch(/hdiutil|\.dmg|\bDMG\b/u);
-    expect(existsSync(join(ROOT, 'scripts', 'finalize-macos.mjs'))).toBe(true);
+    expect(readRepo('scripts/finalize-macos.ts')).not.toMatch(/hdiutil|\.dmg|\bDMG\b/u);
+    expect(existsSync(join(ROOT, 'scripts', 'finalize-macos.ts'))).toBe(true);
   });
 });

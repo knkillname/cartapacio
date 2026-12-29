@@ -3,6 +3,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { nodeTsArgs } from '../helpers/tsx.js';
 import { parsePoCatalog } from '../../src/core/i18n/index.js';
 
 const ROOT = process.cwd();
@@ -43,8 +44,8 @@ function createI18nFixture(label: string): {
   mkdirSync(join(root, 'scripts'));
   mkdirSync(join(root, 'packaging'));
   mkdirSync(join(root, 'po', 'es', 'LC_MESSAGES'), { recursive: true });
-  const script = join(root, 'scripts', 'i18n.mjs');
-  copyFileSync(join(ROOT, 'scripts', 'i18n.mjs'), script);
+  const script = join(root, 'scripts', 'i18n.ts');
+  copyFileSync(join(ROOT, 'scripts', 'i18n.ts'), script);
   const potfiles = join(root, 'po', 'POTFILES');
   writeFileSync(potfiles, 'install.sh\npackaging/io.github.cartapacio.Cartapacio.desktop.in\n');
   writeFileSync(join(root, 'install.sh'), '#!/bin/sh\nexit 0\n');
@@ -76,7 +77,7 @@ msgstr ""
 }
 
 function runI18nScript(script: string, cwd: string, args: string[] = ['check']) {
-  return spawnSync(process.execPath, [script, ...args], {
+  return spawnSync(process.execPath, nodeTsArgs(script, args), {
     cwd,
     encoding: 'utf8'
   });
@@ -85,7 +86,7 @@ function runI18nScript(script: string, cwd: string, args: string[] = ['check']) 
 describe('internationalization scenarios', () => {
   it('keeps the English desktop entry values available alongside localized metadata', () => {
     const out = join(tempDir('desktop-i18n'), 'Cartapacio.desktop');
-    const result = spawnSync(process.execPath, ['scripts/i18n.mjs', 'desktop', out], {
+    const result = spawnSync(process.execPath, nodeTsArgs('scripts/i18n.ts', ['desktop', out]), {
       cwd: ROOT,
       encoding: 'utf8'
     });

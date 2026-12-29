@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-29T02:45:00+00:00
+updated: 2026-12-29T04:05:40+00:00
 tags:
   - documentation
   - development
@@ -49,7 +49,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `release-installer` | 10 | 35 | `tests/electron/release-packaging.test.ts`, `tests/electron/mcp-stdio.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/docs.test.ts` | Host apt install/upgrade/remove and real tag workflow publication |
 | `release-readiness` | 5 | 15 | `tests/electron/release-readiness.test.ts`, `tests/electron/release-packaging.test.ts`, `tests/unit-core/scenario-coverage.test.ts`, `scripts/check-release-metadata.sh` | GitHub Actions hosted run and release publication |
 | `rpm-packaging` | 4 | 11 | `tests/electron/rpm-packaging.test.ts`, `tests/electron/release-packaging.test.ts`, `tests/electron/scenario-install-packaging.test.ts`, `scripts/rpm-fedora-smoke.sh` | Fedora 43 container install/launch/reinstall/remove and GitHub Actions artifact checks |
-| `spec-scenario-coverage` | 6 | 23 | `tests/unit-core/scenario-coverage.test.ts`, `scripts/check-spec-coverage.mjs`, `scripts/spec-scenario-coverage/coverage.mjs`, `scripts/spec-scenario-coverage/manifest.mjs`, `scripts/spec-scenario-coverage/reports.mjs` | CI hosted run and Playwright/Vitest report generation |
+| `spec-scenario-coverage` | 6 | 23 | `tests/unit-core/scenario-coverage.test.ts`, `scripts/check-spec-coverage.ts`, `scripts/spec-scenario-coverage/coverage.ts`, `scripts/spec-scenario-coverage/manifest.ts`, `scripts/spec-scenario-coverage/reports.ts` | CI hosted run and Playwright/Vitest report generation |
 | `shell-plugins` | 9 | 38 | `tests/unit-core/config.test.ts`, `tests/component/settings.test.ts`, `tests/component/github-markdown.test.ts`, `tests/unit-core/github-markdown-i18n.test.ts`, `tests/electron/github-markdown.test.ts`, `tests/component/location-breadcrumbs.test.ts`, `tests/component/journal.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/notebook-ui.test.ts`, `tests/component/productivity-ui.test.ts` | Visual gating/high-contrast and access-key checks |
 | `task-tracking` | 10 | 19 | `tests/unit-core/config.test.ts`, `tests/unit-core/links-tasks.test.ts`, `tests/unit-core/document.test.ts`, `tests/component/settings.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/read-view.test.ts`, `tests/electron/notebook-service.test.ts` | Screen-reader/keyboard checkbox checks |
 

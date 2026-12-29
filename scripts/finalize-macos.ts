@@ -26,16 +26,33 @@ import {
   defaultMacArchitecture,
   isMacArchitecture,
   readPackageVersion
-} from './macos-release-common.mjs';
+} from './macos-release-common.ts';
+import type { MacArchitecture } from './macos-release-common.ts';
 
 const DEFAULT_ENTITLEMENTS = join(ROOT, 'packaging', 'macos', 'entitlements.plist');
 
-function fail(message, secrets = []) {
-  console.error(`macOS finalization failed: ${redactText(message, secrets)}`);
-  process.exit(1);
+type MacSigningMode = 'adhoc' | 'developer-id';
+
+interface FinalizeMacOptions {
+  mode: string;
+  app: string;
+  version: string;
+  arch: string;
+  outputDir: string;
+  entitlements: string;
+  identity: string;
+  keychain: string;
 }
 
-function redactText(text, secrets) {
+interface DeveloperIdCredentials {
+  identity: string;
+  appleId: string;
+  teamId: string;
+  password: string;
+  secrets: string[];
+}
+
+function redactText(text: string, secrets: readonly string[]): string {
   let output = text;
   for (const secret of secrets) {
     if (secret) output = output.replaceAll(secret, '[REDACTED]');
@@ -43,8 +60,13 @@ function redactText(text, secrets) {
   return output;
 }
 
-function parseArgs(argv) {
-  const options = {
+function fail(message: string, secrets: readonly string[] = []): never {
+  console.error(`macOS finalization failed: ${redactText(message, secrets)}`);
+  process.exit(1);
+}
+
+function parseArgs(argv: string[]): FinalizeMacOptions {
+  const options: FinalizeMacOptions = {
     mode: 'adhoc',
     app: '',
     version: '',
@@ -84,7 +106,7 @@ function parseArgs(argv) {
       case '-h':
       case '--help':
         console.log(
-          'Usage: node scripts/finalize-macos.mjs --app PATH --mode adhoc|developer-id [--version VERSION] [--arch arm64|x64] [--output-dir DIR] [--entitlements FILE] [--identity NAME] [--keychain PATH]'
+          'Usage: node --import tsx scripts/finalize-macos.ts --app PATH --mode adhoc|developer-id [--version VERSION] [--arch arm64|x64] [--output-dir DIR] [--entitlements FILE] [--identity NAME] [--keychain PATH]'
         );
         process.exit(0);
         break;
@@ -96,7 +118,11 @@ function parseArgs(argv) {
   return options;
 }
 
-function runTool(command, args, secrets = []) {
+function runTool(
+  command: string,
+  args: readonly string[],
+  secrets: readonly string[] = []
+): string {
   const display = [command, ...args.map((arg) => redactText(String(arg), secrets))].join(' ');
   console.log(`+ ${display}`);
   const result = spawnSync(command, args, {
@@ -116,7 +142,12 @@ function runTool(command, args, secrets = []) {
   return result.stdout ?? '';
 }
 
-function validateOptions(options) {
+function validateOptions(options: FinalizeMacOptions): {
+  app: string;
+  entitlements: string;
+  mode: MacSigningMode;
+  arch: MacArchitecture;
+} {
   if (options.mode !== 'adhoc' && options.mode !== 'developer-id') {
     fail(`unsupported signing mode: ${options.mode || '(empty)'}`);
   }
@@ -139,15 +170,15 @@ function validateOptions(options) {
   if (!existsSync(entitlements) || !statSync(entitlements).isFile()) {
     fail(`hardened-runtime entitlements are missing: ${entitlements}`);
   }
-  return { app, entitlements };
+  return { app, entitlements, mode: options.mode, arch: options.arch };
 }
 
-function developerIdCredentials(options) {
+function developerIdCredentials(options: FinalizeMacOptions): DeveloperIdCredentials {
   const identity = options.identity.trim();
   const appleId = (process.env.MACOS_NOTARY_APPLE_ID ?? '').trim();
   const teamId = (process.env.MACOS_NOTARY_TEAM_ID ?? '').trim();
   const password = process.env.MACOS_NOTARY_PASSWORD ?? '';
-  const missing = [];
+  const missing: string[] = [];
   if (!identity) missing.push('MACOS_SIGNING_IDENTITY');
   if (!appleId) missing.push('MACOS_NOTARY_APPLE_ID');
   if (!teamId) missing.push('MACOS_NOTARY_TEAM_ID');
@@ -162,16 +193,21 @@ function developerIdCredentials(options) {
   return { identity, appleId, teamId, password, secrets };
 }
 
-function verifyCodesign(app) {
+function verifyCodesign(app: string): void {
   runTool('codesign', ['--verify', '--deep', '--strict', '--verbose=2', app]);
 }
 
-function signAdhoc(app, entitlements) {
+function signAdhoc(app: string, entitlements: string): void {
   runTool('codesign', ['--force', '--deep', '--sign', '-', '--entitlements', entitlements, app]);
   verifyCodesign(app);
 }
 
-function signDeveloperId(app, entitlements, credentials, keychain) {
+function signDeveloperId(
+  app: string,
+  entitlements: string,
+  credentials: DeveloperIdCredentials,
+  keychain: string
+): void {
   const args = [
     '--force',
     '--deep',
@@ -189,7 +225,7 @@ function signDeveloperId(app, entitlements, credentials, keychain) {
   verifyCodesign(app);
 }
 
-function notarizeAndStaple(app, credentials) {
+function notarizeAndStaple(app: string, credentials: DeveloperIdCredentials): void {
   const work = mkdtempSync(join(tmpdir(), 'cartapacio-macos-notarize-'));
   try {
     const archive = join(work, 'Cartapacio-notarize.zip');
@@ -219,7 +255,7 @@ function notarizeAndStaple(app, credentials) {
   }
 }
 
-function createZip(app, options, secrets) {
+function createZip(app: string, options: FinalizeMacOptions, secrets: readonly string[]): string {
   const outputDir = resolve(options.outputDir);
   mkdirSync(outputDir, { recursive: true });
   const zipName = `Cartapacio-${options.version}-${options.arch}.zip`;
@@ -235,21 +271,19 @@ function createZip(app, options, secrets) {
   return zipPath;
 }
 
-function finalize(options) {
-  const { app, entitlements } = validateOptions(options);
-  let credentials = null;
-  if (options.mode === 'developer-id') {
-    credentials = developerIdCredentials(options);
-  }
-  const secrets = credentials?.secrets ?? [];
-  if (options.mode === 'adhoc') {
-    signAdhoc(app, entitlements);
+function finalize(options: FinalizeMacOptions): void {
+  const validated = validateOptions(options);
+  let secrets: string[] = [];
+  if (validated.mode === 'adhoc') {
+    signAdhoc(validated.app, validated.entitlements);
   } else {
-    signDeveloperId(app, entitlements, credentials, options.keychain);
-    notarizeAndStaple(app, credentials);
+    const credentials = developerIdCredentials(options);
+    secrets = credentials.secrets;
+    signDeveloperId(validated.app, validated.entitlements, credentials, options.keychain);
+    notarizeAndStaple(validated.app, credentials);
   }
-  const zipPath = createZip(app, options, secrets);
-  console.log(`Finalized macOS ${options.mode} package: ${basename(zipPath)}`);
+  const zipPath = createZip(validated.app, options, secrets);
+  console.log(`Finalized macOS ${validated.mode} package: ${basename(zipPath)}`);
   console.log(`Checksum written: ${basename(zipPath)}.sha256`);
 }
 

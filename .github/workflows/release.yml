@@ -69,7 +69,7 @@ jobs:
       - name: Compile published locale assets
         run: |
           set -euo pipefail
-          node scripts/i18n.mjs compile target/locale
+          node --import "${CARTAPACIO_TSX_LOADER:-tsx}" scripts/i18n.ts compile target/locale
           while IFS= read -r locale || [ -n "$locale" ]; do
             locale=${locale%%#*}
             locale=$(printf '%s' "$locale" | tr -d '[:space:]')
@@ -222,8 +222,8 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           arch="${{ matrix.arch }}"
-          node scripts/package-macos.mjs --arch "$arch" --version "$version" --output dist --skip-build
-          node scripts/finalize-macos.mjs --mode developer-id --app dist/Cartapacio.app --version "$version" --arch "$arch" --output-dir dist
+          node --import tsx scripts/package-macos.ts --arch "$arch" --version "$version" --output dist --skip-build
+          node --import tsx scripts/finalize-macos.ts --mode developer-id --app dist/Cartapacio.app --version "$version" --arch "$arch" --output-dir dist
 
       - name: Validate signed macOS ZIP assets
         run: |

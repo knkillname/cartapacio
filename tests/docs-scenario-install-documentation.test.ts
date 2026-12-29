@@ -144,7 +144,7 @@ describe('release and installation documentation scenarios', () => {
     expect(items[1]).toContain('package.json');
     expect(items[1]).toContain('CHANGELOG.md');
     expect(items[1]).toContain('scripts/check-release-metadata.sh');
-    expect(items[2]).toContain('node scripts/i18n.mjs extract');
+    expect(items[2]).toContain('node --import tsx scripts/i18n.ts extract');
     expect(items[2]).toContain('bash scripts/i18n.sh check');
     expect(items[3]).toContain('bash scripts/verify.sh');
     for (const tool of [

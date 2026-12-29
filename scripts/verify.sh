@@ -3,6 +3,7 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT"
+TSX_LOADER="${CARTAPACIO_TSX_LOADER:-$ROOT/node_modules/tsx/dist/loader.mjs}"
 npm run format:check
 npm run lint
 npm run typecheck
@@ -11,5 +12,5 @@ npm test
 npm run build
 npm run docs:check
 openspec validate --all --strict
-node scripts/check-spec-coverage.mjs --links-only
+node --import "$TSX_LOADER" scripts/check-spec-coverage.ts --links-only
 if [ -x scripts/i18n.sh ]; then scripts/i18n.sh check; fi

@@ -190,12 +190,12 @@ jobs:
           arch="${{ matrix.arch }}"
           mkdir -p dist
           {
-            CARTAPACIO_SKIP_BUILD=1 node scripts/package-macos.mjs \
+            CARTAPACIO_SKIP_BUILD=1 node --import tsx scripts/package-macos.ts \
               --arch "$arch" \
               --version "$version" \
               --output dist \
               --skip-build
-            node scripts/finalize-macos.mjs \
+            node --import tsx scripts/finalize-macos.ts \
               --mode adhoc \
               --app dist/Cartapacio.app \
               --version "$version" \

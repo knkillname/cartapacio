@@ -13,6 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { nodeTsArgs } from '../helpers/tsx.js';
 
 const ROOT = process.cwd();
 const temps: string[] = [];
@@ -177,7 +178,7 @@ describe('macOS app bundle staging', () => {
   it('stages a Cartapacio.app fixture with identity, icon, resources, locales, license, and MCP launcher', () => {
     const fixture = createMacFixture();
     const result = run(process.execPath, [
-      'scripts/package-macos.mjs',
+      ...nodeTsArgs('scripts/package-macos.ts'),
       '--arch',
       'arm64',
       '--version',
@@ -290,7 +291,7 @@ describe('macOS app bundle staging', () => {
   it('rejects invalid architectures, missing icons, and incomplete Electron fixtures before producing an app', () => {
     const fixture = createMacFixture();
     const invalid = run(process.execPath, [
-      'scripts/package-macos.mjs',
+      ...nodeTsArgs('scripts/package-macos.ts'),
       '--arch',
       'ppc',
       '--electron-app',
@@ -308,7 +309,7 @@ describe('macOS app bundle staging', () => {
     const missingIcon = join(fixture.outputDir, 'missing.icns');
     writeFileSync(missingIcon, 'not an icon');
     const badIcon = run(process.execPath, [
-      'scripts/package-macos.mjs',
+      ...nodeTsArgs('scripts/package-macos.ts'),
       '--arch',
       'arm64',
       '--electron-app',
@@ -326,7 +327,7 @@ describe('macOS app bundle staging', () => {
 
     rmSync(join(fixture.electronApp, 'Contents', 'MacOS', 'Electron'));
     const missingExecutable = run(process.execPath, [
-      'scripts/package-macos.mjs',
+      ...nodeTsArgs('scripts/package-macos.ts'),
       '--arch',
       'arm64',
       '--electron-app',
@@ -352,7 +353,7 @@ describe('macOS native finalization', () => {
     const result = run(
       process.execPath,
       [
-        'scripts/finalize-macos.mjs',
+        ...nodeTsArgs('scripts/finalize-macos.ts'),
         '--mode',
         'adhoc',
         '--app',
@@ -396,7 +397,7 @@ describe('macOS native finalization', () => {
     expect(readFileSync(`${zipPath}.sha256`, 'utf8')).toBe(
       `${digest}  Cartapacio-1.2.3-arm64.zip\n`
     );
-    expect(readFileSync(join(ROOT, 'scripts', 'finalize-macos.mjs'), 'utf8')).not.toMatch(
+    expect(readFileSync(join(ROOT, 'scripts', 'finalize-macos.ts'), 'utf8')).not.toMatch(
       /hdiutil|\.dmg|\bDMG\b/u
     );
   });
@@ -411,7 +412,7 @@ describe('macOS native finalization', () => {
     const result = run(
       process.execPath,
       [
-        'scripts/finalize-macos.mjs',
+        ...nodeTsArgs('scripts/finalize-macos.ts'),
         '--mode',
         'developer-id',
         '--app',
@@ -497,7 +498,7 @@ describe('macOS native finalization', () => {
     const result = run(
       process.execPath,
       [
-        'scripts/finalize-macos.mjs',
+        ...nodeTsArgs('scripts/finalize-macos.ts'),
         '--mode',
         'developer-id',
         '--app',
@@ -530,7 +531,7 @@ describe('macOS native finalization', () => {
     const result = run(
       process.execPath,
       [
-        'scripts/finalize-macos.mjs',
+        ...nodeTsArgs('scripts/finalize-macos.ts'),
         '--mode',
         'developer-id',
         '--app',

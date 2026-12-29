@@ -5,9 +5,10 @@
 # Developer ID signed/notarized, so Gatekeeper/stapler checks are stubbed here
 # while checksum, real codesign verification, ditto extraction, MCP launcher,
 # atomic replacement, repair, and user-data preservation run on macOS. Signed
-# tag releases verify real Gatekeeper and notarization in finalize-macos.mjs.
+# tag releases verify real Gatekeeper and notarization in finalize-macos.ts.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+TSX_LOADER="${CARTAPACIO_TSX_LOADER:-$ROOT/node_modules/tsx/dist/loader.mjs}"
 VERSION="${1:-}"
 ARCH="${2:-}"
 DIST="${3:-$ROOT/dist}"
@@ -83,7 +84,7 @@ updated: 2026-12-28T00:00:00+00:00
 
 macOS packaged app smoke fixture.
 NOTE
-HOME="$SMOKE_DIR/home" node "$ROOT/scripts/packaged-app-smoke.mjs" \
+HOME="$SMOKE_DIR/home" node --import "$TSX_LOADER" "$ROOT/scripts/packaged-app-smoke.ts" \
   "$PREFIX/Cartapacio.app/Contents/MacOS/Cartapacio" \
   "$SMOKE_DIR/home/smoke-notebook"
 BEFORE=$(shasum -a 256 \

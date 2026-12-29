@@ -1,9 +1,20 @@
 #!/usr/bin/env node
-/** Fails when any source file exceeds the 1,000-line repository limit. */
+/**
+ * Repository source line-limit gate. Fails when any TypeScript, Vue, or CSS
+ * source file exceeds the 1,000-line limit outside generated, documentation,
+ * dependency, and local scratch directories.
+ */
+
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+interface LineLimitViolation {
+  file: string;
+  lines: number;
+}
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SKIP = new Set([
   'node_modules',
   'out',
@@ -17,18 +28,19 @@ const SKIP = new Set([
   'assets',
   'packaging'
 ]);
-const EXTENSIONS = new Set(['.ts', '.vue', '.mjs', '.js', '.css']);
+const EXTENSIONS = new Set(['.ts', '.vue', '.css']);
 const LIMIT = 1000;
-const violations = [];
+const violations: LineLimitViolation[] = [];
 
-/** Recursively walks source files. */
-function walk(dir) {
+/** Recursively walks source files and records anything over the line limit. */
+function walk(dir: string): void {
   for (const entry of readdirSync(dir)) {
     if (SKIP.has(entry)) continue;
     const full = join(dir, entry);
     const stat = statSync(full);
-    if (stat.isDirectory()) walk(full);
-    else if ([...EXTENSIONS].some((ext) => entry.endsWith(ext))) {
+    if (stat.isDirectory()) {
+      walk(full);
+    } else if ([...EXTENSIONS].some((ext) => entry.endsWith(ext))) {
       const lines = readFileSync(full, 'utf8').split('\n').length;
       if (lines > LIMIT) violations.push({ file: relative(ROOT, full), lines });
     }

@@ -3,9 +3,10 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { nodeTsArgs } from '../helpers/tsx.js';
 
 const ROOT = process.cwd();
-const CLI = resolve(ROOT, 'scripts/check-spec-coverage.mjs');
+const CLI = resolve(ROOT, 'scripts/check-spec-coverage.ts');
 const temps: string[] = [];
 
 function tempRepo(): string {
@@ -51,7 +52,7 @@ function baseSpecs(root: string): void {
 }
 
 function runCli(root: string, args: string[] = []) {
-  return spawnSync(process.execPath, [CLI, ...args], {
+  return spawnSync(process.execPath, nodeTsArgs(CLI, args), {
     cwd: root,
     encoding: 'utf8'
   });
@@ -573,17 +574,21 @@ describe('scenario coverage calculation and policy', () => {
   it('wires link-only verification and full CI coverage gates', () => {
     const verifyScript = readFileSync(join(ROOT, 'scripts/verify.sh'), 'utf8');
     expect(verifyScript.indexOf('openspec validate --all --strict')).toBeLessThan(
-      verifyScript.indexOf('node scripts/check-spec-coverage.mjs --links-only')
+      verifyScript.indexOf(
+        'node --import "$TSX_LOADER" scripts/check-spec-coverage.ts --links-only'
+      )
     );
     const packageJson = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
       scripts: Record<string, string>;
     };
-    expect(packageJson.scripts['check:scenarios']).toBe('node scripts/check-spec-coverage.mjs');
+    expect(packageJson.scripts['check:scenarios']).toBe(
+      'node --import tsx scripts/check-spec-coverage.ts'
+    );
     expect(packageJson.scripts['check:scenarios:links']).toBe(
-      'node scripts/check-spec-coverage.mjs --links-only'
+      'node --import tsx scripts/check-spec-coverage.ts --links-only'
     );
     expect(packageJson.scripts['update:scenario-baseline']).toBe(
-      'node scripts/check-spec-coverage.mjs --update-baseline'
+      'node --import tsx scripts/check-spec-coverage.ts --update-baseline'
     );
     const workflow = readFileSync(join(ROOT, '.github/workflows/verify.yml'), 'utf8');
     expect(workflow.indexOf('npm run test:e2e')).toBeLessThan(

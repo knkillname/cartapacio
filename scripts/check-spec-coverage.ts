@@ -10,21 +10,22 @@
 import { renameSync, writeFileSync, unlinkSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { isAbsolute, resolve } from 'node:path';
-import { extractScenarios } from './spec-scenario-coverage/scenarios.mjs';
-import { loadManifest, updateBaselineDocument } from './spec-scenario-coverage/manifest.mjs';
-import { loadRunnerReport } from './spec-scenario-coverage/reports.mjs';
+import { extractScenarios } from './spec-scenario-coverage/scenarios.ts';
+import { loadManifest, updateBaselineDocument } from './spec-scenario-coverage/manifest.ts';
+import { loadRunnerReport } from './spec-scenario-coverage/reports.ts';
 import {
   evaluateCoverage,
   finalizeCoverage,
   formatHumanReport
-} from './spec-scenario-coverage/coverage.mjs';
+} from './spec-scenario-coverage/coverage.ts';
+import type { CoverageDiagnostic, Runner, RunnerReports } from './spec-scenario-coverage/types.ts';
 
 const DEFAULTS = {
   manifest: 'openspec/coverage.yaml',
   specsDir: 'openspec/specs',
   vitestReport: 'out/test-results/vitest.json',
   playwrightReport: 'out/test-results/playwright.json'
-};
+} as const;
 
 const VALUE_OPTIONS = new Set([
   '--manifest',
@@ -34,9 +35,29 @@ const VALUE_OPTIONS = new Set([
 ]);
 const FLAG_OPTIONS = new Set(['--links-only', '--json', '--update-baseline', '--help']);
 
+type ValueOption = '--manifest' | '--specs-dir' | '--vitest-report' | '--playwright-report';
+
+interface CliOptions {
+  repoRoot: string;
+  manifest: string;
+  specsDir: string;
+  vitestReport: string;
+  playwrightReport: string;
+  linksOnly: boolean;
+  json: boolean;
+  updateBaseline: boolean;
+  help: boolean;
+}
+
+type ParseResult = { options: CliOptions } | { error: string };
+
+function isValueOption(value: string): value is ValueOption {
+  return VALUE_OPTIONS.has(value);
+}
+
 /** Parse CLI arguments into a normalized options object or usage error. */
-function parseArgs(argv) {
-  const options = {
+function parseArgs(argv: readonly string[]): ParseResult {
+  const options: CliOptions = {
     repoRoot: process.cwd(),
     manifest: DEFAULTS.manifest,
     specsDir: DEFAULTS.specsDir,
@@ -54,14 +75,14 @@ function parseArgs(argv) {
       const equal = arg.indexOf('=');
       const name = arg.slice(0, equal);
       const value = arg.slice(equal + 1);
-      if (!VALUE_OPTIONS.has(name)) {
+      if (!isValueOption(name)) {
         return { error: `Unknown or invalid option: ${name}` };
       }
       if (value === '') return { error: `Option ${name} requires a value` };
       assignValue(options, name, value);
       continue;
     }
-    if (VALUE_OPTIONS.has(arg)) {
+    if (isValueOption(arg)) {
       const value = argv[index + 1];
       if (value === undefined || value.startsWith('--')) {
         return { error: `Option ${arg} requires a value` };
@@ -85,17 +106,17 @@ function parseArgs(argv) {
   return { options };
 }
 
-function assignValue(options, name, value) {
+function assignValue(options: CliOptions, name: ValueOption, value: string): void {
   if (name === '--manifest') options.manifest = value;
   else if (name === '--specs-dir') options.specsDir = value;
   else if (name === '--vitest-report') options.vitestReport = value;
   else if (name === '--playwright-report') options.playwrightReport = value;
 }
 
-function printHelp() {
+function printHelp(): void {
   console.log(
     [
-      'Usage: node scripts/check-spec-coverage.mjs [options]',
+      'Usage: node scripts/check-spec-coverage.ts [options]',
       '',
       'Options:',
       '  --manifest <path>          Coverage manifest (default openspec/coverage.yaml)',
@@ -110,7 +131,7 @@ function printHelp() {
   );
 }
 
-function emitDiagnostics(errors, json) {
+function emitDiagnostics(errors: readonly CoverageDiagnostic[], json: boolean): void {
   if (json) {
     process.stdout.write(`${JSON.stringify({ passed: false, diagnostics: errors }, null, 2)}\n`);
     return;
@@ -118,7 +139,7 @@ function emitDiagnostics(errors, json) {
   for (const error of errors) process.stderr.write(`[${error.code}] ${error.message}\n`);
 }
 
-function atomicWrite(path, contents) {
+function atomicWrite(path: string, contents: string): void {
   const tmp = `${path}.${process.pid}.${randomUUID()}.tmp`;
   try {
     writeFileSync(tmp, contents, 'utf8');
@@ -133,7 +154,7 @@ function atomicWrite(path, contents) {
   }
 }
 
-function main() {
+function main(): void {
   const parsed = parseArgs(process.argv.slice(2));
   if ('error' in parsed) {
     process.stderr.write(`${parsed.error}\n`);
@@ -158,11 +179,19 @@ function main() {
     emitDiagnostics(validationErrors, options.json);
     process.exit(1);
   }
+  const manifest = manifestResult.manifest;
+  if (!manifest) {
+    emitDiagnostics(
+      [{ code: 'manifest-invalid', message: 'Coverage manifest could not be loaded' }],
+      options.json
+    );
+    process.exit(1);
+  }
   if (options.linksOnly) {
     const output = {
       linksValid: true,
       scenarios: extracted.scenarios.length,
-      manifestScenarios: manifestResult.manifest.scenarios.length,
+      manifestScenarios: manifest.scenarios.length,
       diagnostics: []
     };
     if (options.json) process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
@@ -174,13 +203,13 @@ function main() {
     return;
   }
 
-  const neededRunners = new Set();
-  for (const entry of manifestResult.manifest.scenarios) {
+  const neededRunners = new Set<Runner>();
+  for (const entry of manifest.scenarios) {
     for (const evidence of entry.evidence) {
       if (evidence.type === 'test') neededRunners.add(evidence.runner);
     }
   }
-  const reports = {};
+  const reports: RunnerReports = {};
   if (neededRunners.has('vitest')) {
     reports.vitest = loadRunnerReport({
       repoRoot: options.repoRoot,
@@ -197,10 +226,17 @@ function main() {
   }
   const coverage = evaluateCoverage({
     scenarios: extracted.scenarios,
-    manifest: manifestResult.manifest,
+    manifest,
     reports
   });
-  const result = finalizeCoverage(coverage, manifestResult.manifest.policy);
+  if (!manifest.policy) {
+    emitDiagnostics(
+      [{ code: 'policy-invalid', message: 'Coverage manifest policy is invalid' }],
+      options.json
+    );
+    process.exit(1);
+  }
+  const result = finalizeCoverage(coverage, manifest.policy);
 
   if (options.updateBaseline) {
     if (!result.passed) {
@@ -229,6 +265,9 @@ function main() {
       process.exit(1);
     }
     try {
+      if (!manifestResult.document) {
+        throw new Error('Coverage manifest document is unavailable');
+      }
       const updated = updateBaselineDocument(manifestResult.document, result.covered, result.total);
       const manifestAbsolute = isAbsolute(options.manifest)
         ? options.manifest

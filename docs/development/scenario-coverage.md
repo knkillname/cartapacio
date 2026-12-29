@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Scenario Coverage
 created: 2026-12-27T22:45:00+00:00
-updated: 2026-12-29T02:45:00+00:00
+updated: 2026-12-29T04:05:40+00:00
 tags:
   - documentation
   - development
@@ -58,7 +58,7 @@ Other commands:
 ```bash
 npm run check:scenarios:links
 npm run update:scenario-baseline
-node scripts/check-spec-coverage.mjs --json
+node --import tsx scripts/check-spec-coverage.ts --json
 ```
 
 - `check:scenarios:links` validates manifest/spec/evidence structure without reports; `scripts/verify.sh` runs this check after strict OpenSpec validation.

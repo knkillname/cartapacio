@@ -178,7 +178,7 @@ describe('documentation notebook', () => {
     }
     expect(readPage('development/api-documentation.md')).toContain('npm run docs:check');
     expect(readPage('development/api-documentation.md')).toContain('TSDoc');
-    expect(readPage('development/internationalization.md')).toContain('scripts/i18n.mjs compile');
+    expect(readPage('development/internationalization.md')).toContain('scripts/i18n.ts compile');
     expect(readPage('development/locale-verification.md')).toContain('CARTAPACIO_LOCALEDIR');
     expect(readPage('development/verification.md')).toContain('scripts/verify.sh');
     expect(readPage('development/release-checklist.md')).toContain(

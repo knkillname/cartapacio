@@ -347,18 +347,18 @@ describe.skipIf(process.platform !== 'linux')('RPM packaging', () => {
       'dnf reinstall',
       'dnf remove -y cartapacio',
       'xvfb-run -a node',
-      'scripts/rpm-smoke.mjs',
+      'scripts/rpm-smoke.ts',
       'sha256sum',
       'rpm -q cartapacio'
     ]) {
       expect(smoke, command).toContain(command);
     }
-    const smokeRunner = readFileSync(join(ROOT, 'scripts/packaged-app-smoke.mjs'), 'utf8');
+    const smokeRunner = readFileSync(join(ROOT, 'scripts/packaged-app-smoke.ts'), 'utf8');
     expect(smokeRunner).not.toContain('playwright');
     expect(smokeRunner).toContain('Target.attachToTarget');
     expect(smokeRunner).toContain('Page content');
-    expect(readFileSync(join(ROOT, 'scripts/rpm-smoke.mjs'), 'utf8')).toContain(
-      './packaged-app-smoke.mjs'
+    expect(readFileSync(join(ROOT, 'scripts/rpm-smoke.ts'), 'utf8')).toContain(
+      './packaged-app-smoke.ts'
     );
 
     const release = parse(readFileSync(join(ROOT, '.github/workflows/release.yml'), 'utf8')) as {

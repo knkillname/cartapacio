@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { nodeTsArgs } from '../helpers/tsx.js';
 
 const ROOT = process.cwd();
 const temps: string[] = [];
@@ -16,7 +17,7 @@ afterEach(() => {
 });
 
 function check(root: string) {
-  return spawnSync(process.execPath, ['scripts/check-tsconfig.mjs', '--root', root], {
+  return spawnSync(process.execPath, nodeTsArgs('scripts/check-tsconfig.ts', ['--root', root]), {
     cwd: ROOT,
     encoding: 'utf8'
   });
@@ -38,7 +39,7 @@ describe('TypeScript configuration lint', () => {
         }
       }`
     );
-    const result = spawnSync(process.execPath, ['scripts/check-tsconfig.mjs'], {
+    const result = spawnSync(process.execPath, nodeTsArgs('scripts/check-tsconfig.ts'), {
       cwd: ROOT,
       encoding: 'utf8'
     });

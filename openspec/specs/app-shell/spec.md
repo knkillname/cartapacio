@@ -51,7 +51,7 @@ The TypeScript project MUST include versioned strict lint, formatting, typecheck
 - **THEN** the ESLint, Prettier, TypeScript, and Vitest configuration files are versioned alongside the package manifest
 
 ### Requirement: Source file line limit
-Every TypeScript, Vue, JavaScript, MJS, and CSS source file in the repository MUST contain no more than 1000 lines, and the test/verification suite MUST fail with a report naming each offending file and its line count when the limit is exceeded.
+Every TypeScript, Vue, and CSS source file in the repository MUST contain no more than 1000 lines, and the test/verification suite MUST fail with a report naming each offending file and its line count when the limit is exceeded.
 
 #### Scenario: Source files stay within the line limit
 - **WHEN** `npm run check:limits` runs during verification

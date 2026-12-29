@@ -6,10 +6,24 @@
  * catches editors' TypeScript 6/7 migration diagnostics without changing the
  * project's TypeScript 5.9 compiler used by vue-tsc.
  */
+
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+
+interface DeprecatedOption {
+  deprecatedKey: boolean;
+  message: string;
+  deprecatedValues: Map<string, string>;
+}
+
+interface SchemaDeprecationMessages {
+  deprecated?: unknown;
+  deprecationMessage?: unknown;
+  enum?: unknown;
+  enumDescriptions?: unknown;
+}
 
 const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SKIP = new Set([
@@ -25,18 +39,25 @@ const SKIP = new Set([
   'assets',
   'packaging'
 ]);
+const SECTIONS = ['compilerOptions', 'typeAcquisition', 'watchOptions'] as const;
+
+/** Return whether a value is a non-array record. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 /** Parse optional `--root <directory>` argument. */
-function targetRoot() {
+function targetRoot(): string {
   const args = process.argv.slice(2);
   if (args.length === 0) return PACKAGE_ROOT;
-  if (args.length === 2 && args[0] === '--root') return args[1];
-  console.error('Usage: scripts/check-tsconfig.mjs [--root <directory>]');
+  const [option, root] = args;
+  if (args.length === 2 && option === '--root' && root !== undefined) return root;
+  console.error('Usage: scripts/check-tsconfig.ts [--root <directory>]');
   process.exit(2);
 }
 
 /** Recursively collect tsconfig/jsconfig files outside generated/vendor directories. */
-function collectConfigFiles(dir, output = []) {
+function collectConfigFiles(dir: string, output: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
     if (SKIP.has(entry)) continue;
     const full = join(dir, entry);
@@ -47,28 +68,37 @@ function collectConfigFiles(dir, output = []) {
   return output;
 }
 
-/** Recursively visit every schema object. */
-function visitSchema(node, callback) {
-  if (!node || typeof node !== 'object') return;
-  callback(node);
-  if (Array.isArray(node)) {
-    for (const item of node) visitSchema(item, callback);
+/** Recursively visit every schema record. */
+function visitSchema(value: unknown, callback: (node: SchemaDeprecationMessages) => void): void {
+  if (Array.isArray(value)) {
+    for (const item of value) visitSchema(item, callback);
     return;
   }
-  for (const value of Object.values(node)) visitSchema(value, callback);
+  if (!isRecord(value)) return;
+  callback(value);
+  for (const child of Object.values(value)) visitSchema(child, callback);
+}
+
+/** Return a record of schema properties from a nested schema object. */
+function schemaProperties(value: unknown): Record<string, unknown> {
+  return isRecord(value) && isRecord(value.properties) ? value.properties : {};
 }
 
 /** Build deprecated option/value metadata from a TypeScript tsconfig schema. */
-function buildDeprecations(schema) {
-  const options = new Map();
-  const sections = ['compilerOptions', 'typeAcquisition', 'watchOptions'];
-  for (const section of sections) {
-    const properties =
-      schema.definitions?.[section]?.properties ?? schema.properties?.[section]?.properties ?? {};
+function buildDeprecations(schema: unknown): Map<string, DeprecatedOption> {
+  const options = new Map<string, DeprecatedOption>();
+  const definitions = isRecord(schema) && isRecord(schema.definitions) ? schema.definitions : {};
+  for (const section of SECTIONS) {
+    const sectionProperties = isRecord(definitions[section])
+      ? schemaProperties(definitions[section])
+      : {};
+    const rootProperties = schemaProperties(schema);
+    const fallback = schemaProperties(rootProperties[section]);
+    const properties = Object.keys(sectionProperties).length > 0 ? sectionProperties : fallback;
     for (const [name, property] of Object.entries(properties)) {
       let deprecatedKey = false;
       let keyMessage = '';
-      const deprecatedValues = new Map();
+      const deprecatedValues = new Map<string, string>();
       visitSchema(property, (node) => {
         if (node.deprecated === true) {
           deprecatedKey = true;
@@ -76,9 +106,11 @@ function buildDeprecations(schema) {
             keyMessage = node.deprecationMessage;
           }
         }
-        if (Array.isArray(node.enum) && Array.isArray(node.enumDescriptions)) {
-          node.enum.forEach((value, index) => {
-            const description = node.enumDescriptions[index];
+        const enumValues = node.enum;
+        const enumDescriptions = node.enumDescriptions;
+        if (Array.isArray(enumValues) && Array.isArray(enumDescriptions)) {
+          enumValues.forEach((value, index) => {
+            const description = enumDescriptions[index];
             if (
               typeof value === 'string' &&
               typeof description === 'string' &&
@@ -102,24 +134,25 @@ function buildDeprecations(schema) {
 }
 
 /** Extract the position-free text of a TypeScript-style JSON parse error. */
-function parseErrorMessage(error) {
+function parseErrorMessage(error: ts.Diagnostic | undefined): string {
   if (!error) return '';
   if (typeof error.messageText === 'string') return error.messageText;
-  if (error.messageText && typeof error.messageText.messageText === 'string') {
-    return error.messageText.messageText;
+  const nested: unknown = error.messageText;
+  if (isRecord(nested) && typeof nested.messageText === 'string') {
+    return nested.messageText;
   }
   return 'Invalid JSON configuration';
 }
 
-const schema = JSON.parse(
+const parsedSchema: unknown = JSON.parse(
   readFileSync(
     join(PACKAGE_ROOT, 'node_modules', 'typescript-schema', 'schemas', 'tsconfig.schema.json'),
     'utf8'
   )
 );
-const deprecations = buildDeprecations(schema);
+const deprecations = buildDeprecations(parsedSchema);
 const root = targetRoot();
-const violations = [];
+const violations: string[] = [];
 
 for (const file of collectConfigFiles(root)) {
   const label = relative(root, file) || file;
@@ -128,11 +161,11 @@ for (const file of collectConfigFiles(root)) {
     violations.push(`${label}: ${parseErrorMessage(parsed.error)}`);
     continue;
   }
-  const config = parsed.config;
-  if (!config || typeof config !== 'object') continue;
-  for (const section of ['compilerOptions', 'typeAcquisition', 'watchOptions']) {
+  const config: unknown = parsed.config;
+  if (!isRecord(config)) continue;
+  for (const section of SECTIONS) {
     const values = config[section];
-    if (!values || typeof values !== 'object' || Array.isArray(values)) continue;
+    if (!isRecord(values)) continue;
     for (const [name, value] of Object.entries(values)) {
       const info = deprecations.get(name);
       if (!info) continue;
@@ -141,12 +174,13 @@ for (const file of collectConfigFiles(root)) {
           `${label}: ${section}.${name} is deprecated or removed (${info.message}). See https://aka.ms/ts6`
         );
       }
-      if (typeof value === 'string' && info.deprecatedValues.has(value.toLowerCase())) {
-        violations.push(
-          `${label}: ${section}.${name} value "${value}" is deprecated (${info.deprecatedValues.get(
-            value.toLowerCase()
-          )}). See https://aka.ms/ts6`
-        );
+      if (typeof value === 'string') {
+        const deprecatedValue = info.deprecatedValues.get(value.toLowerCase());
+        if (deprecatedValue !== undefined) {
+          violations.push(
+            `${label}: ${section}.${name} value "${value}" is deprecated (${deprecatedValue}). See https://aka.ms/ts6`
+          );
+        }
       }
     }
   }

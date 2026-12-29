@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
+import { nodeTsArgs } from './helpers/tsx.js';
 import Icon from '../src/renderer/src/components/Icon.vue';
 import { CloseCoordinator, WindowStateTracker } from '../src/electron/main/lifecycle.js';
 
@@ -201,7 +202,7 @@ describe('app-shell scenarios', () => {
       'npm run build',
       'npm run docs:check',
       'openspec validate --all --strict',
-      'node scripts/check-spec-coverage.mjs --links-only',
+      'node --import "$TSX_LOADER" scripts/check-spec-coverage.ts --links-only',
       'scripts/i18n.sh check'
     ];
     let previous = -1;
@@ -225,9 +226,9 @@ describe('app-shell scenarios', () => {
       expect(packageJson.scripts[key], key).toBeTruthy();
     }
     for (const file of [
-      'scripts/check-source-limits.mjs',
-      'scripts/check-tsconfig.mjs',
-      'scripts/check-spec-coverage.mjs',
+      'scripts/check-source-limits.ts',
+      'scripts/check-tsconfig.ts',
+      'scripts/check-spec-coverage.ts',
       'scripts/i18n.sh'
     ]) {
       expect(existsSync(join(ROOT, file)), file).toBe(true);
@@ -251,7 +252,7 @@ describe('app-shell scenarios', () => {
     }
     for (const file of [
       'config/electron.vite.config.ts',
-      'config/eslint.config.js',
+      'config/eslint.config.ts',
       'config/playwright.config.ts',
       'config/prettier.json',
       'config/prettierignore',
@@ -265,6 +266,7 @@ describe('app-shell scenarios', () => {
     for (const removed of [
       'electron.vite.config.ts',
       'eslint.config.js',
+      'config/eslint.config.js',
       'playwright.config.ts',
       'prettier.json',
       '.prettierrc.json',
@@ -281,7 +283,7 @@ describe('app-shell scenarios', () => {
 
   it('keeps strict ESLint, Prettier, TypeScript, and Vitest configuration in the repository', () => {
     for (const file of [
-      'config/eslint.config.js',
+      'config/eslint.config.ts',
       'config/prettier.json',
       'tsconfig.json',
       'config/tsconfig.typedoc.json',
@@ -290,7 +292,7 @@ describe('app-shell scenarios', () => {
     ]) {
       expect(existsSync(join(ROOT, file)), file).toBe(true);
     }
-    const eslint = readRepo('config/eslint.config.js');
+    const eslint = readRepo('config/eslint.config.ts');
     expect(eslint).toContain("from '@eslint/js'");
     expect(eslint).toContain("from 'typescript-eslint'");
     expect(eslint).toContain("from 'eslint-plugin-vue'");
@@ -322,7 +324,7 @@ describe('app-shell scenarios', () => {
       scripts: Record<string, string>;
     };
     expect(packageJson.scripts.lint).toBe(
-      'eslint --config config/eslint.config.js --max-warnings=0 . && node scripts/check-tsconfig.mjs'
+      'eslint --config config/eslint.config.ts --max-warnings=0 . && node --import tsx scripts/check-tsconfig.ts'
     );
     expect(packageJson.scripts.format).toBe(
       'prettier --config config/prettier.json --ignore-path config/prettierignore --write .'
@@ -332,7 +334,7 @@ describe('app-shell scenarios', () => {
   });
 
   it('keeps every repository source file within the 1000-line limit', () => {
-    const result = spawnSync(process.execPath, ['scripts/check-source-limits.mjs'], {
+    const result = spawnSync(process.execPath, nodeTsArgs('scripts/check-source-limits.ts'), {
       cwd: ROOT,
       encoding: 'utf8'
     });
@@ -345,11 +347,11 @@ describe('app-shell scenarios', () => {
     mkdirSync(join(fixture, 'scripts'));
     mkdirSync(join(fixture, 'src'));
     copyFileSync(
-      join(ROOT, 'scripts', 'check-source-limits.mjs'),
-      join(fixture, 'scripts', 'check-source-limits.mjs')
+      join(ROOT, 'scripts', 'check-source-limits.ts'),
+      join(fixture, 'scripts', 'check-source-limits.ts')
     );
     writeFileSync(join(fixture, 'src', 'Okay.ts'), Array(1000).fill('const ok = 1;').join('\n'));
-    const ok = spawnSync(process.execPath, ['scripts/check-source-limits.mjs'], {
+    const ok = spawnSync(process.execPath, nodeTsArgs('scripts/check-source-limits.ts'), {
       cwd: fixture,
       encoding: 'utf8'
     });
@@ -359,7 +361,7 @@ describe('app-shell scenarios', () => {
       join(fixture, 'src', 'TooLong.ts'),
       Array(1001).fill('const tooLong = true;').join('\n')
     );
-    const rejected = spawnSync(process.execPath, ['scripts/check-source-limits.mjs'], {
+    const rejected = spawnSync(process.execPath, nodeTsArgs('scripts/check-source-limits.ts'), {
       cwd: fixture,
       encoding: 'utf8'
     });
@@ -373,7 +375,7 @@ describe('app-shell scenarios', () => {
     expect(template).toContain('Exec=cartapacio %f');
     expect(template).toContain('MimeType=inode/directory;');
     const out = join(tempDir('desktop-folder'), 'Cartapacio.desktop');
-    const result = spawnSync(process.execPath, ['scripts/i18n.mjs', 'desktop', out], {
+    const result = spawnSync(process.execPath, nodeTsArgs('scripts/i18n.ts', ['desktop', out]), {
       cwd: ROOT,
       encoding: 'utf8'
     });

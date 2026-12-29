@@ -2,6 +2,7 @@
 # Build a Linux Electron release tarball, checksum, Debian and RPM packages, and locale assets.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+TSX_LOADER="${CARTAPACIO_TSX_LOADER:-$ROOT/node_modules/tsx/dist/loader.mjs}"
 VERSION=$(node -p "require('${ROOT}/package.json').version")
 ARCH=""
 OUTPUT_DIR="$ROOT/dist"
@@ -36,10 +37,10 @@ fi
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/cartapacio-release.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
-node "$ROOT/scripts/i18n.mjs" check
-node "$ROOT/scripts/i18n.mjs" extract >/dev/null
-node "$ROOT/scripts/i18n.mjs" compile "$WORK/locale"
-node "$ROOT/scripts/i18n.mjs" desktop "$WORK/io.github.cartapacio.Cartapacio.desktop"
+node --import "$TSX_LOADER" "$ROOT/scripts/i18n.ts" check
+node --import "$TSX_LOADER" "$ROOT/scripts/i18n.ts" extract >/dev/null
+node --import "$TSX_LOADER" "$ROOT/scripts/i18n.ts" compile "$WORK/locale"
+node --import "$TSX_LOADER" "$ROOT/scripts/i18n.ts" desktop "$WORK/io.github.cartapacio.Cartapacio.desktop"
 
 TOP="$WORK/cartapacio-linux-${ARCH}"
 mkdir -p "$TOP/lib/cartapacio" "$TOP/share/locale"

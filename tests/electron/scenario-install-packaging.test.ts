@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { nodeTsArgs, TSX_LOADER } from '../helpers/tsx.js';
 import { parse } from 'yaml';
 
 const ROOT = process.cwd();
@@ -121,7 +122,7 @@ function buildPackagingFixture(): PackagingFixture {
     mustRun(BASH, ['scripts/package-release.sh', '--arch', arch, '--output', dist], { env });
   }
   const localeOut = join(base, 'locale');
-  mustRun(process.execPath, ['scripts/i18n.mjs', 'compile', localeOut]);
+  mustRun(process.execPath, nodeTsArgs('scripts/i18n.ts', ['compile', localeOut]));
   const locales = shippedLocales();
   for (const locale of locales) {
     cpSync(
@@ -142,7 +143,7 @@ function copyI18nSourceTree(destination: string, includePackaging = false): void
     cpSync(join(ROOT, entry), join(destination, entry), { recursive: true });
   }
   mkdirSync(join(destination, 'scripts'), { recursive: true });
-  cpSync(join(ROOT, 'scripts', 'i18n.mjs'), join(destination, 'scripts', 'i18n.mjs'));
+  cpSync(join(ROOT, 'scripts', 'i18n.ts'), join(destination, 'scripts', 'i18n.ts'));
   if (includePackaging) {
     for (const entry of [
       'package.json',
@@ -208,12 +209,12 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
   it('invalid shipped catalogs and stale templates fail validation before release publication', () => {
     const repo = tempDir('i18n-invalid');
     copyI18nSourceTree(repo);
-    const script = join(repo, 'scripts', 'i18n.mjs');
+    const script = join(repo, 'scripts', 'i18n.ts');
     const esCatalog = join(repo, 'po', 'es', 'LC_MESSAGES', 'cartapacio.po');
     const installScript = join(repo, 'install.sh');
     const originalEs = readFileSync(esCatalog, 'utf8');
     const originalInstall = readFileSync(installScript, 'utf8');
-    const check = () => run(process.execPath, [script, 'check'], { cwd: repo });
+    const check = () => run(process.execPath, nodeTsArgs(script, ['check']), { cwd: repo });
 
     expect(check().status).toBe(0);
 
@@ -286,13 +287,17 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
     );
     expect(readFileSync(join(ROOT, 'po', 'LINGUAS'), 'utf8')).not.toMatch(/^xx$/m);
 
-    const check = run(process.execPath, ['scripts/i18n.mjs', 'check'], { cwd: repo });
+    const check = run(process.execPath, nodeTsArgs('scripts/i18n.ts', ['check']), { cwd: repo });
     expect(check.status, check.stderr).toBe(0);
     expect(check.stdout).toContain('Translation catalogs OK');
 
-    const compile = run(process.execPath, ['scripts/i18n.mjs', 'compile', 'target/locale'], {
-      cwd: repo
-    });
+    const compile = run(
+      process.execPath,
+      nodeTsArgs('scripts/i18n.ts', ['compile', 'target/locale']),
+      {
+        cwd: repo
+      }
+    );
     expect(compile.status, compile.stderr).toBe(0);
     const compiledEntries = readdirSync(join(repo, 'target', 'locale'));
     expect(compiledEntries).not.toContain('xx');
@@ -303,9 +308,13 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
     }
 
     const desktopPath = join(tempDir('wip-desktop'), 'io.github.cartapacio.Cartapacio.desktop');
-    const desktopRun = run(process.execPath, ['scripts/i18n.mjs', 'desktop', desktopPath], {
-      cwd: repo
-    });
+    const desktopRun = run(
+      process.execPath,
+      nodeTsArgs('scripts/i18n.ts', ['desktop', desktopPath]),
+      {
+        cwd: repo
+      }
+    );
     expect(desktopRun.status, desktopRun.stderr).toBe(0);
     const desktop = readFileSync(desktopPath, 'utf8');
     expect(desktop).not.toContain('[xx]');
@@ -324,7 +333,8 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
           ...process.env,
           CARTAPACIO_SKIP_BUILD: '1',
           CARTAPACIO_OUT_DIR: fixture.out,
-          CARTAPACIO_ELECTRON_DIST: fixture.electron
+          CARTAPACIO_ELECTRON_DIST: fixture.electron,
+          CARTAPACIO_TSX_LOADER: TSX_LOADER
         }
       }
     );
@@ -350,7 +360,10 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
     );
     expect(localeStep?.run).toBeTruthy();
     mkdirSync(join(repo, 'dist'), { recursive: true });
-    const localeAssets = run(BASH, ['-c', localeStep?.run ?? ''], { cwd: repo });
+    const localeAssets = run(BASH, ['-c', localeStep?.run ?? ''], {
+      cwd: repo,
+      env: { ...process.env, CARTAPACIO_TSX_LOADER: TSX_LOADER }
+    });
     expect(localeAssets.status, localeAssets.stderr).toBe(0);
     const published = readdirSync(join(repo, 'dist'));
     expect(published).not.toContain('cartapacio-locale-xx.mo');

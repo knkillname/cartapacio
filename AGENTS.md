@@ -13,7 +13,7 @@ Cartapacio is a personal desktop wiki backed by a local-first Markdown notebook,
 
 ## Source organization
 
-- Organize by domain; files stay at or below 1,000 lines (enforced by `scripts/check-source-limits.mjs`).
+- Organize by domain; files stay at or below 1,000 lines (enforced by `scripts/check-source-limits.ts`).
 - Modules start with a documentation overview. Document exported core APIs with TSDoc; document non-obvious algorithms, accessibility, and security constraints.
 - Core path handles are validated notebook-relative `RelPath` values; platform adapters convert to/from OS paths or handles.
 - All persisted notebook/XDG formats from the Rust reference are preserved on Linux; platform roots are selected through adapters.
