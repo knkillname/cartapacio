@@ -1,8 +1,8 @@
 policy:
   minimumPercent: 99
   baseline:
-    covered: 1021
-    total: 1025
+    covered: 1034
+    total: 1038
 scenarios:
   - spec: productivity-workflow
     requirement: Productivity plugin identity and activation
@@ -10619,3 +10619,145 @@ scenarios:
         file: tests/e2e/app.spec.ts
         title: launches sandboxed, renders a notebook page, toggles Read/Edit, and opens
           Preferences
+  - spec: rpm-packaging
+    requirement: RPM package build script
+    scenario: Builds a valid RPM from a staged tree
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/rpm-packaging.test.ts
+        title: RPM packaging builds a checksummed native RPM with metadata, payload
+          layout, dependencies, and scriptlet
+  - spec: rpm-packaging
+    requirement: RPM package build script
+    scenario: Missing staged inputs or unsupported architecture fails
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/rpm-packaging.test.ts
+        title: RPM packaging rejects missing staged inputs and unsupported architectures
+          before writing output
+  - spec: rpm-packaging
+    requirement: RPM metadata, dependencies, and system layout
+    scenario: Metadata and runtime dependencies are coherent
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/rpm-packaging.test.ts
+        title: RPM packaging builds a checksummed native RPM with metadata, payload
+          layout, dependencies, and scriptlet
+  - spec: rpm-packaging
+    requirement: RPM metadata, dependencies, and system layout
+    scenario: Installed package layout and sandbox permissions are available
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/rpm-packaging.test.ts
+        title: RPM packaging builds a checksummed native RPM with metadata, payload
+          layout, dependencies, and scriptlet
+      - type: test
+        runner: vitest
+        file: tests/electron/rpm-packaging.test.ts
+        title: RPM packaging documents the Fedora container validation and CI dry-run
+          artifact workflow
+  - spec: rpm-packaging
+    requirement: RPM metadata, dependencies, and system layout
+    scenario: RPM does not copy Debian-only hardening
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/rpm-packaging.test.ts
+        title: RPM packaging targets aarch64 fixtures and keeps Debian-only hardening
+          out of the RPM
+  - spec: rpm-packaging
+    requirement: Fedora RPM runtime validation
+    scenario: Install, launch, and remove in Fedora
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/rpm-packaging.test.ts
+        title: RPM packaging documents the Fedora container validation and CI dry-run
+          artifact workflow
+  - spec: rpm-packaging
+    requirement: Fedora RPM runtime validation
+    scenario: Ubuntu-local structural verification works without Fedora
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/rpm-packaging.test.ts
+        title: RPM packaging builds a checksummed native RPM with metadata, payload
+          layout, dependencies, and scriptlet
+  - spec: rpm-packaging
+    requirement: Fedora RPM runtime validation
+    scenario: CI dry run uploads a downloadable RPM artifact
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/rpm-packaging.test.ts
+        title: RPM packaging documents the Fedora container validation and CI dry-run
+          artifact workflow
+  - spec: rpm-packaging
+    requirement: RPM release assets and publication
+    scenario: Release publishes both RPM architectures
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/rpm-packaging.test.ts
+        title: RPM packaging documents the Fedora container validation and CI dry-run
+          artifact workflow
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-packaging.test.ts
+        title: release packaging and Debian scenarios publish validation rejects missing
+          or invalid Debian packages before publishing
+  - spec: rpm-packaging
+    requirement: RPM release assets and publication
+    scenario: Missing or invalid RPM blocks publication
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-packaging.test.ts
+        title: release packaging and Debian scenarios publish validation rejects missing
+          or invalid Debian packages before publishing
+  - spec: rpm-packaging
+    requirement: RPM release assets and publication
+    scenario: Downloaded RPM installs without a package repository
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/rpm-packaging.test.ts
+        title: RPM packaging documents the Fedora container validation and CI dry-run
+          artifact workflow
+      - type: test
+        runner: vitest
+        file: tests/electron/release-packaging.test.ts
+        title: Linux release packaging builds checksummed Electron tarball, localized
+          assets, and Debian package from staged inputs
+  - spec: development-environment
+    requirement: RPM packaging tooling and Fedora validation environment
+    scenario: Ubuntu can run structural RPM tests
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/scenario-install-development-environment.test.ts
+        title: development environment scenarios provides RPM packaging tooling and a
+          Fedora validation environment
+      - type: test
+        runner: vitest
+        file: tests/electron/rpm-packaging.test.ts
+        title: RPM packaging builds a checksummed native RPM with metadata, payload
+          layout, dependencies, and scriptlet
+  - spec: development-environment
+    requirement: RPM packaging tooling and Fedora validation environment
+    scenario: CI provides Fedora runtime validation
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/scenario-install-development-environment.test.ts
+        title: development environment scenarios provides RPM packaging tooling and a
+          Fedora validation environment
+      - type: test
+        runner: vitest
+        file: tests/electron/rpm-packaging.test.ts
+        title: RPM packaging documents the Fedora container validation and CI dry-run
+          artifact workflow

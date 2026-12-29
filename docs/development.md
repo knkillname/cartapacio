@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Development
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-28T22:05:00+00:00
+updated: 2026-12-29T01:35:00+00:00
 tags:
   - documentation
   - development
@@ -20,7 +20,7 @@ Cartapacio is a personal desktop wiki implemented as one TypeScript codebase wit
 - `src/renderer/src/` — sandboxed Vue 3 + Pinia application: components, stores, CodeMirror 6 editor integration, Read-view rendering (including bundled KaTeX and the offline Mermaid SVG renderer), i18n runtime, and CSS design tokens/styles.
 - `tests/` — Vitest unit, contract, component, Electron host, packaging, docs-notebook, and platform-spike suites. Playwright Electron E2E tests run separately with `npm run test:e2e` when configured.
 - `docs/` — this Cartapacio documentation notebook, validated by `tests/docs.test.ts`.
-- `packaging/` and `scripts/` — desktop/AppArmor/fuses templates, deterministic tarball/`.deb` release packaging, installer, strict verification, gettext tooling, and release metadata checks.
+- `packaging/` and `scripts/` — desktop/AppArmor/fuses/RPM templates, deterministic tarball/`.deb`/`.rpm` release packaging, installer, strict verification, gettext tooling, and release metadata checks.
 
 ## Running and building
 
@@ -30,7 +30,7 @@ The core is deliberately portable: Electron adapters implement the ports in `src
 
 ## Platform and degraded-support notes
 
-- **Ubuntu 26.04 (primary release target):** full XDG storage roots, Electron sandbox/AppArmor or setuid `chrome-sandbox` handling, native folder chooser/opener, file watcher, and packaged `.deb`/tarball releases with complete locale catalogs.
+- **Ubuntu 26.04 (primary release target):** full XDG storage roots, Electron sandbox/AppArmor or setuid `chrome-sandbox` handling, native folder chooser/opener, file watcher, and packaged `.deb`/RPM/tarball releases with complete locale catalogs. RPM packages are built from the same staged Electron tree and validated for real install, launch, reinstall, and removal in a Fedora 43 CI container; Ubuntu 26.04 covers structural `rpmbuild`/`rpm` fixture tests, and no local Fedora machine is required.
 - **macOS (secondary development target):** runs the same Electron + Vue + TypeScript codebase, maps app storage through Electron `app.getPath` roots instead of XDG, and runs no Linux `gsettings` subprocess. macOS release signing/notarization and host UI smoke checks are manual development limitations until a macOS release is planned.
 - **Browser and Android (future degraded adapters, post-1.0):** conditional OpenSpec changes are required before implementation. Browser File System Access + IndexedDB + `matchMedia` + polling and Android Capacitor/SAF can use the same core ports, but cannot promise POSIX atomic rename, fsync, permission-bit preservation, symlink semantics, or reliable background watchers. The UI negotiates capability flags and must surface those degraded guarantees instead of silently relaxing storage safety.
 

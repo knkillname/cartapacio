@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-28T23:45:00+00:00
+updated: 2026-12-29T01:45:00+00:00
 tags:
   - documentation
   - development
@@ -11,7 +11,7 @@ tags:
 
 # Spec Parity Audit
 
-This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 33 specifications, 312 requirements, and 1025 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
+This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 34 specifications, 317 requirements, and 1038 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
 
 ## Specification coverage
 
@@ -20,7 +20,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `app-shell` | 8 | 18 | `tests/electron/ipc-security.test.ts`, `tests/electron/lifecycle.test.ts`, `tests/electron/platform-adapters.test.ts`, `tests/electron/release-packaging.test.ts`, `tests/component/shell.test.ts` | Host desktop launch/close and ldd inspection on Ubuntu 26.04 |
 | `code-documentation` | 7 | 13 | `tests/docs.test.ts`, `tests/spikes.test.ts`, `tests/docs-scenarios-code-documentation.test.ts`; `npm run docs:check` strict TypeDoc warnings-as-errors including `notDocumented` | Automated flows plus host UI checklist |
 | `debian-packaging` | 4 | 13 | `tests/electron/release-packaging.test.ts`, `tests/electron/mcp-stdio.test.ts`; `scripts/build-deb.sh` md5sums + dpkg-shlibdeps; release dry run evidence | Packaged .deb install/removal smoke on Ubuntu 26.04 host |
-| `development-environment` | 7 | 10 | `tests/electron/release-readiness.test.ts`; `tests/electron/release-packaging.test.ts`; devcontainer JSON/Dockerfile checks | Devcontainer rebuild and host Wayland/D-Bus session |
+| `development-environment` | 8 | 12 | `tests/electron/release-readiness.test.ts`; `tests/electron/release-packaging.test.ts`; devcontainer JSON/Dockerfile checks | Devcontainer rebuild and host Wayland/D-Bus session |
 | `github-markdown` | 7 | 20 | `tests/unit-core/github-markdown.test.ts`, `tests/component/github-markdown.test.ts`, `tests/unit-core/github-markdown-i18n.test.ts`, `tests/electron/github-markdown.test.ts`, `tests/e2e/app.spec.ts` | Host theme/contrast, keyboard details control, and offline no-network visual checks |
 | `internationalization` | 12 | 36 | `tests/unit-core/i18n.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/unit-core/productivity-i18n.test.ts`, `tests/unit-core/errors-presentation.test.ts`, `tests/component/appearance-i18n.test.ts`, `tests/component/scenario-caps-resources.test.ts`, `tests/electron/locale-adapter.test.ts`, `tests/docs.test.ts` | Host locale data and Orca/dialog visual checks |
 | `journal` | 8 | 22 | `tests/component/journal.test.ts`, `tests/unit-core/notebook-core.test.ts`, `tests/electron/notebook-service.test.ts` | Host date-picker/calendar visual checks under Xvfb or GNOME |
@@ -47,6 +47,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `reading-themes` | 7 | 28 | `tests/unit-core/theme.test.ts`, `tests/unit-core/storage.test.ts`, `tests/component/appearance-i18n.test.ts`, `tests/component/settings.test.ts`, `tests/component/editor-styling.test.ts`, `tests/component/shell.test.ts` | Visual contrast/theme polarity and large-text checks |
 | `release-installer` | 10 | 35 | `tests/electron/release-packaging.test.ts`, `tests/electron/mcp-stdio.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/docs.test.ts` | Host apt install/upgrade/remove and real tag workflow publication |
 | `release-readiness` | 5 | 15 | `tests/electron/release-readiness.test.ts`, `tests/electron/release-packaging.test.ts`, `tests/unit-core/scenario-coverage.test.ts`, `scripts/check-release-metadata.sh` | GitHub Actions hosted run and release publication |
+| `rpm-packaging` | 4 | 11 | `tests/electron/rpm-packaging.test.ts`, `tests/electron/release-packaging.test.ts`, `tests/electron/scenario-install-packaging.test.ts`, `scripts/rpm-fedora-smoke.sh` | Fedora 43 container install/launch/reinstall/remove and GitHub Actions artifact checks |
 | `spec-scenario-coverage` | 6 | 23 | `tests/unit-core/scenario-coverage.test.ts`, `scripts/check-spec-coverage.mjs`, `scripts/spec-scenario-coverage/coverage.mjs`, `scripts/spec-scenario-coverage/manifest.mjs`, `scripts/spec-scenario-coverage/reports.mjs` | CI hosted run and Playwright/Vitest report generation |
 | `shell-plugins` | 9 | 38 | `tests/unit-core/config.test.ts`, `tests/component/settings.test.ts`, `tests/component/github-markdown.test.ts`, `tests/unit-core/github-markdown-i18n.test.ts`, `tests/electron/github-markdown.test.ts`, `tests/component/location-breadcrumbs.test.ts`, `tests/component/journal.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/notebook-ui.test.ts`, `tests/component/productivity-ui.test.ts` | Visual gating/high-contrast and access-key checks |
 | `task-tracking` | 10 | 19 | `tests/unit-core/config.test.ts`, `tests/unit-core/links-tasks.test.ts`, `tests/unit-core/document.test.ts`, `tests/component/settings.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/read-view.test.ts`, `tests/electron/notebook-service.test.ts` | Screen-reader/keyboard checkbox checks |
@@ -65,6 +66,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 - Spec-code alignment change (`align-specs-with-code`) implemented the remaining automated gaps: the bundled-icon About dialog, page-first vocabulary and HIG single-sentence text contract, per-surface GNOME access keys with mnemonic-free accessible names, adaptive Read-view table width with reset/recalculation, structured path-problem/filesystem error localization across all five catalogs, strict TypeDoc `notDocumented` enforcement with a failing-fixture contract test, `New Page`/`New Subpage` creation semantics alignment, non-fatal default-config and missing-last-notebook startup notices, and coalesced watcher overflow/error recovery. Full reports cover 993/997 automated scenarios (99.60 %) with the four host/visual scenarios retained as manual-only evidence, baseline 993/997, and minimum 99 %.
 - Productivity plugin parity audit (`add-productivity-plugin`) added a first-party notebook plugin with localized layout suggestions for all six interface languages, explicit format-preserving path configuration, editor-coordinated capture, destination-first clarification, portable Markdown metadata, situational views, resumable app-local review state, accessibility/localization coverage, and read-only/capture MCP tools with a proposal-only prompt; its default state was later enabled by `update-plugin-defaults`.
 - GitHub Markdown plugin parity audit (`add-github-markdown-plugin`) added a default-enabled notebook-scoped plugin with pure parser extensions for GFM strikethrough, autolinks, and footnotes, GitHub alert normalization, allowlisted HTML sanitization, offline emoji shortcodes, accessible themed Read-view rendering, link-rewrite boundaries, complete six-language catalogs, live documentation examples, and core/component/electron/E2E/security coverage. Full reports cover 1021/1025 automated scenarios (99.61 %) with the four host/visual scenarios retained as manual-only evidence, baseline 1021/1025, and minimum 99 %.
+- RPM packaging change (`add-rpm-packaging`) added a native `rpmbuild` builder and spec reusing the staged Electron tree, automatic ELF dependency generation, `nodejs` and setuid sandbox scriptlet handling, Ubuntu-local `rpm`/`rpmbuild` fixture tests, Fedora 43 container install/launch/reinstall/remove validation, GitHub Actions dry-run RPM artifact uploads, and direct GitHub Release publication without package repositories. Full reports cover 1034/1038 automated scenarios (99.61 %) with the four host/visual scenarios retained as manual-only evidence, baseline 1034/1038, and minimum 99 %.
 - MCP parity audit (`add-mcp-server-and-openmcp`) added the local stdio `cartapacio-mcp` package (`@modelcontextprotocol/sdk` + Ajv), the shared pure catalog and generated `openmcp.json` validated offline against the vendored OpenMCP 1.0.0 schema, multi-workspace headless `NotebookService` mode (`persistGuiState: false`), explicit authorized roots, full tool/resource/prompt coverage, release tarball/installer/Debian packaging with Node 22+ launcher checks and `nodejs` dependency, and automated stdio CRUD/security/EOF and unpacked-release launcher tests.
 
 ## Manual and platform limitations
@@ -81,8 +83,8 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 
 - `bash scripts/verify.sh` (formatting, ESLint, `vue-tsc`, 1,000-line limit, Vitest including packaging/docs/release tests, production build, strict TypeDoc, OpenSpec strict validation, i18n catalog check, and scenario link validation) must pass on the final commit.
 - `xvfb-run -a npm run test:e2e` passes the Electron smoke and scenario UI suites.
-- `npm run check:scenarios` passes at 1021/1025 automated coverage (99.61 %) against the 99 % minimum and 1021/1025 baseline, with four manual-only scenarios reported separately.
-- `openspec validate --all --strict` reports 33 passing specifications.
+- `npm run check:scenarios` passes at 1034/1038 automated coverage (99.61 %) against the 99 % minimum and 1034/1038 baseline, with four manual-only scenarios reported separately.
+- `openspec validate --all --strict` reports 34 passing specifications.
 
 See also: [Verification](verification.md), [Release Checklist](release-checklist.md), [Manual UI Verification](manual-ui-verification.md), and [Platform Spikes](platform-spikes.md).
 

@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Documentation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-28T23:45:00+00:00
+updated: 2026-12-29T01:35:00+00:00
 tags:
   - documentation
   - index
@@ -34,6 +34,7 @@ This `docs/` folder is itself a Cartapacio wiki: open it in Cartapacio to browse
 - **Journal** — jump to today's entry or pick a date; entries are stored as normal pages under `Journal/YYYY/MM/`.
 - **Internal links and resources** — follow relative `.md` links, open missing links and pending pages as drafts, render supported images inline, browse page assets in Resources mode, and keep asset and page paths updated when pages or assets are renamed or moved.
 - **Optional Markdown capabilities and shell plugins** — a right-hand table of contents side panel, Tables, bundled KaTeX LaTeX math, offline Mermaid diagrams, GitHub Markdown (alerts, footnotes, strikethrough, autolinks, safe HTML, and offline emoji), page information in Properties, Journal, and Productivity are enabled by default, while Tasks Explorer and Breadcrumbs are disabled by default; all can be overridden per notebook or in Preferences from generated controls without changing note files.
+- **Native Linux packages** — Ubuntu 26.04 Debian packages and downloadable Fedora-compatible RPM packages with checksums, installed directly from GitHub Releases without third-party repositories or stores, alongside the checksum-verified one-line installer.
 - **Multilingual experience** — complete interface and installer catalogs for Spanish, French, German, Brazilian Portuguese, and Italian alongside the English source, with localized desktop metadata, locale-aware dates and file sizes, and English fallback.
 - **GNOME-inspired desktop experience** — Adwaita-inspired CSS design tokens, accessible Vue controls, light/dark and high-contrast support, keyboard shortcuts, and native folder/file dialogs.
 

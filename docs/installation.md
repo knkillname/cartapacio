@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Installation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-28T22:05:00+00:00
+updated: 2026-12-29T01:35:00+00:00
 tags:
   - documentation
   - installation
@@ -25,6 +25,19 @@ sudo apt install ./cartapacio_<version>_amd64.deb
 `apt` resolves the package's runtime dependencies from Ubuntu repositories (GTK 3 plus the Electron runtime libraries NSS, ALSA, GBM, X11/XTest, XSS, and AT-SPI); use the `arm64` package on `aarch64` machines. The package installs `/usr/bin/cartapacio` and `/usr/bin/cartapacio-mcp`, the Electron application bundle under `/usr/lib/cartapacio/`, the localized desktop entry with its `%f` folder argument, the scalable icon, compiled translation catalogs under `/usr/share/locale/`, an AppArmor profile for the user-namespace sandbox, and license/copyright documentation under `/usr/share/doc/cartapacio/`. The `nodejs` dependency is used by the optional MCP CLI; the desktop app remains usable without Node.js. The package maintainer script also marks the bundled `chrome-sandbox` helper setuid as a fallback when needed.
 
 To upgrade, install a newer `.deb` over the existing package with the same `sudo apt install ./cartapacio_<newer-version>_<arch>.deb` command. To remove Cartapacio, run `sudo apt remove cartapacio`; removal preserves your notebooks, preferences, window/recent state, and Trash outside the package. The one-line user-local installer below remains available as an alternative.
+
+### Install an RPM package
+
+Every release also publishes Fedora-compatible RPM packages for `x86_64` and `aarch64`: `cartapacio-<version>-1.x86_64.rpm` and `cartapacio-<version>-1.aarch64.rpm`, with matching `.sha256` files, directly on GitHub Releases. There is no third-party DNF/Zypper repository or official store listing. Download the RPM and checksum, verify the checksum, and install the local file with your RPM-based distribution's package manager:
+
+```bash
+sha256sum -c cartapacio-<version>-1.x86_64.rpm.sha256
+sudo dnf install ./cartapacio-<version>-1.x86_64.rpm
+```
+
+Use the `aarch64` RPM on `aarch64` machines. The RPM installs `/usr/bin/cartapacio`, `/usr/bin/cartapacio-mcp`, the Electron app bundle under `/usr/lib64/cartapacio/`, the localized desktop entry, scalable icon, compiled locale catalogs under `/usr/share/locale/`, and `LICENSE`; RPM derives the Electron runtime library dependencies from the bundled binary and declares `nodejs` for `cartapacio-mcp`. The `%post` script marks `/usr/lib64/cartapacio/chrome-sandbox` setuid as a fallback when needed. The RPM does not install Debian `md5sums` or the Debian AppArmor profile.
+
+To upgrade or reinstall, download the newer RPM and checksum and run `sudo dnf upgrade ./cartapacio-<newer-version>-1.<arch>.rpm` (or `sudo dnf reinstall ./cartapacio-<version>-1.<arch>.rpm` for the same version). Remove it with `sudo dnf remove cartapacio`; removal preserves notebooks, preferences, state, and Trash outside the package. The package is validated in Fedora 43 in CI; on Ubuntu 26.04 you can build and inspect the RPM structurally with `rpmbuild`/`rpm` tools, while the real install/launch/uninstall check runs in the Fedora CI container.
 
 ### Install with the one-line installer
 
@@ -73,18 +86,20 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-Validate metadata locally with `bash scripts/check-release-metadata.sh v1.0.0`. The `.github/workflows/release.yml` workflow gates publication on the reusable verify workflow and metadata check, then builds Ubuntu 26.04 Electron releases for `x86_64` and `aarch64` using `scripts/package-release.sh` (which stages the Electron app bundle, launcher, icon, LICENSE, localized desktop entry and catalogs, builds the tarball, and delegates `.deb` creation to `scripts/build-deb.sh`), validates shipped translation catalogs and headers before building, compiles `.po` sources for the locales listed in `po/LINGUAS` into staged `.mo`/`.json` catalogs, packages everything with checksums, re-validates the complete asset set, and creates the GitHub Release. Each release publishes `cartapacio-linux-x86_64.tar.gz`, `cartapacio-linux-aarch64.tar.gz`, `cartapacio_<version>_amd64.deb`, `cartapacio_<version>_arm64.deb`, their `.sha256` checksum files, and one small locale asset per shipped locale: `cartapacio-locale-es.mo`, `cartapacio-locale-fr.mo`, `cartapacio-locale-de.mo`, `cartapacio-locale-pt_BR.mo`, and `cartapacio-locale-it.mo`. Release archives contain the compiled catalogs for all shipped locales under `share/locale/` and JSON catalogs under the app resources. Only `.pot`/`.po` text sources are stored in the repository; compiled catalogs are generated during release packaging. See [CHANGELOG.md](https://github.com/knkillname/cartapacio/blob/main/CHANGELOG.md) for the release history and the [Release Checklist](development/release-checklist.md) for the pre-release verification steps.
+Validate metadata locally with `bash scripts/check-release-metadata.sh v1.0.0`. The `.github/workflows/release.yml` workflow gates publication on the reusable verify workflow and metadata check, then builds Ubuntu 26.04 Electron releases for `x86_64` and `aarch64` using `scripts/package-release.sh` (which stages the Electron app bundle, launcher, icon, LICENSE, localized desktop entry and catalogs, builds the tarball, delegates `.deb` creation to `scripts/build-deb.sh`, and delegates `.rpm` creation to `scripts/build-rpm.sh`), validates shipped translation catalogs and headers before building, compiles `.po` sources for the locales listed in `po/LINGUAS` into staged `.mo`/`.json` catalogs, validates RPM metadata and the real package in a Fedora container, packages everything with checksums, re-validates the complete asset set, and creates the GitHub Release. Each release publishes `cartapacio-linux-x86_64.tar.gz`, `cartapacio-linux-aarch64.tar.gz`, `cartapacio_<version>_amd64.deb`, `cartapacio_<version>_arm64.deb`, `cartapacio-<version>-1.x86_64.rpm`, `cartapacio-<version>-1.aarch64.rpm`, their `.sha256` checksum files, and one small locale asset per shipped locale: `cartapacio-locale-es.mo`, `cartapacio-locale-fr.mo`, `cartapacio-locale-de.mo`, `cartapacio-locale-pt_BR.mo`, and `cartapacio-locale-it.mo`. Release archives contain the compiled catalogs for all shipped locales under `share/locale/` and JSON catalogs under the app resources. Only `.pot`/`.po` text sources are stored in the repository; compiled catalogs are generated during release packaging.
+
+The verification workflow runs on push, pull request, and manual `workflow_dispatch` and uploads an unsigned dry-run RPM plus checksum as a downloadable `rpm-dry-run` Actions artifact; download it from the workflow run's Artifacts section and inspect it with `rpm -qp` or install it in a Fedora container without creating a release tag. See [CHANGELOG.md](https://github.com/knkillname/cartapacio/blob/main/CHANGELOG.md) for the release history and the [Release Checklist](development/release-checklist.md) for the pre-release verification steps.
 
 ## Prerequisites for running from source
 
-Cartapacio uses Node.js 22+, Electron 45, electron-vite, TypeScript 5.9, Vue 3, Pinia, and the system gettext tools (`msgfmt`, `msgmerge`). Install dependencies with `npm ci`, then run the development app:
+Cartapacio uses Node.js 22+, Electron 45, electron-vite, TypeScript 5.9, Vue 3, Pinia, and the system gettext tools (`msgfmt`, `msgmerge`). On Ubuntu 26.04, install `rpm`, `cpio`, and `file` as well to run the fixture-based RPM packaging tests locally. Install dependencies with `npm ci`, then run the development app:
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Run the strict verification gate with `bash scripts/verify.sh`; build a release tarball and `.deb` with `bash scripts/package-release.sh --arch x86_64 --output dist` (the default Electron dist path is `node_modules/electron/dist`; override with `CARTAPACIO_ELECTRON_DIST` for fixtures). The packaged desktop launcher sets `CARTAPACIO_LOCALEDIR` to the installed `share/locale` directory, and the Debian package installs an AppArmor profile plus a setuid `chrome-sandbox` fallback for Ubuntu 26.04 sandbox support.
+Run the strict verification gate with `bash scripts/verify.sh`; build a release tarball, `.deb`, and `.rpm` with `bash scripts/package-release.sh --arch x86_64 --output dist` (the default Electron dist path is `node_modules/electron/dist`; override with `CARTAPACIO_ELECTRON_DIST` for fixtures). Run `bash scripts/build-rpm.sh --stage <staged-tree> --version <version> --arch x86_64 --output dist/cartapacio-<version>-1.x86_64.rpm` to build an RPM from an existing staged tree. The packaged desktop launcher resolves both `/usr/lib` and `/usr/lib64` bundles and sets `CARTAPACIO_LOCALEDIR` to the installed `share/locale` directory; the Debian package installs an AppArmor profile plus a setuid `chrome-sandbox` fallback, while the RPM relies on its `%post` setuid fallback and Fedora CI validation.
 
 Run the local MCP server from source with Node.js 22+ after building:
 

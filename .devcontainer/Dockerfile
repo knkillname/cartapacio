@@ -9,6 +9,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     gettext \
     dpkg-dev \
     fakeroot \
+    rpm \
+    cpio \
+    file \
     xvfb \
     libgtk-3-0t64 \
     libatk1.0-0t64 \

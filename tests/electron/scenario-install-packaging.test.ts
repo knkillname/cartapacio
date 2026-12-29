@@ -149,6 +149,7 @@ function copyI18nSourceTree(destination: string, includePackaging = false): void
       'assets',
       'scripts/package-release.sh',
       'scripts/build-deb.sh',
+      'scripts/build-rpm.sh',
       'scripts/i18n.sh'
     ]) {
       const target = join(destination, entry);
@@ -416,6 +417,25 @@ describe('release packaging and Debian scenarios', () => {
     expect(invalid.status).not.toBe(0);
     writeFileSync(debArm64, originalArm64);
     writeFileSync(shaArm64, originalShaArm64);
+
+    const rpmAmd64 = join(repo, 'dist', 'cartapacio-1.0.0-1.x86_64.rpm');
+    const originalRpmAmd64 = readFileSync(rpmAmd64);
+    rmSync(rpmAmd64);
+    const missingRpm = validate();
+    expect(missingRpm.status).not.toBe(0);
+    writeFileSync(rpmAmd64, originalRpmAmd64);
+
+    const rpmArm64 = join(repo, 'dist', 'cartapacio-1.0.0-1.aarch64.rpm');
+    const shaRpmArm64 = `${rpmArm64}.sha256`;
+    const originalRpmArm64 = readFileSync(rpmArm64);
+    const originalShaRpmArm64 = readFileSync(shaRpmArm64, 'utf8');
+    writeFileSync(rpmArm64, 'not an rpm package\n');
+    const garbageRpmHash = createHash('sha256').update(readFileSync(rpmArm64)).digest('hex');
+    writeFileSync(shaRpmArm64, `${garbageRpmHash}  cartapacio-1.0.0-1.aarch64.rpm\n`);
+    const invalidRpm = validate();
+    expect(invalidRpm.status).not.toBe(0);
+    writeFileSync(rpmArm64, originalRpmArm64);
+    writeFileSync(shaRpmArm64, originalShaRpmArm64);
 
     const healthyAgain = validate();
     expect(healthyAgain.status, healthyAgain.stderr).toBe(0);

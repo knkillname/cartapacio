@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a Linux Electron release tarball, checksum, Debian package, and locale assets.
+# Build a Linux Electron release tarball, checksum, Debian and RPM packages, and locale assets.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 VERSION=$(node -p "require('${ROOT}/package.json').version")
@@ -73,6 +73,9 @@ if [ -d "$SELF_DIR/lib/cartapacio" ]; then
 elif [ -d "$SELF_DIR/../lib/cartapacio" ]; then
   ROOT_DIR=$(cd "$SELF_DIR/.." && pwd -P)
   APP_DIR="$ROOT_DIR/lib/cartapacio"
+elif [ -d "$SELF_DIR/../lib64/cartapacio" ]; then
+  ROOT_DIR=$(cd "$SELF_DIR/.." && pwd -P)
+  APP_DIR="$ROOT_DIR/lib64/cartapacio"
 else
   printf 'Cartapacio application bundle is missing\n' >&2
   exit 1
@@ -92,6 +95,8 @@ if [ -d "$SELF_DIR/lib/cartapacio" ]; then
   APP_DIR="$SELF_DIR/lib/cartapacio"
 elif [ -d "$SELF_DIR/../lib/cartapacio" ]; then
   APP_DIR=$(cd "$SELF_DIR/../lib/cartapacio" && pwd -P)
+elif [ -d "$SELF_DIR/../lib64/cartapacio" ]; then
+  APP_DIR=$(cd "$SELF_DIR/../lib64/cartapacio" && pwd -P)
 else
   printf 'Cartapacio application bundle is missing\n' >&2
   exit 1
@@ -131,4 +136,7 @@ tar --sort=name --owner=0 --group=0 --numeric-owner -C "$WORK" -czf "$OUTPUT_DIR
 DEB_OUTPUT="$OUTPUT_DIR/cartapacio_${VERSION}_${DEB_ARCH}.deb"
 CARTAPACIO_DEB_STAGE="$TOP" CARTAPACIO_DEB_VERSION="$VERSION" CARTAPACIO_DEB_ARCH="$DEB_ARCH" \
   CARTAPACIO_DEB_OUTPUT="$DEB_OUTPUT" bash "$ROOT/scripts/build-deb.sh"
+RPM_OUTPUT="$OUTPUT_DIR/cartapacio-${VERSION}-1.${ARCH}.rpm"
+CARTAPACIO_RPM_STAGE="$TOP" CARTAPACIO_RPM_VERSION="$VERSION" CARTAPACIO_RPM_ARCH="$ARCH" \
+  CARTAPACIO_RPM_OUTPUT="$RPM_OUTPUT" bash "$ROOT/scripts/build-rpm.sh"
 printf 'Release assets written to %s\n' "$OUTPUT_DIR"

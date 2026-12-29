@@ -145,6 +145,37 @@ describe('Linux release packaging', () => {
       }).trim().length
     ).toBeGreaterThan(0);
 
+    const rpm = join(dist, 'cartapacio-1.0.0-1.x86_64.rpm');
+    expect(existsSync(rpm)).toBe(true);
+    expect(existsSync(`${rpm}.sha256`)).toBe(true);
+    expect(
+      execFileSync('sha256sum', ['-c', 'cartapacio-1.0.0-1.x86_64.rpm.sha256'], {
+        cwd: dist,
+        encoding: 'utf8'
+      }).length
+    ).toBeGreaterThan(0);
+    expect(run('rpm', ['-qp', '--queryformat', '%{NAME}|%{VERSION}|%{ARCH}\n', rpm]).trim()).toBe(
+      'cartapacio|1.0.0|x86_64'
+    );
+    const rpmFiles = run('rpm', ['-qpl', rpm]);
+    for (const expected of [
+      '/usr/bin/cartapacio',
+      '/usr/bin/cartapacio-mcp',
+      '/usr/lib64/cartapacio/cartapacio',
+      '/usr/share/applications/io.github.cartapacio.Cartapacio.desktop',
+      '/usr/share/locale/es/LC_MESSAGES/cartapacio.mo'
+    ]) {
+      expect(rpmFiles, expected).toContain(expected);
+    }
+    expect(rpmFiles).not.toContain('apparmor');
+    const rpmRoot = join(base, 'rpm-root');
+    mkdirSync(rpmRoot, { recursive: true });
+    run('bash', ['-c', 'rpm2cpio "$1" | (cd "$2" && cpio -idmu --quiet)', '--', rpm, rpmRoot]);
+    const rpmBin = join(rpmRoot, 'usr', 'bin', 'cartapacio');
+    const rpmNotebook = join(base, 'rpm-notebook');
+    mkdirSync(rpmNotebook, { recursive: true });
+    run(rpmBin, [rpmNotebook]);
+
     // Installer installs and updates an existing prefix atomically from a local fixture mirror.
     const prefix = join(base, 'prefix');
     const installEnv = {

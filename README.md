@@ -26,7 +26,7 @@ Cartapacio is a personal desktop wiki that turns an ordinary folder into a thoug
 - 📅 Default-enabled Journal, Productivity, and GitHub Markdown plugins, with optional notebook-scoped Tasks Explorer and global Breadcrumbs.
 - 🌍 Complete translations for Spanish, French, German, Brazilian Portuguese, and Italian alongside English, with locale-aware dates/calendar/file sizes and localized installer output.
 - 🤖 Local stdio MCP server (`cartapacio-mcp`) for authorized notebooks with CRUD/search/task/resource/Trash/config tools, resources, prompts, and a generated OpenMCP 1.0.0 description (`openmcp.json`); no HTTP loopback server or network access.
-- 📦 Ubuntu 26.04 release tarballs and Debian packages with checksums, Electron fuses, AppArmor/setuid sandbox handling, and a checksum-verified user-local installer/updater. macOS runs the same codebase for development; browser and Android degraded adapters are conditional post-1.0 work.
+- 📦 Ubuntu 26.04 release tarballs, Debian packages, and downloadable Fedora-compatible RPM packages with checksums, Electron fuses, AppArmor/setuid sandbox handling, and a checksum-verified user-local installer/updater. macOS runs the same codebase for development; browser and Android degraded adapters are conditional post-1.0 work.
 
 ## Quick start
 
@@ -52,9 +52,17 @@ Alternatively install the Ubuntu 26.04 Debian package for `amd64` or `arm64`:
 sudo apt install ./cartapacio_<version>_amd64.deb
 ```
 
+### 🐧 RPM package
+
+On Fedora and other RPM-based distributions, download the matching `.rpm` and `.sha256` from GitHub Releases, verify the checksum, and install the local package without adding a repository:
+
+```bash
+sudo dnf install ./cartapacio-<version>-1.x86_64.rpm
+```
+
 ### 🔄 Updating and options
 
-Rerunning the install command updates or repairs the user-local installation while preserving notebooks, preferences, and state. Installer options include `--version VERSION`, `--prefix DIR`, and `--no-modify-path`. See [Installation](docs/installation.md) for release layout, `.deb` upgrade/removal commands, runtime dependencies, and localized installer output.
+Rerunning the install command updates or repairs the user-local installation while preserving notebooks, preferences, and state. Installer options include `--version VERSION`, `--prefix DIR`, and `--no-modify-path`. See [Installation](docs/installation.md) for release layout, `.deb`/`.rpm` upgrade and removal commands, runtime dependencies, localized installer output, and CI dry-run RPM artifact instructions.
 
 ## 🗂️ A personal wiki is just a folder
 

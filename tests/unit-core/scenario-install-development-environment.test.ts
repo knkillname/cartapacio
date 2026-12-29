@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
 const ROOT = process.cwd();
 const DOCKERFILE = readFileSync(join(ROOT, '.devcontainer', 'Dockerfile'), 'utf8');
@@ -85,5 +86,44 @@ describe('development environment scenarios', () => {
     expect(verify).toContain('gettext');
     const release = readFileSync(join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
     expect(release).toContain('gettext');
+  });
+
+  it('provides RPM packaging tooling and a Fedora validation environment', () => {
+    for (const tool of ['rpmbuild', 'rpm']) {
+      const result = run(tool, ['--version']);
+      expect(result.status, `${tool}: ${result.stderr}`).toBe(0);
+    }
+    expect(DOCKERFILE).toContain('rpm');
+    expect(DOCKERFILE).toContain('cpio');
+    expect(DOCKERFILE).toContain('file');
+    const verify = parse(
+      readFileSync(join(ROOT, '.github', 'workflows', 'verify.yml'), 'utf8')
+    ) as {
+      on: Record<string, unknown>;
+      jobs: Record<
+        string,
+        { steps: { run?: string; uses?: string; with?: Record<string, unknown> }[] }
+      >;
+    };
+    expect(verify.on).toHaveProperty('workflow_dispatch');
+    const verifyText = verify.jobs.verify?.steps.map((step) => step.run ?? '').join('\n') ?? '';
+    expect(verifyText).toContain('rpm');
+    expect(verifyText).toContain('cpio');
+    expect(verifyText).toContain('file');
+    expect(verify.jobs.rpm).toBeTruthy();
+    expect(verify.jobs['rpm-fedora']).toBeTruthy();
+    const upload = verify.jobs.rpm?.steps.find((step) =>
+      step.uses?.startsWith('actions/upload-artifact')
+    );
+    expect(upload?.with?.path).toContain('dist/cartapacio-*.rpm');
+    const fedoraText =
+      verify.jobs['rpm-fedora']?.steps.map((step) => step.run ?? '').join('\n') ?? '';
+    expect(fedoraText).toContain('docker run');
+    expect(fedoraText).toContain('fedora:43');
+    expect(fedoraText).toContain('scripts/rpm-fedora-smoke.sh');
+    const release = readFileSync(join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+    expect(release).toContain('rpm cpio file');
+    expect(release).toContain('scripts/rpm-fedora-smoke.sh');
+    expect(release).toContain('dist/cartapacio-*.rpm');
   });
 });
