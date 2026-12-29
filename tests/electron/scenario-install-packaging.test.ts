@@ -136,7 +136,7 @@ function buildPackagingFixture(): PackagingFixture {
 beforeAll(() => {
   if (process.platform !== 'linux') return;
   fixture = buildPackagingFixture();
-});
+}, 120000);
 
 function copyI18nSourceTree(destination: string, includePackaging = false): void {
   for (const entry of ['install.sh', 'po', 'packaging']) {
@@ -403,6 +403,25 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
       writeFileSync(join(repo, 'dist', `${archiveName}.sha256`), `${hash}  ${archiveName}\n`);
     }
 
+    const winSource = join(repo, 'windows-source');
+    const winBundle = join(winSource, 'Cartapacio-win32-x64');
+    mkdirSync(join(winBundle, 'resources', 'app', 'out', 'main'), { recursive: true });
+    mkdirSync(join(winBundle, 'resources', 'locale'), { recursive: true });
+    writeFileSync(join(winBundle, 'Cartapacio.exe'), 'MZ fixture\n');
+    writeFileSync(join(winBundle, 'Cartapacio.ico'), 'ico fixture\n');
+    writeFileSync(join(winBundle, 'LICENSE'), 'MIT\n');
+    writeFileSync(join(winBundle, 'cartapacio-mcp.cmd'), '@echo off\n');
+    writeFileSync(join(winBundle, 'resources', 'app', 'out', 'main', 'mcp.js'), '// mcp\n');
+    writeFileSync(join(winBundle, 'resources', 'locale', 'cartapacio.es.json'), '{}\n');
+    const winArchiveName = 'Cartapacio-1.0.0-win32-x64.zip';
+    const winArchive = join(repo, 'dist', winArchiveName);
+    mustRun('zip', ['-qr', winArchive, 'Cartapacio-win32-x64'], { cwd: winSource });
+    const winHash = createHash('sha256').update(readFileSync(winArchive)).digest('hex');
+    writeFileSync(
+      join(repo, 'dist', `${winArchiveName}.sha256`),
+      `${winHash}  ${winArchiveName}\n`
+    );
+
     const release = parse(readFileSync(join(ROOT, '.github/workflows/release.yml'), 'utf8')) as {
       jobs: {
         publish: {
@@ -489,6 +508,23 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
     expect(invalidMacZip.status).not.toBe(0);
     writeFileSync(macX64, originalMacX64);
     writeFileSync(macX64Sha, originalMacX64Sha);
+
+    const winZip = join(repo, 'dist', 'Cartapacio-1.0.0-win32-x64.zip');
+    const winZipSha = `${winZip}.sha256`;
+    const originalWinZip = readFileSync(winZip);
+    const originalWinZipSha = readFileSync(winZipSha, 'utf8');
+    rmSync(winZip);
+    const missingWindowsZip = validate();
+    expect(missingWindowsZip.status).not.toBe(0);
+    writeFileSync(winZip, originalWinZip);
+
+    writeFileSync(winZip, 'not a zip archive\n');
+    const garbageWinHash = createHash('sha256').update(readFileSync(winZip)).digest('hex');
+    writeFileSync(winZipSha, `${garbageWinHash}  Cartapacio-1.0.0-win32-x64.zip\n`);
+    const invalidWindowsZip = validate();
+    expect(invalidWindowsZip.status).not.toBe(0);
+    writeFileSync(winZip, originalWinZip);
+    writeFileSync(winZipSha, originalWinZipSha);
 
     writeFileSync(macArm64Sha, originalMacArm64Sha);
     const healthyAgain = validate();

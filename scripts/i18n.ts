@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * GNU gettext catalog tooling for Cartapacio.
- * Commands: check (default), extract [out], compile [outDir], desktop [outFile].
+ * Commands: check (default), extract [out], compile [outDir], compile-json [outDir], desktop [outFile].
  * Source `.po` files remain canonical; compiled `.mo` and generated desktop
  * files are written only to ignored output directories.
  */
@@ -328,7 +328,13 @@ function commandCheck(): void {
     const parsed = parsePo(readFileSync(file, 'utf8'));
     const errors = validateCatalog(locale, parsed);
     if (errors.length > 0) throw new Error(errors.join('\n'));
-    msgfmt(['--check', '--check-format', '-o', '/dev/null', file]);
+    msgfmt([
+      '--check',
+      '--check-format',
+      '-o',
+      process.platform === 'win32' ? 'NUL' : '/dev/null',
+      file
+    ]);
   }
   for (const file of walkRepo(ROOT)) {
     if (file.endsWith('.mo'))
@@ -372,6 +378,23 @@ function commandCompile(outDir = 'target/locale'): void {
   console.log(`Compiled ${locales.length} locales into ${relative(ROOT, out)}`);
 }
 
+function commandCompileJson(outDir = 'target/locale'): void {
+  const out = resolve(ROOT, outDir);
+  const locales = shippedLocales();
+  mkdirSync(out, { recursive: true });
+  for (const locale of locales) {
+    const po = join(PO_DIR, locale, 'LC_MESSAGES', 'cartapacio.po');
+    const parsed = parsePo(readFileSync(po, 'utf8'));
+    const errors = validateCatalog(locale, parsed);
+    if (errors.length > 0) throw new Error(errors.join('\n'));
+    writeFileSync(
+      join(out, `cartapacio.${locale}.json`),
+      JSON.stringify({ locale, ...parsed }) + '\n'
+    );
+  }
+  console.log(`Compiled ${locales.length} JSON locale catalogs into ${relative(ROOT, out)}`);
+}
+
 function commandDesktop(outFile?: string): void {
   if (!outFile) throw new Error('desktop requires an output path');
   const out = resolve(ROOT, outFile);
@@ -398,6 +421,7 @@ try {
   if (command === 'check') commandCheck();
   else if (command === 'extract') commandExtract();
   else if (command === 'compile') commandCompile(arg);
+  else if (command === 'compile-json') commandCompileJson(arg);
   else if (command === 'desktop') commandDesktop(arg);
   else throw new Error(`Unknown command: ${command}`);
 } catch (error) {

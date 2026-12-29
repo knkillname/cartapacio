@@ -33,7 +33,7 @@ describe('Electron lifecycle helpers', () => {
     const hidden = join(root, '.hidden');
     mkdirSync(hidden);
     const link = join(root, 'link');
-    symlinkSync(notebook, link);
+    symlinkSync(notebook, link, process.platform === 'win32' ? 'junction' : 'dir');
     expect(parseOpenPathArg(['electron', '.'], root)).toEqual({ kind: 'ok', path: root });
     expect(parseOpenPathArg(['electron', '.'], root, true)).toEqual({ kind: 'none' });
     expect(parseOpenPathArg(['electron', '.', 'notebook'], root, true)).toEqual({
@@ -71,7 +71,7 @@ describe('Electron lifecycle helpers', () => {
     const hidden = join(root, '.hidden');
     mkdirSync(hidden);
     const link = join(root, 'link');
-    symlinkSync(notebook, link);
+    symlinkSync(notebook, link, process.platform === 'win32' ? 'junction' : 'dir');
     const file = join(root, 'note.md');
     writeFileSync(file, '# note\n');
     const queue = new MacOpenFileQueue();

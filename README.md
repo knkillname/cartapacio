@@ -26,7 +26,7 @@ Cartapacio is a personal desktop wiki that turns an ordinary folder into a thoug
 - 📅 Default-enabled Journal, Productivity, and GitHub Markdown plugins, with optional notebook-scoped Tasks Explorer and global Breadcrumbs.
 - 🌍 Complete translations for Spanish, French, German, Brazilian Portuguese, and Italian alongside English, with locale-aware dates/calendar/file sizes and localized installer output.
 - 🤖 Local stdio MCP server (`cartapacio-mcp`) for authorized notebooks with CRUD/search/task/resource/Trash/config tools, resources, prompts, and a generated OpenMCP 1.0.0 description (`openmcp.json`); no HTTP loopback server or network access.
-- 📦 Ubuntu 26.04 release tarballs, Debian packages, downloadable Fedora-compatible RPM packages, and direct-download macOS arm64/x64 ZIPs with checksums, Electron fuses, AppArmor/setuid sandbox handling, and checksum-verified user-local installer/updaters. macOS releases are Developer ID signed, notarized, and installed from GitHub Releases with `install-macos.sh`; browser and Android degraded adapters are conditional post-1.0 work.
+- 📦 Ubuntu 26.04 release tarballs, Debian packages, downloadable Fedora-compatible RPM packages, and direct-download macOS arm64/x64 and Windows x64 ZIPs with checksums, Electron fuses, AppArmor/setuid sandbox handling, and checksum-verified user-local installer/updaters. macOS releases are Developer ID signed/notarized with `install-macos.sh`; Windows releases are Authenticode-signed with `install-windows.ps1`; browser and Android degraded adapters are conditional post-1.0 work.
 
 ## Quick start
 
@@ -60,6 +60,16 @@ wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install-m
 
 Pass `--version VERSION`, `--prefix DIR`, or `--no-modify-path` after `bash -s --`. The installer verifies the ZIP checksum, code signature, Gatekeeper assessment, and notarization ticket, installs `Cartapacio.app` and `cartapacio-mcp` under `~/Applications` by default, and preserves notebooks, preferences, state, and Trash on update or same-version repair. There is no Mac App Store or DMG distribution.
 
+### 🪟 Windows installer
+
+On Windows x64, install the signed release from PowerShell with one command:
+
+```powershell
+irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install-windows.ps1 | iex
+```
+
+Pass `-Version`, `-InstallDir`, `-DesktopShortcut`, or `-Uninstall` (or set `CARTAPACIO_VERSION` / `CARTAPACIO_INSTALL_DIR`). The installer verifies the ZIP checksum and Authenticode signature, installs under `%LOCALAPPDATA%\Programs\Cartapacio` without administrator rights, creates Start Menu and optional Desktop shortcuts plus an Explorer folder context menu, preserves notebooks, preferences, state, and Trash on update or same-version repair, and removes only application artifacts on uninstall. There is no Microsoft Store, MSIX, or NSIS distribution.
+
 ### 📦 Debian package
 
 Alternatively install the Ubuntu 26.04 Debian package for `amd64` or `arm64`:
@@ -78,7 +88,7 @@ sudo dnf install ./cartapacio-<version>-1.x86_64.rpm
 
 ### 🔄 Updating and options
 
-Rerunning the install command updates or repairs the user-local installation while preserving notebooks, preferences, and state; the macOS installer update preserves notebooks, preferences, state, and Trash as well. Installer options include `--version VERSION`, `--prefix DIR`, and `--no-modify-path`. See [Installation](docs/installation.md) for release layout, `.deb`/`.rpm` upgrade and removal commands, macOS signing/notarization secrets, runtime dependencies, localized installer output, and CI dry-run RPM/macOS artifact instructions.
+Rerunning the install command updates or repairs the user-local installation while preserving notebooks, preferences, and state; the macOS and Windows installer updates preserve notebooks, preferences, state, and Trash as well. Installer options include Linux/macOS `--version VERSION`, `--prefix DIR`, and `--no-modify-path`, and Windows `-Version`, `-InstallDir`, `-DesktopShortcut`, and `-Uninstall`. See [Installation](docs/installation.md) for release layout, `.deb`/`.rpm` upgrade and removal commands, macOS and Windows signing secrets, runtime dependencies, localized installer output, and CI dry-run RPM/macOS/Windows artifact instructions.
 
 ## 🗂️ A personal wiki is just a folder
 

@@ -118,7 +118,7 @@ function buildReleaseFixture(): ReleaseFixture {
 beforeAll(() => {
   if (process.platform !== 'linux') return;
   fixture = buildReleaseFixture();
-});
+}, 120000);
 
 function createFakeCurl(): { bin: string; log: string } {
   const base = tempDir('fake-curl');

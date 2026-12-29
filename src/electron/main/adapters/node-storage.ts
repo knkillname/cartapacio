@@ -7,6 +7,8 @@ import { createHash } from 'node:crypto';
 import {
   chmodSync,
   closeSync,
+  constants,
+  copyFileSync,
   fsyncSync,
   linkSync,
   lstatSync,
@@ -37,22 +39,70 @@ import type { StorageAdapter, StoragePath } from '../../../core/ports/storage.js
 
 let tempCounter = 0;
 
+const DIRECTORY_FSYNC_UNSUPPORTED = new Set([
+  'EACCES',
+  'EBADF',
+  'EINVAL',
+  'EISDIR',
+  'ENOSYS',
+  'ENOTSUP',
+  'EPERM'
+]);
+const LINK_UNSUPPORTED = new Set(['EACCES', 'EINVAL', 'ENOSYS', 'ENOTSUP', 'EPERM', 'EXDEV']);
+
+function errorCode(error: unknown): string | undefined {
+  return (error as NodeJS.ErrnoException | null)?.code;
+}
+
+function defaultFsyncDirectory(absolute: string): void {
+  const fd = openSync(absolute, 'r');
+  try {
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** Injectable filesystem behavior used to test Windows filesystem differences on any host. */
+export interface NodeStorageAdapterOptions {
+  /** Create the root directory on construction when it does not exist. */
+  create?: boolean;
+  /** Host platform whose filesystem semantics should be simulated. */
+  platform?: NodeJS.Platform;
+  /** Override case-insensitive path collision checks (defaults on for Windows/macOS). */
+  caseInsensitive?: boolean;
+  /** Override directory fsync implementation for unsupported-fsync tests. */
+  fsyncDirectory?: (absolute: string) => void;
+  /** Override hard-link creation for exclusive-create fallback tests. */
+  linkFile?: (existingPath: string, newPath: string) => void;
+}
+
 /** Node-backed StorageAdapter rooted at one real directory. */
 export class NodeStorageAdapter implements StorageAdapter {
-  readonly capabilities: StorageCapabilities = {
-    atomicRename: true,
-    fsyncFile: true,
-    fsyncDir: true,
-    preserveMode: true,
-    symlinks: true,
-    exclusiveCreate: true,
-    moveDirectory: true,
-    contentHash: 'sha256'
-  };
+  readonly capabilities: StorageCapabilities;
   readonly root: string;
+  private readonly platform: NodeJS.Platform;
+  private readonly caseInsensitive: boolean;
+  private readonly fsyncDirectoryImpl: (absolute: string) => void;
+  private readonly linkFileImpl: (existingPath: string, newPath: string) => void;
 
-  constructor(root: string, options: { create?: boolean } = {}) {
+  constructor(root: string, options: NodeStorageAdapterOptions = {}) {
     this.root = resolve(root);
+    this.platform = options.platform ?? process.platform;
+    this.caseInsensitive =
+      options.caseInsensitive ?? (this.platform === 'win32' || this.platform === 'darwin');
+    this.fsyncDirectoryImpl = options.fsyncDirectory ?? defaultFsyncDirectory;
+    this.linkFileImpl = options.linkFile ?? linkSync;
+    this.capabilities = {
+      atomicRename: true,
+      fsyncFile: true,
+      fsyncDir: this.platform !== 'win32',
+      preserveMode: this.platform !== 'win32',
+      symlinks: true,
+      exclusiveCreate: true,
+      moveDirectory: true,
+      contentHash: 'sha256'
+    };
     if (options.create) mkdirSync(this.root, { recursive: true });
   }
 
@@ -106,11 +156,46 @@ export class NodeStorageAdapter implements StorageAdapter {
   }
 
   private fsyncDirectory(absolute: string): void {
-    const fd = openSync(absolute, 'r');
     try {
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
+      this.fsyncDirectoryImpl(absolute);
+    } catch (error) {
+      if (this.platform === 'win32' && DIRECTORY_FSYNC_UNSUPPORTED.has(errorCode(error) ?? '')) {
+        return;
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Reject paths whose existing components differ only by case on
+   * case-insensitive filesystems so unrelated pages are never overwritten.
+   */
+  private assertNoCaseCollision(rel: RelPath): void {
+    if (!this.caseInsensitive) return;
+    let current = this.root;
+    for (const segment of rel.split('/')) {
+      let entries: string[];
+      try {
+        entries = readdirSync(current);
+      } catch (error) {
+        if (errorCode(error) === 'ENOENT' || errorCode(error) === 'ENOTDIR') return;
+        throw error;
+      }
+      const lower = segment.toLowerCase();
+      if (entries.some((entry) => entry !== segment && entry.toLowerCase() === lower)) {
+        throw new Error(`Case collision path rejected: ${rel}`);
+      }
+      if (!entries.includes(segment)) return;
+      const next = join(current, segment);
+      let stat;
+      try {
+        stat = lstatSync(next);
+      } catch (error) {
+        if (errorCode(error) === 'ENOENT') return;
+        throw error;
+      }
+      if (!stat.isDirectory()) return;
+      current = next;
     }
   }
 
@@ -293,6 +378,7 @@ export class NodeStorageAdapter implements StorageAdapter {
     opts: WriteOptions | undefined,
     exclusive: boolean
   ): Promise<WriteResult> {
+    this.assertNoCaseCollision(rel);
     this.assertNoSymlinks(rel, true);
     this.checkExpected(rel, opts?.expected);
     const absolute = this.resolveRel(rel);
@@ -314,24 +400,53 @@ export class NodeStorageAdapter implements StorageAdapter {
       const parent = dirname(absolute);
       const name = absolute.slice(absolute.lastIndexOf(sep) + 1);
       tempCounter += 1;
-      temp = join(parent, `.${name}.tmp-${process.pid}-${tempCounter}`);
-      const mode =
-        existing?.mode !== undefined && opts?.preserveMode !== false ? existing.mode : 0o666;
-      writeFileSync(temp, bytes, { flag: 'wx', mode });
-      if (existing?.mode !== undefined && opts?.preserveMode !== false)
-        chmodSync(temp, existing.mode);
-      const fd = openSync(temp, 'r+');
+      const tempPath = join(parent, `.${name}.tmp-${process.pid}-${tempCounter}`);
+      temp = tempPath;
+      const preserveMode =
+        this.capabilities.preserveMode &&
+        existing?.mode !== undefined &&
+        opts?.preserveMode !== false;
+      const mode = preserveMode ? existing.mode! : 0o666;
+      writeFileSync(tempPath, bytes, { flag: 'wx', mode });
+      if (preserveMode) chmodSync(tempPath, existing.mode!);
+      const fd = openSync(tempPath, 'r+');
       try {
         fsyncSync(fd);
       } finally {
         closeSync(fd);
       }
       if (exclusive) {
-        linkSync(temp, absolute);
-        unlinkSync(temp);
-        temp = null;
+        try {
+          this.linkFileImpl(tempPath, absolute);
+          unlinkSync(tempPath);
+          temp = null;
+        } catch (error) {
+          if (!LINK_UNSUPPORTED.has(errorCode(error) ?? '')) throw error;
+          // Filesystems without hard links still need an exclusive create that
+          // refuses to overwrite an existing target.
+          try {
+            copyFileSync(tempPath, absolute, constants.COPYFILE_EXCL);
+          } catch (copyError) {
+            if (errorCode(copyError) !== 'EEXIST') {
+              try {
+                unlinkSync(absolute);
+              } catch {
+                // ignore partial cleanup failure
+              }
+            }
+            throw copyError;
+          }
+          const copied = openSync(absolute, 'r+');
+          try {
+            fsyncSync(copied);
+          } finally {
+            closeSync(copied);
+          }
+          unlinkSync(tempPath);
+          temp = null;
+        }
       } else {
-        renameSync(temp, absolute);
+        renameSync(tempPath, absolute);
         temp = null;
       }
       this.fsyncDirectory(parent);
@@ -358,6 +473,7 @@ export class NodeStorageAdapter implements StorageAdapter {
   }
 
   async mkdir(rel: RelPath, opts?: { recursive?: boolean }): Promise<void> {
+    this.assertNoCaseCollision(rel);
     this.assertNoSymlinks(rel, true);
     const absolute = this.resolveRel(rel);
     try {
@@ -374,6 +490,8 @@ export class NodeStorageAdapter implements StorageAdapter {
   }
 
   async rename(from: RelPath, to: RelPath, opts?: WriteOptions): Promise<void> {
+    this.assertNoCaseCollision(from);
+    this.assertNoCaseCollision(to);
     this.assertNoSymlinks(from, true);
     this.assertNoSymlinks(to, true);
     this.checkExpected(from, opts?.expected);
@@ -393,6 +511,7 @@ export class NodeStorageAdapter implements StorageAdapter {
   }
 
   async remove(rel: RelPath): Promise<void> {
+    this.assertNoCaseCollision(rel);
     this.assertNoSymlinks(rel, true);
     const absolute = this.resolveRel(rel);
     const stat = lstatSync(absolute);
@@ -402,6 +521,7 @@ export class NodeStorageAdapter implements StorageAdapter {
   }
 
   async removeTree(rel: RelPath): Promise<void> {
+    this.assertNoCaseCollision(rel);
     this.assertNoSymlinks(rel, true);
     const absolute = this.resolveRel(rel);
     const stat = lstatSync(absolute);

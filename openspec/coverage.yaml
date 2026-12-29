@@ -1,8 +1,8 @@
 policy:
   minimumPercent: 99
   baseline:
-    covered: 1053
-    total: 1057
+    covered: 1075
+    total: 1079
 scenarios:
   - spec: productivity-workflow
     requirement: Productivity plugin identity and activation
@@ -11042,3 +11042,347 @@ scenarios:
       - type: manual
         document: docs/development/verification.md
         section: macOS verification and CI dry-run artifacts
+  - spec: windows-release
+    requirement: Windows Electron host parity
+    scenario: Locale, appearance, and storage use Windows host APIs
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/locale-adapter.test.ts
+        title: host locale directory resolution and catalog loading resolves packaged
+          Windows resources from injected Electron locale values without Unix variables
+      - type: test
+        runner: vitest
+        file: tests/electron/platform-adapters.test.ts
+        title: appearance adapter maps theme polarity, reads nativeTheme, subscribes,
+          and avoids gsettings off Linux
+      - type: test
+        runner: vitest
+        file: tests/electron/node-storage.test.ts
+        title: platform storage roots uses APPDATA/cache fallbacks on Windows when
+          userData is not injected
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow uses
+          shared file URLs, Electron/Windows locale inputs, userData paths, and
+          capability-aware storage
+  - spec: windows-release
+    requirement: Windows Electron host parity
+    scenario: Folder opening and watcher behavior work on Windows
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/lifecycle.test.ts
+        title: Electron lifecycle helpers parses and validates optional folder paths,
+          rejecting invalid/hidden/symlink targets
+      - type: test
+        runner: vitest
+        file: tests/electron/lifecycle.test.ts
+        title: Electron lifecycle helpers queues second-instance paths until the renderer
+          is ready and forwards them in order
+      - type: test
+        runner: vitest
+        file: tests/electron/watcher-reconcile.test.ts
+        title: NodeFileWatcher and reconcile emits debounced batches for external
+          create/change/delete and ignores hidden/temp files
+      - type: test
+        runner: playwright
+        file: tests/e2e/app.spec.ts
+        title: launches sandboxed, renders a notebook page, toggles Read/Edit, and
+          opens Preferences
+  - spec: windows-release
+    requirement: Windows Electron host parity
+    scenario: Security boundaries remain identical
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/ipc-security.test.ts
+        title: Electron security policy helpers denies navigation, window-open,
+          webview attach, and permissions
+      - type: test
+        runner: vitest
+        file: tests/electron/ipc-security.test.ts
+        title: Electron security policy helpers enforces network denial except trusted
+          dev origin and CSP lockdown directives
+      - type: test
+        runner: vitest
+        file: tests/electron/platform-adapters.test.ts
+        title: opener and asset protocol validates external URLs and notebook assets
+          safely
+      - type: test
+        runner: playwright
+        file: tests/e2e/app.spec.ts
+        title: launches sandboxed, renders a notebook page, toggles Read/Edit, and
+          opens Preferences
+  - spec: windows-release
+    requirement: Windows filesystem safety
+    scenario: Atomic page operations succeed on Windows filesystems
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/node-storage.test.ts
+        title: NodeStorageAdapter Windows filesystem compatibility tolerates unsupported
+          directory fsync on Windows while preserving atomic conflict semantics
+      - type: test
+        runner: vitest
+        file: tests/electron/node-storage.test.ts
+        title: NodeStorageAdapter Windows filesystem compatibility falls back to
+          exclusive copies when hard links are unavailable and never overwrites
+  - spec: windows-release
+    requirement: Windows filesystem safety
+    scenario: Unsafe paths and case collisions fail safely
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/node-storage.test.ts
+        title: NodeStorageAdapter Windows filesystem compatibility rejects case-insensitive
+          collisions without modifying unrelated targets
+      - type: test
+        runner: vitest
+        file: tests/electron/node-storage.test.ts
+        title: NodeStorageAdapter Windows filesystem compatibility rejects symlink
+          and junction components for writes, reads, and directory listings
+  - spec: windows-release
+    requirement: Windows portable bundle packaging
+    scenario: Ubuntu fixture staging validates the portable tree
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-packaging.test.ts
+        title: Windows portable bundle staging stages Cartapacio-win32-x64 with
+          executable, resources, locales, license, icon, MCP wrapper, and deterministic
+          ZIP
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-packaging.test.ts
+        title: Windows portable bundle staging supports stage-only output and rejects
+          invalid architectures, icons, and incomplete Electron fixtures
+  - spec: windows-release
+    requirement: Windows portable bundle packaging
+    scenario: Windows CI builds and launches portable ZIP
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow runs
+          a Windows x64 verification job with cross-platform tests, E2E, portable
+          ZIP smoke, and dry-run artifacts
+      - type: manual
+        document: docs/development/verification.md
+        section: Windows verification and CI dry-run artifacts
+  - spec: windows-release
+    requirement: Windows PowerShell installer
+    scenario: Latest release installs with one PowerShell command
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow uses
+          shared file URLs, Electron/Windows locale inputs, userData paths, and
+          capability-aware storage
+      - type: manual
+        document: docs/development/verification.md
+        section: Windows verification and CI dry-run artifacts
+  - spec: windows-release
+    requirement: Windows PowerShell installer
+    scenario: Pinned version and custom install directory work
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow uses
+          shared file URLs, Electron/Windows locale inputs, userData paths, and
+          capability-aware storage
+      - type: manual
+        document: docs/development/verification.md
+        section: Windows verification and CI dry-run artifacts
+  - spec: windows-release
+    requirement: Windows PowerShell installer
+    scenario: Checksum or signature failure aborts installation
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow uses
+          shared file URLs, Electron/Windows locale inputs, userData paths, and
+          capability-aware storage
+      - type: manual
+        document: docs/development/verification.md
+        section: Windows verification and CI dry-run artifacts
+  - spec: windows-release
+    requirement: Windows shortcuts, context menu, updates, and uninstall
+    scenario: Context-menu folder launch uses the normal path flow
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow uses
+          shared file URLs, Electron/Windows locale inputs, userData paths, and
+          capability-aware storage
+      - type: manual
+        document: docs/development/verification.md
+        section: Windows verification and CI dry-run artifacts
+  - spec: windows-release
+    requirement: Windows shortcuts, context menu, updates, and uninstall
+    scenario: Rerunning the installer updates or repairs the app
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow uses
+          shared file URLs, Electron/Windows locale inputs, userData paths, and
+          capability-aware storage
+      - type: manual
+        document: docs/development/verification.md
+        section: Windows verification and CI dry-run artifacts
+  - spec: windows-release
+    requirement: Windows shortcuts, context menu, updates, and uninstall
+    scenario: Failed update leaves previous installation untouched
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow uses
+          shared file URLs, Electron/Windows locale inputs, userData paths, and
+          capability-aware storage
+      - type: manual
+        document: docs/development/verification.md
+        section: Windows verification and CI dry-run artifacts
+  - spec: windows-release
+    requirement: Windows shortcuts, context menu, updates, and uninstall
+    scenario: Uninstall removes application artifacts only
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow uses
+          shared file URLs, Electron/Windows locale inputs, userData paths, and
+          capability-aware storage
+      - type: manual
+        document: docs/development/verification.md
+        section: Windows verification and CI dry-run artifacts
+  - spec: windows-release
+    requirement: Windows Authenticode signing
+    scenario: Unsigned Windows CI remains testable
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow runs
+          a Windows x64 verification job with cross-platform tests, E2E, portable
+          ZIP smoke, and dry-run artifacts
+      - type: manual
+        document: docs/development/verification.md
+        section: Windows verification and CI dry-run artifacts
+  - spec: windows-release
+    requirement: Windows Authenticode signing
+    scenario: Signed tag release is verified
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-packaging.test.ts
+        title: Windows finalization and Authenticode signing signed finalization
+          constructs signtool sign/verify commands, writes ZIP/checksum, and redacts
+          secrets
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow release
+          workflow fails closed on missing secrets, signs/verifies with signtool,
+          smoke-tests, and gates publication
+  - spec: windows-release
+    requirement: Windows Authenticode signing
+    scenario: Missing signing credentials fail release closed
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-packaging.test.ts
+        title: Windows finalization and Authenticode signing fails closed when signing
+          credentials are missing before invoking signtool
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow release
+          workflow fails closed on missing secrets, signs/verifies with signtool,
+          smoke-tests, and gates publication
+  - spec: windows-release
+    requirement: Windows release assets and publication
+    scenario: Release publishes Windows asset
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow release
+          workflow fails closed on missing secrets, signs/verifies with signtool,
+          smoke-tests, and gates publication
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-packaging.test.ts
+        title: release packaging and Debian scenarios publish validation rejects missing
+          or invalid Debian packages before publishing
+  - spec: windows-release
+    requirement: Windows release assets and publication
+    scenario: Missing or invalid Windows asset blocks publication
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-packaging.test.ts
+        title: release packaging and Debian scenarios publish validation rejects missing
+          or invalid Debian packages before publishing
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow release
+          workflow fails closed on missing secrets, signs/verifies with signtool,
+          smoke-tests, and gates publication
+  - spec: windows-release
+    requirement: Windows CI verification and Ubuntu-local testability
+    scenario: Windows runner executes the cross-platform and installer gates
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow runs
+          a Windows x64 verification job with cross-platform tests, E2E, portable
+          ZIP smoke, and dry-run artifacts
+      - type: manual
+        document: docs/development/verification.md
+        section: Windows verification and CI dry-run artifacts
+  - spec: windows-release
+    requirement: Windows CI verification and Ubuntu-local testability
+    scenario: CI dry run uploads a downloadable Windows artifact
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow runs
+          a Windows x64 verification job with cross-platform tests, E2E, portable
+          ZIP smoke, and dry-run artifacts
+      - type: manual
+        document: docs/development/verification.md
+        section: Windows verification and CI dry-run artifacts
+  - spec: windows-release
+    requirement: Windows CI verification and Ubuntu-local testability
+    scenario: Ubuntu validates Windows logic without Windows tools
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-packaging.test.ts
+        title: Windows finalization and Authenticode signing signed finalization
+          constructs signtool sign/verify commands, writes ZIP/checksum, and redacts
+          secrets
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow uses
+          shared file URLs, Electron/Windows locale inputs, userData paths, and
+          capability-aware storage
+      - type: test
+        runner: vitest
+        file: tests/electron/node-storage.test.ts
+        title: NodeStorageAdapter Windows filesystem compatibility falls back to
+          exclusive copies when hard links are unavailable and never overwrites
+      - type: manual
+        document: docs/development/verification.md
+        section: Windows verification and CI dry-run artifacts

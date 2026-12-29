@@ -21,13 +21,14 @@ export function getPlatformCapabilities(
   platform: NodeJS.Platform = process.platform
 ): PlatformCapabilities {
   const linux = platform === 'linux';
+  const windows = platform === 'win32';
   return {
     platform,
     storageRoots: linux ? 'xdg' : 'app-data',
     xdgPreserved: linux,
     atomicRename: true,
-    fsync: true,
-    preserveMode: true,
+    fsync: !windows,
+    preserveMode: !windows,
     symlinks: true,
     recursiveWatcher: true,
     appearance: linux ? 'nativeTheme+gsettings' : 'nativeTheme',

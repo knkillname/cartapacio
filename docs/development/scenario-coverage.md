@@ -70,7 +70,7 @@ node --import tsx scripts/check-spec-coverage.ts --json
 
 - Coverage is `covered scenarios / total scenarios` across all main specs.
 - The minimum check uses exact integer basis-point arithmetic; the ratchet check uses cross-multiplication against the stored baseline ratio so coverage cannot decrease.
-- The policy was seeded from existing tests, then expanded with component/Playwright/installer tests, manual evidence, and the spec-code alignment suite: 1053/1057 scenarios have automated evidence (99.62 %), 4 host/visual scenarios are manual-only, and the policy is minimum 99 % with baseline 1053/1057. Raise the baseline after adding tests rather than lowering it.
+- The policy was seeded from existing tests, then expanded with component/Playwright/installer tests, manual evidence, and the spec-code alignment suite: 1075/1079 scenarios have automated evidence (99.63 %), 4 host/visual scenarios are manual-only, and the policy is minimum 99 % with baseline 1075/1079. Raise the baseline after adding tests rather than lowering it.
 - Manual-only scenarios are visible in reports and coverage totals do not count them as automated coverage.
 
 ## CI integration

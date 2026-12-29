@@ -1,4 +1,4 @@
-/** Host locale directory resolution, Electron/macOS preferences, and compiled catalog loading. */
+/** Host locale directory resolution, Electron/OS preferences, and compiled catalog loading. */
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -107,7 +107,7 @@ export interface HostLocale {
   locale: string;
 }
 
-/** Ordered catalog candidates from injected Electron/macOS locale values. */
+/** Ordered catalog candidates from injected Electron/OS locale values. */
 export function localeCandidatesFromElectron(options: {
   appLocale?: string | undefined;
   preferredLanguages?: readonly string[] | undefined;

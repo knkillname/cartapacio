@@ -155,6 +155,25 @@ describe('host locale directory resolution and catalog loading', () => {
     expect(viaFallback.preferred).toEqual(['it_IT', 'it', 'fr_FR', 'fr', 'es_ES', 'es']);
   });
 
+  it('resolves packaged Windows resources from injected Electron locale values without Unix variables', () => {
+    const resources = join(tempDir('windows-resources'), 'resources');
+    const localeDir = join(resources, 'locale');
+    mkdirSync(localeDir, { recursive: true });
+    writeFileSync(join(localeDir, 'cartapacio.es.json'), catalogJson('es', 'ES'));
+    const loaded = loadHostLocale({
+      env: {},
+      platform: 'win32',
+      isPackaged: true,
+      resourcesPath: resources,
+      appLocale: 'es-MX',
+      preferredLanguages: ['es-MX', 'en-US']
+    });
+    expect(loaded.directory).toBe(localeDir);
+    expect(loaded.locale).toBe('es');
+    expect(loaded.preferred).toEqual(['es_MX', 'es']);
+    expect(loaded.i18n.t('Search Pages')).toBe('ES');
+  });
+
   it('prefers LANGUAGE, then LC_ALL, LC_MESSAGES, and LANG locale candidates', () => {
     const base = tempDir();
     const directory = join(base, 'locale');

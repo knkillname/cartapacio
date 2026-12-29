@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 import { nodeTsArgs } from './helpers/tsx.js';
+import { parse } from 'yaml';
 import Icon from '../src/renderer/src/components/Icon.vue';
 import { CloseCoordinator, WindowStateTracker } from '../src/electron/main/lifecycle.js';
 
@@ -229,10 +230,18 @@ describe('app-shell scenarios', () => {
       'scripts/check-source-limits.ts',
       'scripts/check-tsconfig.ts',
       'scripts/check-spec-coverage.ts',
-      'scripts/i18n.sh'
+      'scripts/i18n.sh',
+      'scripts/verify-platform.sh'
     ]) {
       expect(existsSync(join(ROOT, file)), file).toBe(true);
     }
+    const workflow = parse(readRepo('.github/workflows/verify.yml')) as {
+      jobs: { windows?: { steps: { run?: string; uses?: string }[] } };
+    };
+    expect(workflow.jobs.windows).toBeTruthy();
+    expect((workflow.jobs.windows?.steps ?? []).map((step) => step.run ?? '').join('\n')).toContain(
+      'scripts/verify-platform.sh'
+    );
   });
 
   it('keeps standard root entry points and groups tool configuration under config/', () => {

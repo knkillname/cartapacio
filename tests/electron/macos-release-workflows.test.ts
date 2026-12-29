@@ -33,7 +33,7 @@ interface WorkflowJob {
   steps?: WorkflowStep[];
 }
 
-describe('macOS host and CI verification workflow', () => {
+describe.skipIf(process.platform === 'win32')('macOS host and CI verification workflow', () => {
   it('uses file URLs, Finder open-file queueing, Electron locale inputs, and preserved macOS lifecycle', () => {
     const main = readRepo('src/electron/main/index.ts');
     expect(main).toContain('resolveRendererUrl');

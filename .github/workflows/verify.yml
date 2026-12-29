@@ -212,3 +212,63 @@ jobs:
             dist/Cartapacio-*.zip.sha256
             dist/macos-validation-*.log
           if-no-files-found: error
+
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install Windows verification dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          choco install gettext -y --no-progress
+          $msgfmt = Get-Command msgfmt.exe -ErrorAction SilentlyContinue
+          if (-not $msgfmt) {
+            $found = Get-ChildItem 'C:\ProgramData\chocolatey' -Recurse -Filter msgfmt.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $found) { throw 'msgfmt.exe was not found after installing gettext' }
+            Add-Content -Path $env:GITHUB_PATH -Value $found.DirectoryName
+          }
+          $env:OPENSPEC_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'openspec'
+          irm https://openspec.dev/cli/install.ps1 | iex
+          Add-Content -Path $env:GITHUB_PATH -Value $env:OPENSPEC_INSTALL_DIR
+
+      - name: Install Node dependencies and Electron runtime
+        run: |
+          npm ci
+          node -e "require('electron')"
+
+      - name: Run platform-neutral strict verification suite
+        shell: bash
+        run: bash scripts/verify-platform.sh
+
+      - name: Run Playwright Electron smoke tests
+        run: npm run test:e2e
+
+      - name: Build, validate, and smoke-test Windows ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = node -p "require('./package.json').version"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --import tsx scripts/package-windows.ts --version $version --output dist --skip-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $log = 'dist\windows-validation-x64.log'
+          $output = & pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1 -Version $version -DistDir dist -Mode ci 2>&1
+          $code = $LASTEXITCODE
+          $output | Tee-Object -FilePath $log
+          if ($code -ne 0) { exit $code }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-dry-run-x64
+          path: |
+            dist/Cartapacio-*-win32-x64.zip
+            dist/Cartapacio-*-win32-x64.zip.sha256
+            dist/windows-validation-x64.log
+          if-no-files-found: error

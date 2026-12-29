@@ -49,9 +49,9 @@ describe('development environment scenarios', () => {
     expect(PACKAGE.scripts.build).toBe(
       'electron-vite build --config config/electron.vite.config.ts'
     );
-    const tool = join(ROOT, 'node_modules', '.bin', 'electron-vite');
+    const tool = join(ROOT, 'node_modules', 'electron-vite', 'bin', 'electron-vite.js');
     expect(existsSync(tool)).toBe(true);
-    const version = run(tool, ['--version']);
+    const version = run(process.execPath, [tool, '--version']);
     expect(version.status, version.stderr).toBe(0);
     expect(version.stdout).toContain('electron-vite');
 

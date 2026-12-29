@@ -174,7 +174,7 @@ function callLines(log: string): string[][] {
     .map((line) => line.split('\t'));
 }
 
-describe('macOS app bundle staging', () => {
+describe.skipIf(process.platform === 'win32')('macOS app bundle staging', () => {
   it('stages a Cartapacio.app fixture with identity, icon, resources, locales, license, and MCP launcher', () => {
     const fixture = createMacFixture();
     const result = run(process.execPath, [
@@ -344,7 +344,7 @@ describe('macOS app bundle staging', () => {
   });
 });
 
-describe('macOS native finalization', () => {
+describe.skipIf(process.platform === 'win32')('macOS native finalization', () => {
   it('ad-hoc signs, verifies, zips, and checksums without calling notarization tools', () => {
     const base = tempDir('macos-adhoc');
     const app = createMinimalApp(base);

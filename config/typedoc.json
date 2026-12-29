@@ -11,5 +11,5 @@
   },
   "treatWarningsAsErrors": true,
   "disableSources": true,
-  "ignoredHighlightLanguages": ["mermaid"]
+  "ignoredHighlightLanguages": ["mermaid", "powershell"]
 }

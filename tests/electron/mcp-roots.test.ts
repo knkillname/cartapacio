@@ -46,7 +46,7 @@ describe('MCP authorized roots', () => {
     mkdirSync(hidden);
     writeFileSync(join(base, 'file.txt'), 'x');
     const link = join(base, 'link');
-    symlinkSync(root, link);
+    symlinkSync(root, link, process.platform === 'win32' ? 'junction' : 'dir');
     const roots = new AuthorizedRoots(base);
     expect(() => roots.add('')).toThrow();
     expect(() => roots.add(join(base, 'missing'))).toThrow();
@@ -65,7 +65,7 @@ describe('MCP authorized roots', () => {
     mkdirSync(join(root, 'Sub'), { recursive: true });
     mkdirSync(outside);
     writeFileSync(join(outside, 'Secret.md'), 'secret');
-    symlinkSync(outside, join(root, 'Link'));
+    symlinkSync(outside, join(root, 'Link'), process.platform === 'win32' ? 'junction' : 'dir');
     writeFileSync(join(root, 'Page.md'), 'page');
     const roots = new AuthorizedRoots(base);
     const entry = roots.add(root);

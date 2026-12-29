@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Manual UI Verification
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-29T02:45:00+00:00
+updated: 2026-12-29T03:57:00+00:00
 tags:
   - documentation
   - development
@@ -36,6 +36,10 @@ Some Electron/Vue interactions depend on the host compositor, theme, accessibili
 ## macOS host verification
 
 On a Mac (arm64 or x64), install or update Cartapacio from a signed tag release with the documented `install-macos.sh` one-liner and confirm Gatekeeper accepts the Developer ID signed and notarized `Cartapacio.app` from Finder without an override, the app launches when opened from Finder without `LANG`/`LC_ALL`, the interface locale follows macOS preferred languages, and appearance follows the system light/dark setting without a `gsettings` subprocess. Drag a notebook folder onto the app or use Finder **Open With → Cartapacio**, and confirm the folder is validated and opened through the normal workspace flow while hidden, symlink, and non-directory paths are rejected. Confirm the macOS menu bar contains the standard Cartapacio menu/shortcut conventions, closing the window keeps the app alive and `activate` reopens it, single-instance second launches focus the existing window, and the optional `cartapacio-mcp` launcher checks for Node.js 22 or newer. Rerun the installer for the same and a newer version to confirm atomic replacement and repair preserve notebooks under user folders plus preferences, window state, and Trash under `~/Library/Application Support/cartapacio`; cancel or break a download/checksum/signature/notarization check to confirm the existing install remains usable. Pull-request/main CI uploads ad-hoc `macos-dry-run-<arch>` artifacts for inspection only; they are not notarized official releases and may require an explicit local override to inspect.
+
+## Windows host verification
+
+On a Windows x64 host, install or update Cartapacio from a signed tag release with the documented PowerShell one-liner and confirm Windows launches the installed `Cartapacio.exe` without administrator rights or SmartScreen signature errors for the verified official build. Confirm the Start Menu shortcut opens Cartapacio, `-DesktopShortcut` creates the optional Desktop shortcut, and the per-user Explorer folder context menu **Open in Cartapacio** passes the selected folder as `"%1"` so it opens through the same validated workspace flow as `Cartapacio.exe "C:\path\to\notebook"`; verify hidden, symlink/junction, and non-directory paths are rejected and a second launch forwards to the existing single-instance window. Confirm the interface locale follows Windows preferred languages without Unix `LANG` variables, appearance follows `nativeTheme`, and storage uses `%APPDATA%\cartapacio` without XDG variables. Run `cartapacio-mcp.cmd --version` with Node.js 22+ on `PATH` and confirm a missing/older Node reports the requirement without blocking the desktop app. Rerun the installer for the same and a newer version to confirm atomic repair/replacement preserves notebooks, `%APPDATA%\cartapacio` preferences/state, and Trash; cancel or corrupt a download/checksum/signature check to confirm the previous installation remains usable. Run the uninstall mode and confirm application files, shortcuts, and the HKCU context-menu key are removed while user data stays intact. Pull-request/main CI uploads an unsigned `windows-dry-run-x64` artifact for inspection only; it is not an official signed release.
 
 ## Host desktop and Wayland verification
 

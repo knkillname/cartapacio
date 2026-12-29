@@ -92,7 +92,7 @@ The Electron host MUST run the renderer with context isolation, sandboxing, no N
 - **THEN** the host rejects the command without reading or modifying files outside the authorized workspace root
 
 ### Requirement: Cross-platform host adapters and no loopback server
-The host MUST communicate with the renderer through Electron IPC and MUST NOT run a local HTTP loopback server. Platform-specific behavior MUST be isolated behind core ports so Ubuntu Linux, macOS Electron, and future browser/Android adapters share the isomorphic core without platform imports in core modules.
+The host MUST communicate with the renderer through Electron IPC and MUST NOT run a local HTTP loopback server. Platform-specific behavior MUST be isolated behind core ports so Ubuntu Linux, macOS Electron, Windows Electron, and future browser/Android adapters share the isomorphic core without platform imports in core modules.
 
 #### Scenario: Desktop communication uses IPC
 - **WHEN** the renderer requests notebook data or mutations in the desktop application
@@ -100,4 +100,4 @@ The host MUST communicate with the renderer through Electron IPC and MUST NOT ru
 
 #### Scenario: Platform behavior is isolated
 - **WHEN** core modules are compiled for another host or tested in isolation
-- **THEN** they import no `node:*`, Electron, Vue, or DOM APIs, and OS-specific behavior such as Linux `gsettings` is provided by an optional adapter
+- **THEN** they import no `node:*`, Electron, Vue, or DOM APIs, and OS-specific behavior such as Linux `gsettings` or Windows filesystem/timing differences is provided by an optional adapter

@@ -41,8 +41,15 @@ export function resolveAppRoots(input: RootResolutionInput): AppRootPaths {
       cache: join(xdg('XDG_CACHE_HOME', join(home, '.cache')), 'cartapacio')
     };
   }
-  const userData = input.userData ?? join(home, '.config', 'cartapacio');
-  const cacheBase = input.cacheDir ?? join(userData, 'Cache');
+  const windows = input.platform === 'win32';
+  const appData = input.env.APPDATA?.trim();
+  const localAppData = input.env.LOCALAPPDATA?.trim();
+  const userData =
+    input.userData ??
+    (windows && appData ? join(appData, 'cartapacio') : join(home, '.config', 'cartapacio'));
+  const cacheBase =
+    input.cacheDir ??
+    (windows && localAppData ? join(localAppData, 'Cartapacio', 'Cache') : join(userData, 'Cache'));
   return {
     config: join(userData, 'config'),
     state: join(userData, 'state'),

@@ -34,7 +34,7 @@ function runMetadata(root: string, tag?: string): string {
   return execFileSync('bash', args, { cwd: ROOT, encoding: 'utf8' });
 }
 
-describe('release metadata validation', () => {
+describe.skipIf(process.platform === 'win32')('release metadata validation', () => {
   it('accepts matching package version, tag, dated changelog section, and comparison links', () => {
     const root = metadataFixture();
     expect(runMetadata(root, 'v1.0.0')).toContain('version 1.0.0');

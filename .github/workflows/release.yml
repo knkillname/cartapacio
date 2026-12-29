@@ -255,12 +255,134 @@ jobs:
             dist/Cartapacio-*.zip.sha256
           if-no-files-found: error
 
+  windows:
+    needs:
+      - verify
+      - metadata
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install Windows packaging dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          choco install gettext -y --no-progress
+          $msgfmt = Get-Command msgfmt.exe -ErrorAction SilentlyContinue
+          if (-not $msgfmt) {
+            $found = Get-ChildItem 'C:\ProgramData\chocolatey' -Recurse -Filter msgfmt.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $found) { throw 'msgfmt.exe was not found after installing gettext' }
+            Add-Content -Path $env:GITHUB_PATH -Value $found.DirectoryName
+          }
+
+      - name: Install Node dependencies and Electron runtime
+        run: |
+          npm ci
+          node -e "require('electron')"
+
+      - name: Validate release tag metadata
+        shell: bash
+        run: bash scripts/check-release-metadata.sh "${GITHUB_REF_NAME}"
+
+      - name: Fail closed when Windows Authenticode signing secrets are missing
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $missing = @()
+          foreach ($name in @('WINDOWS_CERTIFICATE_PFX', 'WINDOWS_CERTIFICATE_PASSWORD')) {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
+              Write-Host "::error::Missing required Windows release secret: $name"
+              $missing += $name
+            }
+          }
+          if ($missing.Count -gt 0) { exit 1 }
+
+      - name: Locate Windows SDK signtool
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $signtool = Get-Command signtool.exe -ErrorAction SilentlyContinue
+          if ($signtool) {
+            Add-Content -Path $env:GITHUB_ENV -Value "WINDOWS_SIGNTOOL=$($signtool.Source)"
+          } else {
+            $roots = @([Environment]::GetFolderPath('ProgramFilesX86'), [Environment]::GetFolderPath('ProgramFiles')) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+            $candidates = foreach ($root in $roots) {
+              Get-ChildItem -Path $root -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
+                Where-Object { $_.FullName -match '\\x64\\' }
+            }
+            $selected = $candidates | Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $selected) { throw 'signtool.exe was not found in the Windows Kits installation' }
+            Add-Content -Path $env:GITHUB_ENV -Value "WINDOWS_SIGNTOOL=$($selected.FullName)"
+          }
+
+      - name: Validate translation catalogs
+        shell: bash
+        run: bash scripts/i18n.sh check
+
+      - name: Build production bundles
+        run: npm run build
+
+      - name: Stage Windows portable bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          node --import tsx scripts/package-windows.ts --version $version --output dist --skip-build --stage-only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Sign and finalize Windows ZIP
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          node --import tsx scripts/finalize-windows.ts --mode signed --bundle dist/Cartapacio-win32-x64 --version $version --arch x64 --output-dir dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Validate signed Windows ZIP and run installer smoke
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          $zip = "dist\Cartapacio-$version-win32-x64.zip"
+          $checksum = "$zip.sha256"
+          if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { throw 'Windows release ZIP is missing' }
+          if (-not (Test-Path -LiteralPath $checksum -PathType Leaf)) { throw 'Windows release checksum is missing' }
+          $expected = ((Get-Content -LiteralPath $checksum -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw 'Windows release checksum verification failed' }
+          $log = 'dist\windows-validation-x64.log'
+          $output = & pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1 -Version $version -DistDir dist -Mode release 2>&1
+          $code = $LASTEXITCODE
+          $output | Tee-Object -FilePath $log
+          if ($code -ne 0) { exit $code }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-windows-x64
+          path: |
+            dist/Cartapacio-*-win32-x64.zip
+            dist/Cartapacio-*-win32-x64.zip.sha256
+            dist/windows-validation-x64.log
+          if-no-files-found: error
+
   publish:
     needs:
       - verify
       - metadata
       - build
       - macos
+      - windows
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -311,6 +433,15 @@ jobs:
             unzip -l "$mac_zip" | grep -q 'Cartapacio.app/Contents/MacOS/cartapacio-mcp'
             unzip -l "$mac_zip" | grep -q 'Cartapacio.app/Contents/Resources/locale/cartapacio.es.json'
           done
+          win_zip="dist/Cartapacio-${version}-win32-x64.zip"
+          test -f "$win_zip"
+          (cd dist && sha256sum -c "Cartapacio-${version}-win32-x64.zip.sha256")
+          unzip -tq "$win_zip" >/dev/null
+          unzip -l "$win_zip" | grep -q 'Cartapacio-win32-x64/Cartapacio.exe'
+          unzip -l "$win_zip" | grep -q 'Cartapacio-win32-x64/cartapacio-mcp.cmd'
+          unzip -l "$win_zip" | grep -q 'Cartapacio-win32-x64/Cartapacio.ico'
+          unzip -l "$win_zip" | grep -q 'Cartapacio-win32-x64/LICENSE'
+          unzip -l "$win_zip" | grep -q 'Cartapacio-win32-x64/resources/locale/cartapacio.es.json'
           while IFS= read -r locale || [ -n "$locale" ]; do
             locale=${locale%%#*}
             locale=$(printf '%s' "$locale" | tr -d '[:space:]')

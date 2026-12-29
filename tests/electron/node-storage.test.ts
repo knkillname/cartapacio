@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -22,7 +23,7 @@ import { runStorageContract } from '../contract/storage-contract.js';
 
 const temps: string[] = [];
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'cartapacio-node-storage-'));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'cartapacio-node-storage-')));
   temps.push(dir);
   return dir;
 }
@@ -33,21 +34,24 @@ afterEach(() => {
 runStorageContract('NodeStorageAdapter', () => new NodeStorageAdapter(tempDir()));
 
 describe('NodeStorageAdapter durability and safety', () => {
-  it('preserves original permission bits on overwrite and leaves no temp artifacts', async () => {
-    const root = tempDir();
-    const adapter = new NodeStorageAdapter(root);
-    const path = asRelPath('secret.md');
-    await adapter.writeExclusive(path, new TextEncoder().encode('one'));
-    chmodSync(join(root, 'secret.md'), 0o600);
-    const before = await adapter.baseline(path);
-    await adapter.writeAtomic(path, new TextEncoder().encode('two'), {
-      expected: before,
-      preserveMode: true
-    });
-    expect(statSync(join(root, 'secret.md')).mode & 0o777).toBe(0o600);
-    expect(readdirSync(root).filter((name) => name.includes('.tmp'))).toEqual([]);
-    expect(await adapter.readText(path)).toBe('two');
-  });
+  it.skipIf(process.platform === 'win32')(
+    'preserves original permission bits on overwrite and leaves no temp artifacts',
+    async () => {
+      const root = tempDir();
+      const adapter = new NodeStorageAdapter(root);
+      const path = asRelPath('secret.md');
+      await adapter.writeExclusive(path, new TextEncoder().encode('one'));
+      chmodSync(join(root, 'secret.md'), 0o600);
+      const before = await adapter.baseline(path);
+      await adapter.writeAtomic(path, new TextEncoder().encode('two'), {
+        expected: before,
+        preserveMode: true
+      });
+      expect(statSync(join(root, 'secret.md')).mode & 0o777).toBe(0o600);
+      expect(readdirSync(root).filter((name) => name.includes('.tmp'))).toEqual([]);
+      expect(await adapter.readText(path)).toBe('two');
+    }
+  );
 
   it('rejects stale baselines, exclusive overwrites, non-files, and symlinks', async () => {
     const root = tempDir();
@@ -66,7 +70,9 @@ describe('NodeStorageAdapter durability and safety', () => {
       })
     ).rejects.toThrow('ECONFLICT');
     writeFileSync(join(root, 'plain.md'), 'plain');
-    symlinkSync(join(root, 'plain.md'), join(root, 'link.md'));
+    const outside = join(root, 'outside-dir');
+    mkdirSync(outside);
+    symlinkSync(outside, join(root, 'link.md'), process.platform === 'win32' ? 'junction' : 'dir');
     expect((await adapter.stat(asRelPath('link.md')))?.kind).toBe('symlink');
     await expect(adapter.readText(asRelPath('link.md'))).rejects.toThrow();
     await expect(adapter.writeAtomic(asRelPath('link.md'), new Uint8Array([1]))).rejects.toThrow();
@@ -114,6 +120,107 @@ describe('NodeStorageAdapter durability and safety', () => {
   });
 });
 
+describe('NodeStorageAdapter Windows filesystem compatibility', () => {
+  it('tolerates unsupported directory fsync on Windows while preserving atomic conflict semantics', async () => {
+    const root = tempDir();
+    const denied = Object.assign(new Error('directory fsync unsupported'), { code: 'EPERM' });
+    const adapter = new NodeStorageAdapter(root, {
+      platform: 'win32',
+      caseInsensitive: false,
+      fsyncDirectory: () => {
+        throw denied;
+      }
+    });
+    expect(adapter.capabilities.fsyncDir).toBe(false);
+    expect(adapter.capabilities.preserveMode).toBe(false);
+    const path = asRelPath('Page.md');
+    const first = await adapter.writeExclusive(path, new TextEncoder().encode('one'));
+    await expect(adapter.writeExclusive(path, new TextEncoder().encode('two'))).rejects.toThrow();
+    const current = await adapter.baseline(path);
+    await adapter.writeAtomic(path, new TextEncoder().encode('two'), {
+      expected: current
+    });
+    expect(await adapter.readText(path)).toBe('two');
+    await adapter.rename(path, asRelPath('Renamed.md'));
+    expect(await adapter.readText(asRelPath('Renamed.md'))).toBe('two');
+    await adapter.remove(asRelPath('Renamed.md'));
+    expect(existsSync(join(root, 'Renamed.md'))).toBe(false);
+    expect(first.hash).toHaveLength(64);
+
+    const strict = new NodeStorageAdapter(tempDir(), {
+      platform: 'linux',
+      fsyncDirectory: () => {
+        throw denied;
+      }
+    });
+    await expect(
+      strict.writeExclusive(asRelPath('Fail.md'), new TextEncoder().encode('x'))
+    ).rejects.toThrow(/directory fsync unsupported/);
+  });
+
+  it('falls back to exclusive copies when hard links are unavailable and never overwrites', async () => {
+    const root = tempDir();
+    const linkError = Object.assign(new Error('hard links unsupported'), { code: 'EPERM' });
+    const adapter = new NodeStorageAdapter(root, {
+      platform: 'win32',
+      caseInsensitive: false,
+      linkFile: () => {
+        throw linkError;
+      }
+    });
+    const path = asRelPath('Page.md');
+    const created = await adapter.writeExclusive(path, new TextEncoder().encode('first'));
+    expect(created.hash).toHaveLength(64);
+    expect(await adapter.readText(path)).toBe('first');
+    await expect(
+      adapter.writeExclusive(path, new TextEncoder().encode('second'))
+    ).rejects.toThrow();
+    expect(await adapter.readText(path)).toBe('first');
+    await adapter.writeAtomic(path, new TextEncoder().encode('second'));
+    expect(await adapter.readText(path)).toBe('second');
+    expect(readdirSync(root).filter((name) => name.includes('.tmp'))).toEqual([]);
+  });
+
+  it('rejects case-insensitive collisions without modifying unrelated targets', async () => {
+    const root = tempDir();
+    const adapter = new NodeStorageAdapter(root, { platform: 'win32', caseInsensitive: true });
+    await adapter.writeExclusive(asRelPath('Page.md'), new TextEncoder().encode('upper'));
+    await expect(
+      adapter.writeAtomic(asRelPath('page.md'), new TextEncoder().encode('lower'))
+    ).rejects.toThrow(/Case collision/);
+    expect(await adapter.readText(asRelPath('Page.md'))).toBe('upper');
+    await expect(adapter.remove(asRelPath('page.md'))).rejects.toThrow(/Case collision/);
+    expect(await adapter.readText(asRelPath('Page.md'))).toBe('upper');
+    await expect(adapter.rename(asRelPath('Page.md'), asRelPath('PAGE.md'))).rejects.toThrow(
+      /Case collision/
+    );
+    expect(existsSync(join(root, 'Page.md'))).toBe(true);
+    await adapter.mkdir(asRelPath('Folder'), { recursive: true });
+    await expect(adapter.mkdir(asRelPath('folder'))).rejects.toThrow(/Case collision/);
+    await expect(
+      adapter.copyFile(asRelPath('Page.md'), asRelPath('folder/page.md'))
+    ).rejects.toThrow(/Case collision/);
+    expect(existsSync(join(root, 'folder'))).toBe(false);
+  });
+
+  it('rejects symlink and junction components for writes, reads, and directory listings', async () => {
+    const root = tempDir();
+    const outside = tempDir();
+    writeFileSync(join(outside, 'Secret.md'), 'secret');
+    const link = join(root, 'Linked');
+    symlinkSync(outside, link, process.platform === 'win32' ? 'junction' : 'dir');
+    const adapter = new NodeStorageAdapter(root);
+    await expect(
+      adapter.writeAtomic(asRelPath('Linked/New.md'), new TextEncoder().encode('new'), {
+        createParents: true
+      })
+    ).rejects.toThrow(/Symlink/);
+    await expect(adapter.readText(asRelPath('Linked/Secret.md'))).rejects.toThrow(/Symlink/);
+    await expect(adapter.listDir(asRelPath('Linked'))).rejects.toThrow(/symlink|Not a directory/i);
+    expect(existsSync(join(outside, 'New.md'))).toBe(false);
+  });
+});
+
 describe('platform storage roots', () => {
   it('preserves Linux XDG paths with home fallbacks and overrides', () => {
     expect(
@@ -143,6 +250,24 @@ describe('platform storage roots', () => {
       state: '/st/cartapacio',
       data: '/data/cartapacio',
       cache: '/cache/cartapacio'
+    });
+  });
+
+  it('uses APPDATA/cache fallbacks on Windows when userData is not injected', () => {
+    expect(
+      resolveAppRoots({
+        platform: 'win32',
+        env: {
+          APPDATA: 'C:/Users/user/AppData/Roaming',
+          LOCALAPPDATA: 'C:/Users/user/AppData/Local'
+        },
+        home: 'C:/Users/user'
+      })
+    ).toEqual({
+      config: 'C:/Users/user/AppData/Roaming/cartapacio/config',
+      state: 'C:/Users/user/AppData/Roaming/cartapacio/state',
+      data: 'C:/Users/user/AppData/Roaming/cartapacio/data',
+      cache: 'C:/Users/user/AppData/Local/Cartapacio/Cache/cartapacio'
     });
   });
 

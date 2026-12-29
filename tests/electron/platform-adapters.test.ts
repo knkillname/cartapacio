@@ -1,12 +1,4 @@
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -85,6 +77,14 @@ describe('appearance adapter', () => {
     expect(macReader).not.toHaveBeenCalled();
     mac.subscribe(() => undefined)();
     expect(native.listeners).toEqual([]);
+    const windowsReader = vi.fn(() => 2);
+    const windows = new ElectronThemeProvider({
+      platform: 'win32',
+      nativeTheme: native,
+      readTextScale: windowsReader
+    });
+    expect(await windows.get()).toEqual({ dark: true, highContrast: false, textScale: 1 });
+    expect(windowsReader).not.toHaveBeenCalled();
 
     const linuxReader = vi.fn(() => 1.5);
     const monitorListeners: ((chunk: string) => void)[] = [];
@@ -155,9 +155,14 @@ describe('opener and asset protocol', () => {
     writeFileSync(join(root, 'assets', 'page.md'), '# page');
     writeFileSync(join(root, 'assets', 'tool.desktop'), 'desktop');
     writeFileSync(join(root, 'assets', 'script.sh'), '#!/bin/sh');
-    chmodSync(join(root, 'assets', 'script.sh'), 0o755);
-    writeFileSync(join(root, 'outside.txt'), 'outside');
-    symlinkSync(join(root, 'outside.txt'), join(root, 'assets', 'link.txt'));
+    const outsideDir = join(root, 'outside-dir');
+    mkdirSync(outsideDir);
+    writeFileSync(join(outsideDir, 'outside.pdf'), 'outside');
+    symlinkSync(
+      outsideDir,
+      join(root, 'assets', 'linked-dir'),
+      process.platform === 'win32' ? 'junction' : 'dir'
+    );
 
     const externalCalls: string[] = [];
     const pathCalls: string[] = [];
@@ -180,10 +185,16 @@ describe('opener and asset protocol', () => {
     await opener.openNotebookAsset(workspace, asRelPath('assets/report.pdf'));
     await opener.openNotebookAsset(workspace, asRelPath('assets/page.md'));
     expect(pathCalls[0]).toBe(join(root, 'assets', 'report.pdf'));
-    for (const bad of ['assets/tool.desktop', 'assets/script.sh', 'assets/link.txt']) {
+    for (const bad of [
+      'assets/tool.desktop',
+      'assets/script.sh',
+      'assets/linked-dir/outside.pdf'
+    ]) {
       await expect(opener.openNotebookAsset(workspace, asRelPath(bad)), bad).rejects.toThrow();
     }
-    await expect(opener.openNotebookAsset(workspace, '../outside.txt' as never)).rejects.toThrow();
+    await expect(
+      opener.openNotebookAsset(workspace, '../outside-dir/outside.pdf' as never)
+    ).rejects.toThrow();
     await expect(
       opener.openNotebookAsset(asWorkspaceId('other'), asRelPath('assets/report.pdf'))
     ).rejects.toThrow();
@@ -197,8 +208,14 @@ describe('opener and asset protocol', () => {
     writeFileSync(join(root, 'assets', 'diagram.png'), Uint8Array.from([0x89, 0x50, 0x4e, 0x47]));
     writeFileSync(join(root, 'assets', 'diagram.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
     writeFileSync(join(root, 'assets', 'secret.txt'), 'secret');
-    writeFileSync(join(root, 'outside.png'), 'outside');
-    symlinkSync(join(root, 'outside.png'), join(root, 'assets', 'link.png'));
+    const outsideDir = join(root, 'outside-dir');
+    mkdirSync(outsideDir);
+    writeFileSync(join(outsideDir, 'outside.png'), 'outside');
+    symlinkSync(
+      outsideDir,
+      join(root, 'assets', 'linked-dir'),
+      process.platform === 'win32' ? 'junction' : 'dir'
+    );
     const rootFor = (id: string) => (id === 'ws' ? root : null);
 
     const png = resolveAssetProtocolRequest(
@@ -220,7 +237,7 @@ describe('opener and asset protocol', () => {
     expect(svg.headers['Content-Security-Policy']).toContain("default-src 'none'");
     for (const [url, status] of [
       ['cartapacio-asset://ws/assets/secret.txt', 403],
-      ['cartapacio-asset://ws/assets/link.png', 403],
+      ['cartapacio-asset://ws/assets/linked-dir/outside.png', 403],
       ['cartapacio-asset://ws/assets/missing.png', 404],
       ['cartapacio-asset://ws/assets/%2e%2e/outside.png', 400],
       ['cartapacio-asset://ws/assets/%252e%252e/outside.png', 400],
@@ -248,6 +265,17 @@ describe('opener and asset protocol', () => {
       xdgPreserved: false,
       linuxGsettings: false,
       appearance: 'nativeTheme'
+    });
+    expect(getPlatformCapabilities('win32')).toMatchObject({
+      platform: 'win32',
+      storageRoots: 'app-data',
+      xdgPreserved: false,
+      linuxGsettings: false,
+      appearance: 'nativeTheme',
+      fsync: false,
+      preserveMode: false,
+      openerAllowlist: true,
+      assetProtocol: true
     });
   });
 });

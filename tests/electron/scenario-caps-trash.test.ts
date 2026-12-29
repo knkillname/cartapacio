@@ -95,37 +95,40 @@ describe('persistent trash storage scenarios', () => {
     expect(await service.listTrash()).toEqual([]);
   });
 
-  it('aborts page and resource deletion safely when the trash directory cannot be written', async () => {
-    const base = tempDir();
-    const root = join(base, 'Notebook');
-    mkdirSync(join(root, 'X'), { recursive: true });
-    writeFileSync(join(root, 'Home.md'), note('Home'));
-    const pageText = note('Page', '# Page\n\nKeep this.\n');
-    writeFileSync(join(root, 'Page.md'), pageText);
-    const xText = note('X', '# X\n');
-    writeFileSync(join(root, 'X.md'), xText);
-    writeFileSync(join(root, 'X', 'asset.txt'), 'asset-bytes');
-    const service = makeService(base);
-    await service.init();
-    const opened = await service.openNotebookPath(root, 'open');
-    const ws = service.requireWorkspace(opened.snapshot.workspaceId);
-    const dataRoot = join(base, 'xdg-data', 'cartapacio');
-    chmodSync(dataRoot, 0o555);
-    try {
-      await expect(service.deletePage(ws, 'Page')).rejects.toMatchObject({ code: 'io' });
-      expect(readFileSync(join(root, 'Page.md'), 'utf8')).toBe(pageText);
-      await expect(service.deleteResource(ws, 'X', 'asset.txt')).rejects.toMatchObject({
-        code: 'io'
-      });
-      expect(readFileSync(join(root, 'X.md'), 'utf8')).toBe(xText);
-      expect(readFileSync(join(root, 'X', 'asset.txt'), 'utf8')).toBe('asset-bytes');
-    } finally {
-      chmodSync(dataRoot, 0o755);
+  it.skipIf(process.platform === 'win32')(
+    'aborts page and resource deletion safely when the trash directory cannot be written',
+    async () => {
+      const base = tempDir();
+      const root = join(base, 'Notebook');
+      mkdirSync(join(root, 'X'), { recursive: true });
+      writeFileSync(join(root, 'Home.md'), note('Home'));
+      const pageText = note('Page', '# Page\n\nKeep this.\n');
+      writeFileSync(join(root, 'Page.md'), pageText);
+      const xText = note('X', '# X\n');
+      writeFileSync(join(root, 'X.md'), xText);
+      writeFileSync(join(root, 'X', 'asset.txt'), 'asset-bytes');
+      const service = makeService(base);
+      await service.init();
+      const opened = await service.openNotebookPath(root, 'open');
+      const ws = service.requireWorkspace(opened.snapshot.workspaceId);
+      const dataRoot = join(base, 'xdg-data', 'cartapacio');
+      chmodSync(dataRoot, 0o555);
+      try {
+        await expect(service.deletePage(ws, 'Page')).rejects.toMatchObject({ code: 'io' });
+        expect(readFileSync(join(root, 'Page.md'), 'utf8')).toBe(pageText);
+        await expect(service.deleteResource(ws, 'X', 'asset.txt')).rejects.toMatchObject({
+          code: 'io'
+        });
+        expect(readFileSync(join(root, 'X.md'), 'utf8')).toBe(xText);
+        expect(readFileSync(join(root, 'X', 'asset.txt'), 'utf8')).toBe('asset-bytes');
+      } finally {
+        chmodSync(dataRoot, 0o755);
+      }
+      expect((await service.listResources(ws, 'X')).map((entry) => entry.name)).toEqual([
+        'asset.txt'
+      ]);
     }
-    expect((await service.listResources(ws, 'X')).map((entry) => entry.name)).toEqual([
-      'asset.txt'
-    ]);
-  });
+  );
 
   it('keeps a deleted page in trash and restorable after dismissing undo and restarting', async () => {
     const base = tempDir();

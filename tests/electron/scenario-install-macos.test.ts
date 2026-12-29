@@ -241,7 +241,7 @@ function fileSnapshot(files: string[]): Record<string, string> {
   return snapshot;
 }
 
-describe('macOS one-line installer', () => {
+describe.skipIf(process.platform === 'win32')('macOS one-line installer', () => {
   it('latest release resolves the tag, verifies checksum/signature/notarization, and installs default layout', () => {
     const home = tempDir('macos-home-latest');
     mkdirSync(home, { recursive: true });

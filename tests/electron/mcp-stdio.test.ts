@@ -52,7 +52,11 @@ function parseResult(result: Awaited<ReturnType<Client['callTool']>>): Record<st
 }
 
 beforeAll(() => {
-  execFileSync('npm', ['run', 'build'], { cwd: ROOT, stdio: 'ignore' });
+  execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], {
+    cwd: ROOT,
+    stdio: 'ignore',
+    shell: process.platform === 'win32'
+  });
 });
 
 afterAll(() => {
@@ -99,6 +103,10 @@ describe('MCP production bundle and CLI', () => {
       if (value !== undefined) env[key] = value;
     }
     Object.assign(env, {
+      HOME: base,
+      USERPROFILE: base,
+      APPDATA: join(base, 'appdata'),
+      LOCALAPPDATA: join(base, 'localappdata'),
       XDG_CONFIG_HOME: join(base, 'xdg-config'),
       XDG_STATE_HOME: join(base, 'xdg-state'),
       XDG_DATA_HOME: join(base, 'xdg-data'),
@@ -259,6 +267,10 @@ describe('MCP stdio server integration', () => {
       if (value !== undefined) env[key] = value;
     }
     Object.assign(env, {
+      HOME: base,
+      USERPROFILE: base,
+      APPDATA: join(base, 'appdata'),
+      LOCALAPPDATA: join(base, 'localappdata'),
       XDG_CONFIG_HOME: join(base, 'xdg-config'),
       XDG_STATE_HOME: join(base, 'xdg-state'),
       XDG_DATA_HOME: join(base, 'xdg-data'),

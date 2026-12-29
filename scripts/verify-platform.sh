@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cross-platform strict verification gate shared by macOS CI runners.
+# Cross-platform strict verification gate shared by macOS and Windows CI runners.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT"
@@ -13,4 +13,4 @@ npm run build
 npm run docs:check
 openspec validate --all --strict
 node --import "$TSX_LOADER" scripts/check-spec-coverage.ts --links-only
-if [ -x scripts/i18n.sh ]; then scripts/i18n.sh check; fi
+bash scripts/i18n.sh check

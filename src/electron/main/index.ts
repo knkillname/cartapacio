@@ -119,7 +119,9 @@ const openQueue = new OpenPathQueue();
 const macOpenFileQueue = new MacOpenFileQueue();
 const closeCoordinator = new CloseCoordinator();
 let stateTracker: WindowStateTracker;
-const platformPaths = new NodePlatformPaths();
+const platformPaths = new NodePlatformPaths(
+  process.platform === 'linux' ? {} : { userData: app.getPath('userData') }
+);
 let hostLocale = loadHostLocale({ env: process.env, cwd: process.cwd() });
 const jobRunner = new ElectronJobRunner({
   workerScript: join(__dirname, 'worker.js'),

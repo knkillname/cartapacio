@@ -50,32 +50,35 @@ function makeService(base: string): NotebookService {
 }
 
 describe('resource rename failure scenarios', () => {
-  it('preserves the original asset and Markdown references when moving a renamed resource fails', async () => {
-    const base = tempDir();
-    const root = join(base, 'Notebook');
-    mkdirSync(join(root, 'X'), { recursive: true });
-    const noteText = note('X', '# X\n\n![Diagram](X/diagram.svg)\n\n[Asset](X/diagram.svg)\n');
-    writeFileSync(join(root, 'X.md'), noteText);
-    writeFileSync(join(root, 'X', 'diagram.svg'), '<svg>original</svg>');
-    const service = makeService(base);
-    await service.init();
-    const opened = await service.openNotebookPath(root, 'open');
-    const ws = service.requireWorkspace(opened.snapshot.workspaceId);
+  it.skipIf(process.platform === 'win32')(
+    'preserves the original asset and Markdown references when moving a renamed resource fails',
+    async () => {
+      const base = tempDir();
+      const root = join(base, 'Notebook');
+      mkdirSync(join(root, 'X'), { recursive: true });
+      const noteText = note('X', '# X\n\n![Diagram](X/diagram.svg)\n\n[Asset](X/diagram.svg)\n');
+      writeFileSync(join(root, 'X.md'), noteText);
+      writeFileSync(join(root, 'X', 'diagram.svg'), '<svg>original</svg>');
+      const service = makeService(base);
+      await service.init();
+      const opened = await service.openNotebookPath(root, 'open');
+      const ws = service.requireWorkspace(opened.snapshot.workspaceId);
 
-    chmodSync(join(root, 'X'), 0o555);
-    try {
-      await expect(
-        service.renameResource(ws, 'X', 'diagram.svg', 'figure.svg')
-      ).rejects.toBeTruthy();
-    } finally {
-      chmodSync(join(root, 'X'), 0o755);
+      chmodSync(join(root, 'X'), 0o555);
+      try {
+        await expect(
+          service.renameResource(ws, 'X', 'diagram.svg', 'figure.svg')
+        ).rejects.toBeTruthy();
+      } finally {
+        chmodSync(join(root, 'X'), 0o755);
+      }
+
+      expect(existsSync(join(root, 'X', 'diagram.svg'))).toBe(true);
+      expect(existsSync(join(root, 'X', 'figure.svg'))).toBe(false);
+      expect(readFileSync(join(root, 'X', 'diagram.svg'), 'utf8')).toBe('<svg>original</svg>');
+      expect(readFileSync(join(root, 'X.md'), 'utf8')).toBe(noteText);
+      const resources = await service.listResources(ws, 'X');
+      expect(resources.map((entry) => String(entry.relativePath))).toEqual(['diagram.svg']);
     }
-
-    expect(existsSync(join(root, 'X', 'diagram.svg'))).toBe(true);
-    expect(existsSync(join(root, 'X', 'figure.svg'))).toBe(false);
-    expect(readFileSync(join(root, 'X', 'diagram.svg'), 'utf8')).toBe('<svg>original</svg>');
-    expect(readFileSync(join(root, 'X.md'), 'utf8')).toBe(noteText);
-    const resources = await service.listResources(ws, 'X');
-    expect(resources.map((entry) => String(entry.relativePath))).toEqual(['diagram.svg']);
-  });
+  );
 });
