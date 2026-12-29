@@ -13,6 +13,7 @@ import {
   type NotebookConfigLoad
 } from './toml.js';
 import { emptyProductivityLayoutConfig } from '../productivity/layout.js';
+import { isTrashRetentionToken, type TrashRetentionToken } from '../storage/trash-retention.js';
 import {
   contentPathIsIgnored,
   folderPathIsIgnored,
@@ -96,6 +97,12 @@ export type ConfigEdit =
         /** Documented `projectsFolder` property value. */
         projectsFolder: string;
       };
+    }
+  | {
+      /** Set or clear the discrete automatic Trash retention period. */
+      kind: 'set-trash-retention';
+      /** Allowed retention token, or null to disable automatic emptying. */
+      retention: TrashRetentionToken | null;
     };
 
 /** Result of applying a config edit. */
@@ -134,6 +141,8 @@ function createsFile(edit: ConfigEdit): boolean {
     case 'set-plugin-override':
     case 'set-productivity-layout':
       return true;
+    case 'set-trash-retention':
+      return edit.retention !== null;
     default:
       return false;
   }
@@ -289,6 +298,16 @@ export function applyConfigEdit(existing: string | null, edit: ConfigEdit): Conf
         ) || changed;
       break;
     }
+    case 'set-trash-retention': {
+      if (edit.retention === null) {
+        changed = removeSectionKey(lines, 'trash', 'retention');
+      } else if (!isTrashRetentionToken(edit.retention)) {
+        return invalid('trash.retention', 'retention must be one of 1h, 1d, 3d, 7d, 14d, 30d');
+      } else {
+        changed = setSectionValue(lines, 'trash', 'retention', JSON.stringify(edit.retention));
+      }
+      break;
+    }
   }
   if (!changed) return { ok: true, changed: false, contents: source, load: parsed.load };
   const contents = ensureTrailingNewline(lines.join('\n'));
@@ -316,7 +335,8 @@ function emptyConfig() {
         pageTemplate: null,
         productivityLayout: emptyProductivityLayoutConfig(),
         capabilityOverrides: {},
-        pluginOverrides: {}
+        pluginOverrides: {},
+        trashRetention: null
       };
 }
 

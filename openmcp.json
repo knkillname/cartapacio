@@ -696,7 +696,7 @@
       }
     },
     "delete_page": {
-      "description": "Delete a page subtree after persisting an exact restorable Trash entry.",
+      "description": "Delete a page subtree, persisting an exact restorable Trash entry when the notebook trash plugin is active.",
       "input": {
         "type": "object",
         "properties": {
@@ -1955,7 +1955,7 @@
       }
     },
     "delete_resource": {
-      "description": "Delete a resource after persisting an exact restorable Trash entry.",
+      "description": "Delete a resource, persisting an exact restorable Trash entry when the notebook trash plugin is active.",
       "input": {
         "type": "object",
         "properties": {
@@ -2045,10 +2045,18 @@
       }
     },
     "list_trash": {
-      "description": "List retained deleted pages and resources newest first.",
+      "description": "List one authorized notebook’s retained deleted pages and resources newest first; requires its trash plugin to be active.",
       "input": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
         "additionalProperties": false
       },
       "output": {
@@ -2107,7 +2115,7 @@
       }
     },
     "restore_trash_entry": {
-      "description": "Restore a Trash entry exactly into its owning authorized notebook without overwriting.",
+      "description": "Restore one Trash entry of an authorized notebook without overwriting; requires its trash plugin to be active.",
       "input": {
         "type": "object",
         "properties": {
@@ -2145,10 +2153,14 @@
       }
     },
     "delete_trash_entry": {
-      "description": "Permanently delete one Trash entry; requires explicit confirm: true.",
+      "description": "Permanently delete one Trash entry from its authorized notebook; requires explicit confirm: true and an active trash plugin.",
       "input": {
         "type": "object",
         "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
           "id": {
             "type": "string",
             "description": "Trash entry id."
@@ -2159,6 +2171,7 @@
           }
         },
         "required": [
+          "workspaceId",
           "id",
           "confirm"
         ],
@@ -2178,16 +2191,21 @@
       }
     },
     "empty_trash": {
-      "description": "Permanently delete all Trash entries; requires explicit confirm: true.",
+      "description": "Permanently delete all Trash entries of one authorized notebook; requires explicit confirm: true and an active trash plugin.",
       "input": {
         "type": "object",
         "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Opaque authorized workspace identifier from list_notebooks."
+          },
           "confirm": {
             "type": "boolean",
             "description": "Must be true."
           }
         },
         "required": [
+          "workspaceId",
           "confirm"
         ],
         "additionalProperties": false
@@ -2331,6 +2349,21 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "trashRetention": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "1h",
+                  "1d",
+                  "3d",
+                  "7d",
+                  "14d",
+                  "30d",
+                  null
+                ]
               }
             },
             "required": [
@@ -2345,7 +2378,8 @@
               "activeFeatures",
               "activePlugins",
               "capabilityOverrideIds",
-              "pluginOverrideIds"
+              "pluginOverrideIds",
+              "trashRetention"
             ],
             "additionalProperties": false
           }
@@ -2379,7 +2413,8 @@
                   "set-capability-override",
                   "remove-capability-override",
                   "set-plugin-override",
-                  "remove-plugin-override"
+                  "remove-plugin-override",
+                  "set-trash-retention"
                 ]
               },
               "path": {
@@ -2393,6 +2428,21 @@
               },
               "enabled": {
                 "type": "boolean"
+              },
+              "retention": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "1h",
+                  "1d",
+                  "3d",
+                  "7d",
+                  "14d",
+                  "30d",
+                  null
+                ]
               }
             },
             "required": [
@@ -2518,6 +2568,21 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "trashRetention": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "1h",
+                  "1d",
+                  "3d",
+                  "7d",
+                  "14d",
+                  "30d",
+                  null
+                ]
               }
             },
             "required": [
@@ -2532,7 +2597,8 @@
               "activeFeatures",
               "activePlugins",
               "capabilityOverrideIds",
-              "pluginOverrideIds"
+              "pluginOverrideIds",
+              "trashRetention"
             ],
             "additionalProperties": false
           },

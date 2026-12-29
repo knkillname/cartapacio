@@ -2812,3 +2812,43 @@ msgstr "GitHub-Markdown"
 #: src/core/features/registry.ts
 msgid "Render GitHub-flavored Markdown, alerts, footnotes, and safe HTML in Read view"
 msgstr "Rendert GitHub-artiges Markdown, Hinweise, Fußnoten und sicheres HTML in der Leseansicht"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "Keep deleted pages and resources recoverable and optionally empty them automatically"
+msgstr "Gelöschte Seiten und Ressourcen wiederherstellbar halten und sie optional automatisch leeren"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "Automatic Trash Emptying"
+msgstr "Automatisches Leeren des Papierkorbs"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "Empty Trash after"
+msgstr "Papierkorb leeren nach"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "Trash entries older than the selected period are permanently deleted"
+msgstr "Papierkorb-Einträge, die älter als der ausgewählte Zeitraum sind, werden dauerhaft gelöscht"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "Could not migrate some stored Trash entries"
+msgstr "Einige gespeicherte Papierkorb-Einträge konnten nicht migriert werden"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "1 day"
+msgstr "1 Tag"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "3 days"
+msgstr "3 Tage"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "7 days"
+msgstr "7 Tage"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "14 days"
+msgstr "14 Tage"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "30 days"
+msgstr "30 Tage"

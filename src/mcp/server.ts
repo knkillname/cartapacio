@@ -137,13 +137,17 @@ async function dispatchTool(runtime: McpRuntime, name: string, rawArgs: unknown)
         String(args.relativePath)
       );
     case 'list_trash':
-      return runtime.listTrash();
+      return runtime.listTrash(String(args.workspaceId));
     case 'restore_trash_entry':
       return runtime.restoreTrashEntry(String(args.workspaceId), String(args.id));
     case 'delete_trash_entry':
-      return runtime.deleteTrashEntry(String(args.id), args.confirm === true);
+      return runtime.deleteTrashEntry(
+        String(args.workspaceId),
+        String(args.id),
+        args.confirm === true
+      );
     case 'empty_trash':
-      return runtime.emptyTrash(args.confirm === true);
+      return runtime.emptyTrash(String(args.workspaceId), args.confirm === true);
     case 'get_notebook_config':
       return runtime.getNotebookConfig(String(args.workspaceId));
     case 'update_notebook_config':

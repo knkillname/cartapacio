@@ -129,10 +129,10 @@ export async function renameResourceOperation(
   };
 }
 
-/** Snapshot to persistent trash, then remove one resource with undo id. */
+/** Snapshot to notebook Trash when enabled, then remove one resource with Undo data. */
 export async function deleteResourceOperation(
   ws: ActiveWorkspace,
-  trashStore: TrashStore,
+  trashStore: TrashStore | null,
   basePath: string,
   relativePath: string,
   now: string,
@@ -145,16 +145,25 @@ export async function deleteResourceOperation(
   const base = resourceBase(basePath);
   const filePath = resourcePathFor(base, relativePath);
   const bytes = await snapshotResourceFile(ws.storage, filePath);
-  let trashId: string;
-  try {
-    trashId = await trashStore.persistResource(ws.root, base, filePath, bytes, relativePath, now);
-  } catch (error) {
-    throw new RouterError(
-      'io',
-      `Could not persist deleted resource to Trash: ${
-        error instanceof Error ? error.message : String(error)
-      }`
-    );
+  let trashId: string | null = null;
+  if (trashStore) {
+    try {
+      trashId = await trashStore.persistResource(
+        ws.root,
+        String(base),
+        String(filePath),
+        bytes,
+        relativePath,
+        now
+      );
+    } catch (error) {
+      throw new RouterError(
+        'io',
+        `Could not persist deleted resource to Trash: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
   }
   hooks.suppress(String(filePath));
   await removeResourceFile(ws.storage, filePath);
@@ -162,6 +171,7 @@ export async function deleteResourceOperation(
   return {
     id: trashId,
     relativePath: asRelPath(relativePath),
+    deleted: { path: filePath, bytes },
     resources: await listResourcesOperation(ws, basePath),
     snapshot: hooks.snapshot()
   };

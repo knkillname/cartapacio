@@ -30,7 +30,7 @@ const FIXTURES = join(process.cwd(), 'tests', 'fixtures');
 describe('notebook config parser', () => {
   it('parses supported settings and ignores unknown keys', () => {
     const parsed = parseNotebookConfig(
-      'initial_page = "home"\nignored_folders = ["Archive", "Projects/Drafts"]\n[journal]\nfolder = "Diario"\n[page]\ntemplate = "Templates/Page.md"\n[capabilities]\nmermaid = false\n[plugins]\njournal = false\n[unknown]\nfoo = 1\n'
+      'initial_page = "home"\nignored_folders = ["Archive", "Projects/Drafts"]\n[journal]\nfolder = "Diario"\n[page]\ntemplate = "Templates/Page.md"\n[capabilities]\nmermaid = false\n[plugins]\njournal = false\n[trash]\nretention = "7d"\n[unknown]\nfoo = 1\n'
     );
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
@@ -40,8 +40,39 @@ describe('notebook config parser', () => {
       journalFolder: 'Diario',
       pageTemplate: 'Templates/Page.md',
       capabilityOverrides: { mermaid: false },
-      pluginOverrides: { journal: false }
+      pluginOverrides: { journal: false },
+      trashRetention: '7d'
     });
+  });
+
+  it('accepts only discrete Trash retention tokens and reports invalid values', () => {
+    for (const token of ['1h', '1d', '3d', '7d', '14d', '30d']) {
+      const parsed = parseNotebookConfig(`[trash]\nretention = "${token}"\n`);
+      expect(parsed.ok).toBe(true);
+      if (!parsed.ok) continue;
+      expect(parsed.load.config.trashRetention).toBe(token);
+      expect(parsed.load.diagnostics).toEqual([]);
+    }
+    expect(parseNotebookConfig('').ok && parseNotebookConfig('')).toMatchObject({
+      ok: true,
+      load: { config: { trashRetention: null } }
+    });
+    for (const invalid of ['"2d"', '0', '30', 'true', '""']) {
+      const parsed = parseNotebookConfig(`[trash]\nretention = ${invalid}\n`);
+      expect(parsed.ok).toBe(true);
+      if (!parsed.ok) continue;
+      expect(parsed.load.config.trashRetention).toBeNull();
+      expect(parsed.load.diagnostics).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            key: 'trash.retention',
+            problem: { kind: 'invalid-trash-retention' }
+          })
+        ])
+      );
+    }
+    const badTable = parseNotebookConfig('[trash]\nretention = "1d"\nunknown = 1\n');
+    expect(badTable.ok && badTable.load.config.trashRetention).toBe('1d');
   });
 
   it('reports per-key diagnostics while keeping valid settings', () => {
@@ -143,6 +174,42 @@ describe('format-preserving config edits', () => {
     const result = applyConfigEdit(null, { kind: 'remove-capability-override', id: 'mermaid' });
     expect(result).toMatchObject({ ok: true, changed: false });
   });
+
+  it('adds, updates, and removes Trash retention without losing formatting', () => {
+    const original = readFileSync(join(FIXTURES, 'config', 'commented.toml'), 'utf8');
+    let result = applyConfigEdit(original, { kind: 'set-trash-retention', retention: '7d' });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.changed).toBe(true);
+    expect(result.contents).toContain('# keep this comment');
+    expect(result.contents).toContain('future = true');
+    expect(result.contents).toContain('[trash]\nretention = "7d"');
+    expect(result.load.config.trashRetention).toBe('7d');
+    result = applyConfigEdit(result.contents, { kind: 'set-trash-retention', retention: '1h' });
+    expect(result.ok && result.load.config.trashRetention).toBe('1h');
+    if (!result.ok) return;
+    const removed = applyConfigEdit(result.contents, {
+      kind: 'set-trash-retention',
+      retention: null
+    });
+    expect(removed.ok).toBe(true);
+    if (!removed.ok) return;
+    expect(removed.changed).toBe(true);
+    expect(removed.contents).not.toContain('retention = "1h"');
+    expect(removed.contents).toContain('# keep this comment');
+    expect(removed.load.config.trashRetention).toBeNull();
+    expect(applyConfigEdit(null, { kind: 'set-trash-retention', retention: null })).toMatchObject({
+      ok: true,
+      changed: false
+    });
+    expect(applyConfigEdit(null, { kind: 'set-trash-retention', retention: '30d' })).toMatchObject({
+      ok: true,
+      load: { config: { trashRetention: '30d' } }
+    });
+    expect(
+      applyConfigEdit(null, { kind: 'set-trash-retention', retention: '2d' as never }).ok
+    ).toBe(false);
+  });
 });
 
 describe('feature registry and settings resolution', () => {
@@ -161,6 +228,7 @@ describe('feature registry and settings resolution', () => {
       ['journal', 'notebook', true],
       ['productivity', 'notebook', true],
       ['github-markdown', 'notebook', true],
+      ['trash', 'notebook', true],
       ['breadcrumbs', 'global', false]
     ]);
     expect(() => validateCapabilityDescriptors([{ ...CAPABILITIES[0]!, id: 'Bad_ID' }])).toThrow();
@@ -174,6 +242,7 @@ describe('feature registry and settings resolution', () => {
     expect(pluginActive(defaultPlugins, 'journal')).toBe(true);
     expect(pluginActive(defaultPlugins, 'productivity')).toBe(true);
     expect(pluginActive(defaultPlugins, 'github-markdown')).toBe(true);
+    expect(pluginActive(defaultPlugins, 'trash')).toBe(true);
     expect(pluginActive(defaultPlugins, 'breadcrumbs')).toBe(false);
     expect(setRequested(requested, 'unknown', true)).toBe(false);
 

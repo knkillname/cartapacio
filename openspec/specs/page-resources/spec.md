@@ -124,11 +124,19 @@ Renaming a resource MUST validate the new name, reject hidden, escaping, or coll
 - **THEN** the original file and its Markdown references remain unchanged and a toast reports the failure
 
 ### Requirement: Delete a resource with undo
-Deleting a resource MUST remove the file from the page bundle and show a `Resource deleted` toast with an `Undo` action that restores the file at its original path with exact bytes if activated before the toast closes. A failed restore MUST show an error and never overwrite another file.
+Deleting a resource MUST remove it from the page bundle and show a `Resource deleted` toast with Undo restoring exact bytes at its original path before the toast closes. With the `trash` plugin active, the snapshot MUST persist in notebook Trash and successful Undo MUST consume that entry; with it inactive, Undo MUST use only an in-memory snapshot discarded when the toast closes. Failed restore MUST show an error and never overwrite another file.
 
 #### Scenario: Delete removes the asset and offers undo
 - **WHEN** the user deletes an asset from the Resource Explorer
 - **THEN** the file is removed, the explorer updates, and a `Resource deleted` toast with `Undo` appears
+
+#### Scenario: Active plugin persists the deleted resource
+- **WHEN** the `trash` plugin is active and the user deletes a resource
+- **THEN** the exact bytes are stored under `.cartapacio/trash/entries/<id>/` before removal, and a successful Undo removes that Trash entry
+
+#### Scenario: Inactive plugin uses memory-only undo
+- **WHEN** the `trash` plugin is inactive and the user deletes a resource
+- **THEN** no `.cartapacio/trash/` entry is written, Undo before the toast closes restores exact bytes, and dismissing or expiring the toast discards the snapshot permanently
 
 #### Scenario: Undo restores the exact resource
 - **WHEN** the user activates `Undo` before the deletion toast closes

@@ -53,6 +53,8 @@ export interface NotebookConfigDto {
   capabilityOverrideIds: string[];
   /** Documented `pluginOverrideIds` property value. */
   pluginOverrideIds: string[];
+  /** Optional discrete automatic Trash retention token, or null when disabled. */
+  trashRetention?: string | null;
 }
 
 /** Snapshot of the active notebook delivered to the renderer. */
@@ -240,12 +242,19 @@ export interface ResourceMutationResultDto {
   }[];
 }
 
-/** Resource delete result carrying persistent trash id for toast undo. */
+/** Resource delete result carrying persistent trash id or memory-only undo snapshot. */
 export interface ResourceDeleteResultDto extends ResourceMutationResultDto {
-  /** Documented `id` property value. */
-  id: string;
+  /** Persistent Trash entry id when the Trash plugin is active; null for memory-only Undo. */
+  id: string | null;
   /** Documented `relativePath` property value. */
   relativePath: RelPath;
+  /** Exact removed bytes and full notebook path for memory-only Undo. */
+  deleted: {
+    /** Full notebook-relative resource path. */
+    path: RelPath;
+    /** Exact removed bytes. */
+    bytes: Uint8Array;
+  };
 }
 
 /** Navigable page reference for Page Information sections. */

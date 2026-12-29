@@ -4,3 +4,4 @@ export * from './preferences.js';
 export * from './recovery.js';
 export * from './state.js';
 export * from './trash.js';
+export * from './trash-retention.js';

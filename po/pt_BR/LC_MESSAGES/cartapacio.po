@@ -2792,3 +2792,43 @@ msgstr "Markdown do GitHub"
 #: src/core/features/registry.ts
 msgid "Render GitHub-flavored Markdown, alerts, footnotes, and safe HTML in Read view"
 msgstr "Renderiza Markdown no estilo do GitHub, alertas, notas de rodapé e HTML seguro na visualização de leitura"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "Keep deleted pages and resources recoverable and optionally empty them automatically"
+msgstr "Mantenha páginas e recursos excluídos recuperáveis e esvazie-os automaticamente se desejar"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "Automatic Trash Emptying"
+msgstr "Esvaziamento automático da lixeira"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "Empty Trash after"
+msgstr "Esvaziar a lixeira após"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "Trash entries older than the selected period are permanently deleted"
+msgstr "Entradas da lixeira mais antigas que o período selecionado são excluídas permanentemente"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "Could not migrate some stored Trash entries"
+msgstr "Não foi possível migrar algumas entradas armazenadas da lixeira"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "1 day"
+msgstr "1 dia"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "3 days"
+msgstr "3 dias"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "7 days"
+msgstr "7 dias"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "14 days"
+msgstr "14 dias"
+
+#: src/renderer/src/components/NotebookSettingsDialog.vue
+msgid "30 days"
+msgstr "30 dias"

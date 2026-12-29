@@ -16,6 +16,7 @@ import { InlineJobRunner } from '../electron/main/jobs/inline-runner.js';
 import { NotebookService, type ActiveWorkspace } from '../electron/main/notebook/service.js';
 import type { ConfigEdit as ConfigEditType } from '../core/config/edit.js';
 import { completeProductivityLayout } from '../core/productivity/layout.js';
+import { isTrashRetentionToken } from '../core/storage/trash-retention.js';
 import {
   captureItem as captureProductivityItemCore,
   ProductivityError
@@ -320,9 +321,21 @@ export class McpRuntime {
     };
   }
 
+  private trashContext(workspaceId: string) {
+    const entry = this.workspace(workspaceId);
+    if (!this.service.snapshot(entry.ws).config.activePlugins.includes('trash')) {
+      throw new McpError('plugin-inactive', 'The trash plugin is disabled for this notebook');
+    }
+    return entry;
+  }
+
   async deletePage(workspaceId: string, path: string) {
     const target = this.resolvePage(workspaceId, path);
+    this.trashContext(workspaceId);
     const result = await this.service.deletePage(target.ws, String(target.basePath));
+    if (result.trashId === null) {
+      throw new McpError('plugin-inactive', 'The trash plugin is disabled for this notebook');
+    }
     return { workspaceId, path: String(target.basePath), trashId: result.trashId };
   }
 
@@ -462,12 +475,16 @@ export class McpRuntime {
 
   async deleteResource(workspaceId: string, path: string, relativePath: string) {
     const target = this.resolvePage(workspaceId, path);
+    this.trashContext(workspaceId);
     this.roots.resolveRelative(workspaceId, `${String(target.basePath)}/${relativePath}`);
     const result = await this.service.deleteResource(
       target.ws,
       String(target.basePath),
       relativePath
     );
+    if (result.id === null) {
+      throw new McpError('plugin-inactive', 'The trash plugin is disabled for this notebook');
+    }
     return {
       id: result.id,
       relativePath: String(result.relativePath),
@@ -476,54 +493,55 @@ export class McpRuntime {
     };
   }
 
-  private authorizedTrash() {
-    const roots = new Set(this.roots.all().map((root) => root.root));
-    return this.service
-      .listTrash()
-      .then((entries) => entries.filter((entry) => roots.has(entry.notebookRoot)));
-  }
-
-  async listTrash() {
-    return { entries: await this.authorizedTrash() };
+  async listTrash(workspaceId: string) {
+    const entry = this.trashContext(workspaceId);
+    return { entries: await this.service.listTrash(entry.ws) };
   }
 
   async restoreTrashEntry(workspaceId: string, id: string) {
-    const entry = this.workspace(workspaceId);
-    const entries = await this.service.listTrash();
+    const entry = this.trashContext(workspaceId);
+    const entries = await this.service.listTrash(entry.ws);
     const target = entries.find((candidate) => candidate.id === id);
-    if (!target) throw new McpError('not-found', 'Trash entry not found');
-    if (target.notebookRoot !== entry.root.root) {
-      throw new McpError(
-        'unauthorized-workspace',
-        'Trash entry belongs to another authorized notebook'
-      );
+    if (!target) {
+      for (const other of this.active.values()) {
+        if (other.ws.record.id === entry.ws.record.id) continue;
+        if (!this.service.snapshot(other.ws).config.activePlugins.includes('trash')) continue;
+        const otherEntries = await this.service.listTrash(other.ws);
+        if (otherEntries.some((candidate) => candidate.id === id)) {
+          throw new McpError(
+            'unauthorized-workspace',
+            'Trash entry belongs to another authorized notebook'
+          );
+        }
+      }
+      throw new McpError('not-found', 'Trash entry not found');
     }
     await this.service.restoreTrashEntry(entry.ws, id);
     return { workspaceId, restored: true };
   }
 
-  async deleteTrashEntry(id: string, confirm: boolean) {
+  async deleteTrashEntry(workspaceId: string, id: string, confirm: boolean) {
+    const entry = this.trashContext(workspaceId);
     if (confirm !== true) {
       throw new McpError(
         'confirmation-required',
         'Permanent Trash deletion requires confirm: true'
       );
     }
-    const entries = await this.authorizedTrash();
-    if (!entries.some((entry) => entry.id === id)) {
-      throw new McpError('not-found', 'Trash entry not found in authorized notebooks');
+    const entries = await this.service.listTrash(entry.ws);
+    if (!entries.some((candidate) => candidate.id === id)) {
+      throw new McpError('not-found', 'Trash entry not found in this workspace');
     }
-    await this.service.deleteTrash(id);
+    await this.service.deleteTrash(entry.ws, id);
     return { ok: true };
   }
 
-  async emptyTrash(confirm: boolean) {
+  async emptyTrash(workspaceId: string, confirm: boolean) {
+    const entry = this.trashContext(workspaceId);
     if (confirm !== true) {
       throw new McpError('confirmation-required', 'Emptying Trash requires confirm: true');
     }
-    for (const entry of await this.authorizedTrash()) {
-      await this.service.deleteTrash(entry.id);
-    }
+    await this.service.emptyTrash(entry.ws);
     return { ok: true };
   }
 
@@ -548,6 +566,7 @@ export class McpRuntime {
     const path = typeof edit.path === 'string' ? edit.path : edit.path === null ? null : undefined;
     const id = typeof edit.id === 'string' ? edit.id : undefined;
     const enabled = typeof edit.enabled === 'boolean' ? edit.enabled : undefined;
+    const retention = edit.retention;
     switch (kind) {
       case 'set-initial-page':
         if (path === undefined) throw new McpError('invalid-arguments', 'path is required');
@@ -573,6 +592,14 @@ export class McpRuntime {
       case 'remove-plugin-override':
         if (id === undefined) throw new McpError('invalid-arguments', 'id is required');
         return { kind, id };
+      case 'set-trash-retention':
+        if (retention !== null && !isTrashRetentionToken(retention)) {
+          throw new McpError(
+            'invalid-arguments',
+            'retention must be one of 1h, 1d, 3d, 7d, 14d, 30d, or null'
+          );
+        }
+        return { kind, retention };
       default:
         throw new McpError('invalid-arguments', `Unknown configuration edit kind: ${String(kind)}`);
     }

@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { CAPABILITIES, SHELL_PLUGINS } from '@core/features/index';
+import {
+  DEFAULT_TRASH_RETENTION_TOKEN,
+  TRASH_RETENTION_TOKENS,
+  isTrashRetentionToken,
+  type TrashRetentionToken
+} from '@core/storage/index';
 import { tf, t } from '../i18n';
 import { useNotebookStore } from '../stores/notebook';
 import { useSettingsStore } from '../stores/settings';
@@ -35,10 +41,54 @@ const accessKeys = computed(() =>
     t('Add Ignored Folder'),
     t('Close'),
     ...CAPABILITIES.flatMap((descriptor) => [t(descriptor.label), t('Use Global Default')]),
-    ...notebookPlugins.value.flatMap((descriptor) => [t(descriptor.label), t('Use Global Default')])
+    ...notebookPlugins.value.flatMap((descriptor) => [
+      t(descriptor.label),
+      t('Use Global Default')
+    ]),
+    t('Automatic Trash Emptying'),
+    t('Empty Trash after')
   ])
 );
 const pluginKeyOffset = computed(() => 9 + CAPABILITIES.length * 2);
+const retentionKeyOffset = computed(() => pluginKeyOffset.value + notebookPlugins.value.length * 2);
+const retentionSwitchKey = computed(() => accessKeys.value[retentionKeyOffset.value] ?? null);
+const retentionSelectKey = computed(() => accessKeys.value[retentionKeyOffset.value + 1] ?? null);
+const trashRetention = computed<TrashRetentionToken | null>(() => {
+  const value = config.value?.trashRetention;
+  return isTrashRetentionToken(value) ? value : null;
+});
+
+function retentionLabel(token: TrashRetentionToken): string {
+  switch (token) {
+    case '1h':
+      return t('1 hour');
+    case '1d':
+      return t('1 day');
+    case '3d':
+      return t('3 days');
+    case '7d':
+      return t('7 days');
+    case '14d':
+      return t('14 days');
+    case '30d':
+      return t('30 days');
+  }
+}
+
+async function setTrashAutoEmpty(enabled: boolean): Promise<void> {
+  await settings.updateConfig({
+    kind: 'set-trash-retention',
+    retention: enabled ? (trashRetention.value ?? DEFAULT_TRASH_RETENTION_TOKEN) : null
+  });
+  revision.value += 1;
+}
+
+async function selectTrashRetention(event: Event): Promise<void> {
+  const value = (event.target as HTMLSelectElement).value;
+  if (!isTrashRetentionToken(value)) return;
+  await settings.updateConfig({ kind: 'set-trash-retention', retention: value });
+  revision.value += 1;
+}
 
 function flattenPages(nodes = snapshot.value?.pages ?? []): {
   basePath: string;
@@ -453,6 +503,39 @@ async function resetPlugin(id: string): Promise<void> {
               :mnemonic="accessKeys[pluginKeyOffset + index * 2 + 1] ?? null"
             />
           </button>
+          <div
+            v-if="descriptor.id === 'trash' && pluginEffective(descriptor.id)"
+            class="cp-settings-trash-retention"
+          >
+            <SwitchRow
+              :model-value="trashRetention !== null"
+              :label="t('Automatic Trash Emptying')"
+              :description="
+                t('Trash entries older than the selected period are permanently deleted')
+              "
+              :disabled="settings.saving"
+              :mnemonic="retentionSwitchKey"
+              @update:model-value="setTrashAutoEmpty"
+            />
+            <div class="cp-settings-action-row">
+              <label class="cp-field-label" for="settings-trash-retention">
+                <MnemonicLabel :label="t('Empty Trash after')" :mnemonic="retentionSelectKey" />
+              </label>
+              <select
+                id="settings-trash-retention"
+                class="cp-input cp-settings-select"
+                :value="trashRetention ?? DEFAULT_TRASH_RETENTION_TOKEN"
+                :disabled="trashRetention === null || settings.saving"
+                :data-access-key="retentionSelectKey ?? undefined"
+                :aria-keyshortcuts="retentionSelectKey ? `Alt+${retentionSelectKey}` : undefined"
+                @change="selectTrashRetention"
+              >
+                <option v-for="token in TRASH_RETENTION_TOKENS" :key="token" :value="token">
+                  {{ retentionLabel(token) }}
+                </option>
+              </select>
+            </div>
+          </div>
         </div>
       </section>
 

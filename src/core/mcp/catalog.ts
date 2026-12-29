@@ -191,7 +191,11 @@ const configOutput: JsonSchema = object(
     activeFeatures: listOf(text()),
     activePlugins: listOf(text()),
     capabilityOverrideIds: listOf(text()),
-    pluginOverrideIds: listOf(text())
+    pluginOverrideIds: listOf(text()),
+    trashRetention: {
+      type: ['string', 'null'],
+      enum: ['1h', '1d', '3d', '7d', '14d', '30d', null]
+    }
   },
   [
     'initialPage',
@@ -205,7 +209,8 @@ const configOutput: JsonSchema = object(
     'activeFeatures',
     'activePlugins',
     'capabilityOverrideIds',
-    'pluginOverrideIds'
+    'pluginOverrideIds',
+    'trashRetention'
   ]
 );
 
@@ -471,7 +476,8 @@ const toolList: ToolDescriptor[] = [
   },
   {
     name: 'delete_page',
-    description: 'Delete a page subtree after persisting an exact restorable Trash entry.',
+    description:
+      'Delete a page subtree, persisting an exact restorable Trash entry when the notebook trash plugin is active.',
     input: pageScope,
     output: object({ workspaceId, path: pagePath, trashId: text() }, [
       'workspaceId',
@@ -613,7 +619,8 @@ const toolList: ToolDescriptor[] = [
   },
   {
     name: 'delete_resource',
-    description: 'Delete a resource after persisting an exact restorable Trash entry.',
+    description:
+      'Delete a resource, persisting an exact restorable Trash entry when the notebook trash plugin is active.',
     input: object(
       {
         workspaceId,
@@ -638,8 +645,9 @@ const toolList: ToolDescriptor[] = [
   },
   {
     name: 'list_trash',
-    description: 'List retained deleted pages and resources newest first.',
-    input: object({}),
+    description:
+      'List one authorized notebook’s retained deleted pages and resources newest first; requires its trash plugin to be active.',
+    input: object({ workspaceId }, ['workspaceId']),
     output: object({ entries: listOf(trashEntry) }, ['entries']),
     readOnly: true,
     idempotent: true
@@ -647,15 +655,17 @@ const toolList: ToolDescriptor[] = [
   {
     name: 'restore_trash_entry',
     description:
-      'Restore a Trash entry exactly into its owning authorized notebook without overwriting.',
+      'Restore one Trash entry of an authorized notebook without overwriting; requires its trash plugin to be active.',
     input: object({ workspaceId, id: text('Trash entry id.') }, ['workspaceId', 'id']),
     output: object({ workspaceId, restored: flag() }, ['workspaceId', 'restored']),
     idempotent: false
   },
   {
     name: 'delete_trash_entry',
-    description: 'Permanently delete one Trash entry; requires explicit confirm: true.',
-    input: object({ id: text('Trash entry id.'), confirm: flag('Must be true.') }, [
+    description:
+      'Permanently delete one Trash entry from its authorized notebook; requires explicit confirm: true and an active trash plugin.',
+    input: object({ workspaceId, id: text('Trash entry id.'), confirm: flag('Must be true.') }, [
+      'workspaceId',
       'id',
       'confirm'
     ]),
@@ -665,8 +675,9 @@ const toolList: ToolDescriptor[] = [
   },
   {
     name: 'empty_trash',
-    description: 'Permanently delete all Trash entries; requires explicit confirm: true.',
-    input: object({ confirm: flag('Must be true.') }, ['confirm']),
+    description:
+      'Permanently delete all Trash entries of one authorized notebook; requires explicit confirm: true and an active trash plugin.',
+    input: object({ workspaceId, confirm: flag('Must be true.') }, ['workspaceId', 'confirm']),
     output: object({ ok: flag() }, ['ok']),
     destructive: true,
     idempotent: false
@@ -699,12 +710,17 @@ const toolList: ToolDescriptor[] = [
                 'set-capability-override',
                 'remove-capability-override',
                 'set-plugin-override',
-                'remove-plugin-override'
+                'remove-plugin-override',
+                'set-trash-retention'
               ]
             },
             path: nullableText(),
             id: text(),
-            enabled: flag()
+            enabled: flag(),
+            retention: {
+              type: ['string', 'null'],
+              enum: ['1h', '1d', '3d', '7d', '14d', '30d', null]
+            }
           },
           ['kind']
         )

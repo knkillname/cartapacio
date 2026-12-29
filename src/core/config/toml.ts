@@ -12,6 +12,7 @@ import {
   emptyProductivityLayoutConfig,
   type ProductivityLayoutConfig
 } from '../productivity/layout.js';
+import { isTrashRetentionToken, type TrashRetentionToken } from '../storage/trash-retention.js';
 import {
   contentPathIsIgnored,
   folderPathIsIgnored,
@@ -63,6 +64,11 @@ folder = "Journal"
 # waiting = "Productivity/Waiting.md"
 # someday = "Productivity/Someday.md"
 # projects_folder = "Projects"
+
+# Optional automatic Trash emptying for the Trash plugin.
+# Allowed values: "1h", "1d", "3d", "7d", "14d", "30d"; omit to disable.
+# [trash]
+# retention = "30d"
 `;
 
 /** Parsed and validated notebook configuration values. */
@@ -81,6 +87,8 @@ export interface NotebookConfig {
   capabilityOverrides: Record<string, boolean>;
   /** Documented `pluginOverrides` property value. */
   pluginOverrides: Record<string, boolean>;
+  /** Optional discrete automatic Trash retention period; null disables it. */
+  trashRetention: TrashRetentionToken | null;
 }
 
 /** Structured config problem kinds. */
@@ -132,6 +140,10 @@ export type ConfigProblem =
   | {
       /** Documented `kind` property value. */
       kind: 'expected-boolean';
+    }
+  | {
+      /** Documented `kind` property value. */
+      kind: 'invalid-trash-retention';
     };
 
 /** One non-fatal configuration problem tied to a key. */
@@ -167,7 +179,8 @@ export function defaultNotebookConfig(): NotebookConfig {
     pageTemplate: null,
     productivityLayout: emptyProductivityLayoutConfig(),
     capabilityOverrides: {},
-    pluginOverrides: {}
+    pluginOverrides: {},
+    trashRetention: null
   };
 }
 
@@ -208,6 +221,7 @@ export function parseNotebookConfig(contents: string):
   const productivityLayout = parseProductivityLayout(table, ignoredFolders, diagnostics);
   const capabilityOverrides = parseOverrides(table.capabilities, 'capabilities', diagnostics);
   const pluginOverrides = parseOverrides(table.plugins, 'plugins', diagnostics);
+  const trashRetention = parseTrashRetentionConfig(table, diagnostics);
   return {
     ok: true,
     load: {
@@ -218,11 +232,28 @@ export function parseNotebookConfig(contents: string):
         pageTemplate,
         productivityLayout,
         capabilityOverrides,
-        pluginOverrides
+        pluginOverrides,
+        trashRetention
       },
       diagnostics
     }
   };
+}
+
+/** Parse optional `[trash] retention` using only the allowed discrete tokens. */
+function parseTrashRetentionConfig(
+  table: Record<string, unknown>,
+  diagnostics: ConfigDiagnostic[]
+): TrashRetentionToken | null {
+  const section = readSection(table, 'trash', 'trash', diagnostics);
+  if (!section) return null;
+  const value = section.retention;
+  if (value === undefined) return null;
+  if (!isTrashRetentionToken(value)) {
+    diagnostics.push({ key: 'trash.retention', problem: { kind: 'invalid-trash-retention' } });
+    return null;
+  }
+  return value;
 }
 
 /** Parse top-level ignored_folders entries individually. */

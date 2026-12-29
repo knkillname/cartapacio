@@ -58,7 +58,19 @@ describe('MCP shared catalog', () => {
     expect(validateToolInput('update_page', { workspaceId: 'w1', path: 'Welcome' })).toContain(
       'expectedHash'
     );
-    expect(validateToolInput('delete_trash_entry', { id: 't1', confirm: true })).toBeNull();
+    expect(
+      validateToolInput('delete_trash_entry', {
+        workspaceId: 'w1',
+        id: 't1',
+        confirm: true
+      })
+    ).toBeNull();
+    expect(
+      validateToolInput('update_notebook_config', {
+        workspaceId: 'w1',
+        edit: { kind: 'set-trash-retention', retention: '7d' }
+      })
+    ).toBeNull();
     expect(
       validateToolInput('search_pages', { workspaceId: 'w1', query: 'x', limit: 0 })
     ).not.toBeNull();

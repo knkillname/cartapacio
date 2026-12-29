@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppShell from './components/AppShell.vue';
 import Icon from './components/Icon.vue';
 import ToastHost from './components/ToastHost.vue';
@@ -99,6 +99,12 @@ const pageMenuItems = computed(() => [
 const journalActive = computed(() =>
   (notebook.snapshot?.config.activePlugins ?? []).includes('journal')
 );
+const trashActive = computed(
+  () => notebook.hasNotebook && (notebook.snapshot?.config.activePlugins ?? []).includes('trash')
+);
+watch(trashActive, (active) => {
+  if (!active) trash.close();
+});
 const tasksExplorerActive = computed(() =>
   (notebook.snapshot?.config.activePlugins ?? []).includes('tasks-explorer')
 );
@@ -283,7 +289,7 @@ async function onMenuAction(id: string): Promise<void> {
     await notebook.loadRecent();
     recentOpen.value = true;
   } else if (id === 'trash') {
-    await trash.open();
+    if (trashActive.value) await trash.open();
   } else if (id === 'today-journal') {
     if (journalActive.value) await journal.openToday();
   } else if (id === 'journal-date') {
@@ -610,6 +616,7 @@ defineExpose({ setTheme });
         <MainMenu
           :has-notebook="notebook.hasNotebook"
           :journal-active="journalActive"
+          :trash-active="trashActive"
           :productivity-active="productivityActive"
           @action="onMenuAction"
         />

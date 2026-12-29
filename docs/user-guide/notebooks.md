@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Notebooks
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-28T20:49:08+00:00
+updated: 2026-12-29T11:05:00+00:00
 tags:
   - documentation
   - user-guide
@@ -47,6 +47,10 @@ mermaid = false
 tasks-explorer = true
 productivity = false
 journal = false
+trash = false
+
+[trash]
+retention = "30d"
 ```
 
 - **Initial page:** `initial_page` is a relative path inside the notebook, appending `.md` when omitted, to a marker-valid page or a pending page directory. If it is missing, unreadable, non-note, non-Markdown, escaping, or inside an ignored folder, a brief toast appears and the default namesake initial-page behavior is used without changing the configuration file or overwriting any file.
@@ -54,6 +58,7 @@ journal = false
 - **Journal folder:** `[journal] folder` chooses the relative folder for new journal entries while keeping the `YYYY/MM/YYYY-MM-DD.md` layout and creating missing folders. New entries get the managed marker header; an existing path that is not a marker-valid note is rejected without overwriting. When absent or invalid it falls back to `Journal` with a warning.
 - **Page template:** `[page] template` names a relative readable marker-valid Markdown page. Every newly created page—New Page, New Subpage, missing initial page, and journal creation—keeps its automatic level-one title heading and appends the template page's Markdown body after a blank line. Template front matter is not copied. If the template is missing, unreadable, non-note, or inside an ignored folder, the page is created with the heading only and a toast appears.
 - **Capability and plugin overrides:** `[capabilities]` and `[plugins]` set boolean overrides keyed by registered identifiers. An explicit notebook value wins for that notebook only for capabilities and notebook-scoped shell plugins; settings not named inherit the global defaults. Global shell plugins such as **Breadcrumbs** are configured in **Preferences** for every notebook or none, so `[plugins]` entries naming them are ignored. Unknown identifiers are ignored, invalid non-boolean values warn and are ignored, and other valid settings still apply.
+- **Trash retention:** `[trash] retention` accepts only `"1h"`, `"1d"`, `"3d"`, `"7d"`, `"14d"`, or `"30d"`; omitting the key disables automatic Trash emptying. Invalid values warn per key and fall back to off. Notebook Settings edits preserve comments, formatting, and unrelated keys; enabling the switch with no stored value writes `"30d"`, and disabling removes the key.
 
 Configuration is validated per key. Malformed TOML or an unreadable file produces a toast and uses defaults for every setting; in valid TOML an invalid value ignores only that setting. Errors never block opening the notebook, and Cartapacio never modifies the file merely by reading it.
 
@@ -61,7 +66,7 @@ Configuration is validated per key. Malformed TOML or an unreadable file produce
 
 With a notebook open, choose **Notebook Settings** from the main menu. The modal dialog is keyboard accessible, dismissible with `Esc`, and provides unique access keys for its labelled buttons, choosers, switches, and fields (hold `Alt` to reveal the underlines; accessible names omit the mnemonic markers). Its generated **Plugins** group lists notebook-scoped shell plugins only; global shell plugins such as **Breadcrumbs** are configured in **Preferences**. Its labels follow GNOME HIG writing conventions using typographic apostrophes, ellipses only on actions that need further input (`Choose…`, `Add…`), and no trailing periods on headings, descriptions, or single-sentence messages. It shows the journal-folder chooser, page-template chooser with **Clear**, the ignored-folder list with **Add…** and **Remove** actions, and generated capability and plugin rows. Folder and page choices stay inside the notebook and filter out escaping or conflicting selections.
 
-Every dialog change saves immediately to `cartapacio.toml` while preserving comments, formatting, unknown keys, and unrelated settings, then applies live to the open notebook: capability and plugin changes refresh the Read view and shell surfaces, enabling **Tasks Explorer** restores the header toggle and disabling it leaves the Tasks view, disabling **Journal** hides its menu items, shortcut, and sidebar calendar toggle and restores the page tree if the calendar was displayed, disabling **Productivity** hides its menu/header entries and shortcut and leaves its view, global shell plugins such as **Breadcrumbs** are configured app-wide in **Preferences** rather than as notebook overrides, and ignored-folder changes rescan the sidebar and tasks and close the open page if it becomes ignored. Changing the journal folder refreshes calendar marks when visible. A failed write shows a toast and keeps the previous file and effective settings.
+Every dialog change saves immediately to `cartapacio.toml` while preserving comments, formatting, unknown keys, and unrelated settings, then applies live to the open notebook: capability and plugin changes refresh the Read view and shell surfaces, enabling **Tasks Explorer** restores the header toggle and disabling it leaves the Tasks view, disabling **Journal** hides its menu items, shortcut, and sidebar calendar toggle and restores the page tree if the calendar was displayed, disabling **Productivity** hides its menu/header entries and shortcut and leaves its view, disabling **Trash** hides its menu item, dialog, and retention controls while preserving existing hidden Trash entries, global shell plugins such as **Breadcrumbs** are configured app-wide in **Preferences** rather than as notebook overrides, and ignored-folder changes rescan the sidebar and tasks and close the open page if it becomes ignored. Changing the journal folder refreshes calendar marks when visible. A failed write shows a toast and keeps the previous file and effective settings.
 
 Capability and plugin rows show the effective state, `Use Global Default` appears only for an active notebook override, and activating it removes that override so the row inherits the global default again. The first change to an existing notebook without `cartapacio.toml` creates the file without overwriting existing manual configuration.
 

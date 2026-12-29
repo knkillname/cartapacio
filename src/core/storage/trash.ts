@@ -1,12 +1,38 @@
 /**
- * App-wide persistent trash metadata format (version 1).
+ * Notebook-scoped persistent trash metadata format (version 1).
  *
- * Each entry has ordered percent-encoded metadata lines and exact payload
- * files; this module owns pure serialization/parsing and restore collision
- * planning while storage adapters perform byte I/O.
+ * Entries live under the hidden reserved `.cartapacio/trash/entries/<id>/`
+ * subtree of a notebook workspace. Each entry has ordered percent-encoded
+ * metadata lines and exact payload files; this module owns pure
+ * serialization/parsing and restore collision planning while storage adapters
+ * perform byte I/O.
  */
 
 import { decodeBytes, decodePath, encodeBytes, encodePath } from './codec.js';
+
+/** Reserved hidden Trash root inside a notebook workspace. */
+export const NOTEBOOK_TRASH_DIR = '.cartapacio/trash';
+
+/** Reserved hidden Trash entries directory inside a notebook workspace. */
+export const NOTEBOOK_TRASH_ENTRIES_DIR = '.cartapacio/trash/entries';
+
+/**
+ * Build the hidden reserved directory for one Trash entry id.
+ * The id is treated as a single path segment and must not contain separators.
+ */
+export function notebookTrashEntryDir(id: string): string {
+  if (
+    id === '' ||
+    id.includes('/') ||
+    id.includes('\\') ||
+    id.includes('\0') ||
+    id === '.' ||
+    id === '..'
+  ) {
+    throw new Error(`Invalid trash entry id: ${JSON.stringify(id)}`);
+  }
+  return `${NOTEBOOK_TRASH_ENTRIES_DIR}/${id}`;
+}
 
 /** Kind of item retained in app-wide trash. */
 export type TrashKind = 'page' | 'resource';

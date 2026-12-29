@@ -461,16 +461,16 @@ describe('NotebookService open/new/restore and page operations', () => {
     expect(await service.listTrash()).toEqual([
       expect.objectContaining({ id: deleted.id, kind: 'resource', label: 'figure.svg' })
     ]);
-    await service.restoreTrashEntry(ws, deleted.id);
+    await service.restoreTrashEntry(ws, deleted.id!);
     expect(readFileSync(join(root, 'X', 'figure.svg'), 'utf8')).toBe('<svg>one</svg>');
     expect(await service.listTrash()).toHaveLength(0);
 
     const deletedAgain = await service.deleteResource(ws, 'X', 'figure.svg');
     writeFileSync(join(root, 'X', 'figure.svg'), 'occupying');
-    await expect(service.restoreTrashEntry(ws, deletedAgain.id)).rejects.toThrow(/exists/i);
+    await expect(service.restoreTrashEntry(ws, deletedAgain.id!)).rejects.toThrow(/exists/i);
     expect(readFileSync(join(root, 'X', 'figure.svg'), 'utf8')).toBe('occupying');
     expect(await service.listTrash()).toHaveLength(1);
-    await service.deleteTrash(deletedAgain.id);
+    await service.deleteTrash(ws, deletedAgain.id!);
 
     const added = await service.addResources(
       ws,
@@ -509,12 +509,12 @@ describe('NotebookService open/new/restore and page operations', () => {
     const ws = service.requireWorkspace(opened.snapshot.workspaceId);
     const deleted = await service.deletePage(ws, 'Keep');
     writeFileSync(join(root, 'Keep.md'), note('Keep', '# Occupying\n'));
-    await expect(service.restoreTrashEntry(ws, deleted.trashId)).rejects.toMatchObject({
+    await expect(service.restoreTrashEntry(ws, deleted.trashId!)).rejects.toMatchObject({
       code: 'already-exists'
     });
     expect(readFileSync(join(root, 'Keep.md'), 'utf8')).toContain('# Occupying');
     expect(await service.listTrash()).toHaveLength(1);
-    await service.deleteTrash(deleted.trashId);
+    await service.deleteTrash(ws, deleted.trashId!);
     expect(await service.listTrash()).toHaveLength(0);
   });
 });

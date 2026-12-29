@@ -7,9 +7,10 @@ const props = withDefaults(
   defineProps<{
     hasNotebook: boolean;
     journalActive: boolean;
+    trashActive?: boolean;
     productivityActive?: boolean;
   }>(),
-  { productivityActive: false }
+  { productivityActive: false, trashActive: false }
 );
 
 const emit = defineEmits<{ action: [id: string] }>();
@@ -18,9 +19,11 @@ const items = computed<MenuItem[]>(() => {
   const list: MenuItem[] = [
     { id: 'open-notebook', label: t('Open Notebook…') },
     { id: 'new-notebook', label: t('New Notebook…') },
-    { id: 'recent-notebooks', label: t('Recent Notebooks') },
-    { id: 'trash', label: t('Trash'), separatorBefore: true }
+    { id: 'recent-notebooks', label: t('Recent Notebooks') }
   ];
+  if (props.hasNotebook && props.trashActive) {
+    list.push({ id: 'trash', label: t('Trash'), separatorBefore: true });
+  }
   if (props.journalActive) {
     list.push(
       { id: 'today-journal', label: t('Today’s Journal'), separatorBefore: true },

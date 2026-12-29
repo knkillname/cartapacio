@@ -180,6 +180,15 @@ export const SHELL_PLUGINS: readonly ShellPluginDescriptor[] = [
     availability: { kind: 'available' }
   },
   {
+    id: 'trash',
+    label: 'Trash',
+    description:
+      'Keep deleted pages and resources recoverable and optionally empty them automatically',
+    defaultEnabled: true,
+    scope: 'notebook',
+    availability: { kind: 'available' }
+  },
+  {
     id: 'breadcrumbs',
     label: 'Breadcrumbs',
     description: 'Show clickable page hierarchy breadcrumbs below the header',

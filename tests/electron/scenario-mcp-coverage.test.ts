@@ -245,7 +245,7 @@ describe('MCP scenario coverage', () => {
     ]);
     const config = runtime.getNotebookConfig(workspaceId);
     expect(config.config.ignoredFolders).toEqual(['Archive']);
-    expect(await runtime.listTrash()).toEqual({ entries: [] });
+    expect(await runtime.listTrash(workspaceId)).toEqual({ entries: [] });
     expect(snapshotTree(base)).toEqual(before);
     expect(existsSync(stateFile)).toBe(false);
     expect(existsSync(preferencesFile)).toBe(false);
@@ -324,7 +324,7 @@ describe('MCP scenario coverage', () => {
     const deleted = await runtime.deletePage(workspaceId, 'Doomed');
     expect(existsSync(join(root, 'Doomed.md'))).toBe(false);
     expect(existsSync(join(root, 'Doomed'))).toBe(false);
-    const trash = await runtime.listTrash();
+    const trash = await runtime.listTrash(workspaceId);
     expect(trash.entries).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -343,7 +343,7 @@ describe('MCP scenario coverage', () => {
     expect(readFileSync(join(root, 'Doomed', 'Child.md'), 'utf8')).toBe(child);
     expect(readFileSync(join(root, 'Doomed', 'asset.bin'))).toEqual(Buffer.from([0, 1, 2, 255]));
     expect(existsSync(join(root, 'Doomed', 'Empty'))).toBe(true);
-    expect((await runtime.listTrash()).entries).toHaveLength(0);
+    expect((await runtime.listTrash(workspaceId)).entries).toHaveLength(0);
   });
 
   it('reads properties and updates tags, materializing pending pages only when changed', async () => {
@@ -507,7 +507,7 @@ describe('MCP scenario coverage', () => {
     expect(deleted.relativePath).toBe('renamed.txt');
     expect(existsSync(join(root, 'Page', 'renamed.txt'))).toBe(false);
     expect(deleted.resources.map((resource) => resource.name)).not.toContain('renamed.txt');
-    const trash = await runtime.listTrash();
+    const trash = await runtime.listTrash(workspaceId);
     expect(trash.entries).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -556,7 +556,7 @@ describe('MCP scenario coverage', () => {
       restored: true
     });
     expect(readFileSync(join(root, 'Keep.md'), 'utf8')).toBe(original);
-    expect((await runtime.listTrash()).entries).toHaveLength(0);
+    expect((await runtime.listTrash(workspaceId)).entries).toHaveLength(0);
 
     const second = await runtime.deletePage(workspaceId, 'Keep');
     const occupying = note('Keep', '# Occupying\n');
@@ -565,7 +565,9 @@ describe('MCP scenario coverage', () => {
       code: 'already-exists'
     });
     expect(readFileSync(join(root, 'Keep.md'), 'utf8')).toBe(occupying);
-    expect((await runtime.listTrash()).entries.map((entry) => entry.id)).toContain(second.trashId);
+    expect((await runtime.listTrash(workspaceId)).entries.map((entry) => entry.id)).toContain(
+      second.trashId
+    );
   });
 
   it('keeps global visual preferences outside the MCP catalog and app state writes', async () => {
@@ -608,10 +610,8 @@ describe('MCP scenario coverage', () => {
     writeFileSync(preferencesFile, preferences);
     await runtime.start([root]);
     const workspaceId = runtime.listNotebooks().notebooks[0]!.workspaceId;
+    writeFileSync(join(root, '.cartapacio'), 'blocks Trash directory creation');
     const before = snapshotTree(root);
-    const trashBlocker = join(base, 'xdg-data', 'cartapacio', 'trash');
-    mkdirSync(join(base, 'xdg-data', 'cartapacio'), { recursive: true });
-    writeFileSync(trashBlocker, 'blocks Trash directory creation');
 
     await expect(
       runtime.addResource(workspaceId, {

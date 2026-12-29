@@ -5,6 +5,7 @@ import { loadIndexSnapshot } from '../../../core/search/index-cache.js';
 import type { WorkspaceId } from '../../../core/model/types.js';
 import type { WorkspaceRecord } from '../ipc/router.js';
 import type { NodeStorageAdapter } from '../adapters/node-storage.js';
+import type { TrashStore } from '../adapters/trash-store.js';
 import { loadWorkspaceConfig, workspaceKeyFor } from './presentation.js';
 import type { ActiveWorkspace } from './service.js';
 
@@ -13,7 +14,8 @@ export async function createActiveWorkspace(
   record: WorkspaceRecord,
   root: string,
   storage: NodeStorageAdapter,
-  cacheStorage: NodeStorageAdapter
+  cacheStorage: NodeStorageAdapter,
+  trashStore: TrashStore
 ): Promise<ActiveWorkspace> {
   const { raw, configLoad, diagnostics } = await loadWorkspaceConfig(storage);
   const workspaceKey = workspaceKeyFor(root);
@@ -32,7 +34,8 @@ export async function createActiveWorkspace(
     index,
     generation: 0,
     suppressUntil: 0,
-    stopWatcher: null
+    stopWatcher: null,
+    trashStore
   };
 }
 

@@ -170,7 +170,7 @@ export function registerNotebookHandlers(
     validate: (payload) => requireObject(payload),
     handler: async (payload, context) => {
       const ws = service.requireWorkspace(context.workspaceId);
-      const data = payload as { snapshot: DeletedPageDto; trashId?: string };
+      const data = payload as { snapshot: DeletedPageDto; trashId?: string | null };
       return service.restoreDeleted(ws, data.snapshot, data.trashId);
     }
   });
@@ -346,7 +346,11 @@ export function registerNotebookHandlers(
   });
 
   router.register('trash:list', {
-    handler: async () => ({ entries: await service.listTrash() })
+    authorizeWorkspace: true,
+    handler: async (_payload, context) => {
+      const ws = service.requireWorkspace(context.workspaceId);
+      return { entries: await service.listTrash(ws) };
+    }
   });
 
   router.register('trash:restore', {
@@ -359,16 +363,20 @@ export function registerNotebookHandlers(
   });
 
   router.register('trash:delete', {
+    authorizeWorkspace: true,
     validate: (payload) => requireStringField(payload, 'id'),
-    handler: async (payload) => {
-      await service.deleteTrash((payload as { id: string }).id);
+    handler: async (payload, context) => {
+      const ws = service.requireWorkspace(context.workspaceId);
+      await service.deleteTrash(ws, (payload as { id: string }).id);
       return { ok: true };
     }
   });
 
   router.register('trash:empty', {
-    handler: async () => {
-      await service.emptyTrash();
+    authorizeWorkspace: true,
+    handler: async (_payload, context) => {
+      const ws = service.requireWorkspace(context.workspaceId);
+      await service.emptyTrash(ws);
       return { ok: true };
     }
   });
@@ -475,6 +483,30 @@ export function registerNotebookHandlers(
       const ws = service.requireWorkspace(context.workspaceId);
       const data = payload as { basePath: string; relativePath: string };
       return service.deleteResource(ws, data.basePath, data.relativePath);
+    }
+  });
+
+  router.register('resources:restore-deleted', {
+    authorizeWorkspace: true,
+    validate: (payload) => {
+      if (requireObject(payload)) return 'payload must be an object';
+      const data = payload as Record<string, unknown>;
+      const snapshot = data.snapshot as Record<string, unknown> | undefined;
+      if (!snapshot || typeof snapshot !== 'object') return 'snapshot must be an object';
+      if (typeof snapshot.path !== 'string') return 'snapshot.path must be a string';
+      if (!(snapshot.bytes instanceof Uint8Array)) return 'snapshot.bytes must be bytes';
+      if (data.trashId !== undefined && data.trashId !== null && typeof data.trashId !== 'string') {
+        return 'trashId must be a string or null';
+      }
+      return null;
+    },
+    handler: async (payload, context) => {
+      const ws = service.requireWorkspace(context.workspaceId);
+      const data = payload as {
+        snapshot: { path: string; bytes: Uint8Array };
+        trashId?: string | null;
+      };
+      return service.restoreDeletedResource(ws, data.snapshot as never, data.trashId);
     }
   });
 }

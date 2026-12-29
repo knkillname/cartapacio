@@ -481,15 +481,11 @@ describe('MCP stdio server integration', () => {
       });
       expect(existsSync(join(first, 'Welcome', 'renamed.txt'))).toBe(false);
 
-      const trashAfterResource = (await call('list_trash')).entries as {
+      const trashAfterResource = (await call('list_trash', { workspaceId: firstId })).entries as {
         id: string;
         notebookRoot: string;
       }[];
-      expect(
-        trashAfterResource.every(
-          (entry) => entry.notebookRoot === first || entry.notebookRoot === second
-        )
-      ).toBe(true);
+      expect(trashAfterResource.every((entry) => entry.notebookRoot === first)).toBe(true);
       expect(
         await call('restore_trash_entry', {
           workspaceId: firstId,
@@ -517,15 +513,19 @@ describe('MCP stdio server integration', () => {
         path: movedPath
       });
       expect(existsSync(join(first, 'Other', 'mcp-renamed.md'))).toBe(false);
-      const trash = (await call('list_trash')).entries as { id: string }[];
+      const trash = (await call('list_trash', { workspaceId: firstId })).entries as {
+        id: string;
+      }[];
       expect(trash.some((entry) => entry.id === deletedPage.trashId)).toBe(true);
       const unconfirmed = await call('delete_trash_entry', {
+        workspaceId: firstId,
         id: String(deletedPage.trashId),
         confirm: false
       });
       expect(String(unconfirmed.error)).toContain('confirmation-required');
       expect(
         await call('delete_trash_entry', {
+          workspaceId: firstId,
           id: String(deletedPage.trashId),
           confirm: true
         })
@@ -533,8 +533,12 @@ describe('MCP stdio server integration', () => {
       expect(
         await call('restore_trash_entry', { workspaceId: firstId, id: String(deletedPage.trashId) })
       ).toHaveProperty('error');
-      expect(await call('empty_trash', { confirm: false })).toHaveProperty('error');
-      expect(await call('empty_trash', { confirm: true })).toEqual({ ok: true });
+      expect(await call('empty_trash', { workspaceId: firstId, confirm: false })).toHaveProperty(
+        'error'
+      );
+      expect(await call('empty_trash', { workspaceId: firstId, confirm: true })).toEqual({
+        ok: true
+      });
 
       const resources = await client.listResources();
       const pageResource = resources.resources.find((resource) =>

@@ -80,7 +80,8 @@ export function buildConfigDto(
     activeFeatures: [...settings.features.active],
     activePlugins: [...settings.plugins.active],
     capabilityOverrideIds: [...settings.capabilityOverrides],
-    pluginOverrideIds: [...settings.pluginOverrides]
+    pluginOverrideIds: [...settings.pluginOverrides],
+    trashRetention: config.trashRetention
   };
 }
 

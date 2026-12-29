@@ -29,15 +29,27 @@ export const useTrashStore = defineStore('trash', () => {
   const error = ref<string | null>(null);
   let loadSequence = 0;
 
+  function trashPluginActive(): boolean {
+    return (
+      notebook.snapshot !== null && (notebook.snapshot.config.activePlugins ?? []).includes('trash')
+    );
+  }
+
   async function load(): Promise<void> {
     loadSequence += 1;
     const token = loadSequence;
+    if (!notebook.snapshot || !trashPluginActive()) {
+      entries.value = [];
+      loading.value = false;
+      error.value = null;
+      return;
+    }
     loading.value = true;
     try {
       const result = await notebook.call<{ entries: TrashEntryDto[] }>(
         'trash:list',
         undefined,
-        null
+        notebook.snapshot.workspaceId
       );
       if (token !== loadSequence) return;
       entries.value = sortNewestFirst(result.entries);
@@ -53,6 +65,7 @@ export const useTrashStore = defineStore('trash', () => {
   }
 
   async function open(): Promise<void> {
+    if (!notebook.snapshot || !trashPluginActive()) return;
     dialogOpen.value = true;
     error.value = null;
     await load();
@@ -88,8 +101,9 @@ export const useTrashStore = defineStore('trash', () => {
 
   async function removeEntry(entry: TrashEntryDto): Promise<void> {
     error.value = null;
+    if (!notebook.snapshot) return;
     try {
-      await notebook.call('trash:delete', { id: entry.id }, null);
+      await notebook.call('trash:delete', { id: entry.id }, notebook.snapshot.workspaceId);
       await load();
     } catch (err) {
       const message = errorMessage(err, 'Could not delete Trash entry');
@@ -100,8 +114,9 @@ export const useTrashStore = defineStore('trash', () => {
 
   async function emptyTrash(): Promise<void> {
     error.value = null;
+    if (!notebook.snapshot) return;
     try {
-      await notebook.call('trash:empty', undefined, null);
+      await notebook.call('trash:empty', undefined, notebook.snapshot.workspaceId);
       await load();
     } catch (err) {
       const message = errorMessage(err, 'Could not empty Trash');

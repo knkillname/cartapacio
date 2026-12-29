@@ -1,39 +1,73 @@
-/** Persistent app-wide trash store using the versioned trash metadata format. */
+/**
+ * Version-1 Trash entry store over a reserved storage area.
+ *
+ * The same implementation serves notebook-local hidden Trash
+ * (`.cartapacio/trash/entries/<id>/`) and the legacy app-data area
+ * (`trash/entries/<id>/`) retained for migration. Metadata/payload bytes use
+ * the shared pure core trash codec.
+ */
 
 import { randomUUID } from 'node:crypto';
-import { asRelPath } from '../../../core/model/paths.js';
-import type { RelPath } from '../../../core/model/paths.js';
+import type { DirEntry } from '../../../core/model/types.js';
 import {
   parseTrashMeta,
   serializeTrashMeta,
   type StoredTrashEntry,
   type TrashEntry
 } from '../../../core/storage/trash.js';
-import type { NodeStorageAdapter } from './node-storage.js';
 
-/** Persistent trash under app data root/trash/entries/<id>. */
+/** Reserved area operations needed by the Trash store. */
+export interface TrashArea {
+  /** List entries under a reserved relative path. */
+  listDir(rel: string): Promise<DirEntry[]>;
+  /** Read a UTF-8 file from the reserved area. */
+  readText(rel: string): Promise<string>;
+  /** Read exact bytes from the reserved area. */
+  readBytes(rel: string): Promise<Uint8Array>;
+  /** Atomically write bytes inside the reserved area. */
+  writeAtomic(rel: string, bytes: Uint8Array, opts?: { createParents?: boolean }): Promise<void>;
+  /** Create a directory inside the reserved area. */
+  mkdir(rel: string, opts?: { recursive?: boolean }): Promise<void>;
+  /** Remove a directory tree inside the reserved area. */
+  removeTree(rel: string): Promise<void>;
+}
+
+function safeEntryId(id: string): boolean {
+  return (
+    id !== '' &&
+    id !== '.' &&
+    id !== '..' &&
+    !id.includes('/') &&
+    !id.includes('\\') &&
+    !id.includes('\0')
+  );
+}
+
+/** Persistent Trash entry operations over one reserved area and entries prefix. */
 export class TrashStore {
-  constructor(private readonly storage: NodeStorageAdapter) {}
+  constructor(
+    private readonly area: TrashArea,
+    private readonly entriesPrefix = 'trash/entries'
+  ) {}
 
-  private entryDir(id: string): RelPath {
-    return asRelPath(`trash/entries/${id}`);
+  private entryDir(id: string): string {
+    if (!safeEntryId(id)) throw new Error(`Invalid Trash entry id: ${JSON.stringify(id)}`);
+    return `${this.entriesPrefix}/${id}`;
   }
 
   /** List valid entries newest first. */
   async list(): Promise<TrashEntry[]> {
-    let entries;
+    let entries: DirEntry[];
     try {
-      entries = await this.storage.listDir(asRelPath('trash/entries'));
+      entries = await this.area.listDir(this.entriesPrefix);
     } catch {
       return [];
     }
     const result: TrashEntry[] = [];
     for (const entry of entries) {
-      if (entry.kind !== 'dir') continue;
+      if (entry.kind !== 'dir' || !safeEntryId(entry.name)) continue;
       try {
-        const metaText = await this.storage.readText(
-          asRelPath(`trash/entries/${entry.name}/meta.conf`)
-        );
+        const metaText = await this.area.readText(`${this.entriesPrefix}/${entry.name}/meta.conf`);
         const parsed = parseTrashMeta(metaText);
         if (parsed) result.push({ ...parsed.entry, id: entry.name });
       } catch {
@@ -49,10 +83,10 @@ export class TrashStore {
   /** Persist an exact page snapshot and return its entry id. */
   async persistPage(
     notebookRoot: string,
-    pageBase: RelPath,
+    pageBase: string,
     contentBytes: Uint8Array | null,
-    directories: RelPath[],
-    files: { relativePath: RelPath; bytes: Uint8Array }[],
+    directories: readonly string[],
+    files: { relativePath: string; bytes: Uint8Array }[],
     label: string,
     deletedAt: string
   ): Promise<string> {
@@ -73,43 +107,18 @@ export class TrashStore {
         ...files.map((file) => String(file.relativePath))
       ]
     };
-    const baseDir = this.entryDir(id);
-    try {
-      if (contentBytes) {
-        await this.storage.writeAtomic(
-          asRelPath(`${baseDir}/payload/${pageBase}.md`),
-          contentBytes,
-          { createParents: true }
-        );
-      }
-      for (const file of files) {
-        await this.storage.writeAtomic(
-          asRelPath(`${baseDir}/payload/${file.relativePath}`),
-          file.bytes,
-          { createParents: true }
-        );
-      }
-      // Ensure empty directories are captured too.
-      for (const dir of directories) {
-        await this.storage.mkdir(asRelPath(`${baseDir}/payload/${dir}`), { recursive: true });
-      }
-      await this.storage.writeAtomic(
-        asRelPath(`${baseDir}/meta.conf`),
-        new TextEncoder().encode(serializeTrashMeta(stored)),
-        { createParents: true }
-      );
-      return id;
-    } catch (error) {
-      await this.storage.removeTree(baseDir).catch(() => undefined);
-      throw error;
-    }
+    await this.writeStoredEntry(id, stored, [
+      ...(contentBytes ? [{ relativePath: `${pageBase}.md`, bytes: contentBytes }] : []),
+      ...files
+    ]);
+    return id;
   }
 
   /** Persist one deleted resource's exact bytes and return its entry id. */
   async persistResource(
     notebookRoot: string,
-    pageBase: RelPath,
-    resourcePath: RelPath,
+    pageBase: string,
+    resourcePath: string,
     bytes: Uint8Array,
     label: string,
     deletedAt: string
@@ -128,27 +137,50 @@ export class TrashStore {
       directories: [],
       files: [String(resourcePath)]
     };
+    await this.writeStoredEntry(id, stored, [{ relativePath: String(resourcePath), bytes }]);
+    return id;
+  }
+
+  /** Import an existing stored entry verbatim (used by legacy migration). */
+  async importEntry(
+    stored: StoredTrashEntry,
+    payloads: { relativePath: string; bytes: Uint8Array }[]
+  ): Promise<void> {
+    const id = stored.entry.id;
+    await this.writeStoredEntry(id, stored, payloads);
+  }
+
+  private async writeStoredEntry(
+    id: string,
+    stored: StoredTrashEntry,
+    payloads: { relativePath: string; bytes: Uint8Array }[]
+  ): Promise<void> {
     const baseDir = this.entryDir(id);
     try {
-      await this.storage.writeAtomic(asRelPath(`${baseDir}/payload/${resourcePath}`), bytes, {
-        createParents: true
-      });
-      await this.storage.writeAtomic(
-        asRelPath(`${baseDir}/meta.conf`),
+      for (const file of payloads) {
+        await this.area.writeAtomic(`${baseDir}/payload/${file.relativePath}`, file.bytes, {
+          createParents: true
+        });
+      }
+      for (const dir of stored.directories) {
+        await this.area.mkdir(`${baseDir}/payload/${dir}`, { recursive: true });
+      }
+      await this.area.writeAtomic(
+        `${baseDir}/meta.conf`,
         new TextEncoder().encode(serializeTrashMeta(stored)),
         { createParents: true }
       );
-      return id;
     } catch (error) {
-      await this.storage.removeTree(baseDir).catch(() => undefined);
+      await this.area.removeTree(baseDir).catch(() => undefined);
       throw error;
     }
   }
 
   /** Load full metadata and payload paths for one entry. */
   async load(id: string): Promise<StoredTrashEntry | null> {
+    if (!safeEntryId(id)) return null;
     try {
-      const metaText = await this.storage.readText(asRelPath(`trash/entries/${id}/meta.conf`));
+      const metaText = await this.area.readText(`${this.entriesPrefix}/${id}/meta.conf`);
       const parsed = parseTrashMeta(metaText);
       if (!parsed) return null;
       parsed.entry.id = id;
@@ -160,18 +192,19 @@ export class TrashStore {
 
   /** Read exact payload bytes for one file path stored in an entry. */
   async readPayload(id: string, relativePath: string): Promise<Uint8Array> {
-    return this.storage.readBytes(asRelPath(`trash/entries/${id}/payload/${relativePath}`));
+    return this.area.readBytes(`${this.entryDir(id)}/payload/${relativePath}`);
   }
 
-  /** Remove one trash entry permanently or after restore/undo. */
+  /** Remove one Trash entry permanently or after restore/undo. */
   async remove(id: string): Promise<void> {
-    await this.storage.removeTree(this.entryDir(id));
+    if (!safeEntryId(id)) return;
+    await this.area.removeTree(`${this.entriesPrefix}/${id}`);
   }
 
-  /** Empty all trash entries. */
+  /** Empty all Trash entries. */
   async empty(): Promise<void> {
     try {
-      await this.storage.removeTree(asRelPath('trash/entries'));
+      await this.area.removeTree(this.entriesPrefix);
     } catch {
       // already empty
     }

@@ -54,6 +54,7 @@ export const IPC_CHANNELS = [
   'resources:add',
   'resources:rename',
   'resources:delete',
+  'resources:restore-deleted',
   'trash:list',
   'trash:restore',
   'trash:delete',

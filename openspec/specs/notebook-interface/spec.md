@@ -71,11 +71,15 @@ The application MUST show a placeholder page with a heading and short guidance d
 - **THEN** the content area shows a neutral symbolic placeholder page with a heading, page-creation guidance, and a New Page action that creates a page in the notebook root
 
 ### Requirement: Primary menu
-The application MUST place a primary menu button with the standard menu icon above the sidebar list, accessible name and tooltip `Main Menu`, and items for opening, creating, and choosing recent notebooks, Trash, journal, notebook settings, preferences, and about. Journal items appear only while the `journal` plugin is active; the menu MUST NOT contain `New Folder…`, an inline recent list, or a nested submenu, and `Notebook Settings` MUST be insensitive when no notebook is active.
+The primary menu button MUST sit above the sidebar list with the standard menu icon, accessible name and tooltip `Main Menu`, and items for opening, creating, recent notebooks, notebook settings, preferences, and about. `Trash` appears only while a notebook and its `trash` plugin are active; journal items follow the `journal` plugin. The menu MUST NOT contain `New Folder…`, an inline recent list, or a nested submenu, and `Notebook Settings` MUST be insensitive without an active notebook.
 
 #### Scenario: Main menu placement and items
-- **WHEN** the main window is displayed
+- **WHEN** the main window is displayed with an active notebook and active default journal and trash plugins
 - **THEN** the primary menu button appears above the sidebar list with the accessible name and tooltip `Main Menu`, and its menu contains `Open Notebook…`, `New Notebook…`, `Recent Notebooks…`, `Trash`, `Today’s Journal`, `Journal for Date…`, `Notebook Settings`, `Preferences`, and `About Cartapacio`
+
+#### Scenario: Trash menu item depends on notebook and plugin
+- **WHEN** no notebook is open, or the active notebook has the `trash` plugin inactive
+- **THEN** the primary menu omits `Trash`; enabling the plugin for an open notebook shows it again without restarting the application
 
 #### Scenario: Journal menu items depend on the journal plugin
 - **WHEN** the `journal` shell plugin is inactive

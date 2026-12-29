@@ -36,7 +36,7 @@ function makeSnapshot(): NotebookSnapshotDto {
       pluginOverrides: {},
       diagnostics: [],
       activeFeatures: ['tables'],
-      activePlugins: ['tasks-explorer', 'journal'],
+      activePlugins: ['tasks-explorer', 'journal', 'trash'],
       capabilityOverrideIds: [],
       pluginOverrideIds: []
     },

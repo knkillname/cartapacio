@@ -447,14 +447,12 @@ export const useNotebookStore = defineStore('notebook', () => {
 
   async function deletePage(
     basePath: string
-  ): Promise<{ deleted: DeletedPageDto; trashId: string } | null> {
+  ): Promise<{ deleted: DeletedPageDto; trashId: string | null } | null> {
     if (!snapshot.value) return null;
     try {
-      const result = await call<PageMutationResult & { deleted: DeletedPageDto; trashId: string }>(
-        'pages:delete',
-        { basePath },
-        snapshot.value.workspaceId
-      );
+      const result = await call<
+        PageMutationResult & { deleted: DeletedPageDto; trashId: string | null }
+      >('pages:delete', { basePath }, snapshot.value.workspaceId);
       applySnapshot(result.snapshot, { preserveMissingPage: true });
       if (
         activeBasePath.value &&
@@ -479,7 +477,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     }
   }
 
-  async function restoreDeleted(deleted: DeletedPageDto, trashId: string): Promise<void> {
+  async function restoreDeleted(deleted: DeletedPageDto, trashId: string | null): Promise<void> {
     if (!snapshot.value) return;
     try {
       const next = await call<NotebookSnapshotDto>(
@@ -800,6 +798,8 @@ export const useNotebookStore = defineStore('notebook', () => {
             t('Could not create the default notebook configuration; opening with defaults'),
             { kind: 'error' }
           );
+        else if (notice === 'trash-migration-failed')
+          app.showToast(t('Could not migrate some stored Trash entries'), { kind: 'error' });
         else if (notice === 'last-notebook-unavailable')
           app.showToast(t('Last notebook is unavailable; choose a notebook to continue'), {
             kind: 'error'

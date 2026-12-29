@@ -41,6 +41,7 @@ import type {
 import { lastPageFor, recordLastPage, recordRecentNotebook } from '../../../core/storage/state.js';
 import type { AppPreferences } from '../../../core/storage/preferences.js';
 import type { RecoverySnapshot } from '../../../core/storage/recovery.js';
+import { NOTEBOOK_TRASH_ENTRIES_DIR } from '../../../core/storage/index.js';
 import { resolveNotebookSettings } from '../../../core/features/index.js';
 import {
   createNoteWithTemplate,
@@ -50,15 +51,11 @@ import {
   pageDisplayTitle,
   planInitialPage,
   reconcileNotebook,
-  removePageFiles,
   renamePage,
   resolveTemplateBody,
-  restoreDeletedPage,
   scanNotebook,
-  snapshotPage,
   movePage
 } from '../../../core/notebook/index.js';
-import { NotebookError } from '../../../core/notebook/types.js';
 import { entryDays } from '../../../core/notebook/calendar.js';
 import { collectPendingTasks, completeTask } from '../../../core/tasks/index.js';
 import { saveIndexSnapshot } from '../../../core/search/index-cache.js';
@@ -71,13 +68,15 @@ import { RouterError, type WorkspaceRecord, type WorkspaceRegistry } from '../ip
 import { NodeStorageAdapter } from '../adapters/node-storage.js';
 import type { NodePlatformPaths } from '../adapters/platform-paths.js';
 import { TrashStore } from '../adapters/trash-store.js';
+import { FolderTrashArea, LegacyTrashArea } from '../adapters/folder-trash-area.js';
 import { RecoveryStore } from '../adapters/recovery-store.js';
+import type { TrashRetentionSchedulerOptions } from './trash-retention.js';
+import { NotebookTrashCoordinator } from './trash-coordinator.js';
 import { AppStateStore } from './state-store.js';
 import { savePageOperation } from './save-page.js';
 import { getPropertiesOperation, savePageTagsOperation } from './properties.js';
 import {
   addResourcesOperation,
-  deleteResourceOperation,
   listResourcesOperation,
   renameResourceOperation
 } from './resources.js';
@@ -116,6 +115,8 @@ export interface NotebookServiceOptions {
   onPreferencesChanged?: (preferences: AppPreferences) => void;
   /** When false, do not read/write recents, last-notebook, or last-page GUI state. */
   persistGuiState?: boolean;
+  /** Optional clock/interval overrides for Trash retention scheduler tests. */
+  trashRetentionOptions?: TrashRetentionSchedulerOptions;
 }
 
 /** Active workspace state. */
@@ -134,6 +135,7 @@ export interface ActiveWorkspace {
   generation: number;
   suppressUntil: number;
   stopWatcher: (() => void) | null;
+  trashStore: TrashStore;
 }
 
 /** Main-process notebook service. */
@@ -147,7 +149,7 @@ export class NotebookService {
   private readonly appState: AppStateStore;
   private readonly dataStorage: NodeStorageAdapter;
   private readonly cacheStorage: NodeStorageAdapter;
-  private readonly trashStore: TrashStore;
+  private readonly trash: NotebookTrashCoordinator;
   private readonly recoveryStore: RecoveryStore;
   private readonly persistGuiState: boolean;
   private readonly workspaces = new Map<string, ActiveWorkspace>();
@@ -165,7 +167,13 @@ export class NotebookService {
     this.appState = new AppStateStore(this.paths);
     this.dataStorage = new NodeStorageAdapter(this.paths.rootPath('data'), { create: true });
     this.cacheStorage = new NodeStorageAdapter(this.paths.rootPath('cache'), { create: true });
-    this.trashStore = new TrashStore(this.dataStorage);
+    this.trash = new NotebookTrashCoordinator({
+      legacyStore: new TrashStore(new LegacyTrashArea(this.dataStorage), 'trash/entries'),
+      settingsFor: (ws) => this.effectiveFor(ws),
+      isOpen: (ws) => this.workspaces.has(ws.record.id),
+      onError: (message) => this.emit('toast:error', { message }),
+      ...(options.trashRetentionOptions ? { schedulerOptions: options.trashRetentionOptions } : {})
+    });
     this.recoveryStore = new RecoveryStore(this.appState.stateStorage);
     this.watchRecovery = new WatchRecovery({
       run: (ws, force) => this.handleWatch(ws, force)
@@ -271,6 +279,7 @@ export class NotebookService {
   }
 
   private disposeWorkspace(ws: ActiveWorkspace): void {
+    this.trash.stopWorkspace(ws);
     this.watchRecovery.dispose(ws);
     ws.stopWatcher?.();
     this.registry.remove(ws.record.id);
@@ -309,10 +318,12 @@ export class NotebookService {
     }
     const storage = new NodeStorageAdapter(root);
     const record = this.registry.issue(root, storage);
-    const ws = await createActiveWorkspace(record, root, storage, this.cacheStorage);
+    const trashStore = new TrashStore(new FolderTrashArea(root), NOTEBOOK_TRASH_ENTRIES_DIR);
+    const ws = await createActiveWorkspace(record, root, storage, this.cacheStorage, trashStore);
     this.workspaces.set(ws.record.id, ws);
     if (this.persistGuiState) this.currentId = ws.record.id;
     await this.refreshWorkspace(ws);
+    const notices = await this.trash.prepareWorkspace(ws);
     if (this.watcher) {
       this.watcher.registerWorkspace?.(ws.record.id, ws.root);
       ws.stopWatcher = this.watcher.watch(
@@ -322,12 +333,11 @@ export class NotebookService {
       );
     }
     if (!this.persistGuiState) {
-      return { snapshot: this.snapshot(ws), opened: null, notices: [] };
+      return { snapshot: this.snapshot(ws), opened: null, notices };
     }
     const state = await this.readState();
     const now = nowIso();
     let target: OpenPageTarget | null = null;
-    const notices: string[] = [];
     const remembered = lastPageFor(state, root);
     if (remembered) {
       const base = pageBaseFromContent(asRelPath(remembered));
@@ -659,106 +669,31 @@ export class NotebookService {
   async deletePage(
     ws: ActiveWorkspace,
     basePath: string
-  ): Promise<PageMutationResult & { deleted: DeletedPageDto; trashId: string }> {
+  ): Promise<PageMutationResult & { deleted: DeletedPageDto; trashId: string | null }> {
     const base = asRelPath(basePath);
     const label = ws.titles.get(base) ?? basename(base);
-    const snapshot = await snapshotPage(ws.storage, base);
-    let trashId: string;
-    try {
-      trashId = await this.trashStore.persistPage(
-        ws.root,
-        base,
-        snapshot.contentBytes,
-        snapshot.directories,
-        snapshot.files,
-        label,
-        nowIso()
-      );
-    } catch (error) {
-      throw new RouterError(
-        'io',
-        `Could not persist deleted page to Trash: ${error instanceof Error ? error.message : String(error)}`
-      );
-    }
-    this.suppress(ws, String(base), `${base}.md`);
-    await removePageFiles(ws.storage, snapshot);
-    await this.refreshWorkspace(ws);
-    return {
-      snapshot: this.snapshot(ws),
-      deleted: {
-        basePath: snapshot.basePath,
-        contentBytes: snapshot.contentBytes,
-        directories: snapshot.directories,
-        files: snapshot.files
-      },
-      trashId
-    };
+    const deleted = await this.trash.deletePage(ws, base, label, nowIso(), this.trashHooks(ws));
+    return { snapshot: this.snapshot(ws), ...deleted };
   }
 
   async restoreDeleted(
     ws: ActiveWorkspace,
     snapshot: DeletedPageDto,
-    trashId?: string
+    trashId?: string | null
   ): Promise<NotebookSnapshotDto> {
-    this.suppress(ws, String(snapshot.basePath), `${snapshot.basePath}.md`);
-    await restoreDeletedPage(ws.storage, {
-      basePath: asRelPath(snapshot.basePath),
-      contentBytes: snapshot.contentBytes,
-      directories: snapshot.directories.map((d) => asRelPath(d)),
-      files: snapshot.files.map((file) => ({
-        relativePath: asRelPath(file.relativePath),
-        bytes: file.bytes
-      }))
-    });
-    if (trashId) await this.trashStore.remove(trashId);
-    await this.refreshWorkspace(ws);
-    return this.snapshot(ws);
+    return this.trash.restoreDeletedPage(ws, snapshot, trashId, this.trashHooks(ws));
   }
 
   async restoreTrashEntry(ws: ActiveWorkspace, id: string): Promise<NotebookSnapshotDto> {
-    const stored = await this.trashStore.load(id);
-    if (!stored) throw new RouterError('not-found', 'Trash entry not found');
-    if (stored.entry.kind === 'resource') {
-      if (!stored.entry.resourcePath) {
-        throw new RouterError('not-found', 'Trash entry has no resource path');
-      }
-      const rel = asRelPath(stored.entry.resourcePath);
-      if ((await ws.storage.stat(rel)) !== null) {
-        throw new RouterError('already-exists', 'Restore target already exists', rel);
-      }
-      const bytes = await this.trashStore.readPayload(id, stored.entry.resourcePath);
-      this.suppress(ws, String(rel));
-      await ws.storage.writeExclusive(rel, bytes, { createParents: true });
-      await this.trashStore.remove(id);
-      await this.refreshWorkspace(ws);
-      return this.snapshot(ws);
-    }
-    const pageBase = asRelPath(stored.entry.pageBase);
-    const contentRel = pageContentPath(pageBase);
-    let contentBytes: Uint8Array | null = null;
-    const files: { relativePath: RelPath; bytes: Uint8Array }[] = [];
-    for (const file of stored.files) {
-      const bytes = await this.trashStore.readPayload(id, file);
-      if (file === contentRel) contentBytes = bytes;
-      else files.push({ relativePath: asRelPath(file), bytes });
-    }
-    this.suppress(ws, String(pageBase), String(contentRel), ...stored.files);
-    try {
-      await restoreDeletedPage(ws.storage, {
-        basePath: pageBase,
-        contentBytes,
-        directories: stored.directories.map((d) => asRelPath(d)),
-        files
-      });
-    } catch (error) {
-      if (error instanceof NotebookError && error.code === 'already-exists') {
-        throw new RouterError('already-exists', error.message, error.path);
-      }
-      throw error;
-    }
-    await this.trashStore.remove(id);
-    await this.refreshWorkspace(ws);
-    return this.snapshot(ws);
+    return this.trash.restoreTrashEntry(ws, id, this.trashHooks(ws));
+  }
+
+  private trashHooks(ws: ActiveWorkspace) {
+    return {
+      suppress: (...paths: string[]) => this.suppress(ws, ...paths),
+      refresh: () => this.refreshWorkspace(ws),
+      snapshot: () => this.snapshot(ws)
+    };
   }
 
   async listResources(
@@ -799,11 +734,15 @@ export class NotebookService {
     basePath: string,
     relativePath: string
   ): Promise<ResourceDeleteResultDto> {
-    return deleteResourceOperation(ws, this.trashStore, basePath, relativePath, nowIso(), {
-      suppress: (...paths) => this.suppress(ws, ...paths),
-      refresh: () => this.refreshWorkspace(ws),
-      snapshot: () => this.snapshot(ws)
-    });
+    return this.trash.deleteResource(ws, basePath, relativePath, nowIso(), this.trashHooks(ws));
+  }
+
+  async restoreDeletedResource(
+    ws: ActiveWorkspace,
+    snapshot: ResourceDeleteResultDto['deleted'],
+    trashId?: string | null
+  ): Promise<NotebookSnapshotDto> {
+    return this.trash.restoreDeletedResource(ws, snapshot, trashId, this.trashHooks(ws));
   }
 
   async pageProperties(ws: ActiveWorkspace, basePath: string): Promise<PagePropertiesDto> {
@@ -825,16 +764,16 @@ export class NotebookService {
     });
   }
 
-  async listTrash(): Promise<TrashEntryDto[]> {
-    return this.trashStore.list() as Promise<TrashEntryDto[]>;
+  async listTrash(ws?: ActiveWorkspace): Promise<TrashEntryDto[]> {
+    return this.trash.listTrash(ws, () => this.currentWorkspaceValue());
   }
 
-  async deleteTrash(id: string): Promise<void> {
-    await this.trashStore.remove(id);
+  async deleteTrash(wsOrId: ActiveWorkspace | string, maybeId?: string): Promise<void> {
+    await this.trash.deleteTrash(wsOrId, maybeId, () => this.currentWorkspaceValue());
   }
 
-  async emptyTrash(): Promise<void> {
-    await this.trashStore.empty();
+  async emptyTrash(ws?: ActiveWorkspace): Promise<void> {
+    await this.trash.emptyTrash(ws, () => this.currentWorkspaceValue());
   }
 
   async classify(

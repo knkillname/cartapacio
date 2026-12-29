@@ -128,16 +128,25 @@ export const useResourcesStore = defineStore('resources', () => {
     }
   }
 
-  async function undoDelete(id: string): Promise<void> {
+  async function undoDelete(result: ResourceDeleteResultDto): Promise<void> {
     if (!notebook.snapshot) return;
     try {
-      const snapshot = await notebook.call<NonNullable<typeof notebook.snapshot>>(
-        'trash:restore',
-        { id },
-        notebook.snapshot.workspaceId
-      );
-      notebook.applySnapshot(snapshot);
-      await load();
+      if (result.id !== null) {
+        const snapshot = await notebook.call<NonNullable<typeof notebook.snapshot>>(
+          'trash:restore',
+          { id: result.id },
+          notebook.snapshot.workspaceId
+        );
+        notebook.applySnapshot(snapshot);
+      } else {
+        const snapshot = await notebook.call<NonNullable<typeof notebook.snapshot>>(
+          'resources:restore-deleted',
+          { snapshot: result.deleted, trashId: null },
+          notebook.snapshot.workspaceId
+        );
+        notebook.applySnapshot(snapshot);
+      }
+      if (notebook.contentView === 'resources') await load();
     } catch (error) {
       app.showToast(errorMessage(error, t('Could not restore resource')), { kind: 'error' });
     }
@@ -160,7 +169,7 @@ export const useResourcesStore = defineStore('resources', () => {
         kind: 'info',
         actionLabel: t('Undo'),
         onAction: () => {
-          void undoDelete(result.id);
+          void undoDelete(result);
         }
       });
     } catch (error) {
