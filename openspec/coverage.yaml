@@ -12442,3 +12442,55 @@ scenarios:
         runner: vitest
         file: tests/unit-core/trash-retention.test.ts
         title: notebook Trash reserved paths and plugin descriptor registers the single notebook-scoped trash plugin enabled by default
+  - spec: release-readiness
+    requirement: "Verification workflow runs all tests and platform builds on push"
+    scenario: "Every push runs all verification jobs"
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/release-readiness.test.ts
+        title: "CI workflows and devcontainer enables every platform verification job and builds a Debian package dry-run artifact on Ubuntu 26.04"
+  - spec: release-readiness
+    requirement: "Verification workflow runs all tests and platform builds on push"
+    scenario: "Electron E2E always runs in verification"
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/release-readiness.test.ts
+        title: "CI workflows and devcontainer enables every platform verification job and builds a Debian package dry-run artifact on Ubuntu 26.04"
+  - spec: release-readiness
+    requirement: "Verification workflow runs all tests and platform builds on push"
+    scenario: "Platform build failures fail verification"
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/release-readiness.test.ts
+        title: "CI workflows and devcontainer enables every platform verification job and builds a Debian package dry-run artifact on Ubuntu 26.04"
+  - spec: debian-packaging
+    requirement: "Debian package CI dry run"
+    scenario: "Ubuntu 26.04 builds and validates a Debian package"
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/release-readiness.test.ts
+        title: "CI workflows and devcontainer enables every platform verification job and builds a Debian package dry-run artifact on Ubuntu 26.04"
+      - type: test
+        runner: vitest
+        file: tests/electron/release-packaging.test.ts
+        title: "Linux release packaging builds checksummed Electron tarball, localized assets, and Debian package from staged inputs"
+  - spec: debian-packaging
+    requirement: "Debian package CI dry run"
+    scenario: "Debian dry-run artifact is downloadable"
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/release-readiness.test.ts
+        title: "CI workflows and devcontainer enables every platform verification job and builds a Debian package dry-run artifact on Ubuntu 26.04"
+  - spec: debian-packaging
+    requirement: "Debian package CI dry run"
+    scenario: "Debian job cannot be skipped by repository variables"
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/release-readiness.test.ts
+        title: "CI workflows and devcontainer enables every platform verification job and builds a Debian package dry-run artifact on Ubuntu 26.04"

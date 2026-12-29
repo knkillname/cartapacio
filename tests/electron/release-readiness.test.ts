@@ -95,7 +95,7 @@ describe('CI workflows and devcontainer', () => {
     expect(verifyText).toContain('npm ci');
     expect(verifyText).toContain('openspec');
     expect(verifyText).toContain('xvfb-run');
-    expect(verifyText).toContain('playwright');
+    expect(verifyText).toContain('npm run test:e2e');
     expect(verifyText).toContain('npm run check:scenarios');
     const playwrightIndex = verifySteps.findIndex((step) =>
       (step.run ?? '').includes('npm run test:e2e')
@@ -162,6 +162,48 @@ describe('CI workflows and devcontainer', () => {
     expect(releaseText).toContain('gh release');
     expect(releaseText).toContain('x86_64');
     expect(releaseText).toContain('aarch64');
+  });
+
+  it('enables every platform verification job and builds a Debian package dry-run artifact on Ubuntu 26.04', () => {
+    const verify = parse(readFileSync(join(ROOT, '.github/workflows/verify.yml'), 'utf8')) as {
+      jobs: Record<
+        string,
+        {
+          if?: unknown;
+          'runs-on'?: string;
+          steps?: { name?: string; run?: string; uses?: string; with?: Record<string, unknown> }[];
+        }
+      >;
+    };
+    for (const job of ['verify', 'deb', 'rpm', 'rpm-fedora', 'macos', 'windows']) {
+      expect(verify.jobs[job], job).toBeTruthy();
+      expect(verify.jobs[job]?.if, `${job} must not be gated`).toBeUndefined();
+    }
+    const verifyText = (verify.jobs.verify?.steps ?? []).map((step) => step.run ?? '').join('\n');
+    expect(verifyText).toContain('xvfb-run -a npm run test:e2e');
+    expect(verifyText).not.toContain('when configured');
+    expect(verifyText).not.toContain('if [ -f config/playwright.config.ts ]');
+    expect(verifyText).not.toContain('CARTAPACIO_ENABLE_');
+
+    const deb = verify.jobs.deb!;
+    expect(deb['runs-on']).toBe('ubuntu-26.04');
+    const debText = (deb.steps ?? []).map((step) => step.run ?? '').join('\n');
+    expect(debText).toContain(
+      'scripts/release/linux/package-release.sh --arch x86_64 --output dist'
+    );
+    expect(debText).toContain('cartapacio_${version}_amd64.deb');
+    expect(debText).toContain('sha256sum -c');
+    expect(debText).toContain('dpkg-deb --info "$deb"');
+    expect(debText).toContain('dpkg-deb --contents "$deb"');
+    expect(debText).toContain('dpkg-deb --field "$deb" Package');
+    expect(debText).toContain('dpkg-deb --field "$deb" Architecture');
+    const upload = (deb.steps ?? []).find((step) =>
+      step.uses?.startsWith('actions/upload-artifact')
+    );
+    expect(upload?.with?.name).toBe('deb-dry-run-x86_64');
+    expect(String(upload?.with?.path)).toContain('dist/cartapacio_*.deb');
+    expect(String(upload?.with?.path)).toContain('dist/cartapacio_*.deb.sha256');
+    expect(upload?.with?.['if-no-files-found']).toBe('error');
   });
 
   it('devcontainer provides Node, Electron runtime libraries, Playwright display, gettext, and dpkg tooling', () => {

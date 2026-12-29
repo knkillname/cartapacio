@@ -88,7 +88,7 @@ sudo dnf install ./cartapacio-<version>-1.x86_64.rpm
 
 ### 🔄 Updating and options
 
-Rerunning the install command updates or repairs the user-local installation while preserving notebooks, preferences, and state; the macOS and Windows installer updates preserve notebooks, preferences, state, and Trash as well. Installer options include Linux/macOS `--version VERSION`, `--prefix DIR`, and `--no-modify-path`, and Windows `-Version`, `-InstallDir`, `-DesktopShortcut`, and `-Uninstall`. See [Installation](docs/installation.md) for release layout, `.deb`/`.rpm` upgrade and removal commands, macOS and Windows signing secrets, runtime dependencies, localized installer output, and CI dry-run RPM/macOS/Windows artifact instructions.
+Rerunning the install command updates or repairs the user-local installation while preserving notebooks, preferences, and state; the macOS and Windows installer updates preserve notebooks, preferences, state, and Trash as well. Installer options include Linux/macOS `--version VERSION`, `--prefix DIR`, and `--no-modify-path`, and Windows `-Version`, `-InstallDir`, `-DesktopShortcut`, and `-Uninstall`. See [Installation](docs/installation.md) for release layout, `.deb`/`.rpm` upgrade and removal commands, macOS and Windows signing secrets, runtime dependencies, localized installer output, and CI dry-run Debian/RPM/macOS/Windows artifact instructions.
 
 ## 🗂️ A personal wiki is just a folder
 

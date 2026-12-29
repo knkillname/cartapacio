@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-29T14:00:00+00:00
+updated: 2026-12-29T14:30:00+00:00
 tags:
   - documentation
   - development
@@ -11,7 +11,7 @@ tags:
 
 # Spec Parity Audit
 
-This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 37 specifications, 354 requirements, and 1199 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
+This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 37 specifications, 356 requirements, and 1205 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
 
 ## Specification coverage
 
@@ -19,7 +19,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | --- | ---: | ---: | --- | --- |
 | `app-shell` | 8 | 18 | `tests/electron/ipc-security.test.ts`, `tests/electron/lifecycle.test.ts`, `tests/electron/platform-adapters.test.ts`, `tests/electron/release-packaging.test.ts`, `tests/component/shell.test.ts` | Host desktop launch/close and ldd inspection on Ubuntu 26.04 |
 | `code-documentation` | 7 | 13 | `tests/docs.test.ts`, `tests/spikes.test.ts`, `tests/docs-scenarios-code-documentation.test.ts`; `npm run docs:check` strict TypeDoc warnings-as-errors including `notDocumented` | Automated flows plus host UI checklist |
-| `debian-packaging` | 4 | 13 | `tests/electron/release-packaging.test.ts`, `tests/electron/mcp-stdio.test.ts`; `scripts/release/linux/build-deb.sh` md5sums + dpkg-shlibdeps; release dry run evidence | Packaged .deb install/removal smoke on Ubuntu 26.04 host |
+| `debian-packaging` | 5 | 16 | `tests/electron/release-packaging.test.ts`, `tests/electron/release-readiness.test.ts`, `tests/electron/mcp-stdio.test.ts`; `scripts/release/linux/build-deb.sh` md5sums + dpkg-shlibdeps; release dry run evidence | Packaged .deb install/removal smoke on Ubuntu 26.04 host |
 | `development-environment` | 8 | 12 | `tests/electron/release-readiness.test.ts`; `tests/electron/release-packaging.test.ts`; devcontainer JSON/Dockerfile checks | Devcontainer rebuild and host Wayland/D-Bus session |
 | `github-markdown` | 7 | 20 | `tests/unit-core/github-markdown.test.ts`, `tests/component/github-markdown.test.ts`, `tests/unit-core/github-markdown-i18n.test.ts`, `tests/electron/github-markdown.test.ts`, `tests/e2e/app.spec.ts` | Host theme/contrast, keyboard details control, and offline no-network visual checks |
 | `internationalization` | 12 | 36 | `tests/unit-core/i18n.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/unit-core/productivity-i18n.test.ts`, `tests/unit-core/errors-presentation.test.ts`, `tests/component/appearance-i18n.test.ts`, `tests/component/scenario-caps-resources.test.ts`, `tests/electron/locale-adapter.test.ts`, `tests/docs.test.ts` | Host locale data and Orca/dialog visual checks |
@@ -47,7 +47,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `project-documentation` | 5 | 16 | `tests/docs.test.ts`, `tests/spikes.test.ts` | Docs open in Cartapacio notebook visual check |
 | `reading-themes` | 7 | 28 | `tests/unit-core/theme.test.ts`, `tests/unit-core/storage.test.ts`, `tests/component/appearance-i18n.test.ts`, `tests/component/settings.test.ts`, `tests/component/editor-styling.test.ts`, `tests/component/shell.test.ts` | Visual contrast/theme polarity and large-text checks |
 | `release-installer` | 10 | 35 | `tests/electron/release-packaging.test.ts`, `tests/electron/mcp-stdio.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/docs.test.ts` | Host apt install/upgrade/remove and real tag workflow publication |
-| `release-readiness` | 5 | 15 | `tests/electron/release-readiness.test.ts`, `tests/electron/release-packaging.test.ts`, `tests/unit-core/scenario-coverage.test.ts`, `scripts/release/check-release-metadata.sh` | GitHub Actions hosted run and release publication |
+| `release-readiness` | 6 | 18 | `tests/electron/release-readiness.test.ts`, `tests/electron/release-packaging.test.ts`, `tests/unit-core/scenario-coverage.test.ts`, `scripts/release/check-release-metadata.sh` | GitHub Actions hosted run and release publication |
 | `rpm-packaging` | 4 | 11 | `tests/electron/rpm-packaging.test.ts`, `tests/electron/release-packaging.test.ts`, `tests/electron/scenario-install-packaging.test.ts`, `scripts/release/linux/rpm-fedora-smoke.sh` | Fedora 43 container install/launch/reinstall/remove and GitHub Actions artifact checks |
 | `spec-scenario-coverage` | 6 | 23 | `tests/unit-core/scenario-coverage.test.ts`, `scripts/coverage/check-spec-coverage.ts`, `scripts/coverage/spec-scenario-coverage/coverage.ts`, `scripts/coverage/spec-scenario-coverage/manifest.ts`, `scripts/coverage/spec-scenario-coverage/reports.ts` | CI hosted run and Playwright/Vitest report generation |
 | `shell-plugins` | 10 | 45 | `tests/unit-core/config.test.ts`, `tests/component/settings.test.ts`, `tests/component/github-markdown.test.ts`, `tests/unit-core/github-markdown-i18n.test.ts`, `tests/electron/github-markdown.test.ts`, `tests/component/location-breadcrumbs.test.ts`, `tests/component/journal.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/notebook-ui.test.ts`, `tests/component/productivity-ui.test.ts` | Visual gating/high-contrast and access-key checks |
@@ -90,6 +90,8 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 - Installer organization change (`organize-installers`) moved the public installers to `install/install-linux.sh`, `install/install-macos.sh`, and `install/install-windows.ps1`, updated raw GitHub URLs, smoke scripts, tests, i18n catalogs, documentation, and changelog, and added root-layout absence/executable-mode contracts.
 
 - Scripts organization change (`organize-scripts`) grouped repository automation under `scripts/verify/`, `scripts/coverage/`, `scripts/i18n/`, `scripts/release/linux/`, `scripts/release/macos/`, `scripts/release/windows/`, `scripts/release/smoke/`, and `scripts/lib/`, updating workflows, package scripts, fixtures, tests, specs, documentation, and root-layout contracts without changing behavior.
+
+- CI verification build change (`enable-ci-builds-and-deb`) enabled all push/PR platform verification jobs without opt-in variable gates, made Playwright E2E unconditional, and added an Ubuntu 26.04 Debian `.deb` dry-run build/validation/upload job (`deb-dry-run-x86_64`) with workflow contract coverage.
 
 ## Result
 
