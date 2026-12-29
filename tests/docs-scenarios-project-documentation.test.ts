@@ -190,7 +190,7 @@ describe('project documentation scenarios', () => {
   });
 
   it('records documentation updates for changes with impact and allows explicit no-impact tasks', () => {
-    const tasks = readRepo('openspec/changes/add-scenario-coverage/tasks.md');
+    const tasks = readRepo('openspec/changes/archive/2026-12-28-add-scenario-coverage/tasks.md');
     const docTask = tasks
       .split('\n')
       .find((line) => line.includes('5.1') && line.includes('documentation notebook'));

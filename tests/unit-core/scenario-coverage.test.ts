@@ -591,6 +591,23 @@ describe('scenario coverage calculation and policy', () => {
     );
   });
 
+  it('accepts explicit Vitest and Playwright report paths', () => {
+    const root = fullRepo();
+    const vitest = readFileSync(join(root, 'out/test-results/vitest.json'), 'utf8');
+    const playwright = readFileSync(join(root, 'out/test-results/playwright.json'), 'utf8');
+    writeFile(root, 'reports/vitest.json', vitest);
+    writeFile(root, 'reports/playwright.json', playwright);
+    rmSync(join(root, 'out/test-results'), { recursive: true, force: true });
+    const result = jsonResult(root, [
+      '--vitest-report',
+      'reports/vitest.json',
+      '--playwright-report',
+      'reports/playwright.json'
+    ]);
+    expect(result.status).toBe(0);
+    expect(result.data).toMatchObject({ passed: true, covered: 3, total: 5, diagnostics: [] });
+  });
+
   it('handles help/usage errors and empty scenario catalogs', () => {
     const root = tempRepo();
     const help = runCli(root, ['--help']);

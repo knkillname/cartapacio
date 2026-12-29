@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-28T22:05:00+00:00
+updated: 2026-12-28T18:20:00+00:00
 tags:
   - documentation
   - development
@@ -11,7 +11,7 @@ tags:
 
 # Spec Parity Audit
 
-This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 31 specifications, 297 requirements, and 970 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
+This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 32 specifications, 304 requirements, and 997 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
 
 ## Specification coverage
 
@@ -45,7 +45,8 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `project-documentation` | 5 | 16 | `tests/docs.test.ts`, `tests/spikes.test.ts` | Docs open in Cartapacio notebook visual check |
 | `reading-themes` | 7 | 28 | `tests/unit-core/theme.test.ts`, `tests/unit-core/storage.test.ts`, `tests/component/appearance-i18n.test.ts`, `tests/component/settings.test.ts`, `tests/component/editor-styling.test.ts`, `tests/component/shell.test.ts` | Visual contrast/theme polarity and large-text checks |
 | `release-installer` | 10 | 35 | `tests/electron/release-packaging.test.ts`, `tests/electron/mcp-stdio.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/docs.test.ts` | Host apt install/upgrade/remove and real tag workflow publication |
-| `release-readiness` | 4 | 11 | `tests/electron/release-readiness.test.ts`, `tests/electron/release-packaging.test.ts`, `scripts/check-release-metadata.sh` | GitHub Actions hosted run and release publication |
+| `release-readiness` | 5 | 15 | `tests/electron/release-readiness.test.ts`, `tests/electron/release-packaging.test.ts`, `tests/unit-core/scenario-coverage.test.ts`, `scripts/check-release-metadata.sh` | GitHub Actions hosted run and release publication |
+| `spec-scenario-coverage` | 6 | 23 | `tests/unit-core/scenario-coverage.test.ts`, `scripts/check-spec-coverage.mjs`, `scripts/spec-scenario-coverage/coverage.mjs`, `scripts/spec-scenario-coverage/manifest.mjs`, `scripts/spec-scenario-coverage/reports.mjs` | CI hosted run and Playwright/Vitest report generation |
 | `shell-plugins` | 8 | 33 | `tests/unit-core/config.test.ts`, `tests/component/settings.test.ts`, `tests/component/location-breadcrumbs.test.ts`, `tests/component/journal.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/notebook-ui.test.ts`, `tests/component/productivity-ui.test.ts` | Visual gating/high-contrast and access-key checks |
 | `task-tracking` | 10 | 19 | `tests/unit-core/config.test.ts`, `tests/unit-core/links-tasks.test.ts`, `tests/unit-core/document.test.ts`, `tests/component/settings.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/read-view.test.ts`, `tests/electron/notebook-service.test.ts` | Screen-reader/keyboard checkbox checks |
 
@@ -56,10 +57,11 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 - Updated the devcontainer to install both required development CLIs (`opencode` and `openspec`) on `PATH`, expose host Wayland/X11 and runtime-directory session mounts, and request software rendering when no GPU is available.
 - The documentation notebook rewrite (`OS-43`) and this audit keep all relative links, front matter timestamps, live examples, and README entry points validated by `tests/docs.test.ts`.
 
+- Scenario coverage gate (`add-scenario-coverage`) added exact scenario tuple extraction, manifest evidence validation, Vitest/Playwright report ingestion, minimum/ratchet policy enforcement, CI/release gating, and the `spec-scenario-coverage` capability; the archived change now reports 993/997 automated scenarios with four manual-only scenarios and baseline 993/997.
 - Product positioning update (`position-as-desktop-wiki`) presented Cartapacio as a calm, personal desktop wiki across README, docs landing pages, package metadata, desktop launcher, Debian description, translations, and the refreshed screenshot while preserving notebook workspace terminology and behavior.
 - Repository root organization (`organize-root-files`) grouped build/lint/test/docs/format configs under `config/`, moved gettext inventory to `po/POTFILES`, removed the stray empty root note, and kept standard root entry points in place while updating scripts, CI, tests, and docs.
 - Plugin default update (`update-plugin-defaults`) changed the compiled descriptor defaults so `tasks-explorer` is disabled by default and `productivity` is enabled by default, while preserving explicit stored preferences, notebook overrides, baseline Markdown task-list rendering, Productivity first-use setup, and all non-plugin defaults.
-- Spec-code alignment change (`align-specs-with-code`) implemented the remaining automated gaps: the bundled-icon About dialog, page-first vocabulary and HIG single-sentence text contract, per-surface GNOME access keys with mnemonic-free accessible names, adaptive Read-view table width with reset/recalculation, structured path-problem/filesystem error localization across all five catalogs, strict TypeDoc `notDocumented` enforcement with a failing-fixture contract test, `New Page`/`New Subpage` creation semantics alignment, non-fatal default-config and missing-last-notebook startup notices, and coalesced watcher overflow/error recovery. Full reports cover 966/970 automated scenarios (99.59 %) with the four host/visual scenarios retained as manual-only evidence, baseline 966/970, and minimum 99 %.
+- Spec-code alignment change (`align-specs-with-code`) implemented the remaining automated gaps: the bundled-icon About dialog, page-first vocabulary and HIG single-sentence text contract, per-surface GNOME access keys with mnemonic-free accessible names, adaptive Read-view table width with reset/recalculation, structured path-problem/filesystem error localization across all five catalogs, strict TypeDoc `notDocumented` enforcement with a failing-fixture contract test, `New Page`/`New Subpage` creation semantics alignment, non-fatal default-config and missing-last-notebook startup notices, and coalesced watcher overflow/error recovery. Full reports cover 993/997 automated scenarios (99.60 %) with the four host/visual scenarios retained as manual-only evidence, baseline 993/997, and minimum 99 %.
 - Productivity plugin parity audit (`add-productivity-plugin`) added a first-party notebook plugin with localized layout suggestions for all six interface languages, explicit format-preserving path configuration, editor-coordinated capture, destination-first clarification, portable Markdown metadata, situational views, resumable app-local review state, accessibility/localization coverage, and read-only/capture MCP tools with a proposal-only prompt; its default state was later enabled by `update-plugin-defaults`.
 - MCP parity audit (`add-mcp-server-and-openmcp`) added the local stdio `cartapacio-mcp` package (`@modelcontextprotocol/sdk` + Ajv), the shared pure catalog and generated `openmcp.json` validated offline against the vendored OpenMCP 1.0.0 schema, multi-workspace headless `NotebookService` mode (`persistGuiState: false`), explicit authorized roots, full tool/resource/prompt coverage, release tarball/installer/Debian packaging with Node 22+ launcher checks and `nodejs` dependency, and automated stdio CRUD/security/EOF and unpacked-release launcher tests.
 
@@ -77,8 +79,8 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 
 - `bash scripts/verify.sh` (formatting, ESLint, `vue-tsc`, 1,000-line limit, Vitest including packaging/docs/release tests, production build, strict TypeDoc, OpenSpec strict validation, i18n catalog check, and scenario link validation) must pass on the final commit.
 - `xvfb-run -a npm run test:e2e` passes the Electron smoke and scenario UI suites.
-- `npm run check:scenarios` passes at 966/970 automated coverage (99.59 %) against the 99 % minimum and 966/970 baseline, with four manual-only scenarios reported separately.
-- `openspec validate --all --strict` reports 31 passing specifications with this change archived.
+- `npm run check:scenarios` passes at 993/997 automated coverage (99.60 %) against the 99 % minimum and 993/997 baseline, with four manual-only scenarios reported separately.
+- `openspec validate --all --strict` reports 32 passing specifications.
 
 See also: [Verification](verification.md), [Release Checklist](release-checklist.md), [Manual UI Verification](manual-ui-verification.md), and [Platform Spikes](platform-spikes.md).
 

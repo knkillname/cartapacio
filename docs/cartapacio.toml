@@ -11,7 +11,7 @@ ignored_folders = []
 folder = "Journal"
 
 [plugins]
-productivity = true
+tasks-explorer = false
 
 [productivity]
 inbox = "Productividad/Bandeja de entrada.md"
