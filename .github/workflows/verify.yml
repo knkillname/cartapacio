@@ -276,10 +276,8 @@ jobs:
           node --import tsx scripts/package-windows.ts --version $version --output dist --skip-build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $log = 'dist\windows-validation-x64.log'
-          $output = & pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1 -Version $version -DistDir dist -Mode ci 2>&1
-          $code = $LASTEXITCODE
-          $output | Tee-Object -FilePath $log
-          if ($code -ne 0) { exit $code }
+          & pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1 -Version $version -DistDir dist -Mode ci 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - uses: actions/upload-artifact@v7
         with:

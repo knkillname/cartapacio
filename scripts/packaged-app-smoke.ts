@@ -6,7 +6,7 @@
  * Read view heading, and shuts the app down cleanly on Linux or macOS.
  */
 
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -232,9 +232,24 @@ try {
 } finally {
   cdp?.close();
   if (child.exitCode === null && child.signalCode === null) {
-    child.kill('SIGTERM');
-    await Promise.race([once(child, 'exit'), new Promise((resolve) => setTimeout(resolve, 5000))]);
-    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    if (process.platform === 'win32' && child.pid) {
+      spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+    } else {
+      child.kill('SIGTERM');
+      await Promise.race([
+        once(child, 'exit'),
+        new Promise((resolve) => setTimeout(resolve, 5000))
+      ]);
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    }
   }
-  rmSync(profileDir, { recursive: true, force: true });
+  child.stdout?.destroy();
+  child.stderr?.destroy();
+  try {
+    rmSync(profileDir, { recursive: true, force: true });
+  } catch {
+    // Best-effort cleanup; Windows may briefly hold profile files after termination.
+  }
 }
+
+process.exit(0);
