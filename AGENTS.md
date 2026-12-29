@@ -18,6 +18,12 @@ Cartapacio is a personal desktop wiki backed by a local-first Markdown notebook,
 - Core path handles are validated notebook-relative `RelPath` values; platform adapters convert to/from OS paths or handles.
 - All persisted notebook/XDG formats from the Rust reference are preserved on Linux; platform roots are selected through adapters.
 
+## Graphify
+
+- Use the `graphify` skill for any codebase, architecture, file-relationship, or project-content question, and consult the existing knowledge graph before raw file searches.
+- At the start of every session, check whether `graphify-out/graph.json` exists. If it is missing, the first action must be to run the `graphify` skill to build the graph for the current repository before exploring code or starting implementation.
+- Keep generated `graphify-out/` output, caches, and reports local and ignored by Git; never commit them.
+
 ## Verification
 
 Run before finishing every change:
