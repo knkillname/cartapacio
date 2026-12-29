@@ -261,6 +261,7 @@ function createWindow(): BrowserWindow {
     height: currentState.windowHeight,
     minWidth: 1024,
     minHeight: 600,
+    useContentSize: true,
     show: false,
     title: 'Cartapacio',
     autoHideMenuBar: process.platform !== 'darwin',
@@ -283,7 +284,7 @@ function createWindow(): BrowserWindow {
 
   const onBounds = (): void => {
     if (!window.isDestroyed() && !window.isMaximized()) {
-      const [width, height] = window.getSize();
+      const [width, height] = window.getContentSize();
       stateTracker.update({ width: width ?? 1024, height: height ?? 680 }, false);
     }
   };
