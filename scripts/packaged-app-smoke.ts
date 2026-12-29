@@ -8,6 +8,7 @@
 
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { createServer } from 'node:net';
 
 /** Minimal CDP response shape consumed by the smoke test. */
 interface CdpResponse {
@@ -32,9 +33,22 @@ if (!executable || !notebookDir) {
   process.exit(2);
 }
 
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      server.close((error) => (error ? reject(error) : resolve(port)));
+    });
+  });
+}
+
+const debugPort = await freePort();
 const child = spawn(
   executable,
-  ['--remote-debugging-port=0', '--disable-gpu', '--no-sandbox', notebookDir],
+  [`--remote-debugging-port=${debugPort}`, '--disable-gpu', '--no-sandbox', notebookDir],
   {
     env: { ...process.env },
     stdio: ['ignore', 'pipe', 'pipe']
@@ -42,28 +56,47 @@ const child = spawn(
 );
 
 let logs = '';
+child.stdout?.on('data', (chunk: Buffer | string) => {
+  logs += chunk.toString();
+});
+child.stderr?.on('data', (chunk: Buffer | string) => {
+  logs += chunk.toString();
+});
+
 const debuggerUrl = await new Promise<string>((resolve, reject) => {
-  const timer = setTimeout(() => {
-    reject(new Error(`Packaged app did not expose a DevTools endpoint:\n${logs}`));
-  }, 30000);
-  const onData = (chunk: Buffer | string): void => {
-    logs += chunk.toString();
-    const match = /DevTools listening on (ws:\/\/\S+)/u.exec(logs);
-    if (match?.[1]) {
-      clearTimeout(timer);
-      resolve(match[1]);
-    }
+  let settled = false;
+  const finish = (action: () => void): void => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    action();
   };
-  child.stdout?.on('data', onData);
-  child.stderr?.on('data', onData);
+  const timer = setTimeout(() => {
+    finish(() => reject(new Error(`Packaged app did not expose a DevTools endpoint:\n${logs}`)));
+  }, 30000);
   child.once('exit', (code, signal) => {
-    clearTimeout(timer);
-    reject(new Error(`Packaged app exited before DevTools (${code ?? signal}):\n${logs}`));
+    finish(() =>
+      reject(new Error(`Packaged app exited before DevTools (${code ?? signal}):\n${logs}`))
+    );
   });
-  child.once('error', (error) => {
-    clearTimeout(timer);
-    reject(error);
-  });
+  child.once('error', (error) => finish(() => reject(error)));
+  const poll = async (): Promise<void> => {
+    if (settled) return;
+    try {
+      const response = await fetch(`http://127.0.0.1:${debugPort}/json/version`);
+      if (response.ok) {
+        const info = (await response.json()) as { webSocketDebuggerUrl?: unknown };
+        if (typeof info.webSocketDebuggerUrl === 'string') {
+          finish(() => resolve(info.webSocketDebuggerUrl as string));
+          return;
+        }
+      }
+    } catch {
+      // The DevTools endpoint is not ready yet; keep polling until the deadline.
+    }
+    if (!settled) setTimeout(() => void poll(), 200);
+  };
+  void poll();
 });
 
 function connectCdp(url: string): Promise<CdpClient> {
