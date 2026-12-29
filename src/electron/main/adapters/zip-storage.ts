@@ -391,7 +391,7 @@ export class ZipStorageAdapter implements StorageAdapter {
     const originalMode = statSync(this.filePath).mode & 0o777;
     try {
       writeFileSync(temporary, archiveBytes, { mode: originalMode });
-      const fd = openSync(temporary, 'r');
+      const fd = openSync(temporary, 'r+');
       try {
         fsyncSync(fd);
       } finally {

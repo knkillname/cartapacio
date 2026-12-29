@@ -114,7 +114,7 @@ export class FolderTrashArea implements TrashArea {
     const temporary = `${absolute}.tmp-${process.pid}-${randomUUID().slice(0, 8)}`;
     try {
       writeFileSync(temporary, bytes);
-      const fd = openSync(temporary, 'r');
+      const fd = openSync(temporary, 'r+');
       try {
         fsyncSync(fd);
       } finally {

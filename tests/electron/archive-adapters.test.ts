@@ -101,8 +101,10 @@ describe('archive asset protocol and temporary opener', () => {
     expect(openedPaths).toHaveLength(1);
     const extractedPath = openedPaths[0]!;
     expect(extractedPath.startsWith(tempRoot)).toBe(true);
-    expect(statSync(extractedPath).mode & 0o777).toBe(0o600);
-    expect(statSync(join(extractedPath, '..')).mode & 0o777).toBe(0o700);
+    if (process.platform !== 'win32') {
+      expect(statSync(extractedPath).mode & 0o777).toBe(0o600);
+      expect(statSync(join(extractedPath, '..')).mode & 0o777).toBe(0o700);
+    }
     expect(await storage.readBytes(asRelPath('Home/diagram.png'))).toEqual(
       new Uint8Array(Buffer.from('png-bytes'))
     );
@@ -165,9 +167,11 @@ describe('archive asset protocol and temporary opener', () => {
     const fakeDir = join(dir, 'Folder.zip');
     mkdirSync(fakeDir);
     expect(validateOpenPath(fakeDir)).toMatchObject({ kind: 'invalid' });
-    const link = join(dir, 'Link.zip');
-    symlinkSync(archivePath, link);
-    expect(validateOpenPath(link)).toEqual({ kind: 'invalid', reason: 'symlink path' });
+    if (process.platform !== 'win32') {
+      const link = join(dir, 'Link.zip');
+      symlinkSync(archivePath, link);
+      expect(validateOpenPath(link)).toEqual({ kind: 'invalid', reason: 'symlink path' });
+    }
 
     const macQueue = new MacOpenFileQueue();
     const accepted: string[] = [];

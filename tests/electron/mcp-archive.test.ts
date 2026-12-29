@@ -10,7 +10,7 @@ import {
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { NOTE_MIME } from '../../src/core/document/index.js';
 import { NodePlatformPaths } from '../../src/electron/main/adapters/platform-paths.js';
@@ -74,7 +74,7 @@ function writeArchive(path: string, files: Record<string, string>): void {
 }
 
 function lockPathFor(path: string): string {
-  return join(dirname(path), `.${path.slice(path.lastIndexOf('/') + 1)}.cartapacio-lock`);
+  return join(dirname(path), `.${basename(path)}.cartapacio-lock`);
 }
 
 function zipEntry(path: string, name: string): string | null {
@@ -120,12 +120,17 @@ describe('MCP authorized archive roots', () => {
     writeFileSync(encrypted, bytes);
     const hidden = join(base, '.Hidden.zip');
     writeFileSync(hidden, readFileSync(validPath));
-    const link = join(base, 'Link.zip');
-    symlinkSync(validPath, link);
+    const badPaths = [malformed, encrypted, hidden];
+    if (process.platform !== 'win32') {
+      const link = join(base, 'Link.zip');
+      symlinkSync(validPath, link);
+      badPaths.push(link);
+    }
     const fakeDirectory = join(base, 'Folder.zip');
     mkdirSync(fakeDirectory);
+    badPaths.push(fakeDirectory);
     const roots = new AuthorizedRoots(base);
-    for (const bad of [malformed, encrypted, hidden, link, fakeDirectory]) {
+    for (const bad of badPaths) {
       expect(() => roots.add(bad), bad).toThrow(/invalid|hidden|symlink|archive/iu);
     }
     expect(roots.all()).toEqual([]);

@@ -66,6 +66,12 @@ describe('Windows host, installer, staging, and CI verification workflow', () =>
     ]) {
       expect(storage, token).toContain(token);
     }
+    expect(readRepo('src/electron/main/adapters/folder-trash-area.ts')).toContain(
+      "openSync(temporary, 'r+')"
+    );
+    expect(readRepo('src/electron/main/adapters/zip-storage.ts')).toContain(
+      "openSync(temporary, 'r+')"
+    );
     const platformPaths = readRepo('src/electron/main/adapters/platform-paths.ts');
     expect(platformPaths).toContain("input.platform === 'win32'");
     expect(platformPaths).toContain('LOCALAPPDATA');
