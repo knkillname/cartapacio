@@ -108,6 +108,8 @@ Productivity keyboard fixture.
 async function launchFixture(appDir: string): Promise<ElectronApplication> {
   const base = resolve(appDir, '..');
   const home = join(base, 'home');
+  mkdirSync(join(home, 'AppData', 'Roaming'), { recursive: true });
+  mkdirSync(join(home, 'AppData', 'Local'), { recursive: true });
   return electron.launch({
     args: [ROOT, appDir, '--no-sandbox', '--disable-gpu'],
     env: {
