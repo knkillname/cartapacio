@@ -96,7 +96,7 @@ function createWindowsFixture(label = 'windows-stage'): {
 
 function stageWindows(fixture: ReturnType<typeof createWindowsFixture>, extra: string[] = []) {
   const result = run(process.execPath, [
-    ...nodeTsArgs('scripts/package-windows.ts'),
+    ...nodeTsArgs('scripts/release/windows/package-windows.ts'),
     '--arch',
     'x64',
     '--version',
@@ -247,7 +247,7 @@ describe.skipIf(process.platform === 'win32')('Windows portable bundle staging',
     expect(existsSync(join(fixture.outputDir, 'Cartapacio-1.2.3-win32-x64.zip'))).toBe(false);
 
     const invalidArch = run(process.execPath, [
-      ...nodeTsArgs('scripts/package-windows.ts'),
+      ...nodeTsArgs('scripts/release/windows/package-windows.ts'),
       '--arch',
       'arm64',
       '--electron-dist',
@@ -265,7 +265,7 @@ describe.skipIf(process.platform === 'win32')('Windows portable bundle staging',
     mkdirSync(fixture.outputDir, { recursive: true });
     writeFileSync(badIcon, 'not an icon');
     const invalidIcon = run(process.execPath, [
-      ...nodeTsArgs('scripts/package-windows.ts'),
+      ...nodeTsArgs('scripts/release/windows/package-windows.ts'),
       '--electron-dist',
       fixture.electronDist,
       '--out-dir',
@@ -281,7 +281,7 @@ describe.skipIf(process.platform === 'win32')('Windows portable bundle staging',
 
     rmSync(join(fixture.electronDist, 'electron.exe'));
     const missingExe = run(process.execPath, [
-      ...nodeTsArgs('scripts/package-windows.ts'),
+      ...nodeTsArgs('scripts/release/windows/package-windows.ts'),
       '--electron-dist',
       fixture.electronDist,
       '--out-dir',
@@ -306,7 +306,7 @@ describe.skipIf(process.platform === 'win32')(
       const result = run(
         process.execPath,
         [
-          ...nodeTsArgs('scripts/finalize-windows.ts'),
+          ...nodeTsArgs('scripts/release/windows/finalize-windows.ts'),
           '--mode',
           'unsigned',
           '--bundle',
@@ -339,7 +339,7 @@ describe.skipIf(process.platform === 'win32')(
       const result = run(
         process.execPath,
         [
-          ...nodeTsArgs('scripts/finalize-windows.ts'),
+          ...nodeTsArgs('scripts/release/windows/finalize-windows.ts'),
           '--mode',
           'signed',
           '--bundle',
@@ -414,7 +414,7 @@ describe.skipIf(process.platform === 'win32')(
       const result = run(
         process.execPath,
         [
-          ...nodeTsArgs('scripts/finalize-windows.ts'),
+          ...nodeTsArgs('scripts/release/windows/finalize-windows.ts'),
           '--mode',
           'signed',
           '--bundle',
@@ -443,7 +443,7 @@ describe.skipIf(process.platform === 'win32')(
       const result = run(
         process.execPath,
         [
-          ...nodeTsArgs('scripts/finalize-windows.ts'),
+          ...nodeTsArgs('scripts/release/windows/finalize-windows.ts'),
           '--mode',
           'signed',
           '--bundle',
@@ -476,7 +476,7 @@ describe.skipIf(process.platform === 'win32')(
       const result = run(
         process.execPath,
         [
-          ...nodeTsArgs('scripts/finalize-windows.ts'),
+          ...nodeTsArgs('scripts/release/windows/finalize-windows.ts'),
           '--mode',
           'signed',
           '--bundle',

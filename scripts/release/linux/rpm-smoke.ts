@@ -4,4 +4,4 @@
  * Kept so Fedora RPM smoke scripts can invoke a stable script path.
  */
 
-import './packaged-app-smoke.ts';
+import '../smoke/packaged-app-smoke.ts';

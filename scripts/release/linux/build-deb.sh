@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build one Cartapacio Debian package from a staged Electron release tree.
 set -euo pipefail
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 
 STAGE="${CARTAPACIO_DEB_STAGE:-}"
 VERSION="${CARTAPACIO_DEB_VERSION:-}"

@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Scenario Coverage
 created: 2026-12-27T22:45:00+00:00
-updated: 2026-12-29T04:05:40+00:00
+updated: 2026-12-29T14:00:00+00:00
 tags:
   - documentation
   - development
@@ -58,10 +58,10 @@ Other commands:
 ```bash
 npm run check:scenarios:links
 npm run update:scenario-baseline
-node --import tsx scripts/check-spec-coverage.ts --json
+node --import tsx scripts/coverage/check-spec-coverage.ts --json
 ```
 
-- `check:scenarios:links` validates manifest/spec/evidence structure without reports; `scripts/verify.sh` runs this check after strict OpenSpec validation.
+- `check:scenarios:links` validates manifest/spec/evidence structure without reports; `scripts/verify/verify.sh` runs this check after strict OpenSpec validation.
 - `check:scenarios` requires the reports and is the full threshold/ratchet gate.
 - `update:scenario-baseline` records the current covered/total values as the new baseline only when evidence is valid, coverage is at least the minimum, and coverage has not regressed; it changes only baseline metadata.
 - `--json` prints the deterministic machine-readable report with covered/total counts, percentages, per-spec rows, uncovered/manual-only scenarios, and diagnostics.
@@ -75,7 +75,7 @@ node --import tsx scripts/check-spec-coverage.ts --json
 
 ## CI integration
 
-The reusable verification workflow runs `npm test` (emitting the Vitest report), runs Playwright under Xvfb (emitting the Playwright report), and then runs `npm run check:scenarios`. The tag release workflow invokes the same verification workflow, so broken evidence, below-minimum coverage, or ratchet regression blocks publication. The local shared `scripts/verify.sh` retains the link-only gate so contributors do not need a display to validate manifest/spec integrity.
+The reusable verification workflow runs `npm test` (emitting the Vitest report), runs Playwright under Xvfb (emitting the Playwright report), and then runs `npm run check:scenarios`. The tag release workflow invokes the same verification workflow, so broken evidence, below-minimum coverage, or ratchet regression blocks publication. The local shared `scripts/verify/verify.sh` retains the link-only gate so contributors do not need a display to validate manifest/spec integrity.
 
 See also: [Verification](verification.md), [Release Checklist](release-checklist.md), [Spec Parity Audit](spec-parity.md), and [MCP Server and OpenMCP](mcp-server.md).
 

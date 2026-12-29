@@ -9429,7 +9429,7 @@ scenarios:
         runner: vitest
         file: tests/docs-scenarios-app-shell.test.ts
         title: app-shell scenarios runs the ordered strict verification commands from
-          scripts/verify.sh
+          scripts/verify/verify.sh
   - spec: app-shell
     requirement: Strict static analysis and formatting
     scenario: Strict lint settings are part of the repository

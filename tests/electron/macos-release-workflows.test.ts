@@ -90,13 +90,13 @@ describe.skipIf(process.platform === 'win32')('macOS host and CI verification wo
     );
     expect(allText).toContain('brew install gettext');
     expect(allText).toContain('openspec.dev/cli/install.sh');
-    expect(allText).toContain('scripts/verify-platform.sh');
+    expect(allText).toContain('scripts/verify/verify-platform.sh');
     expect(allText).toContain('npm run test:e2e');
     expect(allText).not.toContain('xvfb-run');
-    expect(allText).toContain('scripts/package-macos.ts');
-    expect(allText).toContain('scripts/finalize-macos.ts');
+    expect(allText).toContain('scripts/release/macos/package-macos.ts');
+    expect(allText).toContain('scripts/release/macos/finalize-macos.ts');
     expect(allText).toContain('--mode adhoc');
-    expect(allText).toContain('scripts/macos-ci-smoke.sh');
+    expect(allText).toContain('scripts/release/macos/macos-ci-smoke.sh');
     expect(allText).not.toContain('gh release');
     const upload = (macos?.steps ?? []).find((step) =>
       step.uses?.startsWith('actions/upload-artifact')
@@ -107,7 +107,7 @@ describe.skipIf(process.platform === 'win32')('macOS host and CI verification wo
     expect(String(upload?.with?.path)).toContain('dist/macos-validation-*.log');
     expect(upload?.with?.['if-no-files-found']).toBe('error');
 
-    const smoke = readRepo('scripts/macos-ci-smoke.sh');
+    const smoke = readRepo('scripts/release/macos/macos-ci-smoke.sh');
     for (const token of [
       'shasum -a 256 -c',
       'unzip -tq',
@@ -121,10 +121,14 @@ describe.skipIf(process.platform === 'win32')('macOS host and CI verification wo
     ]) {
       expect(smoke, token).toContain(token);
     }
-    expect(spawnSync('/bin/bash', ['-n', join(ROOT, 'scripts/macos-ci-smoke.sh')]).status).toBe(0);
+    expect(
+      spawnSync('/bin/bash', ['-n', join(ROOT, 'scripts/release/macos/macos-ci-smoke.sh')]).status
+    ).toBe(0);
 
-    const platformScript = readRepo('scripts/verify-platform.sh');
-    expect(statSync(join(ROOT, 'scripts/verify-platform.sh')).mode & 0o111).toBeGreaterThan(0);
+    const platformScript = readRepo('scripts/verify/verify-platform.sh');
+    expect(statSync(join(ROOT, 'scripts/verify/verify-platform.sh')).mode & 0o111).toBeGreaterThan(
+      0
+    );
     for (const command of [
       'npm run format:check',
       'npm run lint',
@@ -134,15 +138,15 @@ describe.skipIf(process.platform === 'win32')('macOS host and CI verification wo
       'npm run build',
       'npm run docs:check',
       'openspec validate --all --strict',
-      'node --import "$TSX_LOADER" scripts/check-spec-coverage.ts --links-only',
-      'scripts/i18n.sh check'
+      'node --import "$TSX_LOADER" scripts/coverage/check-spec-coverage.ts --links-only',
+      'scripts/i18n/i18n.sh check'
     ]) {
       expect(platformScript, command).toContain(command);
     }
     const packageJson = JSON.parse(readRepo('package.json')) as {
       scripts: Record<string, string>;
     };
-    expect(packageJson.scripts['verify:platform']).toBe('bash scripts/verify-platform.sh');
+    expect(packageJson.scripts['verify:platform']).toBe('bash scripts/verify/verify-platform.sh');
     for (const [file, guard] of [
       [
         'tests/electron/scenario-install-installer.test.ts',
@@ -214,13 +218,13 @@ describe.skipIf(process.platform === 'win32')('macOS host and CI verification wo
     expect(secretsPresent.status, secretsPresent.stderr).toBe(0);
 
     const macText = normalize(steps.map((step) => step.run ?? '').join('\n'));
-    expect(macText).toContain('scripts/check-release-metadata.sh');
-    expect(macText).toContain('bash scripts/i18n.sh check');
+    expect(macText).toContain('scripts/release/check-release-metadata.sh');
+    expect(macText).toContain('bash scripts/i18n/i18n.sh check');
     expect(macText).toContain('npm run build');
     expect(macText).toContain('security import');
     expect(macText).toContain('security delete-keychain');
-    expect(macText).toContain('scripts/package-macos.ts');
-    expect(macText).toContain('scripts/finalize-macos.ts');
+    expect(macText).toContain('scripts/release/macos/package-macos.ts');
+    expect(macText).toContain('scripts/release/macos/finalize-macos.ts');
     expect(macText).toContain('--mode developer-id');
     expect(macText).toContain('shasum -a 256 -c');
     expect(macText).toContain('unzip -tq');
@@ -258,7 +262,9 @@ describe.skipIf(process.platform === 'win32')('macOS host and CI verification wo
     expect(publishScript).toContain('dist/Cartapacio-*.zip.sha256');
     expect(publishScript).toContain('gh release');
     expect(readRepo('.github/workflows/release.yml')).not.toMatch(/hdiutil|\.dmg|\bDMG\b/u);
-    expect(readRepo('scripts/finalize-macos.ts')).not.toMatch(/hdiutil|\.dmg|\bDMG\b/u);
-    expect(existsSync(join(ROOT, 'scripts', 'finalize-macos.ts'))).toBe(true);
+    expect(readRepo('scripts/release/macos/finalize-macos.ts')).not.toMatch(
+      /hdiutil|\.dmg|\bDMG\b/u
+    );
+    expect(existsSync(join(ROOT, 'scripts', 'release', 'macos', 'finalize-macos.ts'))).toBe(true);
   });
 });

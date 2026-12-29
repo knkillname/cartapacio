@@ -125,7 +125,7 @@ Everything runs locally: your folder is the source of truth, and Cartapacio is a
 ```bash
 npm ci
 npm run dev          # Electron + Vue dev shell
-bash scripts/verify.sh
+bash scripts/verify/verify.sh
 ```
 
 The isomorphic core lives in `src/core/`, the Electron host in `src/electron/`, and the sandboxed Vue renderer in `src/renderer/`. The local MCP server lives in `src/mcp/` (Node.js 22+ required); `npm run mcp -- --notebook /path/to/notebook` starts it over stdio.

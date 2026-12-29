@@ -63,7 +63,7 @@ function createFixture() {
   };
   const output = run(
     'bash',
-    ['scripts/package-release.sh', '--arch', 'x86_64', '--output', dist],
+    ['scripts/release/linux/package-release.sh', '--arch', 'x86_64', '--output', dist],
     env
   );
   expect(output).toContain('Release assets written');
@@ -235,7 +235,7 @@ describe.skipIf(process.platform !== 'linux')('Linux release packaging', () => {
     chmodSync(join(stage, 'lib', 'cartapacio', 'cartapacio'), 0o755);
     const deb = join(base, 'cartapacio_1.0.0_arm64.deb');
     run('bash', [
-      'scripts/build-deb.sh',
+      'scripts/release/linux/build-deb.sh',
       '--stage',
       stage,
       '--version',
@@ -260,7 +260,7 @@ describe.skipIf(process.platform !== 'linux')('Linux release packaging', () => {
     rmSync(join(stage, 'cartapacio-mcp'));
     expect(() =>
       run('bash', [
-        'scripts/build-deb.sh',
+        'scripts/release/linux/build-deb.sh',
         '--stage',
         stage,
         '--version',
@@ -277,7 +277,7 @@ describe.skipIf(process.platform !== 'linux')('Linux release packaging', () => {
     rmSync(join(stage, 'share', 'locale'), { recursive: true, force: true });
     expect(() =>
       run('bash', [
-        'scripts/build-deb.sh',
+        'scripts/release/linux/build-deb.sh',
         '--stage',
         stage,
         '--version',
@@ -306,7 +306,7 @@ describe.skipIf(process.platform !== 'linux')('Linux release packaging', () => {
     );
     expect(profile).toContain('userns,');
     run('bash', ['-n', 'install/install-linux.sh']);
-    run('bash', ['-n', 'scripts/package-release.sh']);
-    run('bash', ['-n', 'scripts/build-deb.sh']);
+    run('bash', ['-n', 'scripts/release/linux/package-release.sh']);
+    run('bash', ['-n', 'scripts/release/linux/build-deb.sh']);
   });
 });

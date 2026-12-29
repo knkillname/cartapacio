@@ -17,10 +17,14 @@ afterEach(() => {
 });
 
 function check(root: string) {
-  return spawnSync(process.execPath, nodeTsArgs('scripts/check-tsconfig.ts', ['--root', root]), {
-    cwd: ROOT,
-    encoding: 'utf8'
-  });
+  return spawnSync(
+    process.execPath,
+    nodeTsArgs('scripts/verify/check-tsconfig.ts', ['--root', root]),
+    {
+      cwd: ROOT,
+      encoding: 'utf8'
+    }
+  );
 }
 
 describe('TypeScript configuration lint', () => {
@@ -39,7 +43,7 @@ describe('TypeScript configuration lint', () => {
         }
       }`
     );
-    const result = spawnSync(process.execPath, nodeTsArgs('scripts/check-tsconfig.ts'), {
+    const result = spawnSync(process.execPath, nodeTsArgs('scripts/verify/check-tsconfig.ts'), {
       cwd: ROOT,
       encoding: 'utf8'
     });

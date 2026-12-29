@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build one Cartapacio RPM package from a staged Electron release tree.
 set -euo pipefail
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 
 STAGE="${CARTAPACIO_RPM_STAGE:-}"
 VERSION="${CARTAPACIO_RPM_VERSION:-}"

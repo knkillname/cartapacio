@@ -7,7 +7,7 @@
 # atomic replacement, repair, and user-data preservation run on macOS. Signed
 # tag releases verify real Gatekeeper and notarization in finalize-macos.ts.
 set -euo pipefail
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 TSX_LOADER="${CARTAPACIO_TSX_LOADER:-$(cd "$ROOT" && node -p "require('node:url').pathToFileURL(require.resolve('tsx')).href")}"
 VERSION="${1:-}"
 ARCH="${2:-}"
@@ -84,7 +84,7 @@ updated: 2026-12-28T00:00:00+00:00
 
 macOS packaged app smoke fixture.
 NOTE
-HOME="$SMOKE_DIR/home" node --import "$TSX_LOADER" "$ROOT/scripts/packaged-app-smoke.ts" \
+HOME="$SMOKE_DIR/home" node --import "$TSX_LOADER" "$ROOT/scripts/release/smoke/packaged-app-smoke.ts" \
   "$PREFIX/Cartapacio.app/Contents/MacOS/Cartapacio" \
   "$SMOKE_DIR/home/smoke-notebook"
 BEFORE=$(shasum -a 256 \

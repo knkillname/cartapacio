@@ -6,7 +6,7 @@
  * Cartapacio identity, Info.plist template, .icns icon, bundled main/preload/
  * renderer output, compiled locale catalogs, LICENSE, and cartapacio-mcp
  * launcher. Native signing/notarization/ZIP finalization is delegated to
- * scripts/finalize-macos.ts so Ubuntu can test staging with fixtures.
+ * scripts/release/macos/finalize-macos.ts so Ubuntu can test staging with fixtures.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -31,7 +31,7 @@ import {
   readPackageVersion
 } from './macos-release-common.ts';
 import type { MacArchitecture } from './macos-release-common.ts';
-import { nodeTsArgs } from './tooling-runtime.ts';
+import { nodeTsArgs } from '../../lib/tooling-runtime.ts';
 
 const APP_NAME = 'Cartapacio';
 const BUNDLE_ID = 'io.github.cartapacio.Cartapacio';
@@ -111,7 +111,7 @@ function parseArgs(argv: string[]): PackageMacOptions {
       case '-h':
       case '--help':
         console.log(
-          'Usage: node --import tsx scripts/package-macos.ts [--arch arm64|x64] [--output DIR] [--version VERSION] [--electron-app PATH] [--skip-build] [--locale-dir DIR] [--icon FILE] [--out-dir DIR]'
+          'Usage: node --import tsx scripts/release/macos/package-macos.ts [--arch arm64|x64] [--output DIR] [--version VERSION] [--electron-app PATH] [--skip-build] [--locale-dir DIR] [--icon FILE] [--out-dir DIR]'
         );
         process.exit(0);
         break;
@@ -195,7 +195,7 @@ function resolveLocales(options: PackageMacOptions, workDir: string): string {
   }
   const output = join(workDir, 'locale');
   mkdirSync(output, { recursive: true });
-  run(process.execPath, nodeTsArgs(join(ROOT, 'scripts', 'i18n.ts'), ['compile', output]));
+  run(process.execPath, nodeTsArgs(join(ROOT, 'scripts', 'i18n', 'i18n.ts'), ['compile', output]));
   return output;
 }
 

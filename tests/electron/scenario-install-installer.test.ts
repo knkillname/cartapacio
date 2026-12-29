@@ -101,10 +101,14 @@ function buildReleaseFixture(): ReleaseFixture {
     CARTAPACIO_OUT_DIR: out,
     CARTAPACIO_ELECTRON_DIST: electron
   };
-  mustRun(BASH, ['scripts/package-release.sh', '--arch', 'x86_64', '--output', dist], env);
+  mustRun(
+    BASH,
+    ['scripts/release/linux/package-release.sh', '--arch', 'x86_64', '--output', dist],
+    env
+  );
 
   const localeOut = join(base, 'locale');
-  mustRun(process.execPath, nodeTsArgs('scripts/i18n.ts', ['compile', localeOut]));
+  mustRun(process.execPath, nodeTsArgs('scripts/i18n/i18n.ts', ['compile', localeOut]));
   const locales = shippedLocales();
   for (const locale of locales) {
     cpSync(

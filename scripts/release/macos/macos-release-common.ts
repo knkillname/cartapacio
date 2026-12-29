@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 export type MacArchitecture = 'arm64' | 'x64';
 
 /** Repository root resolved from this script module. */
-export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 /** Valid macOS release architecture identifiers. */
 const MAC_ARCHITECTURES = new Set<string>(['arm64', 'x64']);

@@ -70,10 +70,10 @@ describe('Windows host, installer, staging, and CI verification workflow', () =>
     expect(platformPaths).toContain("input.platform === 'win32'");
     expect(platformPaths).toContain('LOCALAPPDATA');
 
-    const packaging = readRepo('scripts/package-windows.ts');
-    const finalize = readRepo('scripts/finalize-windows.ts');
+    const packaging = readRepo('scripts/release/windows/package-windows.ts');
+    const finalize = readRepo('scripts/release/windows/finalize-windows.ts');
     const installer = readRepo('install/install-windows.ps1');
-    const smoke = readRepo('scripts/windows-smoke.ps1');
+    const smoke = readRepo('scripts/release/windows/windows-smoke.ps1');
     expect(packaging).toContain('createDeterministicZip');
     expect(packaging).toContain("const BUNDLE_DIR = 'Cartapacio-win32-x64'");
     expect(packaging).toContain("'cartapacio-mcp.cmd'");
@@ -129,15 +129,15 @@ describe('Windows host, installer, staging, and CI verification workflow', () =>
     );
     expect(allText).toContain('choco install gettext');
     expect(allText).toContain('openspec.dev/cli/install.ps1');
-    expect(allText).toContain('scripts/verify-platform.sh');
+    expect(allText).toContain('scripts/verify/verify-platform.sh');
     expect(allText).toContain('npm run test:e2e');
     expect(allText).not.toContain('xvfb-run');
-    expect(allText).toContain('scripts/package-windows.ts');
-    expect(allText).toContain('scripts/windows-smoke.ps1');
+    expect(allText).toContain('scripts/release/windows/package-windows.ts');
+    expect(allText).toContain('scripts/release/windows/windows-smoke.ps1');
     expect(allText).toContain('-Mode ci');
     expect(allText).not.toContain('gh release');
     const smokeIndex = (windows?.steps ?? []).findIndex((step) =>
-      (step.run ?? '').includes('scripts/windows-smoke.ps1')
+      (step.run ?? '').includes('scripts/release/windows/windows-smoke.ps1')
     );
     const uploadIndex = (windows?.steps ?? []).findIndex((step) =>
       step.uses?.startsWith('actions/upload-artifact')
@@ -206,18 +206,18 @@ describe('Windows host, installer, staging, and CI verification workflow', () =>
         )
         .join('\n')
     );
-    expect(macText).toContain('scripts/check-release-metadata.sh');
-    expect(macText).toContain('bash scripts/i18n.sh check');
+    expect(macText).toContain('scripts/release/check-release-metadata.sh');
+    expect(macText).toContain('bash scripts/i18n/i18n.sh check');
     expect(macText).toContain('npm run build');
     expect(macText).toContain('Locate Windows SDK signtool');
-    expect(macText).toContain('scripts/package-windows.ts');
+    expect(macText).toContain('scripts/release/windows/package-windows.ts');
     expect(macText).toContain('--stage-only');
-    expect(macText).toContain('scripts/finalize-windows.ts');
+    expect(macText).toContain('scripts/release/windows/finalize-windows.ts');
     expect(macText).toContain('--mode signed');
     expect(macText).toContain('WINDOWS_CERTIFICATE_PFX');
     expect(macText).toContain('WINDOWS_CERTIFICATE_PASSWORD');
     expect(macText).toContain('Get-FileHash');
-    expect(macText).toContain('scripts/windows-smoke.ps1');
+    expect(macText).toContain('scripts/release/windows/windows-smoke.ps1');
     expect(macText).toContain('-Mode release');
     expect(macText).not.toMatch(/MSIX|NSIS/u);
     const releaseSmokeIndex = steps.findIndex((step) => (step.run ?? '').includes('-Mode release'));
@@ -259,6 +259,8 @@ describe('Windows host, installer, staging, and CI verification workflow', () =>
     expect(publishScript).toContain('dist/Cartapacio-*.zip.sha256');
     expect(publishScript).toContain('gh release');
     expect(readRepo('.github/workflows/release.yml')).not.toMatch(/MSIX|NSIS/u);
-    expect(existsSync(join(ROOT, 'scripts', 'finalize-windows.ts'))).toBe(true);
+    expect(existsSync(join(ROOT, 'scripts', 'release', 'windows', 'finalize-windows.ts'))).toBe(
+      true
+    );
   });
 });

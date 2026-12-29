@@ -143,10 +143,10 @@ describe('release and installation documentation scenarios', () => {
     expect(items[0]).toContain('openspec validate --all --strict');
     expect(items[1]).toContain('package.json');
     expect(items[1]).toContain('CHANGELOG.md');
-    expect(items[1]).toContain('scripts/check-release-metadata.sh');
-    expect(items[2]).toContain('node --import tsx scripts/i18n.ts extract');
-    expect(items[2]).toContain('bash scripts/i18n.sh check');
-    expect(items[3]).toContain('bash scripts/verify.sh');
+    expect(items[1]).toContain('scripts/release/check-release-metadata.sh');
+    expect(items[2]).toContain('node --import tsx scripts/i18n/i18n.ts extract');
+    expect(items[2]).toContain('bash scripts/i18n/i18n.sh check');
+    expect(items[3]).toContain('bash scripts/verify/verify.sh');
     for (const tool of [
       'formatting',
       'ESLint',
@@ -165,8 +165,8 @@ describe('release and installation documentation scenarios', () => {
     expect(items[3]).toContain('npm run check:scenarios');
     expect(items[4]).toContain('Manual UI Verification');
     expect(items[5]).toContain('Locale Verification');
-    expect(items[6]).toContain('scripts/package-release.sh');
-    expect(items[6]).toContain('scripts/build-deb.sh');
+    expect(items[6]).toContain('scripts/release/linux/package-release.sh');
+    expect(items[6]).toContain('scripts/release/linux/build-deb.sh');
     expect(items[6]).toContain('dpkg-deb --info');
     expect(items[6]).toContain('dpkg-deb --contents');
     expect(items[7]).toMatch(/Publish and verify/);

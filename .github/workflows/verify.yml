@@ -44,7 +44,7 @@ jobs:
         run: node -e "require('electron')"
 
       - name: Run shared strict verification suite
-        run: bash scripts/verify.sh
+        run: bash scripts/verify/verify.sh
 
       - name: Run Playwright Electron smoke tests when configured
         run: |
@@ -93,7 +93,7 @@ jobs:
           node -e "require('electron')"
 
       - name: Build RPM dry-run artifact
-        run: bash scripts/package-release.sh --arch "${{ matrix.arch }}" --output dist
+        run: bash scripts/release/linux/package-release.sh --arch "${{ matrix.arch }}" --output dist
 
       - name: Validate RPM dry-run artifact
         run: |
@@ -157,7 +157,7 @@ jobs:
           docker run --rm --platform "$platform" \
             -v "$PWD:/workspace:ro" \
             -v "$PWD/dist:/dist:ro" \
-            fedora:43 bash /workspace/scripts/rpm-fedora-smoke.sh "/dist/$(basename "$rpm")" /workspace
+            fedora:43 bash /workspace/scripts/release/linux/rpm-fedora-smoke.sh "/dist/$(basename "$rpm")" /workspace
 
   macos:
     # Temporarily disabled; set repository variable CARTAPACIO_ENABLE_MACOS=true to restore.
@@ -192,7 +192,7 @@ jobs:
           node -e "require('electron')"
 
       - name: Run platform-neutral strict verification suite
-        run: bash scripts/verify-platform.sh
+        run: bash scripts/verify/verify-platform.sh
 
       - name: Run Playwright Electron smoke tests
         run: npm run test:e2e
@@ -204,18 +204,18 @@ jobs:
           arch="${{ matrix.arch }}"
           mkdir -p dist
           {
-            CARTAPACIO_SKIP_BUILD=1 node --import tsx scripts/package-macos.ts \
+            CARTAPACIO_SKIP_BUILD=1 node --import tsx scripts/release/macos/package-macos.ts \
               --arch "$arch" \
               --version "$version" \
               --output dist \
               --skip-build
-            node --import tsx scripts/finalize-macos.ts \
+            node --import tsx scripts/release/macos/finalize-macos.ts \
               --mode adhoc \
               --app dist/Cartapacio.app \
               --version "$version" \
               --arch "$arch" \
               --output-dir dist
-            bash scripts/macos-ci-smoke.sh "$version" "$arch" dist
+            bash scripts/release/macos/macos-ci-smoke.sh "$version" "$arch" dist
           } 2>&1 | tee "dist/macos-validation-${arch}.log"
 
       - uses: actions/upload-artifact@v7
@@ -268,7 +268,7 @@ jobs:
 
       - name: Run platform-neutral strict verification suite
         shell: bash
-        run: bash scripts/verify-platform.sh
+        run: bash scripts/verify/verify-platform.sh
 
       - name: Run Playwright Electron smoke tests
         run: npm run test:e2e
@@ -280,10 +280,10 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $version = node -p "require('./package.json').version"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node --import tsx scripts/package-windows.ts --version $version --output dist --skip-build
+          node --import tsx scripts/release/windows/package-windows.ts --version $version --output dist --skip-build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $log = 'dist\windows-validation-x64.log'
-          & pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1 -Version $version -DistDir dist -Mode ci 2>&1 | Tee-Object -FilePath $log
+          & pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/release/windows/windows-smoke.ps1 -Version $version -DistDir dist -Mode ci 2>&1 | Tee-Object -FilePath $log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - uses: actions/upload-artifact@v7

@@ -178,7 +178,7 @@ describe.skipIf(process.platform === 'win32')('macOS app bundle staging', () => 
   it('stages a Cartapacio.app fixture with identity, icon, resources, locales, license, and MCP launcher', () => {
     const fixture = createMacFixture();
     const result = run(process.execPath, [
-      ...nodeTsArgs('scripts/package-macos.ts'),
+      ...nodeTsArgs('scripts/release/macos/package-macos.ts'),
       '--arch',
       'arm64',
       '--version',
@@ -291,7 +291,7 @@ describe.skipIf(process.platform === 'win32')('macOS app bundle staging', () => 
   it('rejects invalid architectures, missing icons, and incomplete Electron fixtures before producing an app', () => {
     const fixture = createMacFixture();
     const invalid = run(process.execPath, [
-      ...nodeTsArgs('scripts/package-macos.ts'),
+      ...nodeTsArgs('scripts/release/macos/package-macos.ts'),
       '--arch',
       'ppc',
       '--electron-app',
@@ -309,7 +309,7 @@ describe.skipIf(process.platform === 'win32')('macOS app bundle staging', () => 
     const missingIcon = join(fixture.outputDir, 'missing.icns');
     writeFileSync(missingIcon, 'not an icon');
     const badIcon = run(process.execPath, [
-      ...nodeTsArgs('scripts/package-macos.ts'),
+      ...nodeTsArgs('scripts/release/macos/package-macos.ts'),
       '--arch',
       'arm64',
       '--electron-app',
@@ -327,7 +327,7 @@ describe.skipIf(process.platform === 'win32')('macOS app bundle staging', () => 
 
     rmSync(join(fixture.electronApp, 'Contents', 'MacOS', 'Electron'));
     const missingExecutable = run(process.execPath, [
-      ...nodeTsArgs('scripts/package-macos.ts'),
+      ...nodeTsArgs('scripts/release/macos/package-macos.ts'),
       '--arch',
       'arm64',
       '--electron-app',
@@ -353,7 +353,7 @@ describe.skipIf(process.platform === 'win32')('macOS native finalization', () =>
     const result = run(
       process.execPath,
       [
-        ...nodeTsArgs('scripts/finalize-macos.ts'),
+        ...nodeTsArgs('scripts/release/macos/finalize-macos.ts'),
         '--mode',
         'adhoc',
         '--app',
@@ -397,9 +397,9 @@ describe.skipIf(process.platform === 'win32')('macOS native finalization', () =>
     expect(readFileSync(`${zipPath}.sha256`, 'utf8')).toBe(
       `${digest}  Cartapacio-1.2.3-arm64.zip\n`
     );
-    expect(readFileSync(join(ROOT, 'scripts', 'finalize-macos.ts'), 'utf8')).not.toMatch(
-      /hdiutil|\.dmg|\bDMG\b/u
-    );
+    expect(
+      readFileSync(join(ROOT, 'scripts', 'release', 'macos', 'finalize-macos.ts'), 'utf8')
+    ).not.toMatch(/hdiutil|\.dmg|\bDMG\b/u);
   });
 
   it('Developer ID signs with hardened runtime, notarizes, staples, verifies, and redacts secrets', () => {
@@ -412,7 +412,7 @@ describe.skipIf(process.platform === 'win32')('macOS native finalization', () =>
     const result = run(
       process.execPath,
       [
-        ...nodeTsArgs('scripts/finalize-macos.ts'),
+        ...nodeTsArgs('scripts/release/macos/finalize-macos.ts'),
         '--mode',
         'developer-id',
         '--app',
@@ -498,7 +498,7 @@ describe.skipIf(process.platform === 'win32')('macOS native finalization', () =>
     const result = run(
       process.execPath,
       [
-        ...nodeTsArgs('scripts/finalize-macos.ts'),
+        ...nodeTsArgs('scripts/release/macos/finalize-macos.ts'),
         '--mode',
         'developer-id',
         '--app',
@@ -531,7 +531,7 @@ describe.skipIf(process.platform === 'win32')('macOS native finalization', () =>
     const result = run(
       process.execPath,
       [
-        ...nodeTsArgs('scripts/finalize-macos.ts'),
+        ...nodeTsArgs('scripts/release/macos/finalize-macos.ts'),
         '--mode',
         'developer-id',
         '--app',

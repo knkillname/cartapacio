@@ -29,7 +29,7 @@ function metadataFixture(version = '1.0.0'): string {
 }
 
 function runMetadata(root: string, tag?: string): string {
-  const args = ['scripts/check-release-metadata.sh', '--root', root];
+  const args = ['scripts/release/check-release-metadata.sh', '--root', root];
   if (tag) args.push(tag);
   return execFileSync('bash', args, { cwd: ROOT, encoding: 'utf8' });
 }
@@ -89,7 +89,7 @@ describe('CI workflows and devcontainer', () => {
       expect.arrayContaining(['actions/checkout@v7', 'actions/setup-node@v7'])
     );
     const verifyText = verifySteps.map((step) => step.run ?? '').join('\n');
-    expect(verifyText).toContain('scripts/verify.sh');
+    expect(verifyText).toContain('scripts/verify/verify.sh');
     expect(verifyText).toContain('gettext');
     expect(verifyText).toContain('dpkg-dev');
     expect(verifyText).toContain('npm ci');

@@ -301,16 +301,20 @@ describe('MCP stdio server integration', () => {
       chmodSync(join(electron, 'electron'), 0o755);
       writeFileSync(join(electron, 'resources', 'default_app.asar'), 'default');
       const dist = join(base, 'dist');
-      execFileSync('bash', ['scripts/package-release.sh', '--arch', 'x86_64', '--output', dist], {
-        cwd: ROOT,
-        stdio: 'ignore',
-        env: {
-          ...process.env,
-          CARTAPACIO_SKIP_BUILD: '1',
-          CARTAPACIO_OUT_DIR: join(ROOT, 'out'),
-          CARTAPACIO_ELECTRON_DIST: electron
+      execFileSync(
+        'bash',
+        ['scripts/release/linux/package-release.sh', '--arch', 'x86_64', '--output', dist],
+        {
+          cwd: ROOT,
+          stdio: 'ignore',
+          env: {
+            ...process.env,
+            CARTAPACIO_SKIP_BUILD: '1',
+            CARTAPACIO_OUT_DIR: join(ROOT, 'out'),
+            CARTAPACIO_ELECTRON_DIST: electron
+          }
         }
-      });
+      );
       execFileSync('tar', ['-xzf', join(dist, 'cartapacio-linux-x86_64.tar.gz'), '-C', base]);
       const releaseDir = join(base, 'cartapacio-linux-x86_64');
       const launcher = join(releaseDir, 'cartapacio-mcp');

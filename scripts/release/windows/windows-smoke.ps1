@@ -21,10 +21,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
 $installScript = Join-Path $repoRoot 'install/install-windows.ps1'
-$packagedSmoke = Join-Path $repoRoot 'scripts\packaged-app-smoke.ts'
-$finalizeScript = Join-Path $repoRoot 'scripts\finalize-windows.ts'
+$packagedSmoke = Join-Path $repoRoot 'scripts\release\smoke\packaged-app-smoke.ts'
+$finalizeScript = Join-Path $repoRoot 'scripts\release\windows\finalize-windows.ts'
 $tsxLoader = if ($env:CARTAPACIO_TSX_LOADER) { $env:CARTAPACIO_TSX_LOADER } else { ([System.Uri]::new((Join-Path $repoRoot 'node_modules\tsx\dist\loader.mjs'))).AbsoluteUri }
 $scriptHost = if (Test-Path -LiteralPath (Join-Path $PSHOME 'pwsh.exe')) {
   Join-Path $PSHOME 'pwsh.exe'

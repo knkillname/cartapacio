@@ -40,7 +40,10 @@ describe('development environment scenarios', () => {
       'utf8'
     );
     expect(placeholder).toContain("import illustration from '../assets/notebook-illustration.svg'");
-    const packaging = readFileSync(join(ROOT, 'scripts', 'package-release.sh'), 'utf8');
+    const packaging = readFileSync(
+      join(ROOT, 'scripts', 'release', 'linux', 'package-release.sh'),
+      'utf8'
+    );
     expect(packaging).toContain('assets/app-icon.svg');
     expect(packaging).toContain('io.github.cartapacio.Cartapacio.svg');
 
@@ -142,10 +145,10 @@ describe('development environment scenarios', () => {
         verify.jobs['rpm-fedora']?.steps.map((step) => step.run ?? '').join('\n') ?? '';
       expect(fedoraText).toContain('docker run --rm --platform "$platform"');
       expect(fedoraText).toContain('fedora:43');
-      expect(fedoraText).toContain('scripts/rpm-fedora-smoke.sh');
+      expect(fedoraText).toContain('scripts/release/linux/rpm-fedora-smoke.sh');
       const release = readFileSync(join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
       expect(release).toContain('rpm cpio file');
-      expect(release).toContain('scripts/rpm-fedora-smoke.sh');
+      expect(release).toContain('scripts/release/linux/rpm-fedora-smoke.sh');
       expect(release).toContain('dist/cartapacio-*.rpm');
     }
   );

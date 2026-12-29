@@ -41,12 +41,12 @@ function createI18nFixture(label: string): {
   potfiles: string;
 } {
   const root = tempDir(label);
-  mkdirSync(join(root, 'scripts'));
+  mkdirSync(join(root, 'scripts', 'i18n'), { recursive: true });
   mkdirSync(join(root, 'packaging'));
   mkdirSync(join(root, 'install'));
   mkdirSync(join(root, 'po', 'es', 'LC_MESSAGES'), { recursive: true });
-  const script = join(root, 'scripts', 'i18n.ts');
-  copyFileSync(join(ROOT, 'scripts', 'i18n.ts'), script);
+  const script = join(root, 'scripts', 'i18n', 'i18n.ts');
+  copyFileSync(join(ROOT, 'scripts', 'i18n', 'i18n.ts'), script);
   const potfiles = join(root, 'po', 'POTFILES');
   writeFileSync(
     potfiles,
@@ -90,10 +90,14 @@ function runI18nScript(script: string, cwd: string, args: string[] = ['check']) 
 describe('internationalization scenarios', () => {
   it('keeps the English desktop entry values available alongside localized metadata', () => {
     const out = join(tempDir('desktop-i18n'), 'Cartapacio.desktop');
-    const result = spawnSync(process.execPath, nodeTsArgs('scripts/i18n.ts', ['desktop', out]), {
-      cwd: ROOT,
-      encoding: 'utf8'
-    });
+    const result = spawnSync(
+      process.execPath,
+      nodeTsArgs('scripts/i18n/i18n.ts', ['desktop', out]),
+      {
+        cwd: ROOT,
+        encoding: 'utf8'
+      }
+    );
     expect(result.status, result.stderr).toBe(0);
     const desktop = readFileSync(out, 'utf8');
     expect(desktop).toContain('Name=Cartapacio');
@@ -234,7 +238,7 @@ msgstr "Hola %2$s"
     const page = readRepo('docs/development/internationalization.md');
     const section = /## Pre-1\.0 string freeze\r?\n([\s\S]*?)(?=\r?\n## )/u.exec(page)?.[1] ?? '';
     expect(section).toContain('Finish planned UI');
-    expect(section).toContain('scripts/i18n.sh extract');
+    expect(section).toContain('scripts/i18n/i18n.sh extract');
     expect(section).toContain('msgmerge');
     expect(section).toContain('po/cartapacio.pot');
     expect(section).toContain('Announce the string freeze');
@@ -245,7 +249,7 @@ msgstr "Hola %2$s"
 
   it('documents the collaborative translation workflow and source-only catalog policy', () => {
     const page = readRepo('docs/development/internationalization.md');
-    expect(page).toContain('scripts/i18n.sh extract');
+    expect(page).toContain('scripts/i18n/i18n.sh extract');
     expect(page).toContain('msgmerge --update --backup=none');
     const section =
       /## Collaborative translation workflow\r?\n([\s\S]*?)(?=\r?\n## )/u.exec(page)?.[1] ?? '';

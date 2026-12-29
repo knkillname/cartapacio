@@ -108,7 +108,7 @@ function buildRpm(
 ): string {
   const rpm = join(base, 'out', `cartapacio-${version}-1.${arch}.rpm`);
   const result = run('bash', [
-    'scripts/build-rpm.sh',
+    'scripts/release/linux/build-rpm.sh',
     '--stage',
     stage,
     '--version',
@@ -206,7 +206,7 @@ describe.skipIf(process.platform !== 'linux')('RPM packaging', () => {
     const out = join(base, 'out');
     const unsupported = join(out, 'unsupported.rpm');
     let result = run('bash', [
-      'scripts/build-rpm.sh',
+      'scripts/release/linux/build-rpm.sh',
       '--stage',
       stage,
       '--version',
@@ -223,7 +223,7 @@ describe.skipIf(process.platform !== 'linux')('RPM packaging', () => {
     rmSync(join(stage, 'cartapacio-mcp'));
     const missingFile = join(out, 'missing-file.rpm');
     result = run('bash', [
-      'scripts/build-rpm.sh',
+      'scripts/release/linux/build-rpm.sh',
       '--stage',
       stage,
       '--version',
@@ -242,7 +242,7 @@ describe.skipIf(process.platform !== 'linux')('RPM packaging', () => {
     rmSync(join(stage, 'share', 'locale'), { recursive: true, force: true });
     const missingLocale = join(out, 'missing-locale.rpm');
     result = run('bash', [
-      'scripts/build-rpm.sh',
+      'scripts/release/linux/build-rpm.sh',
       '--stage',
       stage,
       '--version',
@@ -305,9 +305,9 @@ describe.skipIf(process.platform !== 'linux')('RPM packaging', () => {
       ])
     );
     const rpmSteps = rpmJob?.steps ?? [];
-    expect(rpmSteps.some((step) => (step.run ?? '').includes('scripts/package-release.sh'))).toBe(
-      true
-    );
+    expect(
+      rpmSteps.some((step) => (step.run ?? '').includes('scripts/release/linux/package-release.sh'))
+    ).toBe(true);
     expect(rpmSteps.map((step) => step.run ?? '').join('\n')).toContain(
       '--arch "${{ matrix.arch }}"'
     );
@@ -339,26 +339,29 @@ describe.skipIf(process.platform !== 'linux')('RPM packaging', () => {
     const fedoraText = fedora?.steps.map((step) => step.run ?? '').join('\n') ?? '';
     expect(fedoraText).toContain('docker run --rm --platform "$platform"');
     expect(fedoraText).toContain('fedora:43');
-    expect(fedoraText).toContain('scripts/rpm-fedora-smoke.sh');
+    expect(fedoraText).toContain('scripts/release/linux/rpm-fedora-smoke.sh');
 
-    const smoke = readFileSync(join(ROOT, 'scripts/rpm-fedora-smoke.sh'), 'utf8');
+    const smoke = readFileSync(join(ROOT, 'scripts/release/linux/rpm-fedora-smoke.sh'), 'utf8');
     for (const command of [
       'dnf install -y --nogpgcheck',
       'dnf reinstall',
       'dnf remove -y cartapacio',
       'xvfb-run -a node',
-      'scripts/rpm-smoke.ts',
+      'scripts/release/linux/rpm-smoke.ts',
       'sha256sum',
       'rpm -q cartapacio'
     ]) {
       expect(smoke, command).toContain(command);
     }
-    const smokeRunner = readFileSync(join(ROOT, 'scripts/packaged-app-smoke.ts'), 'utf8');
+    const smokeRunner = readFileSync(
+      join(ROOT, 'scripts/release/smoke/packaged-app-smoke.ts'),
+      'utf8'
+    );
     expect(smokeRunner).not.toContain('playwright');
     expect(smokeRunner).toContain('Target.attachToTarget');
     expect(smokeRunner).toContain('Page content');
-    expect(readFileSync(join(ROOT, 'scripts/rpm-smoke.ts'), 'utf8')).toContain(
-      './packaged-app-smoke.ts'
+    expect(readFileSync(join(ROOT, 'scripts/release/linux/rpm-smoke.ts'), 'utf8')).toContain(
+      '../smoke/packaged-app-smoke.ts'
     );
 
     const release = parse(readFileSync(join(ROOT, '.github/workflows/release.yml'), 'utf8')) as {
@@ -375,11 +378,11 @@ describe.skipIf(process.platform !== 'linux')('RPM packaging', () => {
     const buildDeps = buildSteps.map((step) => step.run ?? '').join('\n');
     expect(buildDeps).toContain('rpm cpio file');
     const buildText = buildSteps.map((step) => step.run ?? '').join('\n');
-    expect(buildText).toContain('scripts/package-release.sh');
+    expect(buildText).toContain('scripts/release/linux/package-release.sh');
     expect(buildText).toContain('sha256sum -c');
     expect(buildText).toContain('rpm -qp --qf');
     expect(buildText).toContain('rpm -qp --requires');
-    expect(buildText).toContain('scripts/rpm-fedora-smoke.sh');
+    expect(buildText).toContain('scripts/release/linux/rpm-fedora-smoke.sh');
     expect(buildText).toContain('fedora:43');
     const buildUpload = buildSteps.find((step) => step.uses?.startsWith('actions/upload-artifact'));
     expect(buildUpload?.with?.path).toContain('dist/cartapacio-*.rpm');

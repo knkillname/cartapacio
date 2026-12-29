@@ -106,7 +106,7 @@ function parseArgs(argv: string[]): FinalizeMacOptions {
       case '-h':
       case '--help':
         console.log(
-          'Usage: node --import tsx scripts/finalize-macos.ts --app PATH --mode adhoc|developer-id [--version VERSION] [--arch arm64|x64] [--output-dir DIR] [--entitlements FILE] [--identity NAME] [--keychain PATH]'
+          'Usage: node --import tsx scripts/release/macos/finalize-macos.ts --app PATH --mode adhoc|developer-id [--version VERSION] [--arch arm64|x64] [--output-dir DIR] [--entitlements FILE] [--identity NAME] [--keychain PATH]'
         );
         process.exit(0);
         break;

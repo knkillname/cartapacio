@@ -13,7 +13,7 @@ Cartapacio is a personal desktop wiki backed by a local-first Markdown notebook,
 
 ## Source organization
 
-- Organize by domain; files stay at or below 1,000 lines (enforced by `scripts/check-source-limits.ts`).
+- Organize by domain; files stay at or below 1,000 lines (enforced by `scripts/verify/check-source-limits.ts`).
 - Modules start with a documentation overview. Document exported core APIs with TSDoc; document non-obvious algorithms, accessibility, and security constraints.
 - Core path handles are validated notebook-relative `RelPath` values; platform adapters convert to/from OS paths or handles.
 - All persisted notebook/XDG formats from the Rust reference are preserved on Linux; platform roots are selected through adapters.
@@ -23,7 +23,7 @@ Cartapacio is a personal desktop wiki backed by a local-first Markdown notebook,
 Run before finishing every change:
 
 ```bash
-scripts/verify.sh
+scripts/verify/verify.sh
 ```
 
 It runs formatting, ESLint (including core/renderer import restrictions), `vue-tsc`, source line limits, Vitest, electron-vite build, TypeDoc validation, OpenSpec strict validation, and i18n catalog checks. E2E/release checks run as described in `docs/development/verification.md`.

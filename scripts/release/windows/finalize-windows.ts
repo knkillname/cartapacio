@@ -85,7 +85,7 @@ function parseArgs(argv: string[]): FinalizeWindowsOptions {
       case '-h':
       case '--help':
         console.log(
-          'Usage: node --import tsx scripts/finalize-windows.ts --bundle DIR [--mode unsigned|signed] [--version VERSION] [--arch x64] [--output-dir DIR] [--timestamp-url URL]'
+          'Usage: node --import tsx scripts/release/windows/finalize-windows.ts --bundle DIR [--mode unsigned|signed] [--version VERSION] [--arch x64] [--output-dir DIR] [--timestamp-url URL]'
         );
         process.exit(0);
         break;

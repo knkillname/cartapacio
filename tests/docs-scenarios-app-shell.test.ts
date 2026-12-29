@@ -66,7 +66,7 @@ function buildDeb(base: string, stage: string): string {
   execFileSync(
     'bash',
     [
-      'scripts/build-deb.sh',
+      'scripts/release/linux/build-deb.sh',
       '--stage',
       stage,
       '--version',
@@ -163,7 +163,7 @@ describe('app-shell scenarios', () => {
       expect(contents).toContain('./usr/lib/cartapacio/cartapacio');
       expect(contents).toContain('./usr/lib/cartapacio/resources/app/package.json');
       expect(contents).toContain('./usr/lib/cartapacio/resources/locale/cartapacio.es.json');
-      const packageScript = readRepo('scripts/package-release.sh');
+      const packageScript = readRepo('scripts/release/linux/package-release.sh');
       expect(packageScript).toContain('cp -a "$ELECTRON_DIST/." "$TOP/lib/cartapacio/"');
       expect(packageScript).toContain('rm -f "$TOP/lib/cartapacio/resources/default_app.asar"');
       expect(packageScript).toContain('resources/locale/cartapacio.${locale}.json');
@@ -182,7 +182,7 @@ describe('app-shell scenarios', () => {
       const info = execFileSync('dpkg-deb', ['--info', deb], { encoding: 'utf8' });
       expect(info).toMatch(/Depends:.*libgtk-3-0t64/u);
       expect(info).toMatch(/Depends:.*libc6/u);
-      const buildScript = readRepo('scripts/build-deb.sh');
+      const buildScript = readRepo('scripts/release/linux/build-deb.sh');
       expect(buildScript).toContain(
         'dpkg-shlibdeps -O usr/lib/cartapacio/cartapacio --ignore-missing-info'
       );
@@ -191,8 +191,8 @@ describe('app-shell scenarios', () => {
     120000
   );
 
-  it('runs the ordered strict verification commands from scripts/verify.sh', () => {
-    const script = readRepo('scripts/verify.sh');
+  it('runs the ordered strict verification commands from scripts/verify/verify.sh', () => {
+    const script = readRepo('scripts/verify/verify.sh');
     expect(script).toContain('#!/usr/bin/env bash');
     expect(script).toContain('set -euo pipefail');
     const commands = [
@@ -204,8 +204,8 @@ describe('app-shell scenarios', () => {
       'npm run build',
       'npm run docs:check',
       'openspec validate --all --strict',
-      'node --import "$TSX_LOADER" scripts/check-spec-coverage.ts --links-only',
-      'scripts/i18n.sh check'
+      'node --import "$TSX_LOADER" scripts/coverage/check-spec-coverage.ts --links-only',
+      'scripts/i18n/i18n.sh check'
     ];
     let previous = -1;
     for (const command of commands) {
@@ -228,11 +228,11 @@ describe('app-shell scenarios', () => {
       expect(packageJson.scripts[key], key).toBeTruthy();
     }
     for (const file of [
-      'scripts/check-source-limits.ts',
-      'scripts/check-tsconfig.ts',
-      'scripts/check-spec-coverage.ts',
-      'scripts/i18n.sh',
-      'scripts/verify-platform.sh'
+      'scripts/verify/check-source-limits.ts',
+      'scripts/verify/check-tsconfig.ts',
+      'scripts/coverage/check-spec-coverage.ts',
+      'scripts/i18n/i18n.sh',
+      'scripts/verify/verify-platform.sh'
     ]) {
       expect(existsSync(join(ROOT, file)), file).toBe(true);
     }
@@ -241,7 +241,7 @@ describe('app-shell scenarios', () => {
     };
     expect(workflow.jobs.windows).toBeTruthy();
     expect((workflow.jobs.windows?.steps ?? []).map((step) => step.run ?? '').join('\n')).toContain(
-      'scripts/verify-platform.sh'
+      'scripts/verify/verify-platform.sh'
     );
   });
 
@@ -271,6 +271,81 @@ describe('app-shell scenarios', () => {
     }
     if (process.platform !== 'win32') {
       for (const file of ['install/install-linux.sh', 'install/install-macos.sh']) {
+        expect(statSync(join(ROOT, file)).mode & 0o111, file).toBeGreaterThan(0);
+      }
+    }
+    for (const legacy of [
+      'scripts/verify.sh',
+      'scripts/verify-platform.sh',
+      'scripts/check-source-limits.ts',
+      'scripts/check-tsconfig.ts',
+      'scripts/check-spec-coverage.ts',
+      'scripts/spec-scenario-coverage',
+      'scripts/i18n.sh',
+      'scripts/i18n.ts',
+      'scripts/check-release-metadata.sh',
+      'scripts/package-release.sh',
+      'scripts/build-deb.sh',
+      'scripts/build-rpm.sh',
+      'scripts/rpm-fedora-smoke.sh',
+      'scripts/rpm-smoke.ts',
+      'scripts/package-macos.ts',
+      'scripts/finalize-macos.ts',
+      'scripts/macos-release-common.ts',
+      'scripts/macos-ci-smoke.sh',
+      'scripts/package-windows.ts',
+      'scripts/finalize-windows.ts',
+      'scripts/windows-release-common.ts',
+      'scripts/windows-smoke.ps1',
+      'scripts/packaged-app-smoke.ts',
+      'scripts/tooling-runtime.ts'
+    ]) {
+      expect(existsSync(join(ROOT, legacy)), legacy).toBe(false);
+    }
+    for (const file of [
+      'scripts/lib/tooling-runtime.ts',
+      'scripts/verify/verify.sh',
+      'scripts/verify/verify-platform.sh',
+      'scripts/verify/check-source-limits.ts',
+      'scripts/verify/check-tsconfig.ts',
+      'scripts/coverage/check-spec-coverage.ts',
+      'scripts/coverage/spec-scenario-coverage/coverage.ts',
+      'scripts/coverage/spec-scenario-coverage/manifest.ts',
+      'scripts/coverage/spec-scenario-coverage/reports.ts',
+      'scripts/coverage/spec-scenario-coverage/scenarios.ts',
+      'scripts/coverage/spec-scenario-coverage/types.ts',
+      'scripts/i18n/i18n.sh',
+      'scripts/i18n/i18n.ts',
+      'scripts/release/check-release-metadata.sh',
+      'scripts/release/linux/package-release.sh',
+      'scripts/release/linux/build-deb.sh',
+      'scripts/release/linux/build-rpm.sh',
+      'scripts/release/linux/rpm-fedora-smoke.sh',
+      'scripts/release/linux/rpm-smoke.ts',
+      'scripts/release/macos/package-macos.ts',
+      'scripts/release/macos/finalize-macos.ts',
+      'scripts/release/macos/macos-release-common.ts',
+      'scripts/release/macos/macos-ci-smoke.sh',
+      'scripts/release/windows/package-windows.ts',
+      'scripts/release/windows/finalize-windows.ts',
+      'scripts/release/windows/windows-release-common.ts',
+      'scripts/release/windows/windows-smoke.ps1',
+      'scripts/release/smoke/packaged-app-smoke.ts'
+    ]) {
+      expect(existsSync(join(ROOT, file)), file).toBe(true);
+    }
+    if (process.platform !== 'win32') {
+      for (const file of [
+        'scripts/verify/verify.sh',
+        'scripts/verify/verify-platform.sh',
+        'scripts/i18n/i18n.sh',
+        'scripts/release/check-release-metadata.sh',
+        'scripts/release/linux/package-release.sh',
+        'scripts/release/linux/build-deb.sh',
+        'scripts/release/linux/build-rpm.sh',
+        'scripts/release/linux/rpm-fedora-smoke.sh',
+        'scripts/release/macos/macos-ci-smoke.sh'
+      ]) {
         expect(statSync(join(ROOT, file)).mode & 0o111, file).toBeGreaterThan(0);
       }
     }
@@ -348,7 +423,7 @@ describe('app-shell scenarios', () => {
       scripts: Record<string, string>;
     };
     expect(packageJson.scripts.lint).toBe(
-      'eslint --config config/eslint.config.ts --max-warnings=0 . && node --import tsx scripts/check-tsconfig.ts'
+      'eslint --config config/eslint.config.ts --max-warnings=0 . && node --import tsx scripts/verify/check-tsconfig.ts'
     );
     expect(packageJson.scripts.format).toBe(
       'prettier --config config/prettier.json --ignore-path config/prettierignore --write .'
@@ -358,24 +433,28 @@ describe('app-shell scenarios', () => {
   });
 
   it('keeps every repository source file within the 1000-line limit', () => {
-    const result = spawnSync(process.execPath, nodeTsArgs('scripts/check-source-limits.ts'), {
-      cwd: ROOT,
-      encoding: 'utf8'
-    });
+    const result = spawnSync(
+      process.execPath,
+      nodeTsArgs('scripts/verify/check-source-limits.ts'),
+      {
+        cwd: ROOT,
+        encoding: 'utf8'
+      }
+    );
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('Source file line limit OK');
   });
 
   it('rejects an oversized source file with its path and line count', () => {
     const fixture = tempDir('limits');
-    mkdirSync(join(fixture, 'scripts'));
+    mkdirSync(join(fixture, 'scripts', 'verify'), { recursive: true });
     mkdirSync(join(fixture, 'src'));
     copyFileSync(
-      join(ROOT, 'scripts', 'check-source-limits.ts'),
-      join(fixture, 'scripts', 'check-source-limits.ts')
+      join(ROOT, 'scripts', 'verify', 'check-source-limits.ts'),
+      join(fixture, 'scripts', 'verify', 'check-source-limits.ts')
     );
     writeFileSync(join(fixture, 'src', 'Okay.ts'), Array(1000).fill('const ok = 1;').join('\n'));
-    const ok = spawnSync(process.execPath, nodeTsArgs('scripts/check-source-limits.ts'), {
+    const ok = spawnSync(process.execPath, nodeTsArgs('scripts/verify/check-source-limits.ts'), {
       cwd: fixture,
       encoding: 'utf8'
     });
@@ -385,10 +464,14 @@ describe('app-shell scenarios', () => {
       join(fixture, 'src', 'TooLong.ts'),
       Array(1001).fill('const tooLong = true;').join('\n')
     );
-    const rejected = spawnSync(process.execPath, nodeTsArgs('scripts/check-source-limits.ts'), {
-      cwd: fixture,
-      encoding: 'utf8'
-    });
+    const rejected = spawnSync(
+      process.execPath,
+      nodeTsArgs('scripts/verify/check-source-limits.ts'),
+      {
+        cwd: fixture,
+        encoding: 'utf8'
+      }
+    );
     expect(rejected.status).not.toBe(0);
     expect(rejected.stderr).toContain('src/TooLong.ts: 1001 lines (limit 1000)');
     expect(rejected.stderr).not.toContain('Okay.ts');
@@ -399,10 +482,14 @@ describe('app-shell scenarios', () => {
     expect(template).toContain('Exec=cartapacio %f');
     expect(template).toContain('MimeType=inode/directory;');
     const out = join(tempDir('desktop-folder'), 'Cartapacio.desktop');
-    const result = spawnSync(process.execPath, nodeTsArgs('scripts/i18n.ts', ['desktop', out]), {
-      cwd: ROOT,
-      encoding: 'utf8'
-    });
+    const result = spawnSync(
+      process.execPath,
+      nodeTsArgs('scripts/i18n/i18n.ts', ['desktop', out]),
+      {
+        cwd: ROOT,
+        encoding: 'utf8'
+      }
+    );
     expect(result.status, result.stderr).toBe(0);
     const generated = readFileSync(out, 'utf8');
     expect(generated).toContain('Exec=cartapacio %f');

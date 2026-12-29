@@ -14,7 +14,7 @@ interface LineLimitViolation {
   lines: number;
 }
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SKIP = new Set([
   'node_modules',
   'out',

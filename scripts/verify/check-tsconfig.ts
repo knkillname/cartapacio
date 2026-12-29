@@ -25,7 +25,7 @@ interface SchemaDeprecationMessages {
   enumDescriptions?: unknown;
 }
 
-const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
+const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SKIP = new Set([
   'node_modules',
   'out',
@@ -52,7 +52,7 @@ function targetRoot(): string {
   if (args.length === 0) return PACKAGE_ROOT;
   const [option, root] = args;
   if (args.length === 2 && option === '--root' && root !== undefined) return root;
-  console.error('Usage: scripts/check-tsconfig.ts [--root <directory>]');
+  console.error('Usage: scripts/verify/check-tsconfig.ts [--root <directory>]');
   process.exit(2);
 }
 

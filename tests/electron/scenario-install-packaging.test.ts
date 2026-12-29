@@ -119,10 +119,12 @@ function buildPackagingFixture(): PackagingFixture {
     CARTAPACIO_ELECTRON_DIST: electron
   };
   for (const arch of ['x86_64', 'aarch64']) {
-    mustRun(BASH, ['scripts/package-release.sh', '--arch', arch, '--output', dist], { env });
+    mustRun(BASH, ['scripts/release/linux/package-release.sh', '--arch', arch, '--output', dist], {
+      env
+    });
   }
   const localeOut = join(base, 'locale');
-  mustRun(process.execPath, nodeTsArgs('scripts/i18n.ts', ['compile', localeOut]));
+  mustRun(process.execPath, nodeTsArgs('scripts/i18n/i18n.ts', ['compile', localeOut]));
   const locales = shippedLocales();
   for (const locale of locales) {
     cpSync(
@@ -142,17 +144,17 @@ function copyI18nSourceTree(destination: string, includePackaging = false): void
   for (const entry of ['install', 'po', 'packaging']) {
     cpSync(join(ROOT, entry), join(destination, entry), { recursive: true });
   }
-  mkdirSync(join(destination, 'scripts'), { recursive: true });
-  cpSync(join(ROOT, 'scripts', 'i18n.ts'), join(destination, 'scripts', 'i18n.ts'));
+  mkdirSync(join(destination, 'scripts', 'i18n'), { recursive: true });
+  cpSync(join(ROOT, 'scripts', 'i18n', 'i18n.ts'), join(destination, 'scripts', 'i18n', 'i18n.ts'));
   if (includePackaging) {
     for (const entry of [
       'package.json',
       'LICENSE',
       'assets',
-      'scripts/package-release.sh',
-      'scripts/build-deb.sh',
-      'scripts/build-rpm.sh',
-      'scripts/i18n.sh'
+      'scripts/release/linux/package-release.sh',
+      'scripts/release/linux/build-deb.sh',
+      'scripts/release/linux/build-rpm.sh',
+      'scripts/i18n/i18n.sh'
     ]) {
       const target = join(destination, entry);
       mkdirSync(dirname(target), { recursive: true });
@@ -182,7 +184,12 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
       join(root, 'CHANGELOG.md'),
       '# Changelog\n\n## [Unreleased]\n\n## [1.0.0] - 2026-12-19\n\n### Added\n\n- Release.\n\n[Unreleased]: https://example.com/compare/v1.0.0...HEAD\n[1.0.0]: https://example.com/compare/v0.3.0...v1.0.0\n'
     );
-    const result = run(BASH, ['scripts/check-release-metadata.sh', '--root', root, 'v1.0.1']);
+    const result = run(BASH, [
+      'scripts/release/check-release-metadata.sh',
+      '--root',
+      root,
+      'v1.0.1'
+    ]);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain('tag v1.0.1 does not match package.json version 1.0.0');
 
@@ -198,7 +205,7 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
     const metadataText = (release.jobs.metadata?.steps ?? [])
       .map((step) => step.run ?? '')
       .join('\n');
-    expect(metadataText).toContain('scripts/check-release-metadata.sh');
+    expect(metadataText).toContain('scripts/release/check-release-metadata.sh');
     expect(metadataText).toContain('${GITHUB_REF_NAME}');
     expect(release.jobs.build?.needs).toEqual(expect.arrayContaining(['verify', 'metadata']));
     expect(release.jobs.publish?.needs).toEqual(
@@ -209,7 +216,7 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
   it('invalid shipped catalogs and stale templates fail validation before release publication', () => {
     const repo = tempDir('i18n-invalid');
     copyI18nSourceTree(repo);
-    const script = join(repo, 'scripts', 'i18n.ts');
+    const script = join(repo, 'scripts', 'i18n', 'i18n.ts');
     const esCatalog = join(repo, 'po', 'es', 'LC_MESSAGES', 'cartapacio.po');
     const installScript = join(repo, 'install', 'install-linux.sh');
     const originalEs = readFileSync(esCatalog, 'utf8');
@@ -252,10 +259,10 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
       jobs: { verify: { steps: { run?: string }[] } };
     };
     expect(verify.jobs.verify.steps.map((step) => step.run ?? '').join('\n')).toContain(
-      'scripts/verify.sh'
+      'scripts/verify/verify.sh'
     );
-    expect(readFileSync(join(ROOT, 'scripts', 'verify.sh'), 'utf8')).toContain(
-      'scripts/i18n.sh check'
+    expect(readFileSync(join(ROOT, 'scripts', 'verify', 'verify.sh'), 'utf8')).toContain(
+      'scripts/i18n/i18n.sh check'
     );
 
     const release = parse(readFileSync(join(ROOT, '.github/workflows/release.yml'), 'utf8')) as {
@@ -265,10 +272,10 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
     };
     const steps = release.jobs.build.steps;
     const validation = steps.findIndex((step) =>
-      (step.run ?? '').includes('scripts/i18n.sh check')
+      (step.run ?? '').includes('scripts/i18n/i18n.sh check')
     );
     const packaging = steps.findIndex((step) =>
-      (step.run ?? '').includes('scripts/package-release.sh')
+      (step.run ?? '').includes('scripts/release/linux/package-release.sh')
     );
     const upload = steps.findIndex((step) => step.uses?.startsWith('actions/upload-artifact'));
     expect(validation).toBeGreaterThanOrEqual(0);
@@ -287,13 +294,15 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
     );
     expect(readFileSync(join(ROOT, 'po', 'LINGUAS'), 'utf8')).not.toMatch(/^xx$/m);
 
-    const check = run(process.execPath, nodeTsArgs('scripts/i18n.ts', ['check']), { cwd: repo });
+    const check = run(process.execPath, nodeTsArgs('scripts/i18n/i18n.ts', ['check']), {
+      cwd: repo
+    });
     expect(check.status, check.stderr).toBe(0);
     expect(check.stdout).toContain('Translation catalogs OK');
 
     const compile = run(
       process.execPath,
-      nodeTsArgs('scripts/i18n.ts', ['compile', 'target/locale']),
+      nodeTsArgs('scripts/i18n/i18n.ts', ['compile', 'target/locale']),
       {
         cwd: repo
       }
@@ -310,7 +319,7 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
     const desktopPath = join(tempDir('wip-desktop'), 'io.github.cartapacio.Cartapacio.desktop');
     const desktopRun = run(
       process.execPath,
-      nodeTsArgs('scripts/i18n.ts', ['desktop', desktopPath]),
+      nodeTsArgs('scripts/i18n/i18n.ts', ['desktop', desktopPath]),
       {
         cwd: repo
       }
@@ -326,7 +335,7 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
     const outDir = join(repo, 'release-out');
     const packageRun = run(
       BASH,
-      ['scripts/package-release.sh', '--arch', 'x86_64', '--output', outDir],
+      ['scripts/release/linux/package-release.sh', '--arch', 'x86_64', '--output', outDir],
       {
         cwd: repo,
         env: {
@@ -374,11 +383,11 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
 
   it('publish validation rejects missing or invalid Debian packages before publishing', () => {
     const repo = tempDir('publish-validation');
-    mkdirSync(join(repo, 'scripts'), { recursive: true });
+    mkdirSync(join(repo, 'scripts', 'release'), { recursive: true });
     mkdirSync(join(repo, 'po'), { recursive: true });
     cpSync(
-      join(ROOT, 'scripts', 'check-release-metadata.sh'),
-      join(repo, 'scripts', 'check-release-metadata.sh')
+      join(ROOT, 'scripts', 'release', 'check-release-metadata.sh'),
+      join(repo, 'scripts', 'release', 'check-release-metadata.sh')
     );
     cpSync(join(ROOT, 'package.json'), join(repo, 'package.json'));
     cpSync(join(ROOT, 'CHANGELOG.md'), join(repo, 'CHANGELOG.md'));

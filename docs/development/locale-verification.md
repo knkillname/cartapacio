@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Locale Verification
 created: 2026-12-18T23:50:00+00:00
-updated: 2026-12-29T04:05:40+00:00
+updated: 2026-12-29T14:00:00+00:00
 tags:
   - documentation
   - development
@@ -24,8 +24,8 @@ locale -a
 Validate catalogs and compile local development catalogs before launching the Electron application:
 
 ```bash
-scripts/i18n.sh check
-node --import tsx scripts/i18n.ts compile target/locale
+scripts/i18n/i18n.sh check
+node --import tsx scripts/i18n/i18n.ts compile target/locale
 npm test -- tests/unit-core/i18n.test.ts tests/unit-core/i18n-tooling.test.ts tests/component/appearance-i18n.test.ts tests/unit-core/productivity-i18n.test.ts tests/component/productivity-ui.test.ts tests/docs.test.ts
 ```
 
@@ -47,13 +47,13 @@ On a headless host, prefix commands with `xvfb-run -a`. If a target locale is no
 
 ## Manual checklist
 
-- [ ] **Catalog headers and warnings:** confirm `scripts/i18n.sh check` succeeds and `msgfmt --check --check-format` reports no warnings for each shipped catalog. Verify every catalog has a matching `Language` header, UTF-8 `Content-Type`, and valid `Plural-Forms`; check `po/LINGUAS` includes `es`, `fr`, `de`, `pt_BR`, and `it`, and no compiled `.mo` or `.json` catalogs or generated desktop entries are tracked.
-- [ ] **Plural forms:** verify singular and plural messages render correctly in the target locale. Check a count of 0, 1, and 2 where the interface exposes a count: French and Brazilian Portuguese use the singular form for 0 and 1 and the plural form for 2 (`n > 1`), while Spanish, German, and Italian use the plural form for 0 and 2 and the singular form for 1 (`n != 1`). Confirm no plural form is empty, fuzzy, or marked untranslated in `scripts/i18n.sh check`.
+- [ ] **Catalog headers and warnings:** confirm `scripts/i18n/i18n.sh check` succeeds and `msgfmt --check --check-format` reports no warnings for each shipped catalog. Verify every catalog has a matching `Language` header, UTF-8 `Content-Type`, and valid `Plural-Forms`; check `po/LINGUAS` includes `es`, `fr`, `de`, `pt_BR`, and `it`, and no compiled `.mo` or `.json` catalogs or generated desktop entries are tracked.
+- [ ] **Plural forms:** verify singular and plural messages render correctly in the target locale. Check a count of 0, 1, and 2 where the interface exposes a count: French and Brazilian Portuguese use the singular form for 0 and 1 and the plural form for 2 (`n > 1`), while Spanish, German, and Italian use the plural form for 0 and 2 and the singular form for 1 (`n != 1`). Confirm no plural form is empty, fuzzy, or marked untranslated in `scripts/i18n/i18n.sh check`.
 - [ ] **Dates, times, and calendar labels:** open the journal calendar and Properties for a page with created and updated timestamps. Confirm month headings, weekday labels, dates, and times use the active locale's names and formatting for `es`, `fr`, `de`, `pt_BR`, and `it`, and that switching back to English restores English formatting. Confirm technical timestamps stored in note front matter remain unchanged.
 - [ ] **File sizes:** open Resources for a page containing image and file assets in grid and list views. Confirm file sizes use the active locale's decimal separator, units, and spacing for each shipped locale, and that technical file paths and bytes remain unchanged.
 - [ ] **Mnemonics and key conflicts:** hold `Alt` across Preferences, Notebook Settings, Properties, page dialogs, the page menu, and the main menu. Confirm each translated label with non-ASCII letters has one visible access key, keys are unique on each surface and do not collide, and labels without usable characters remain usable without a mnemonic. Confirm accessible names omit `_` markers.
 - [ ] **Accessible names, tooltips, and toasts:** inspect the interface with the accessibility inspector or screen reader (for example Orca) and confirm the following use complete translated messages for every locale: accessible names such as `Page content`, `Resources Grid`, `Resources List`, and dialog controls; tooltips such as the Table of Contents toggle, sidebar expand/collapse controls, and page actions; and toasts such as `Page deleted`, `Resource deleted`, and `Couldn’t open page`. Confirm the visible text and assistive-technology text match and contain no untranslated fragments.
-- [ ] **Desktop metadata and executable behavior:** run `scripts/i18n.sh desktop target/cartapacio.desktop` and inspect the generated entry. Confirm default English `Name`, `Comment`, and `Keywords` remain present, localized `Name[locale]`, `Comment[locale]`, and `Keywords[locale]` values exist for `es`, `fr`, `de`, `pt_BR`, and `it`, `Name` stays `Cartapacio`, and `Exec` remains valid for the installed or generated launcher. Install a release or run the installer test to confirm the desktop file opens Cartapacio.
+- [ ] **Desktop metadata and executable behavior:** run `scripts/i18n/i18n.sh desktop target/cartapacio.desktop` and inspect the generated entry. Confirm default English `Name`, `Comment`, and `Keywords` remain present, localized `Name[locale]`, `Comment[locale]`, and `Keywords[locale]` values exist for `es`, `fr`, `de`, `pt_BR`, and `it`, `Name` stays `Cartapacio`, and `Exec` remains valid for the installed or generated launcher. Install a release or run the installer test to confirm the desktop file opens Cartapacio.
 - [ ] **Productivity plugin locale behavior:** with the default-enabled Productivity plugin (re-enable it in Notebook Settings if disabled) open the first-time layout setup for each shipped locale. Confirm plugin identity, view labels, empty/error states, accessible names, dates, durations, and suggested inbox/actions/waiting/someday/projects paths use that locale's names. Save the setup, switch the application language, and confirm labels translate while configured paths and note names stay unchanged; repeat with an unknown locale to confirm English suggestions fall back safely.
 - [ ] **English fallback:** run with an unavailable locale or missing catalog (for example `LANGUAGE=xx LANG=en_US.utf8 CARTAPACIO_LOCALEDIR="$PWD/target/missing" npm run dev`) and confirm the interface starts normally in English. Verify an isolated untranslated or fuzzy message falls back to its English source without failing, and confirm `LANGUAGE=en` displays English source messages with no catalog asset required. Repeat the installer fallback checks in [Installation](../installation.md).
 
@@ -62,9 +62,9 @@ On a headless host, prefix commands with `xvfb-run -a`. If a target locale is no
 Before publishing a release, all of the following must pass on every shipped locale:
 
 ```bash
-bash scripts/verify.sh
-scripts/i18n.sh check
-scripts/i18n.sh compile target/locale
+bash scripts/verify/verify.sh
+scripts/i18n/i18n.sh check
+scripts/i18n/i18n.sh compile target/locale
 npm test -- tests/unit-core/i18n.test.ts tests/unit-core/i18n-tooling.test.ts tests/component/appearance-i18n.test.ts tests/docs.test.ts
 ```
 
@@ -72,7 +72,7 @@ Record any manual locale verification that could not be completed because a targ
 
 ## TypeScript/Vue verification record
 
-The shared verification gate (`bash scripts/verify.sh`) and focused i18n suites cover source PO parsing and compiled JSON catalog loading (`CARTAPACIO_LOCALEDIR` override plus `LANGUAGE`/`LC_ALL`/`LC_MESSAGES`/`LANG` precedence with English fallback), renderer bundle loading before mount, complete-message and positional/plural runtime checks, locale-aware `Intl` calendar month/weekday/date-time/file-size formatting, translated dialog/menu/search/tasks/resources/properties/settings/location strings and accessible labels, and component tests for Spanish UI/calendar/file-size rendering plus English fallback and locale catalog override. Manual locale verification still follows the checklist above (using `npm run dev` and `CARTAPACIO_LOCALEDIR` for host native strings); any locale unavailable on the verification host is recorded in the release checklist.
+The shared verification gate (`bash scripts/verify/verify.sh`) and focused i18n suites cover source PO parsing and compiled JSON catalog loading (`CARTAPACIO_LOCALEDIR` override plus `LANGUAGE`/`LC_ALL`/`LC_MESSAGES`/`LANG` precedence with English fallback), renderer bundle loading before mount, complete-message and positional/plural runtime checks, locale-aware `Intl` calendar month/weekday/date-time/file-size formatting, translated dialog/menu/search/tasks/resources/properties/settings/location strings and accessible labels, and component tests for Spanish UI/calendar/file-size rendering plus English fallback and locale catalog override. Manual locale verification still follows the checklist above (using `npm run dev` and `CARTAPACIO_LOCALEDIR` for host native strings); any locale unavailable on the verification host is recorded in the release checklist.
 
 Record host-locale results in the [Release Checklist](release-checklist.md) before tagging a release.
 

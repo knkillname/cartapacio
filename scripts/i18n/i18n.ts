@@ -41,7 +41,7 @@ interface ParsedPo {
   entries: PoEntry[];
 }
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const PO_DIR = join(ROOT, 'po');
 const POT = join(PO_DIR, 'cartapacio.pot');
 const POTFILES = join(PO_DIR, 'POTFILES');

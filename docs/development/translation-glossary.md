@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Translation Glossary
 created: 2026-12-18T23:50:00+00:00
-updated: 2026-12-28T22:05:00+00:00
+updated: 2026-12-29T14:00:00+00:00
 tags:
   - documentation
   - development
@@ -97,7 +97,7 @@ Keep the following source content unchanged unless a source string explicitly in
 
 - **Complete messages:** Translate whole messages, tooltips, accessible labels, toasts, and dialogs. Do not translate sentence fragments separately or build sentences by concatenating translated pieces.
 - **Typography:** Follow each locale's punctuation and spacing conventions, including ellipses (`…`), typographic apostrophes where appropriate, quotation marks, and French spacing before `:` `;` `!` and `?`. Do not add periods to headings, labels, or single-sentence interface descriptions unless the English source has one.
-- **Placeholders and reordering:** Translators may reorder positional placeholders when the grammar requires it, but every placeholder present in the English message must remain present with the same index and conversion type. `msgfmt --check-format` validates format strings during `scripts/i18n.sh check`.
+- **Placeholders and reordering:** Translators may reorder positional placeholders when the grammar requires it, but every placeholder present in the English message must remain present with the same index and conversion type. `msgfmt --check-format` validates format strings during `scripts/i18n/i18n.sh check`.
 - **Plurals:** Translate every plural form declared by the catalog's `Plural-Forms` header. Spanish, German, and Italian use `nplurals=2; plural=(n != 1);`; French and Brazilian Portuguese use `nplurals=2; plural=(n > 1);`. Use gettext plural messages rather than concatenating counts and nouns.
 - **Mnemonics:** Place the `_` marker before a suitable letter in the translated label. Keep access keys unique within each menu, dialog, or window surface and avoid collisions across visible controls. Accessible names are derived from the plain translated label and must contain no mnemonic markers.
 - **Capitalization:** Follow the English source's capitalization level and GNOME writing conventions. Prefer sentence case for descriptions and messages; keep title capitalization only where the source label is a title/heading.

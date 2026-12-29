@@ -6,7 +6,7 @@ Defines continuous integration, mandatory release gating, release metadata consi
 ## Requirements
 
 ### Requirement: Continuous integration strict verification
-The repository MUST run one reusable verification workflow on every push and pull request on Ubuntu 26.04 that installs Node.js, Electron runtime/Playwright dependencies, gettext, and Debian packaging tooling and runs formatting, ESLint, `vue-tsc`, source line limits, Vitest, build, warning-free TypeDoc, OpenSpec strict validation, gettext catalog validation, and applicable E2E/packaging checks through the shared `scripts/verify.sh` command list.
+The repository MUST run one reusable verification workflow on every push and pull request on Ubuntu 26.04 that installs Node.js, Electron runtime/Playwright dependencies, gettext, and Debian packaging tooling and runs formatting, ESLint, `vue-tsc`, source line limits, Vitest, build, warning-free TypeDoc, OpenSpec strict validation, gettext catalog validation, and applicable E2E/packaging checks through the shared `scripts/verify/verify.sh` command list.
 
 #### Scenario: Push or pull request runs the full strict suite
 - **WHEN** a commit is pushed or a pull request is opened on any branch

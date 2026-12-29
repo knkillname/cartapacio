@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Validate release metadata
-        run: bash scripts/check-release-metadata.sh "${GITHUB_REF_NAME}"
+        run: bash scripts/release/check-release-metadata.sh "${GITHUB_REF_NAME}"
 
   build:
     needs:
@@ -58,18 +58,18 @@ jobs:
         run: node -e "require('electron')"
 
       - name: Validate release tag metadata
-        run: bash scripts/check-release-metadata.sh "${GITHUB_REF_NAME}"
+        run: bash scripts/release/check-release-metadata.sh "${GITHUB_REF_NAME}"
 
       - name: Validate translation catalogs
-        run: bash scripts/i18n.sh check
+        run: bash scripts/i18n/i18n.sh check
 
       - name: Build release tarball and Debian package
-        run: bash scripts/package-release.sh --arch "${{ matrix.arch }}" --output dist
+        run: bash scripts/release/linux/package-release.sh --arch "${{ matrix.arch }}" --output dist
 
       - name: Compile published locale assets
         run: |
           set -euo pipefail
-          node --import "${CARTAPACIO_TSX_LOADER:-tsx}" scripts/i18n.ts compile target/locale
+          node --import "${CARTAPACIO_TSX_LOADER:-tsx}" scripts/i18n/i18n.ts compile target/locale
           while IFS= read -r locale || [ -n "$locale" ]; do
             locale=${locale%%#*}
             locale=$(printf '%s' "$locale" | tr -d '[:space:]')
@@ -121,7 +121,7 @@ jobs:
           docker run --rm --platform "$platform" \
             -v "$PWD:/workspace:ro" \
             -v "$PWD/dist:/dist:ro" \
-            fedora:43 bash /workspace/scripts/rpm-fedora-smoke.sh "/dist/$(basename "$rpm")" /workspace
+            fedora:43 bash /workspace/scripts/release/linux/rpm-fedora-smoke.sh "/dist/$(basename "$rpm")" /workspace
 
       - uses: actions/upload-artifact@v7
         with:
@@ -168,7 +168,7 @@ jobs:
           node -e "require('electron')"
 
       - name: Validate release tag metadata
-        run: bash scripts/check-release-metadata.sh "${GITHUB_REF_NAME}"
+        run: bash scripts/release/check-release-metadata.sh "${GITHUB_REF_NAME}"
 
       - name: Fail closed when macOS signing and notarization secrets are missing
         env:
@@ -190,7 +190,7 @@ jobs:
           [ "$missing" -eq 0 ] || exit 1
 
       - name: Validate translation catalogs
-        run: bash scripts/i18n.sh check
+        run: bash scripts/i18n/i18n.sh check
 
       - name: Build production bundles
         run: npm run build
@@ -222,8 +222,8 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           arch="${{ matrix.arch }}"
-          node --import tsx scripts/package-macos.ts --arch "$arch" --version "$version" --output dist --skip-build
-          node --import tsx scripts/finalize-macos.ts --mode developer-id --app dist/Cartapacio.app --version "$version" --arch "$arch" --output-dir dist
+          node --import tsx scripts/release/macos/package-macos.ts --arch "$arch" --version "$version" --output dist --skip-build
+          node --import tsx scripts/release/macos/finalize-macos.ts --mode developer-id --app dist/Cartapacio.app --version "$version" --arch "$arch" --output-dir dist
 
       - name: Validate signed macOS ZIP assets
         run: |
@@ -287,7 +287,7 @@ jobs:
 
       - name: Validate release tag metadata
         shell: bash
-        run: bash scripts/check-release-metadata.sh "${GITHUB_REF_NAME}"
+        run: bash scripts/release/check-release-metadata.sh "${GITHUB_REF_NAME}"
 
       - name: Fail closed when Windows Authenticode signing secrets are missing
         shell: pwsh
@@ -325,7 +325,7 @@ jobs:
 
       - name: Validate translation catalogs
         shell: bash
-        run: bash scripts/i18n.sh check
+        run: bash scripts/i18n/i18n.sh check
 
       - name: Build production bundles
         run: npm run build
@@ -335,7 +335,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $version = $env:GITHUB_REF_NAME -replace '^v', ''
-          node --import tsx scripts/package-windows.ts --version $version --output dist --skip-build --stage-only
+          node --import tsx scripts/release/windows/package-windows.ts --version $version --output dist --skip-build --stage-only
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Sign and finalize Windows ZIP
@@ -346,7 +346,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $version = $env:GITHUB_REF_NAME -replace '^v', ''
-          node --import tsx scripts/finalize-windows.ts --mode signed --bundle dist/Cartapacio-win32-x64 --version $version --arch x64 --output-dir dist
+          node --import tsx scripts/release/windows/finalize-windows.ts --mode signed --bundle dist/Cartapacio-win32-x64 --version $version --arch x64 --output-dir dist
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Validate signed Windows ZIP and run installer smoke
@@ -363,7 +363,7 @@ jobs:
           $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
           if ($actual -ne $expected) { throw 'Windows release checksum verification failed' }
           $log = 'dist\windows-validation-x64.log'
-          & pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1 -Version $version -DistDir dist -Mode release 2>&1 | Tee-Object -FilePath $log
+          & pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/release/windows/windows-smoke.ps1 -Version $version -DistDir dist -Mode release 2>&1 | Tee-Object -FilePath $log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - uses: actions/upload-artifact@v7
@@ -400,7 +400,7 @@ jobs:
       - name: Validate complete release asset set before publishing
         run: |
           set -euo pipefail
-          bash scripts/check-release-metadata.sh "${GITHUB_REF_NAME}"
+          bash scripts/release/check-release-metadata.sh "${GITHUB_REF_NAME}"
           version="${GITHUB_REF_NAME#v}"
           for arch in x86_64 aarch64; do
             test -f "dist/cartapacio-linux-${arch}.tar.gz"

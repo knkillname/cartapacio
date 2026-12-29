@@ -2,9 +2,9 @@
 # Validate package.json version, optional release tag, and CHANGELOG.md release metadata.
 #
 # Usage:
-#   scripts/check-release-metadata.sh [--root DIR] [EXPECTED_TAG]
+#   scripts/release/check-release-metadata.sh [--root DIR] [EXPECTED_TAG]
 set -euo pipefail
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 TAG=""
 
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }

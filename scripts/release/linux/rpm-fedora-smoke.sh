@@ -80,7 +80,7 @@ run_test env \
   XDG_STATE_HOME="$TEST_HOME/.local/state" \
   XDG_DATA_HOME="$TEST_HOME/.local/share" \
   XDG_CACHE_HOME="$TEST_HOME/.cache" \
-  xvfb-run -a node --import "$TSX_LOADER" "$WORKSPACE/scripts/rpm-smoke.ts" \
+  xvfb-run -a node --import "$TSX_LOADER" "$WORKSPACE/scripts/release/linux/rpm-smoke.ts" \
     /usr/lib64/cartapacio/cartapacio "$TEST_HOME/notebook" \
   >/tmp/cartapacio-rpm-smoke.log 2>&1 || {
   cat /tmp/cartapacio-rpm-smoke.log >&2

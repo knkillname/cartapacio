@@ -6,7 +6,7 @@
  * Cartapacio.exe, bundled renderer/main/preload resources, shipped JSON locale
  * catalogs, LICENSE, Cartapacio.ico, and a cartapacio-mcp.cmd Node.js 22+
  * launcher. By default it also writes a deterministic portable ZIP and SHA-256
- * checksum; --stage-only leaves signing to scripts/finalize-windows.ts.
+ * checksum; --stage-only leaves signing to scripts/release/windows/finalize-windows.ts.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -29,7 +29,7 @@ import {
   readPackageVersion,
   writeSha256Checksum
 } from './windows-release-common.ts';
-import { nodeTsArgs } from './tooling-runtime.ts';
+import { nodeTsArgs } from '../../lib/tooling-runtime.ts';
 
 const APP_NAME = 'Cartapacio';
 const BUNDLE_DIR = 'Cartapacio-win32-x64';
@@ -110,7 +110,7 @@ function parseArgs(argv: string[]): PackageWindowsOptions {
       case '-h':
       case '--help':
         console.log(
-          'Usage: node --import tsx scripts/package-windows.ts [--arch x64] [--output DIR] [--version VERSION] [--electron-dist PATH] [--out-dir DIR] [--icon FILE] [--locale-dir DIR] [--skip-build] [--stage-only]'
+          'Usage: node --import tsx scripts/release/windows/package-windows.ts [--arch x64] [--output DIR] [--version VERSION] [--electron-dist PATH] [--out-dir DIR] [--icon FILE] [--locale-dir DIR] [--skip-build] [--stage-only]'
         );
         process.exit(0);
         break;
@@ -190,7 +190,10 @@ function resolveLocales(options: PackageWindowsOptions, workDir: string): string
   }
   const output = join(workDir, 'locale');
   mkdirSync(output, { recursive: true });
-  run(process.execPath, nodeTsArgs(join(ROOT, 'scripts', 'i18n.ts'), ['compile-json', output]));
+  run(
+    process.execPath,
+    nodeTsArgs(join(ROOT, 'scripts', 'i18n', 'i18n.ts'), ['compile-json', output])
+  );
   return output;
 }
 

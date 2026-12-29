@@ -116,7 +116,7 @@ function assignValue(options: CliOptions, name: ValueOption, value: string): voi
 function printHelp(): void {
   console.log(
     [
-      'Usage: node scripts/check-spec-coverage.ts [options]',
+      'Usage: node scripts/coverage/check-spec-coverage.ts [options]',
       '',
       'Options:',
       '  --manifest <path>          Coverage manifest (default openspec/coverage.yaml)',

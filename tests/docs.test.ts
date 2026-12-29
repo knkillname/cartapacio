@@ -178,11 +178,13 @@ describe('documentation notebook', () => {
     }
     expect(readPage('development/api-documentation.md')).toContain('npm run docs:check');
     expect(readPage('development/api-documentation.md')).toContain('TSDoc');
-    expect(readPage('development/internationalization.md')).toContain('scripts/i18n.ts compile');
+    expect(readPage('development/internationalization.md')).toContain(
+      'scripts/i18n/i18n.ts compile'
+    );
     expect(readPage('development/locale-verification.md')).toContain('CARTAPACIO_LOCALEDIR');
-    expect(readPage('development/verification.md')).toContain('scripts/verify.sh');
+    expect(readPage('development/verification.md')).toContain('scripts/verify/verify.sh');
     expect(readPage('development/release-checklist.md')).toContain(
-      'scripts/check-release-metadata.sh'
+      'scripts/release/check-release-metadata.sh'
     );
     expect(readPage('development/adding-a-markdown-capability.md')).toContain(
       'src/core/features/registry.ts'

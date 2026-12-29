@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build a Linux Electron release tarball, checksum, Debian and RPM packages, and locale assets.
 set -euo pipefail
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 TSX_LOADER="${CARTAPACIO_TSX_LOADER:-$(cd "$ROOT" && node -p "require('node:url').pathToFileURL(require.resolve('tsx')).href")}"
 VERSION=$(node -p "require('${ROOT}/package.json').version")
 ARCH=""
@@ -37,10 +37,10 @@ fi
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/cartapacio-release.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
-node --import "$TSX_LOADER" "$ROOT/scripts/i18n.ts" check
-node --import "$TSX_LOADER" "$ROOT/scripts/i18n.ts" extract >/dev/null
-node --import "$TSX_LOADER" "$ROOT/scripts/i18n.ts" compile "$WORK/locale"
-node --import "$TSX_LOADER" "$ROOT/scripts/i18n.ts" desktop "$WORK/io.github.cartapacio.Cartapacio.desktop"
+node --import "$TSX_LOADER" "$ROOT/scripts/i18n/i18n.ts" check
+node --import "$TSX_LOADER" "$ROOT/scripts/i18n/i18n.ts" extract >/dev/null
+node --import "$TSX_LOADER" "$ROOT/scripts/i18n/i18n.ts" compile "$WORK/locale"
+node --import "$TSX_LOADER" "$ROOT/scripts/i18n/i18n.ts" desktop "$WORK/io.github.cartapacio.Cartapacio.desktop"
 
 TOP="$WORK/cartapacio-linux-${ARCH}"
 mkdir -p "$TOP/lib/cartapacio" "$TOP/share/locale"
@@ -136,8 +136,8 @@ tar --sort=name --owner=0 --group=0 --numeric-owner -C "$WORK" -czf "$OUTPUT_DIR
 (cd "$OUTPUT_DIR" && sha256sum "${ARCHIVE}" > "${ARCHIVE}.sha256")
 DEB_OUTPUT="$OUTPUT_DIR/cartapacio_${VERSION}_${DEB_ARCH}.deb"
 CARTAPACIO_DEB_STAGE="$TOP" CARTAPACIO_DEB_VERSION="$VERSION" CARTAPACIO_DEB_ARCH="$DEB_ARCH" \
-  CARTAPACIO_DEB_OUTPUT="$DEB_OUTPUT" bash "$ROOT/scripts/build-deb.sh"
+  CARTAPACIO_DEB_OUTPUT="$DEB_OUTPUT" bash "$ROOT/scripts/release/linux/build-deb.sh"
 RPM_OUTPUT="$OUTPUT_DIR/cartapacio-${VERSION}-1.${ARCH}.rpm"
 CARTAPACIO_RPM_STAGE="$TOP" CARTAPACIO_RPM_VERSION="$VERSION" CARTAPACIO_RPM_ARCH="$ARCH" \
-  CARTAPACIO_RPM_OUTPUT="$RPM_OUTPUT" bash "$ROOT/scripts/build-rpm.sh"
+  CARTAPACIO_RPM_OUTPUT="$RPM_OUTPUT" bash "$ROOT/scripts/release/linux/build-rpm.sh"
 printf 'Release assets written to %s\n' "$OUTPUT_DIR"
