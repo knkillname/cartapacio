@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Development
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-29T04:05:40+00:00
+updated: 2026-12-29T12:05:00+00:00
 tags:
   - documentation
   - development
@@ -15,7 +15,7 @@ Cartapacio is a personal desktop wiki implemented as one TypeScript codebase wit
 ## Repository layout
 
 - `src/core/` — pure TypeScript modules with zero `node:*`, Electron, Vue, or DOM imports: markdown/note/source parsing, notebook scanning and management, links, tasks, search, properties, resources, themes, i18n, config, features, storage models, and portable port interfaces.
-- `src/electron/main/` — Electron main-process host: Node `StorageAdapter`, platform paths, watcher, lifecycle, security/CSP/network guard, asset protocol, typed IPC router and handlers, notebook service, trash/recovery stores, and trusted utility-process/worker-thread job runner.
+- `src/electron/main/` — Electron main-process host: Node `StorageAdapter`, ZIP codec and live-editing `ZipStorageAdapter` (Zip64, grouped atomic commits, sidecar writer lock, fingerprint conflicts, reserved Trash area), folder/ZIP workspace storage factory, platform paths, watchers (directory and archive file polling), lifecycle, security/CSP/network guard, asset protocol, temporary archive asset extraction, typed IPC router and handlers, notebook service, notebook-local Trash/migration/retention coordinator, recovery store, and trusted utility-process/worker-thread job runner.
 - `src/electron/preload/` — minimal typed context-bridge exposing `window.cartapacio.request`, cancellation, and host events.
 - `src/renderer/src/` — sandboxed Vue 3 + Pinia application: components, stores, CodeMirror 6 editor integration, Read-view rendering (including bundled KaTeX and the offline Mermaid SVG renderer), i18n runtime, and CSS design tokens/styles.
 - `tests/` — Vitest unit, contract, component, Electron host, packaging, docs-notebook, and platform-spike suites. Playwright Electron E2E tests run separately with `npm run test:e2e` when configured.

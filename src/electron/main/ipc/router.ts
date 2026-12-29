@@ -15,6 +15,7 @@ export interface WorkspaceRecord {
   id: WorkspaceId;
   root: string;
   storage: StorageAdapter;
+  kind?: 'folder' | 'archive';
 }
 
 /** Registry issuing opaque workspace ids after trusted folder selection. */
@@ -22,9 +23,13 @@ export class WorkspaceRegistry {
   private readonly workspaces = new Map<string, WorkspaceRecord>();
 
   /** Register a workspace root/storage and return its opaque id. */
-  issue(root: string, storage: StorageAdapter): WorkspaceRecord {
+  issue(
+    root: string,
+    storage: StorageAdapter,
+    kind: 'folder' | 'archive' = 'folder'
+  ): WorkspaceRecord {
     const id = randomUUID() as WorkspaceId;
-    const record = { id, root, storage };
+    const record = { id, root, storage, kind };
     this.workspaces.set(id, record);
     return record;
   }

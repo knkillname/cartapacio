@@ -18,7 +18,7 @@ import type { FileBaseline, WorkspaceId } from '@core/model/types';
 import { pageDisplayTitle } from '@core/notebook/index';
 import type { IpcChannel } from '@core/model/ipc';
 import { useAppStore } from './app';
-import { t } from '../i18n';
+import { showNotebookNotices } from './notebook-notices';
 import { presentError } from '../errors';
 import { NavigationHistory, brokenReasonMessage, type LinkResolution } from '@core/links/index';
 import { asRelPath, pageBaseFromContent, pageContentPath, remapPath } from '@core/model/index';
@@ -63,6 +63,7 @@ export const useNotebookStore = defineStore('notebook', () => {
   const searchReturnView = ref<'content' | 'tasks' | 'resources' | 'productivity'>('content');
   const expanded = ref<Set<string>>(new Set());
   const recent = ref<{ root: string; name: string }[]>([]);
+  const notebookChooserMode = ref<'open' | 'new' | null>(null);
   const loading = ref(false);
   const savedTitle = ref('');
   const savedBody = ref('');
@@ -783,36 +784,13 @@ export const useNotebookStore = defineStore('notebook', () => {
     result: NotebookOpenResult | NotebookStartupNoticeResult | null
   ): Promise<void> {
     if (!result) return;
-    const showNotices = (notices: string[]): void => {
-      for (const notice of notices) {
-        if (notice === 'configured-page-unavailable')
-          app.showToast('Configured initial page was unavailable', { kind: 'error' });
-        else if (notice === 'template-unavailable')
-          app.showToast('Page template was unavailable', { kind: 'error' });
-        else if (notice === 'create-failed')
-          app.showToast('Could not create the initial page', { kind: 'error' });
-        else if (notice === 'configuration-warning')
-          app.showToast('Some notebook settings were ignored', { kind: 'error' });
-        else if (notice === 'default-config-failed')
-          app.showToast(
-            t('Could not create the default notebook configuration; opening with defaults'),
-            { kind: 'error' }
-          );
-        else if (notice === 'trash-migration-failed')
-          app.showToast(t('Could not migrate some stored Trash entries'), { kind: 'error' });
-        else if (notice === 'last-notebook-unavailable')
-          app.showToast(t('Last notebook is unavailable; choose a notebook to continue'), {
-            kind: 'error'
-          });
-      }
-    };
     if (result.snapshot === null) {
-      showNotices(result.notices);
+      showNotebookNotices(result.notices, (message, options) => app.showToast(message, options));
       return;
     }
     applySnapshot(result.snapshot);
     if (result.opened) await openPage(result.opened);
-    showNotices(result.notices);
+    showNotebookNotices(result.notices, (message, options) => app.showToast(message, options));
   }
 
   async function loadRecent(): Promise<void> {
@@ -848,11 +826,29 @@ export const useNotebookStore = defineStore('notebook', () => {
     }
   }
 
-  async function openNotebookDialog(mode: 'open' | 'new'): Promise<void> {
+  function requestNotebookDialog(mode: 'open' | 'new'): void {
+    notebookChooserMode.value = mode;
+  }
+
+  function closeNotebookChooser(): void {
+    notebookChooserMode.value = null;
+  }
+
+  async function chooseNotebookKind(kind: 'folder' | 'zip'): Promise<void> {
+    const mode = notebookChooserMode.value;
+    notebookChooserMode.value = null;
+    if (!mode) return;
+    await openNotebookDialog(mode, kind);
+  }
+
+  async function openNotebookDialog(
+    mode: 'open' | 'new',
+    kind: 'folder' | 'zip' = 'folder'
+  ): Promise<void> {
     try {
       const result = await call<NotebookOpenResult | null>(
         mode === 'open' ? 'notebook:open-dialog' : 'notebook:open-new-dialog',
-        undefined,
+        kind === 'zip' ? { kind: 'zip' } : undefined,
         null
       );
       await applyOpenResult(result);
@@ -920,6 +916,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     contentView,
     expanded,
     recent,
+    notebookChooserMode,
     loading,
     activeNode,
     activeTitle,
@@ -948,6 +945,9 @@ export const useNotebookStore = defineStore('notebook', () => {
     initialize,
     loadRecent,
     openNotebookDialog,
+    requestNotebookDialog,
+    closeNotebookChooser,
+    chooseNotebookKind,
     openPath,
     openSearchView,
     closeSearchView,

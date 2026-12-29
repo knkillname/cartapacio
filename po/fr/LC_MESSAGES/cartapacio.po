@@ -2846,3 +2846,35 @@ msgstr "14 jours"
 #: src/renderer/src/components/NotebookSettingsDialog.vue
 msgid "30 days"
 msgstr "30 jours"
+
+#: src/renderer/src/components/NotebookPickerDialog.vue
+msgid "Save"
+msgstr "Enregistrer"
+
+#: src/renderer/src/components/NotebookPickerDialog.vue
+msgid "Folder…"
+msgstr "Dossier…"
+
+#: src/renderer/src/components/NotebookPickerDialog.vue
+msgid "ZIP Notebook…"
+msgstr "Carnet ZIP…"
+
+#: src/renderer/src/components/NotebookPickerDialog.vue
+msgid "New Folder Notebook…"
+msgstr "Nouveau carnet dans un dossier…"
+
+#: src/renderer/src/components/NotebookPickerDialog.vue
+msgid "New ZIP Notebook…"
+msgstr "Nouveau carnet ZIP…"
+
+#: src/renderer/src/components/NotebookPickerDialog.vue
+msgid "Choose whether the notebook is a folder or a ZIP file"
+msgstr "Choisissez si le carnet est un dossier ou un fichier ZIP"
+
+#: src/renderer/src/components/NotebookPickerDialog.vue
+msgid "Choose whether to create the notebook in a folder or as a ZIP file"
+msgstr "Choisissez de créer le carnet dans un dossier ou sous forme de fichier ZIP"
+
+#: src/electron/main/index.ts
+msgid "ZIP Notebooks"
+msgstr "Carnets ZIP"

@@ -585,13 +585,21 @@ describe('notebook interface scenarios', () => {
     expect(notebook.activeBasePath).toBe('Current');
   });
 
-  it('opens the notebook folder chooser with Ctrl+O', async () => {
+  it('opens the HIG notebook picker and folder chooser with Ctrl+O', async () => {
     const state = freshState();
     installBridge(state);
-    await mountApp();
+    const wrapper = await mountApp();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', ctrlKey: true }));
     await flushPromises();
+    const picker = document.body.querySelector('[role="dialog"][aria-label="Open Notebook"]');
+    expect(picker).toBeTruthy();
+    const folder = Array.from(picker!.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Folder…')
+    ) as HTMLButtonElement;
+    folder.click();
+    await flushPromises();
     expect(state.calls.some((call) => call.channel === 'notebook:open-dialog')).toBe(true);
+    wrapper.unmount();
   });
 
   it('exposes accessible labels and header tooltips for shell controls', async () => {
@@ -662,6 +670,11 @@ describe('notebook interface scenarios', () => {
       .findAll('[role="menuitem"]')
       .find((item) => item.text().trim() === 'Open Notebook…');
     await openItem!.trigger('click');
+    await flushPromises();
+    const folder = Array.from(document.body.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Folder…')
+    ) as HTMLButtonElement;
+    folder.click();
     await flushPromises();
     expect(app.toasts.at(-1)).toMatchObject({ message: 'Folder is unreadable', kind: 'error' });
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();

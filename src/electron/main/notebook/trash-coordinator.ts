@@ -15,6 +15,7 @@ import { asRelPath, pageContentPath, type RelPath } from '../../../core/model/pa
 import { removePageFiles, restoreDeletedPage, snapshotPage } from '../../../core/notebook/index.js';
 import { NotebookError } from '../../../core/notebook/types.js';
 import { migrateLegacyTrash } from '../adapters/trash-migration.js';
+import { withStorageTransaction } from '../adapters/storage-transaction.js';
 import type { TrashStore } from '../adapters/trash-store.js';
 import { RouterError } from '../ipc/router.js';
 import { deleteResourceOperation } from './resources.js';
@@ -83,11 +84,13 @@ export class NotebookTrashCoordinator {
     const notices: string[] = [];
     if (this.isActive(ws)) {
       try {
-        const migrated = await migrateLegacyTrash({
-          legacy: this.options.legacyStore,
-          target: ws.trashStore,
-          notebookRoot: ws.root
-        });
+        const migrated = await withStorageTransaction(ws.storage, () =>
+          migrateLegacyTrash({
+            legacy: this.options.legacyStore,
+            target: ws.trashStore,
+            notebookRoot: ws.root
+          })
+        );
         if (migrated.failed > 0) notices.push('trash-migration-failed');
       } catch {
         notices.push('trash-migration-failed');
@@ -123,7 +126,7 @@ export class NotebookTrashCoordinator {
         : this.resolveWorkspace(wsOrId, current);
     const id = typeof wsOrId === 'string' ? wsOrId : maybeId;
     if (!id) throw new RouterError('invalid-path', 'Trash entry id is required');
-    await target.trashStore.remove(id);
+    await withStorageTransaction(target.storage, () => target.trashStore.remove(id));
   }
 
   /** Empty the active workspace Trash. */
@@ -131,7 +134,8 @@ export class NotebookTrashCoordinator {
     ws: ActiveWorkspace | undefined,
     current: () => ActiveWorkspace | null
   ): Promise<void> {
-    await this.resolveWorkspace(ws, current).trashStore.empty();
+    const target = this.resolveWorkspace(ws, current);
+    await withStorageTransaction(target.storage, () => target.trashStore.empty());
   }
 
   /** Delete a page subtree, persisting a snapshot only while the plugin is active. */
@@ -144,28 +148,30 @@ export class NotebookTrashCoordinator {
   ): Promise<{ deleted: DeletedPageDto; trashId: string | null }> {
     const snapshot = await snapshotPage(ws.storage, basePath);
     let trashId: string | null = null;
-    if (this.isActive(ws)) {
-      try {
-        trashId = await ws.trashStore.persistPage(
-          ws.root,
-          basePath,
-          snapshot.contentBytes,
-          snapshot.directories,
-          snapshot.files,
-          label,
-          now
-        );
-      } catch (error) {
-        throw new RouterError(
-          'io',
-          `Could not persist deleted page to Trash: ${
-            error instanceof Error ? error.message : String(error)
-          }`
-        );
+    await withStorageTransaction(ws.storage, async () => {
+      if (this.isActive(ws)) {
+        try {
+          trashId = await ws.trashStore.persistPage(
+            ws.root,
+            basePath,
+            snapshot.contentBytes,
+            snapshot.directories,
+            snapshot.files,
+            label,
+            now
+          );
+        } catch (error) {
+          throw new RouterError(
+            'io',
+            `Could not persist deleted page to Trash: ${
+              error instanceof Error ? error.message : String(error)
+            }`
+          );
+        }
       }
-    }
-    hooks.suppress(String(basePath), `${basePath}.md`);
-    await removePageFiles(ws.storage, snapshot);
+      hooks.suppress(String(basePath), `${basePath}.md`);
+      await removePageFiles(ws.storage, snapshot);
+    });
     await hooks.refresh();
     return {
       deleted: {
@@ -185,19 +191,21 @@ export class NotebookTrashCoordinator {
     trashId: string | null | undefined,
     hooks: TrashMutationHooks
   ): Promise<NotebookSnapshotDto> {
-    hooks.suppress(String(snapshot.basePath), `${snapshot.basePath}.md`);
-    await restoreDeletedPage(ws.storage, {
-      basePath: asRelPath(snapshot.basePath),
-      contentBytes: snapshot.contentBytes,
-      directories: snapshot.directories.map((d) => asRelPath(d)),
-      files: snapshot.files.map((file) => ({
-        relativePath: asRelPath(file.relativePath),
-        bytes: file.bytes
-      }))
+    await withStorageTransaction(ws.storage, async () => {
+      hooks.suppress(String(snapshot.basePath), `${snapshot.basePath}.md`);
+      await restoreDeletedPage(ws.storage, {
+        basePath: asRelPath(snapshot.basePath),
+        contentBytes: snapshot.contentBytes,
+        directories: snapshot.directories.map((d) => asRelPath(d)),
+        files: snapshot.files.map((file) => ({
+          relativePath: asRelPath(file.relativePath),
+          bytes: file.bytes
+        }))
+      });
+      if (typeof trashId === 'string' && trashId !== '') {
+        await ws.trashStore.remove(trashId);
+      }
     });
-    if (typeof trashId === 'string' && trashId !== '') {
-      await ws.trashStore.remove(trashId);
-    }
     await hooks.refresh();
     return hooks.snapshot();
   }
@@ -210,13 +218,15 @@ export class NotebookTrashCoordinator {
     now: string,
     hooks: TrashMutationHooks
   ): Promise<ResourceDeleteResultDto> {
-    return deleteResourceOperation(
-      ws,
-      this.isActive(ws) ? ws.trashStore : null,
-      basePath,
-      relativePath,
-      now,
-      hooks
+    return withStorageTransaction(ws.storage, () =>
+      deleteResourceOperation(
+        ws,
+        this.isActive(ws) ? ws.trashStore : null,
+        basePath,
+        relativePath,
+        now,
+        hooks
+      )
     );
   }
 
@@ -236,11 +246,13 @@ export class NotebookTrashCoordinator {
     if ((await ws.storage.stat(rel)) !== null) {
       throw new RouterError('already-exists', 'Restore target already exists', rel);
     }
-    hooks.suppress(String(rel));
-    await ws.storage.writeExclusive(rel, snapshot.bytes, { createParents: true });
-    if (typeof trashId === 'string' && trashId !== '') {
-      await ws.trashStore.remove(trashId);
-    }
+    await withStorageTransaction(ws.storage, async () => {
+      hooks.suppress(String(rel));
+      await ws.storage.writeExclusive(rel, snapshot.bytes, { createParents: true });
+      if (typeof trashId === 'string' && trashId !== '') {
+        await ws.trashStore.remove(trashId);
+      }
+    });
     await hooks.refresh();
     return hooks.snapshot();
   }
@@ -263,9 +275,11 @@ export class NotebookTrashCoordinator {
         throw new RouterError('already-exists', 'Restore target already exists', rel);
       }
       const bytes = await ws.trashStore.readPayload(id, stored.entry.resourcePath);
-      hooks.suppress(String(rel));
-      await ws.storage.writeExclusive(rel, bytes, { createParents: true });
-      await ws.trashStore.remove(id);
+      await withStorageTransaction(ws.storage, async () => {
+        hooks.suppress(String(rel));
+        await ws.storage.writeExclusive(rel, bytes, { createParents: true });
+        await ws.trashStore.remove(id);
+      });
       await hooks.refresh();
       return hooks.snapshot();
     }
@@ -278,13 +292,16 @@ export class NotebookTrashCoordinator {
       if (file === contentRel) contentBytes = bytes;
       else files.push({ relativePath: asRelPath(file), bytes });
     }
-    hooks.suppress(String(pageBase), String(contentRel), ...stored.files);
     try {
-      await restoreDeletedPage(ws.storage, {
-        basePath: pageBase,
-        contentBytes,
-        directories: stored.directories.map((d) => asRelPath(d)),
-        files
+      await withStorageTransaction(ws.storage, async () => {
+        hooks.suppress(String(pageBase), String(contentRel), ...stored.files);
+        await restoreDeletedPage(ws.storage, {
+          basePath: pageBase,
+          contentBytes,
+          directories: stored.directories.map((d) => asRelPath(d)),
+          files
+        });
+        await ws.trashStore.remove(id);
       });
     } catch (error) {
       if (error instanceof NotebookError && error.code === 'already-exists') {
@@ -292,7 +309,6 @@ export class NotebookTrashCoordinator {
       }
       throw error;
     }
-    await ws.trashStore.remove(id);
     await hooks.refresh();
     return hooks.snapshot();
   }
@@ -305,7 +321,9 @@ export class NotebookTrashCoordinator {
       const entries = await ws.trashStore.list();
       const expired = expiredTrashEntryIds(entries, token, this.now());
       if (expired.length === 0) return;
-      for (const id of expired) await ws.trashStore.remove(id);
+      await withStorageTransaction(ws.storage, async () => {
+        for (const id of expired) await ws.trashStore.remove(id);
+      });
     } catch (error) {
       this.options.onError(
         `Could not empty expired Trash entries: ${

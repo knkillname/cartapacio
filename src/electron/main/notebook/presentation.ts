@@ -11,13 +11,13 @@ import { asRelPath } from '../../../core/model/paths.js';
 import type { NotebookConfigDto, NotebookSnapshotDto, PageDto } from '../../../core/model/app.js';
 import type { PageNode, WorkspaceId } from '../../../core/model/types.js';
 import type { NotebookSettings } from '../../../core/features/settings.js';
-import type { NodeStorageAdapter } from '../adapters/node-storage.js';
+import type { StorageAdapter } from '../../../core/ports/storage.js';
 
 export function normalizeDiagnostics(load: NotebookConfigLoad): { key: string; kind: string }[] {
   return load.diagnostics.map((d) => ({ key: d.key, kind: d.problem.kind }));
 }
 
-export async function loadWorkspaceConfig(storage: NodeStorageAdapter): Promise<{
+export async function loadWorkspaceConfig(storage: StorageAdapter): Promise<{
   raw: string | null;
   configLoad: NotebookConfigLoad;
   diagnostics: { key: string; kind: string }[];

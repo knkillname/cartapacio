@@ -4,9 +4,10 @@
  * flush guard, and window state.
  */
 
-import { existsSync, lstatSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, isAbsolute, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { readZipArchive } from './adapters/zip-codec.js';
 
 /** Result of parsing a notebook folder argument from process argv. */
 export type OpenPathResult =
@@ -21,10 +22,20 @@ export function validateOpenPath(raw: string): OpenPathResult {
     if (!existsSync(absolute)) return { kind: 'invalid', reason: 'path does not exist' };
     const link = lstatSync(absolute);
     if (link.isSymbolicLink()) return { kind: 'invalid', reason: 'symlink path' };
-    if (!link.isDirectory()) return { kind: 'invalid', reason: 'path is not a directory' };
-    const real = realpathSync(absolute);
-    if (statSync(real).isDirectory() !== true) {
+    const archive = absolute.toLowerCase().endsWith('.zip');
+    if (!link.isDirectory() && !(archive && link.isFile())) {
       return { kind: 'invalid', reason: 'path is not a directory' };
+    }
+    const real = realpathSync(absolute);
+    const realStat = statSync(real);
+    const valid = archive ? realStat.isFile() : realStat.isDirectory();
+    if (!valid) return { kind: 'invalid', reason: 'path is not a directory' };
+    if (archive) {
+      try {
+        readZipArchive(readFileSync(real));
+      } catch {
+        return { kind: 'invalid', reason: 'invalid archive' };
+      }
     }
     return { kind: 'ok', path: real };
   } catch {

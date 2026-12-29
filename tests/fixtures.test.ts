@@ -21,7 +21,8 @@ describe('golden compatibility fixtures', () => {
       'storage/recovery-v1.snapshot',
       'storage/trash-entry/meta.conf',
       'storage/trash-entry/payload/Projects/Plan.md',
-      'storage/trash-entry/payload/Projects/Plan/asset.txt'
+      'storage/trash-entry/payload/Projects/Plan/asset.txt',
+      'archive/standard-tool.zip'
     ]) {
       expect(existsSync(join(FIXTURES, path)), path).toBe(true);
     }

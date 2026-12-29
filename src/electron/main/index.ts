@@ -27,7 +27,10 @@ import { lockdownBrowserWindow } from './security.js';
 import { ElectronThemeProvider } from './adapters/appearance.js';
 import { loadHostLocale } from './adapters/locale.js';
 import { ElectronOpener } from './adapters/opener.js';
-import { assetProtocolResponse, resolveAssetProtocolRequest } from './adapters/asset-protocol.js';
+import {
+  assetProtocolResponse,
+  resolveAssetProtocolRequestAsync
+} from './adapters/asset-protocol.js';
 import { getPlatformCapabilities } from './adapters/platform-capabilities.js';
 import { ElectronJobRunner } from './jobs/worker-runner.js';
 import { NodePlatformPaths } from './adapters/platform-paths.js';
@@ -165,8 +168,17 @@ ipcRouter.register('app:get-locale', {
     preferred: hostLocale.preferred
   })
 });
+let openerSweepTimer: ReturnType<typeof setInterval> | null = null;
 const opener = new ElectronOpener({
-  rootFor: (workspace) => ipcRouter.registry.get(workspace)?.root ?? null,
+  workspaceFor: (workspace) => {
+    const record = ipcRouter.registry.get(workspace);
+    if (!record) return null;
+    return {
+      kind: record.kind ?? (record.root.toLowerCase().endsWith('.zip') ? 'archive' : 'folder'),
+      root: record.root,
+      storage: record.storage
+    };
+  },
   openExternal: async (url) => {
     await shell.openExternal(url);
   },
@@ -195,6 +207,7 @@ const notebookService = new NotebookService({
   paths: platformPaths,
   jobRunner,
   watcher,
+  onWorkspaceDisposed: (workspaceId) => opener.cleanupWorkspace(workspaceId),
   emit: (type, data, requestId, workspaceId) => {
     const event: { type: string; data?: unknown; requestId?: string; workspaceId?: string } = {
       type
@@ -225,7 +238,22 @@ registerNotebookHandlers(ipcRouter, notebookService, {
   }
 });
 ipcRouter.register('notebook:open-dialog', {
-  handler: async () => {
+  handler: async (payload) => {
+    const kind = (payload as { kind?: string } | undefined)?.kind === 'zip' ? 'zip' : 'folder';
+    if (kind === 'zip') {
+      const options = {
+        title: hostLocale.i18n.t('Open Notebook'),
+        buttonLabel: hostLocale.i18n.t('Open'),
+        properties: ['openFile'] as 'openFile'[],
+        filters: [{ name: hostLocale.i18n.t('ZIP Notebooks'), extensions: ['zip'] }]
+      };
+      const result = mainWindow
+        ? await dialog.showOpenDialog(mainWindow, options)
+        : await dialog.showOpenDialog(options);
+      const selected = result.filePaths[0];
+      if (result.canceled || !selected) return null;
+      return notebookService.openNotebookPath(selected, 'open');
+    }
     const options = {
       title: hostLocale.i18n.t('Open Notebook'),
       buttonLabel: hostLocale.i18n.t('Open'),
@@ -240,7 +268,23 @@ ipcRouter.register('notebook:open-dialog', {
   }
 });
 ipcRouter.register('notebook:open-new-dialog', {
-  handler: async () => {
+  handler: async (payload) => {
+    const kind = (payload as { kind?: string } | undefined)?.kind === 'zip' ? 'zip' : 'folder';
+    if (kind === 'zip') {
+      const options = {
+        title: hostLocale.i18n.t('New Notebook'),
+        buttonLabel: hostLocale.i18n.t('Save'),
+        defaultPath: 'Notebook.zip',
+        filters: [{ name: hostLocale.i18n.t('ZIP Notebooks'), extensions: ['zip'] }]
+      };
+      const result = mainWindow
+        ? await dialog.showSaveDialog(mainWindow, options)
+        : await dialog.showSaveDialog(options);
+      let selected = result.filePath;
+      if (result.canceled || !selected) return null;
+      if (!selected.toLowerCase().endsWith('.zip')) selected = `${selected}.zip`;
+      return notebookService.openNotebookPath(selected, 'new');
+    }
     const options = {
       title: hostLocale.i18n.t('New Notebook'),
       buttonLabel: hostLocale.i18n.t('Select'),
@@ -422,6 +466,9 @@ if (!app.requestSingleInstanceLock()) {
     ipcRouter.register('app:get-appearance', { handler: () => appearance.get() });
     appearance.subscribe((value) => ipcRouter.emit('appearance:changed', value));
     await notebookService.init();
+    opener.sweepStale();
+    openerSweepTimer = setInterval(() => opener.sweepStale(), 60 * 60 * 1000);
+    openerSweepTimer.unref?.();
     notebookService.setPreferencesListener((preferences) => {
       const theme = (resolveColorTheme(preferences.colorTheme) ?? 'automatic') as ColorThemeId;
       appearance.applyColorTheme(theme);
@@ -430,13 +477,13 @@ if (!app.requestSingleInstanceLock()) {
     appearance.applyColorTheme(
       (resolveColorTheme(storedPreferences.colorTheme) ?? 'automatic') as ColorThemeId
     );
-    protocol.handle('cartapacio-asset', (request) => {
-      const response = resolveAssetProtocolRequest(
-        request.url,
-        (workspaceId) => ipcRouter.registry.get(workspaceId)?.root ?? null
-      );
-      return assetProtocolResponse(response);
-    });
+    protocol.handle('cartapacio-asset', async (request) =>
+      assetProtocolResponse(
+        await resolveAssetProtocolRequestAsync(request.url, (workspaceId, rel) =>
+          notebookService.readWorkspaceAsset(workspaceId, rel)
+        )
+      )
+    );
     mainWindow = createWindow();
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow();
@@ -445,6 +492,11 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('before-quit', () => {
     quitting = true;
+    if (openerSweepTimer) {
+      clearInterval(openerSweepTimer);
+      openerSweepTimer = null;
+    }
+    opener.cleanupAll();
   });
 
   app.on('window-all-closed', () => {

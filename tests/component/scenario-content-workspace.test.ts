@@ -129,6 +129,12 @@ describe('workspace open errors', () => {
       .find((item) => item.text().trim() === 'Open Notebook…');
     await openItem!.trigger('click');
     await flushPromises();
+    const folderChoice = Array.from(document.body.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Folder…')
+    );
+    expect(folderChoice).toBeTruthy();
+    folderChoice!.click();
+    await flushPromises();
     expect(request).toHaveBeenCalledWith('notebook:open-dialog', undefined, undefined);
     expect(app.toasts.at(-1)).toMatchObject({
       message: 'EACCES: permission denied',

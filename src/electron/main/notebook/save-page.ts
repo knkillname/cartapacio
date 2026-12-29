@@ -5,12 +5,12 @@ import { asRelPath, type RelPath } from '../../../core/model/paths.js';
 import { pageBaseFromContent } from '../../../core/model/paths.js';
 import type { SavePageRequest, SavePageResult } from '../../../core/model/app.js';
 import { pageDisplayTitle } from '../../../core/notebook/index.js';
-import type { NodeStorageAdapter } from '../adapters/node-storage.js';
+import type { StorageAdapter } from '../../../core/ports/storage.js';
 import { RouterError } from '../ipc/router.js';
 
 /** Save one page (new draft, recreate missing, or update existing) with conflict checks. */
 export async function savePageOperation(
-  storage: NodeStorageAdapter,
+  storage: StorageAdapter,
   input: SavePageRequest,
   now: string,
   hooks: {

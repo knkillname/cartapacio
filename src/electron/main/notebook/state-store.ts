@@ -50,7 +50,8 @@ export class AppStateStore {
     const raw = await this.readOptionalText(this.stateStorage, asRelPath('state.conf'));
     return loadAppState(raw, (root) => {
       try {
-        return statSync(root).isDirectory();
+        const stats = statSync(root);
+        return stats.isDirectory() || (stats.isFile() && root.toLowerCase().endsWith('.zip'));
       } catch {
         return false;
       }

@@ -4,18 +4,22 @@ import type { IndexSnapshot } from '../../../core/search/snapshot.js';
 import { loadIndexSnapshot } from '../../../core/search/index-cache.js';
 import type { WorkspaceId } from '../../../core/model/types.js';
 import type { WorkspaceRecord } from '../ipc/router.js';
+import type { StorageAdapter } from '../../../core/ports/storage.js';
 import type { NodeStorageAdapter } from '../adapters/node-storage.js';
 import type { TrashStore } from '../adapters/trash-store.js';
 import { loadWorkspaceConfig, workspaceKeyFor } from './presentation.js';
 import type { ActiveWorkspace } from './service.js';
+import type { WorkspaceKind } from './workspace-storage.js';
 
 /** Build and scan-prepare a fresh active workspace record without mutating GUI state. */
 export async function createActiveWorkspace(
   record: WorkspaceRecord,
   root: string,
-  storage: NodeStorageAdapter,
+  storage: StorageAdapter,
   cacheStorage: NodeStorageAdapter,
-  trashStore: TrashStore
+  trashStore: TrashStore,
+  kind: WorkspaceKind,
+  closeWorkspace: () => void
 ): Promise<ActiveWorkspace> {
   const { raw, configLoad, diagnostics } = await loadWorkspaceConfig(storage);
   const workspaceKey = workspaceKeyFor(root);
@@ -24,6 +28,8 @@ export async function createActiveWorkspace(
     record,
     storage,
     root,
+    kind,
+    closeWorkspace,
     workspaceKey,
     rawConfig: raw,
     configLoad,

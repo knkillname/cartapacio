@@ -19,10 +19,15 @@ export interface Opener {
   openNotebookAsset(workspace: WorkspaceId, rel: RelPath): Promise<void>;
 }
 
+/** Container kind offered by notebook pickers. */
+export type NotebookPickerKind = 'folder' | 'zip';
+
 /** Prompts for trusted notebook folders or resource files. */
 export interface DialogProvider {
   /** Documented `pickNotebookFolder` operation. */
   pickNotebookFolder(mode: 'open' | 'new'): Promise<WorkspaceId | null>;
+  /** Pick a folder or ZIP notebook path for open/new flows when supported. */
+  pickNotebook?(mode: 'open' | 'new', kind: NotebookPickerKind): Promise<string | null>;
   /** Documented `pickResourceFiles` operation. */
   pickResourceFiles(): Promise<
     {

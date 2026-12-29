@@ -14,10 +14,12 @@ import { reconcileNotebook } from '../../../core/notebook/reconcile.js';
 import { collectPendingTasks } from '../../../core/tasks/index.js';
 import { loadIndexSnapshot, saveIndexSnapshot } from '../../../core/search/index-cache.js';
 import { NodeStorageAdapter } from '../adapters/node-storage.js';
+import { openJobStorage, type WorkspaceKind } from '../notebook/workspace-storage.js';
 
 /** Input for scan/reconcile jobs. */
 export interface NotebookJobInput {
   root: string;
+  workspaceKind?: WorkspaceKind;
   workspaceKey: string;
   cacheRoot?: string;
   ignoredFolders: string[];
@@ -27,6 +29,7 @@ export interface NotebookJobInput {
 /** Input for search jobs. */
 export interface SearchJobInput {
   root: string;
+  workspaceKind?: WorkspaceKind;
   query: string;
   generation: number;
   ignoredFolders: string[];
@@ -36,6 +39,7 @@ export interface SearchJobInput {
 /** Input for task collection jobs. */
 export interface TasksJobInput {
   root: string;
+  workspaceKind?: WorkspaceKind;
   ignoredFolders: string[];
 }
 
@@ -66,61 +70,73 @@ export async function executeJob(
     case 'scan':
     case 'reconcile': {
       const input = request.input as NotebookJobInput;
-      const storage = new NodeStorageAdapter(input.root);
-      const cache = input.cacheRoot
-        ? new NodeStorageAdapter(input.cacheRoot, { create: true })
-        : null;
-      const previous =
-        input.previousIndex !== undefined
-          ? input.previousIndex
-          : cache
-            ? await loadIndexSnapshot(cache, input.workspaceKey)
-            : null;
-      const result = await reconcileNotebook(
-        storage,
-        input.workspaceKey,
-        ignoredPaths(input.ignoredFolders),
-        previous,
-        Date.now(),
-        { shouldCancel: isCancelled }
-      );
-      if (cache) await saveIndexSnapshot(cache, input.workspaceKey, result.index);
-      const output: NotebookJobResult = {
-        pages: result.pages,
-        index: result.index,
-        reusedEntries: result.reusedEntries,
-        updatedEntries: result.updatedEntries,
-        pageCount: result.pageCount
-      };
-      return output;
+      const opened = await openJobStorage(input.workspaceKind ?? 'folder', input.root);
+      try {
+        const cache = input.cacheRoot
+          ? new NodeStorageAdapter(input.cacheRoot, { create: true })
+          : null;
+        const previous =
+          input.previousIndex !== undefined
+            ? input.previousIndex
+            : cache
+              ? await loadIndexSnapshot(cache, input.workspaceKey)
+              : null;
+        const result = await reconcileNotebook(
+          opened.storage,
+          input.workspaceKey,
+          ignoredPaths(input.ignoredFolders),
+          previous,
+          Date.now(),
+          { shouldCancel: isCancelled }
+        );
+        if (cache) await saveIndexSnapshot(cache, input.workspaceKey, result.index);
+        const output: NotebookJobResult = {
+          pages: result.pages,
+          index: result.index,
+          reusedEntries: result.reusedEntries,
+          updatedEntries: result.updatedEntries,
+          pageCount: result.pageCount
+        };
+        return output;
+      } finally {
+        opened.close();
+      }
     }
     case 'search': {
       const input = request.input as SearchJobInput;
-      const storage = new NodeStorageAdapter(input.root);
-      const pages = await scanNotebook(storage, ignoredPaths(input.ignoredFolders), {
-        shouldCancel: isCancelled
-      });
-      let count = 0;
-      const searchOptions = {
-        generation: input.generation,
-        shouldCancel: isCancelled,
-        emit: (batch: SearchBatch) => {
-          count += batch.results.length;
-          emitBatch(batch);
-        },
-        ...(input.batchPages !== undefined ? { batchPages: input.batchPages } : {})
-      };
-      await searchBatches(storage, pages, input.query, searchOptions);
-      if (isCancelled()) throw new Error('cancelled');
-      return { count };
+      const opened = await openJobStorage(input.workspaceKind ?? 'folder', input.root);
+      try {
+        const pages = await scanNotebook(opened.storage, ignoredPaths(input.ignoredFolders), {
+          shouldCancel: isCancelled
+        });
+        let count = 0;
+        const searchOptions = {
+          generation: input.generation,
+          shouldCancel: isCancelled,
+          emit: (batch: SearchBatch) => {
+            count += batch.results.length;
+            emitBatch(batch);
+          },
+          ...(input.batchPages !== undefined ? { batchPages: input.batchPages } : {})
+        };
+        await searchBatches(opened.storage, pages, input.query, searchOptions);
+        if (isCancelled()) throw new Error('cancelled');
+        return { count };
+      } finally {
+        opened.close();
+      }
     }
     case 'tasks': {
       const input = request.input as TasksJobInput;
-      const storage = new NodeStorageAdapter(input.root);
-      const pages = await scanNotebook(storage, ignoredPaths(input.ignoredFolders), {
-        shouldCancel: isCancelled
-      });
-      return collectPendingTasks(storage, pages, { shouldCancel: isCancelled });
+      const opened = await openJobStorage(input.workspaceKind ?? 'folder', input.root);
+      try {
+        const pages = await scanNotebook(opened.storage, ignoredPaths(input.ignoredFolders), {
+          shouldCancel: isCancelled
+        });
+        return collectPendingTasks(opened.storage, pages, { shouldCancel: isCancelled });
+      } finally {
+        opened.close();
+      }
     }
   }
 }

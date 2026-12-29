@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Archive notebook default configuration
-Creating a new `.zip` notebook through **New Notebook…** MUST store a default `cartapacio.toml` entry with explicit own defaults and no pinned capability or plugin values; existing configuration MUST NOT be overwritten, and creation failure MUST leave no partial entry or archive and show a toast while opening the notebook.
+Creating a new `.zip` notebook through **New Notebook…** MUST store a default `cartapacio.toml` entry with explicit own defaults and no pinned capability or plugin values; existing configuration MUST NOT be overwritten, and creation failure MUST leave no partial entry or archive and show a concise error while keeping the previous notebook or placeholder usable.
 
 #### Scenario: New ZIP notebook gets default configuration
 - **WHEN** the user creates a new notebook at a new `.zip` path
@@ -16,8 +16,8 @@ Creating a new `.zip` notebook through **New Notebook…** MUST store a default 
 - **THEN** the existing entry content is left unchanged
 
 #### Scenario: Archive default configuration failure is non-fatal
-- **WHEN** the application cannot create `cartapacio.toml` for a new `.zip` notebook
-- **THEN** a brief toast is shown, no partial configuration entry or archive remains, and the notebook still opens
+- **WHEN** the application cannot create a new `.zip` notebook with its default `cartapacio.toml`
+- **THEN** a brief toast error is shown, no partial configuration entry or archive remains, and the previous notebook or placeholder stays usable
 
 #### Scenario: Existing archive open does not create config
 - **WHEN** the user opens an existing `.zip` notebook with **Open Notebook…** and it has no `cartapacio.toml`

@@ -4,11 +4,11 @@
  * config/journals/trash/recovery, and background search/task jobs.
  */
 
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import type { NotebookConfigLoad } from '../../../core/config/toml.js';
 import { applyConfigEdit, type ConfigEdit } from '../../../core/config/edit.js';
-import { classifyLink, rewriteLinks, type LinkResolution } from '../../../core/links/index.js';
+import { classifyLink, type LinkResolution } from '../../../core/links/index.js';
 import { parseNote } from '../../../core/document/note.js';
 import {
   asRelPath,
@@ -41,7 +41,7 @@ import type {
 import { lastPageFor, recordLastPage, recordRecentNotebook } from '../../../core/storage/state.js';
 import type { AppPreferences } from '../../../core/storage/preferences.js';
 import type { RecoverySnapshot } from '../../../core/storage/recovery.js';
-import { NOTEBOOK_TRASH_ENTRIES_DIR } from '../../../core/storage/index.js';
+
 import { resolveNotebookSettings } from '../../../core/features/index.js';
 import {
   createNoteWithTemplate,
@@ -51,10 +51,8 @@ import {
   pageDisplayTitle,
   planInitialPage,
   reconcileNotebook,
-  renamePage,
   resolveTemplateBody,
-  scanNotebook,
-  movePage
+  scanNotebook
 } from '../../../core/notebook/index.js';
 import { entryDays } from '../../../core/notebook/calendar.js';
 import { collectPendingTasks, completeTask } from '../../../core/tasks/index.js';
@@ -62,14 +60,18 @@ import { saveIndexSnapshot } from '../../../core/search/index-cache.js';
 import type { IndexSnapshot } from '../../../core/search/snapshot.js';
 import type { JobRequest, JobRunner } from '../../../core/ports/jobs.js';
 import type { FileWatcher } from '../../../core/ports/watcher.js';
+import type { StorageAdapter } from '../../../core/ports/storage.js';
 import type { PageNode } from '../../../core/model/types.js';
 import type { IpcEventType } from '../../../core/model/ipc.js';
 import { RouterError, type WorkspaceRecord, type WorkspaceRegistry } from '../ipc/router.js';
 import { NodeStorageAdapter } from '../adapters/node-storage.js';
 import type { NodePlatformPaths } from '../adapters/platform-paths.js';
 import { TrashStore } from '../adapters/trash-store.js';
-import { FolderTrashArea, LegacyTrashArea } from '../adapters/folder-trash-area.js';
+import { LegacyTrashArea } from '../adapters/folder-trash-area.js';
+import { ZipStorageAdapter } from '../adapters/zip-storage.js';
 import { RecoveryStore } from '../adapters/recovery-store.js';
+import { resolveValidatedAsset } from '../adapters/opener.js';
+import { withStorageTransaction } from '../adapters/storage-transaction.js';
 import type { TrashRetentionSchedulerOptions } from './trash-retention.js';
 import { NotebookTrashCoordinator } from './trash-coordinator.js';
 import { AppStateStore } from './state-store.js';
@@ -90,6 +92,18 @@ import {
 import { createActiveWorkspace } from './workspace.js';
 import { WatchRecovery } from './watch-recovery.js';
 import { validateNotebookRoot } from './root-validation.js';
+import {
+  createArchiveWorkspace,
+  openArchiveWorkspace,
+  openFolderWorkspace,
+  recentNotebookEntry,
+  recentNotebookExists,
+  workspaceDisplayName,
+  type OpenedWorkspace,
+  type WorkspaceKind
+} from './workspace-storage.js';
+import { watchArchiveWorkspace } from './archive-watcher.js';
+import { movePageOperation, renamePageOperation } from './page-mutations.js';
 
 /** Notification callback emitted to the renderer. */
 export type EmitCallback = (
@@ -117,13 +131,17 @@ export interface NotebookServiceOptions {
   persistGuiState?: boolean;
   /** Optional clock/interval overrides for Trash retention scheduler tests. */
   trashRetentionOptions?: TrashRetentionSchedulerOptions;
+  /** Called when a workspace is disposed (used to clean temporary assets). */
+  onWorkspaceDisposed?: (workspaceId: WorkspaceId) => void;
 }
 
 /** Active workspace state. */
 export interface ActiveWorkspace {
   record: WorkspaceRecord;
-  storage: NodeStorageAdapter;
+  storage: StorageAdapter;
   root: string;
+  kind: WorkspaceKind;
+  closeWorkspace: () => void;
   workspaceKey: string;
   rawConfig: string | null;
   configLoad: NotebookConfigLoad;
@@ -136,6 +154,7 @@ export interface ActiveWorkspace {
   suppressUntil: number;
   stopWatcher: (() => void) | null;
   trashStore: TrashStore;
+  archiveExternallyChanged?: boolean;
 }
 
 /** Main-process notebook service. */
@@ -152,6 +171,7 @@ export class NotebookService {
   private readonly trash: NotebookTrashCoordinator;
   private readonly recoveryStore: RecoveryStore;
   private readonly persistGuiState: boolean;
+  private readonly onWorkspaceDisposed: ((workspaceId: WorkspaceId) => void) | undefined;
   private readonly workspaces = new Map<string, ActiveWorkspace>();
   private readonly watchRecovery: WatchRecovery<ActiveWorkspace>;
   private currentId: WorkspaceId | null = null;
@@ -164,6 +184,7 @@ export class NotebookService {
     this.emitCallback = options.emit;
     this.onPreferencesChanged = options.onPreferencesChanged;
     this.persistGuiState = options.persistGuiState ?? true;
+    this.onWorkspaceDisposed = options.onWorkspaceDisposed;
     this.appState = new AppStateStore(this.paths);
     this.dataStorage = new NodeStorageAdapter(this.paths.rootPath('data'), { create: true });
     this.cacheStorage = new NodeStorageAdapter(this.paths.rootPath('cache'), { create: true });
@@ -247,7 +268,7 @@ export class NotebookService {
       {
         id: ws.record.id,
         root: ws.root,
-        rootName: basename(ws.root),
+        rootName: workspaceDisplayName(ws.root, ws.kind),
         pages: ws.pages,
         titles: ws.titles,
         generation: ws.generation
@@ -282,6 +303,8 @@ export class NotebookService {
     this.trash.stopWorkspace(ws);
     this.watchRecovery.dispose(ws);
     ws.stopWatcher?.();
+    ws.closeWorkspace();
+    this.onWorkspaceDisposed?.(ws.record.id);
     this.registry.remove(ws.record.id);
     this.workspaces.delete(ws.record.id);
     if (this.currentId === ws.record.id) this.currentId = null;
@@ -310,21 +333,47 @@ export class NotebookService {
     }
   }
 
-  private async openCanonical(root: string): Promise<NotebookOpenResult> {
+  private async handleArchiveExternalChange(ws: ActiveWorkspace): Promise<void> {
+    if (!this.workspaces.has(ws.record.id)) return;
+    await (ws.storage as ZipStorageAdapter).reload();
+    ws.archiveExternallyChanged = true;
+    await this.handleWatch(ws, true);
+  }
+
+  private async openCanonical(
+    root: string,
+    kind: WorkspaceKind,
+    handle: OpenedWorkspace
+  ): Promise<NotebookOpenResult> {
     if (this.persistGuiState) this.closeCurrent();
     else {
       const existing = [...this.workspaces.values()].find((candidate) => candidate.root === root);
-      if (existing) return { snapshot: this.snapshot(existing), opened: null, notices: [] };
+      if (existing) {
+        handle.close();
+        return { snapshot: this.snapshot(existing), opened: null, notices: [] };
+      }
     }
-    const storage = new NodeStorageAdapter(root);
-    const record = this.registry.issue(root, storage);
-    const trashStore = new TrashStore(new FolderTrashArea(root), NOTEBOOK_TRASH_ENTRIES_DIR);
-    const ws = await createActiveWorkspace(record, root, storage, this.cacheStorage, trashStore);
+    const record = this.registry.issue(root, handle.storage, kind);
+    const ws = await createActiveWorkspace(
+      record,
+      root,
+      handle.storage,
+      this.cacheStorage,
+      handle.trashStore,
+      kind,
+      handle.close
+    );
     this.workspaces.set(ws.record.id, ws);
     if (this.persistGuiState) this.currentId = ws.record.id;
     await this.refreshWorkspace(ws);
     const notices = await this.trash.prepareWorkspace(ws);
-    if (this.watcher) {
+    if (ws.kind === 'archive') {
+      ws.stopWatcher = watchArchiveWorkspace(
+        ws,
+        (target) => this.handleArchiveExternalChange(target),
+        (message) => this.emit('toast:error', { message })
+      );
+    } else if (this.watcher) {
       this.watcher.registerWorkspace?.(ws.record.id, ws.root);
       ws.stopWatcher = this.watcher.watch(
         ws.record.id,
@@ -364,7 +413,7 @@ export class NotebookService {
       const plan = await planInitialPage(
         ws.storage,
         ws.pages,
-        basename(root),
+        workspaceDisplayName(root, kind),
         ws.configLoad.config,
         now,
         ws.diagnostics.length,
@@ -397,22 +446,40 @@ export class NotebookService {
   async listRecent(): Promise<{ root: string; name: string }[]> {
     const state = await this.readState();
     return state.recentNotebooks
-      .filter((entry) => {
-        try {
-          return statSync(entry.root).isDirectory();
-        } catch {
-          return false;
-        }
-      })
-      .map((entry) => ({ root: entry.root, name: basename(entry.root) }));
+      .filter((entry) => recentNotebookExists(entry.root))
+      .map((entry) => recentNotebookEntry(entry.root));
   }
 
   async openNotebookPath(
     rootInput: string,
     mode: 'open' | 'new' = 'open'
   ): Promise<NotebookOpenResult> {
-    const { canonical, notices } = await validateNotebookRoot(rootInput, mode);
-    const result = await this.openCanonical(canonical);
+    const { canonical, kind, notices } = await validateNotebookRoot(rootInput, mode);
+    let handle: OpenedWorkspace;
+    try {
+      if (kind === 'archive') {
+        handle =
+          mode === 'new'
+            ? await createArchiveWorkspace(canonical)
+            : await openArchiveWorkspace(canonical);
+      } else {
+        handle = await openFolderWorkspace(canonical);
+      }
+    } catch (error) {
+      if (error instanceof RouterError) throw error;
+      throw new RouterError(
+        'io',
+        error instanceof Error ? error.message : 'Could not open notebook workspace',
+        rootInput
+      );
+    }
+    let result: NotebookOpenResult;
+    try {
+      result = await this.openCanonical(canonical, kind, handle);
+    } catch (error) {
+      handle.close();
+      throw error;
+    }
     return notices.length === 0 ? result : { ...result, notices: [...notices, ...result.notices] };
   }
 
@@ -479,6 +546,7 @@ export class NotebookService {
     if (!base) throw new RouterError('invalid-path', 'Invalid page path');
     const stat = await ws.storage.stat(rel);
     const now = nowIso();
+    if (ws.kind === 'archive') ws.archiveExternallyChanged = false;
     if (stat?.kind === 'file') {
       const text = await ws.storage.readText(rel);
       const note = parseNote(text, '', now, now);
@@ -515,12 +583,27 @@ export class NotebookService {
   }
 
   async savePage(ws: ActiveWorkspace, input: SavePageRequest): Promise<SavePageResult> {
-    return savePageOperation(ws.storage, input, nowIso(), {
-      suppress: () => {
-        ws.suppressUntil = Date.now() + 800;
-      },
-      touch: (contentPath) => this.touchStateForPage(ws, String(contentPath))
-    });
+    if (ws.kind === 'archive' && ws.archiveExternallyChanged === true && input.force !== true) {
+      return { status: 'conflict', conflict: 'modified-note' };
+    }
+    try {
+      const result = await withStorageTransaction(ws.storage, () =>
+        savePageOperation(ws.storage, input, nowIso(), {
+          suppress: () => {
+            ws.suppressUntil = Date.now() + 800;
+          },
+          touch: (contentPath) => this.touchStateForPage(ws, String(contentPath))
+        })
+      );
+      if (result.status === 'saved') ws.archiveExternallyChanged = false;
+      return result;
+    } catch (error) {
+      if (ws.kind === 'archive' && error instanceof Error && error.message.includes('ECONFLICT')) {
+        ws.archiveExternallyChanged = true;
+        return { status: 'conflict', conflict: 'modified-note' };
+      }
+      throw error;
+    }
   }
 
   async templateBody(ws: ActiveWorkspace): Promise<string | null> {
@@ -535,11 +618,9 @@ export class NotebookService {
   ): Promise<PageMutationResult & { contentPath: RelPath }> {
     ws.suppressUntil = Date.now() + 800;
     const parent = parentBase ? asRelPath(parentBase) : null;
-    const contentPath = await createUntitledNoteWithTemplate(
-      ws.storage,
-      parent,
-      nowIso(),
-      await this.templateBody(ws)
+    const template = await this.templateBody(ws);
+    const contentPath = await withStorageTransaction(ws.storage, () =>
+      createUntitledNoteWithTemplate(ws.storage, parent, nowIso(), template)
     );
     await this.refreshWorkspace(ws);
     await this.touchStateForPage(ws, contentPath);
@@ -554,12 +635,9 @@ export class NotebookService {
     if (title.trim() === '') throw new RouterError('invalid-path', 'Title cannot be empty');
     ws.suppressUntil = Date.now() + 800;
     const parent = parentBase ? asRelPath(parentBase) : null;
-    const contentPath = await createNoteWithTemplate(
-      ws.storage,
-      parent,
-      title,
-      nowIso(),
-      await this.templateBody(ws)
+    const template = await this.templateBody(ws);
+    const contentPath = await withStorageTransaction(ws.storage, () =>
+      createNoteWithTemplate(ws.storage, parent, title, nowIso(), template)
     );
     await this.refreshWorkspace(ws);
     await this.touchStateForPage(ws, contentPath);
@@ -571,52 +649,46 @@ export class NotebookService {
     for (const path of paths) this.watcher?.suppress?.(ws.record.id, path, 800);
   }
 
+  private async rememberMovedPage(
+    ws: ActiveWorkspace,
+    oldBase: RelPath,
+    newBase: RelPath
+  ): Promise<void> {
+    if (!this.persistGuiState) return;
+    const state = await this.readState();
+    const remember = lastPageFor(state, ws.root);
+    if (!remember) return;
+    const rememberedBase = pageBaseFromContent(asRelPath(remember));
+    const mapped = rememberedBase ? remapPath(rememberedBase, oldBase, newBase) : null;
+    if (mapped) recordLastPage(state, ws.root, pageContentPath(mapped));
+    await this.writeState(state);
+  }
+
+  private pageMutationResult(
+    outcome: Awaited<ReturnType<typeof renamePageOperation>>
+  ): PageMutationResult {
+    return {
+      snapshot: outcome.snapshot,
+      change: { oldBase: outcome.oldBase, newBase: outcome.newBase },
+      rewriteErrors: outcome.rewriteErrors.map((e) => ({
+        notePath: String(e.notePath),
+        message: e.message
+      }))
+    };
+  }
+
   async rename(
     ws: ActiveWorkspace,
     basePath: string,
     newTitle: string
   ): Promise<PageMutationResult> {
-    const oldBase = asRelPath(basePath);
-    const label = ws.titles.get(oldBase) ?? basename(oldBase);
-    const now = nowIso();
-    this.suppress(ws, String(oldBase), `${oldBase}.md`);
-    const change = await renamePage(ws.storage, oldBase, newTitle, now);
-    this.suppress(
-      ws,
-      String(change.oldBase),
-      String(change.newBase),
-      `${change.oldBase}.md`,
-      `${change.newBase}.md`
-    );
-    const rewriteErrors = await rewriteLinks(
-      ws.storage,
-      change.oldBase,
-      change.newBase,
-      now,
-      ws.ignoredFolders
-    );
-    await this.refreshWorkspace(ws);
-    if (this.persistGuiState) {
-      const state = await this.readState();
-      const remember = lastPageFor(state, ws.root);
-      if (remember) {
-        const rememberedBase = pageBaseFromContent(asRelPath(remember));
-        const mapped = rememberedBase
-          ? remapPath(rememberedBase, change.oldBase, change.newBase)
-          : null;
-        if (mapped) recordLastPage(state, ws.root, pageContentPath(mapped));
-        await this.writeState(state);
-      }
-    }
-    void label;
-    return {
-      snapshot: this.snapshot(ws),
-      change: { oldBase: change.oldBase, newBase: change.newBase },
-      rewriteErrors: rewriteErrors.map((e) => ({
-        notePath: String(e.notePath),
-        message: e.message
-      }))
-    };
+    const outcome = await renamePageOperation(ws, basePath, newTitle, nowIso(), {
+      suppress: (...paths) => this.suppress(ws, ...paths),
+      refresh: () => this.refreshWorkspace(ws),
+      snapshot: () => this.snapshot(ws)
+    });
+    await this.rememberMovedPage(ws, outcome.oldBase, outcome.newBase);
+    return this.pageMutationResult(outcome);
   }
 
   async move(
@@ -624,46 +696,13 @@ export class NotebookService {
     basePath: string,
     newParentBase: string | null
   ): Promise<PageMutationResult> {
-    const base = asRelPath(basePath);
-    const parent = newParentBase ? asRelPath(newParentBase) : null;
-    const now = nowIso();
-    this.suppress(ws, String(base), `${base}.md`);
-    const change = await movePage(ws.storage, base, parent);
-    this.suppress(
-      ws,
-      String(change.oldBase),
-      String(change.newBase),
-      `${change.oldBase}.md`,
-      `${change.newBase}.md`
-    );
-    const rewriteErrors = await rewriteLinks(
-      ws.storage,
-      change.oldBase,
-      change.newBase,
-      now,
-      ws.ignoredFolders
-    );
-    await this.refreshWorkspace(ws);
-    if (this.persistGuiState) {
-      const state = await this.readState();
-      const remember = lastPageFor(state, ws.root);
-      if (remember) {
-        const rememberedBase = pageBaseFromContent(asRelPath(remember));
-        const mapped = rememberedBase
-          ? remapPath(rememberedBase, change.oldBase, change.newBase)
-          : null;
-        if (mapped) recordLastPage(state, ws.root, pageContentPath(mapped));
-        await this.writeState(state);
-      }
-    }
-    return {
-      snapshot: this.snapshot(ws),
-      change: { oldBase: change.oldBase, newBase: change.newBase },
-      rewriteErrors: rewriteErrors.map((e) => ({
-        notePath: String(e.notePath),
-        message: e.message
-      }))
-    };
+    const outcome = await movePageOperation(ws, basePath, newParentBase, nowIso(), {
+      suppress: (...paths) => this.suppress(ws, ...paths),
+      refresh: () => this.refreshWorkspace(ws),
+      snapshot: () => this.snapshot(ws)
+    });
+    await this.rememberMovedPage(ws, outcome.oldBase, outcome.newBase);
+    return this.pageMutationResult(outcome);
   }
 
   async deletePage(
@@ -696,6 +735,20 @@ export class NotebookService {
     };
   }
 
+  /** Read validated asset bytes from a folder or archive workspace. */
+  async readWorkspaceAsset(workspaceId: WorkspaceId, rel: RelPath): Promise<Uint8Array | null> {
+    const ws = this.workspaces.get(workspaceId);
+    if (!ws) return null;
+    if (ws.kind === 'folder') {
+      const { absolute } = resolveValidatedAsset(ws.root, rel);
+      return new Uint8Array(readFileSync(absolute));
+    }
+    const stat = await ws.storage.stat(rel);
+    if (!stat || stat.kind !== 'file') return null;
+    if (stat.size > 64 * 1024 * 1024) throw new Error('Asset exceeds maximum size');
+    return ws.storage.readBytes(rel);
+  }
+
   async listResources(
     ws: ActiveWorkspace,
     basePath: string
@@ -709,11 +762,9 @@ export class NotebookService {
     files: readonly { name: string; bytes: Uint8Array }[],
     title?: string
   ): Promise<ResourceMutationResultDto & { cancelled?: boolean }> {
-    return addResourcesOperation(ws, basePath, files, title, nowIso(), {
-      suppress: (...paths) => this.suppress(ws, ...paths),
-      refresh: () => this.refreshWorkspace(ws),
-      snapshot: () => this.snapshot(ws)
-    });
+    return withStorageTransaction(ws.storage, () =>
+      addResourcesOperation(ws, basePath, files, title, nowIso(), this.trashHooks(ws))
+    );
   }
 
   async renameResource(
@@ -722,11 +773,9 @@ export class NotebookService {
     relativePath: string,
     newName: string
   ): Promise<ResourceMutationResultDto> {
-    return renameResourceOperation(ws, basePath, relativePath, newName, nowIso(), {
-      suppress: (...paths) => this.suppress(ws, ...paths),
-      refresh: () => this.refreshWorkspace(ws),
-      snapshot: () => this.snapshot(ws)
-    });
+    return withStorageTransaction(ws.storage, () =>
+      renameResourceOperation(ws, basePath, relativePath, newName, nowIso(), this.trashHooks(ws))
+    );
   }
 
   async deleteResource(
@@ -756,12 +805,14 @@ export class NotebookService {
     basePath: string,
     tags: readonly string[]
   ): Promise<SavePageTagsResultDto> {
-    return savePageTagsOperation(ws, basePath, tags, nowIso(), {
-      suppress: (...paths) => this.suppress(ws, ...paths),
-      refresh: () => this.refreshWorkspace(ws),
-      snapshot: () => this.snapshot(ws),
-      githubMarkdown: this.effectiveFor(ws).plugins.active.has('github-markdown')
-    });
+    return withStorageTransaction(ws.storage, () =>
+      savePageTagsOperation(ws, basePath, tags, nowIso(), {
+        suppress: (...paths) => this.suppress(ws, ...paths),
+        refresh: () => this.refreshWorkspace(ws),
+        snapshot: () => this.snapshot(ws),
+        githubMarkdown: this.effectiveFor(ws).plugins.active.has('github-markdown')
+      })
+    );
   }
 
   async listTrash(ws?: ActiveWorkspace): Promise<TrashEntryDto[]> {
@@ -796,7 +847,9 @@ export class NotebookService {
     end: number
   ): Promise<{ ok: true }> {
     this.suppress(ws, notePath);
-    await completeTask(ws.storage, asRelPath(notePath), start, end, nowIso());
+    await withStorageTransaction(ws.storage, () =>
+      completeTask(ws.storage, asRelPath(notePath), start, end, nowIso())
+    );
     await this.refreshWorkspace(ws);
     return { ok: true };
   }
@@ -811,19 +864,21 @@ export class NotebookService {
       const path = asRelPath('cartapacio.toml');
       const bytes = new TextEncoder().encode(result.contents);
       this.suppress(ws, 'cartapacio.toml');
-      const existing = await ws.storage.stat(path);
-      if (existing?.kind === 'file') {
-        const baseline = await ws.storage.baseline(path);
-        await ws.storage.writeAtomic(path, bytes, { expected: baseline, preserveMode: true });
-      } else if (existing === null) {
-        await ws.storage.writeExclusive(path, bytes);
-      } else {
-        throw new RouterError(
-          'invalid-path',
-          'Notebook configuration is not a regular file',
-          'cartapacio.toml'
-        );
-      }
+      await withStorageTransaction(ws.storage, async () => {
+        const existing = await ws.storage.stat(path);
+        if (existing?.kind === 'file') {
+          const baseline = await ws.storage.baseline(path);
+          await ws.storage.writeAtomic(path, bytes, { expected: baseline, preserveMode: true });
+        } else if (existing === null) {
+          await ws.storage.writeExclusive(path, bytes);
+        } else {
+          throw new RouterError(
+            'invalid-path',
+            'Notebook configuration is not a regular file',
+            'cartapacio.toml'
+          );
+        }
+      });
       ws.rawConfig = result.contents;
       ws.configLoad = result.load;
       ws.diagnostics = normalizeDiagnostics(result.load);
@@ -842,12 +897,14 @@ export class NotebookService {
     const settings = this.effectiveFor(ws);
     const template = await this.templateBody(ws);
     this.suppress(ws, String(settings.journalFolder));
-    const opened = await openJournalNote(
-      ws.storage,
-      String(settings.journalFolder ?? config.journalFolder ?? 'Journal'),
-      { year, month, day },
-      nowIso(),
-      template
+    const opened = await withStorageTransaction(ws.storage, () =>
+      openJournalNote(
+        ws.storage,
+        String(settings.journalFolder ?? config.journalFolder ?? 'Journal'),
+        { year, month, day },
+        nowIso(),
+        template
+      )
     );
     await this.refreshWorkspace(ws);
     await this.touchStateForPage(ws, opened.relativePath);
@@ -905,6 +962,7 @@ export class NotebookService {
       workspaceId: ws.record.id,
       input: {
         root: ws.root,
+        workspaceKind: ws.kind,
         query,
         generation,
         ignoredFolders: ws.ignoredFolders.map(String)

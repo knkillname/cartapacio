@@ -25,6 +25,7 @@ import QuickCaptureDialog from './components/productivity/QuickCaptureDialog.vue
 import ProductivityLayoutDialog from './components/productivity/ProductivityLayoutDialog.vue';
 import ResourcesView from './components/ResourcesView.vue';
 import TrashDialog from './components/TrashDialog.vue';
+import NotebookPickerDialog from './components/NotebookPickerDialog.vue';
 import JournalCalendar from './components/JournalCalendar.vue';
 import JournalDateDialog from './components/JournalDateDialog.vue';
 import PropertiesDialog from './components/PropertiesDialog.vue';
@@ -226,7 +227,7 @@ function onWindowKeydown(event: KeyboardEvent): void {
     void notebook.goForward();
   } else if (action === 'open-notebook') {
     event.preventDefault();
-    void notebook.openNotebookDialog('open');
+    notebook.requestNotebookDialog('open');
   } else if (action === 'new-page' && globalControlsVisible.value) {
     event.preventDefault();
     void newPage();
@@ -283,8 +284,8 @@ async function toggleTasksFromHeader(): Promise<void> {
 }
 
 async function onMenuAction(id: string): Promise<void> {
-  if (id === 'open-notebook') await notebook.openNotebookDialog('open');
-  else if (id === 'new-notebook') await notebook.openNotebookDialog('new');
+  if (id === 'open-notebook') notebook.requestNotebookDialog('open');
+  else if (id === 'new-notebook') notebook.requestNotebookDialog('new');
   else if (id === 'recent-notebooks') {
     await notebook.loadRecent();
     recentOpen.value = true;
@@ -680,8 +681,8 @@ defineExpose({ setTheme });
     <ResourcesView v-else-if="notebook.contentView === 'resources'" />
     <NoNotebookPlaceholder
       v-else-if="!notebook.hasNotebook"
-      @open="notebook.openNotebookDialog('open')"
-      @create="notebook.openNotebookDialog('new')"
+      @open="notebook.requestNotebookDialog('open')"
+      @create="notebook.requestNotebookDialog('new')"
     />
     <EmptyNotebookPlaceholder v-else-if="!notebook.hasPages" @create="newPage" />
     <EditView v-else-if="notebook.activePage && notebook.openInEdit" />
@@ -740,6 +741,12 @@ defineExpose({ setTheme });
         @close="closeContextMenu"
       />
       <TrashDialog />
+      <NotebookPickerDialog
+        :open="notebook.notebookChooserMode !== null"
+        :mode="notebook.notebookChooserMode ?? 'open'"
+        @close="notebook.closeNotebookChooser()"
+        @choose="notebook.chooseNotebookKind($event)"
+      />
       <JournalDateDialog
         :open="journalDateOpen"
         @cancel="journalDateOpen = false"

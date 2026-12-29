@@ -52,7 +52,11 @@ describe('UI text contract', () => {
       'Journal Folder',
       'Choose Journal Folder',
       'Add Ignored Folder',
-      '%1$s — Link target is in an ignored folder'
+      '%1$s — Link target is in an ignored folder',
+      'Folder…',
+      'New Folder Notebook…',
+      'Choose whether the notebook is a folder or a ZIP file',
+      'Choose whether to create the notebook in a folder or as a ZIP file'
     ];
     // GitHub alert marker `[!NOTE]` uses the standardized GitHub title "Note".
     const allowedNoteMessages = ['Note'];

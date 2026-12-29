@@ -2832,3 +2832,35 @@ msgstr "14 dias"
 #: src/renderer/src/components/NotebookSettingsDialog.vue
 msgid "30 days"
 msgstr "30 dias"
+
+#: src/renderer/src/components/NotebookPickerDialog.vue
+msgid "Save"
+msgstr "Salvar"
+
+#: src/renderer/src/components/NotebookPickerDialog.vue
+msgid "Folder…"
+msgstr "Pasta…"
+
+#: src/renderer/src/components/NotebookPickerDialog.vue
+msgid "ZIP Notebook…"
+msgstr "Caderno ZIP…"
+
+#: src/renderer/src/components/NotebookPickerDialog.vue
+msgid "New Folder Notebook…"
+msgstr "Novo caderno em pasta…"
+
+#: src/renderer/src/components/NotebookPickerDialog.vue
+msgid "New ZIP Notebook…"
+msgstr "Novo caderno ZIP…"
+
+#: src/renderer/src/components/NotebookPickerDialog.vue
+msgid "Choose whether the notebook is a folder or a ZIP file"
+msgstr "Escolha se o caderno é uma pasta ou um arquivo ZIP"
+
+#: src/renderer/src/components/NotebookPickerDialog.vue
+msgid "Choose whether to create the notebook in a folder or as a ZIP file"
+msgstr "Escolha se o caderno será criado em uma pasta ou como um arquivo ZIP"
+
+#: src/electron/main/index.ts
+msgid "ZIP Notebooks"
+msgstr "Cadernos ZIP"

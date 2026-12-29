@@ -27,20 +27,20 @@ See `proposal.md` - Why. The core is largely storage-agnostic through `StorageAd
 
 ### 1. Constrained ZIP codec with Zip64, store/deflate, and raw preservation
 
-Implement a host-only ZIP container codec over `node:zlib`/`node:crypto` rather than adding a native dependency or invoking external `zip`/`unzip` tools. It will:
+Implement a host-only ZIP container codec over `node:zlib` rather than adding a native dependency or invoking external `zip`/`unzip` tools. It will:
 
 - Read local headers, central directory records, data descriptors, Zip64 extra fields/EOCD64 records, UTF-8 names, external attributes, and extended timestamps.
-- Write standard ZIP archives with UTF-8 names, store/deflate entries, CRC32, streaming data descriptors where sizes are unknown, and Zip64 records whenever classic 32-bit offsets/sizes or 16-bit entry counts would overflow.
+- Write standard ZIP archives with UTF-8 names, store/deflate entries, CRC32, known local sizes for generated entries, and Zip64 records whenever classic 32-bit offsets/sizes or 16-bit entry counts would overflow.
 - Require notebook content (`cartapacio.toml`, pages, bundles, reserved `.cartapacio/`) at the archive root; a single wrapper directory from an external compressor is treated as an ordinary folder entry and is never auto-unwrapped.
 - Validate names, duplicates, case-insensitive collisions, methods, encryption flags/extra fields, symlink/special modes, CRC, and sizes; reject the whole archive on any unsafe or unsupported entry without touching the file.
-- Preserve valid unrecognized/unmanaged entries as raw local records and central-directory metadata, adjusting only offsets when rebuilding the central directory.
-- Keep memory bounded during commits by streaming raw record copies and changed-entry compression instead of loading the whole archive; full-archive rewrites are intentional for v1 and do not add a separate progress UI.
+- Preserve valid unrecognized/unmanaged entries by copying their raw compressed payloads and central-directory metadata (method, extra fields, comment, attributes, timestamps), adjusting only offsets when rebuilding the central directory.
+- Enforce per-entry, total-uncompressed, compression-ratio, and per-read `maxBytes` limits while extracting only requested entries. The v1 commit buffers the rebuilt archive in memory under those limits; streaming writes remain a future optimization, while full-archive rewrites are intentional for v1 and do not add a separate progress UI.
 
 Alternative considered: call system `zip`/`unzip`. Rejected because packaging, platform behavior, process spawning, and error semantics vary and the app must not shell out for content I/O. Alternative considered: add a third-party ZIP dependency. Rejected for v1 to keep the Electron main and MCP bundles dependency-free and to control Zip64/path-safety behavior; a future encryption layer can wrap or extend this codec without changing the storage port.
 
 ### 2. Generalize workspace storage behind a factory and handle
 
-Introduce host-level workspace descriptors and a storage factory shared by GUI, jobs, watcher, asset protocol, opener, and Trash:
+Introduce host-level workspace descriptors and a storage factory module (`openFolderWorkspace`, `openArchiveWorkspace`, `createArchiveWorkspace`, `openJobStorage`) shared by GUI, jobs, watcher, asset protocol, opener, and Trash:
 
 ```mermaid
 classDiagram
@@ -87,7 +87,7 @@ classDiagram
   Opener --> WorkspaceStorageFactory
 ```
 
-- `NotebookService` and `job-core` stop constructing `NodeStorageAdapter(root)` directly; they accept a workspace descriptor `{ kind: 'folder' | 'archive', path }` and open through the factory.
+- `NotebookService` and `job-core` stop constructing `NodeStorageAdapter(root)` directly; they accept a workspace descriptor `{ kind: 'folder' | 'archive', path }` (or the equivalent `workspaceKind` job field) and open through the factory functions returning an `OpenedWorkspace` handle.
 - The core continues to see only `StorageAdapter` with `RelPath`; folder behavior and cache keys remain unchanged.
 - Archive identity is the canonical archive file path, used by recents, last page, index cache, recovery, and Trash. `rootName` derives from the archive filename without `.zip` for namesake/initial-page resolution.
 - Folder handles keep the existing direct filesystem semantics and direct OS-handler opening; archive handles provide adapter-backed assets, temporary extraction for OS opening, and archive file watching.
@@ -98,17 +98,17 @@ Alternative considered: extract archives into an app cache directory and sync ba
 
 `ZipStorageAdapter` holds an in-memory central-directory index and a staged-change overlay. Reads decompress only requested entries with declared-size/limit checks. Directory operations are logical over entry paths (`mkdir` records/synthesizes directories, `removeTree` filters prefixes, `rename` remaps prefix entries, `copyFile` copies an entry). `hash`/`baseline` use SHA-256 plus entry size/mtime, preserving conflict detection. Capabilities declare no symlink support, exclusive create, logical directory moves, content hashing, and atomic archive replacement rather than a real directory tree.
 
-A `WorkspaceMutationCoordinator` wraps each service mutation (save, rename/move, link rewrite, resource mutation, config edit, delete/restore/empty Trash, retention batch) so all adapter writes in that logical operation stage in the overlay and commit once. Reads during the operation observe staged state; an error discards the overlay. Single writes outside a mutation can auto-wrap their own commit.
+A `withStorageTransaction` helper delegates to `ZipStorageAdapter.runTransaction()` around each multi-write service mutation (save, rename/move, link rewrite, resource mutation, config edit, delete/restore/empty Trash, retention batch) so all adapter writes in that logical operation stage in the overlay and commit once. Reads during the operation observe staged state; an error discards the overlay. Single writes outside a mutation auto-wrap their own commit.
 
 Commit algorithm:
 
 1. Validate the archive fingerprint against the one recorded at open/last commit and confirm the writer lock is still owned.
-2. Create a sibling temporary file in the archive directory, preserving the original archive's file mode where supported.
-3. Stream unchanged entries from their original local-record ranges; compress changed entries; write local headers/data/central directory/EOCD (or Zip64 records).
-4. `fsync` the temporary file, answer the fingerprint check again, atomically rename over the archive, and `fsync` the parent directory where the platform supports it.
+2. Build the replacement archive from the staged overlay while copying unchanged entries' compressed payloads raw; compress changed entries; write local headers/data/central directory/EOCD (or Zip64 records).
+3. Create a sibling temporary file in the archive directory with the original archive's file mode where supported, write the archive, and `fsync` the file.
+4. Repeat the writer-lock and archive fingerprint checks, atomically rename over the archive, and `fsync` the parent directory where the platform supports it.
 5. Swap the in-memory index to the new central directory, record the new fingerprint/timestamp for watcher suppression, and remove temporary files on every failure path.
 
-Unchanged entries are copied as raw compressed bytes with their original compression method and metadata, so saving a page does not recompress images. Streaming keeps memory bounded, though each commit still rewrites the full archive; benchmarks cover large-asset notebooks.
+Unchanged entries are copied as raw compressed bytes with their original compression method and metadata, so saving a page does not recompress images. Size and ratio guards bound parsing and extraction, though each commit still rewrites the full archive; tests cover large-asset notebooks.
 
 ### 4. Writer locking, strict external conflicts, and archive watcher
 
@@ -126,14 +126,14 @@ Archive entry names are validated and decoded as UTF-8; absolute paths, traversa
 
 The asset protocol resolves the authorized workspace handle and reads validated bytes through workspace storage instead of `realpath`/`readFileSync`, keeping traversal checks, image-only MIME allowlist, safe headers, and size limits. Archive resource opening validates path and blocked extension/mode, writes bytes into a random `0700` directory under app cache/temp with `0600` file mode, launches the OS handler, and cleans up on workspace close/quit plus a 24-hour TTL sweep for crash leftovers; folder resources keep direct validated opening.
 
-The HIG dialog flow keeps a single `Open Notebook…` / `New Notebook…` action (and `Ctrl+O`) that opens a small parented modal action-picker dialog built as a boxed list with localized `Folder…` and `ZIP Notebook…` rows (and equivalent new-folder/new-ZIP choices), initial focus on the first row, `Esc`/Cancel dismissal, and imperative header-capitalized labels; the corresponding native picker opens after choosing a row. New archive creation uses the save-file picker, writes a new ZIP containing default `cartapacio.toml` and no other file, and rejects an existing target path with a concise error rather than overwriting. No OS MIME/default-handler registration is added.
+The HIG dialog flow keeps a single `Open Notebook…` / `New Notebook…` action (and `Ctrl+O`) that opens a small parented modal action-picker dialog built as a boxed list with localized `Folder…` and `ZIP Notebook…` rows (and equivalent new-folder/new-ZIP choices), initial focus on the first row, `Esc`/Cancel dismissal, and imperative header-capitalized labels; the corresponding native picker opens after choosing a row. New archive creation uses the save-file picker, writes a new ZIP containing default `cartapacio.toml` and then runs the normal initial-page behavior, and rejects an existing target path with a concise error rather than overwriting. No OS MIME/default-handler registration is added.
 
 ```mermaid
 sequenceDiagram
   participant UI as Renderer
   participant Svc as NotebookService
   participant WS as ArchiveWorkspaceHandle
-  participant Mut as WorkspaceMutationCoordinator
+  participant Tx as Storage Transaction
   participant Zip as ZipStorageAdapter
   participant Disk as Archive file
 
@@ -144,10 +144,10 @@ sequenceDiagram
   Svc-->>UI: snapshot (rootName = zip stem)
 
   UI->>Svc: savePage(workspaceId, page)
-  Svc->>Mut: runMutation()
-  Mut->>Zip: writeAtomic(page)
+  Svc->>Tx: withStorageTransaction()
+  Tx->>Zip: writeAtomic(page)
   Zip->>Zip: stage in overlay
-  Mut->>Zip: commit()
+  Tx->>Zip: commit()
   Zip->>Disk: verify fingerprint -> temp -> fsync -> rename
   Zip-->>WS: new fingerprint (suppress own watcher echo)
   Svc-->>UI: saved baseline
@@ -163,7 +163,7 @@ sequenceDiagram
 ## Risks / Trade-offs
 
 - [Custom ZIP codec defects or interoperability gaps] → Cross-check fixtures with standard tools during development/CI, cover data descriptors, Zip64, UTF-8, raw-copy, malformed archives, and CRC/size mismatches; document supported methods.
-- [Saving rewrites the entire archive and large notebooks can feel slow] → Group writes per operation, raw-copy unchanged entries, stream with bounded memory, run commits asynchronously, keep edits non-blocking where possible, and benchmark large-asset fixtures; incremental updates and extra progress UI are deferred by decision.
+- [Saving rewrites the entire archive and large notebooks can feel slow] → Group writes per operation, raw-copy unchanged entries, enforce bounded parse/extraction limits, run commits asynchronously, keep edits non-blocking where possible, and test large-asset fixtures; incremental updates, streaming writes, and extra progress UI are deferred by decision.
 - [Crash or external tool race corrupts/loses data] → Sibling temp + fsync + atomic rename, sidecar writer lock with stale recovery, pre-commit fingerprint check, strict conflict errors leaving local edits recoverable, no partial in-place writes; external tools ignoring the cooperative lock are caught by the fingerprint except for the narrow verify-to-rename race.
 - [ZIPs made by OS “Compress” wrap content in a folder] → Enforce and document strict root layout; wrapper folders remain ordinary notebook folders rather than being auto-unwrapped.
 - [Zip64 edge-case bugs for >4 GiB or >65,535 entries] → Synthetic Zip64 header/offset fixtures and boundary tests plus independent tool validation where available.
@@ -174,7 +174,7 @@ sequenceDiagram
 
 ## Migration Plan
 
-1. Implement and fixture-test the ZIP codec and `ZipStorageAdapter` (Zip64, streaming commits, raw copy, safety checks).
+1. Implement and fixture-test the ZIP codec and `ZipStorageAdapter` (Zip64, grouped atomic commits, raw compressed-payload copy, safety checks).
 2. Introduce workspace descriptors/factory and refactor service, jobs, watcher, asset protocol/opener, state/recents, and Trash integration; verify folder regressions stay green.
 3. Add archive watcher, cooperative sidecar writer lock, strict external-change conflict flow, temporary extraction cleanup with 24-hour TTL, and HIG archive chooser/creation/open dialog flows with CLI/second-instance support.
 4. Add E2E and stress coverage, update documentation notebook and specs, run `scripts/verify.sh` and strict OpenSpec validation, then archive the change. Folder notebooks require no data migration; new `.zip` files are standard archives and can be copied or extracted externally.
