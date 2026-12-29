@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 /**
- * Black-box smoke for an installed Cartapacio Electron binary on Linux.
+ * Dependency-free black-box smoke for an installed Cartapacio Electron binary.
  * Starts the packaged executable with remote debugging enabled, attaches over
- * CDP to the renderer page, verifies the fixture Read view heading, and
- * shuts the app down cleanly.
+ * the Chrome DevTools Protocol using Node's built-in WebSocket client, verifies
+ * the fixture Read view heading, and shuts the app down cleanly.
  */
 
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { chromium } from 'playwright';
 
 const [executable, notebookDir] = process.argv.slice(2);
 if (!executable || !notebookDir) {
@@ -50,37 +49,98 @@ const debuggerUrl = await new Promise((resolve, reject) => {
   });
 });
 
-let browser;
+function connectCdp(url) {
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(url);
+    const pending = new Map();
+    let nextId = 1;
+    socket.addEventListener('open', () => {
+      resolve({
+        send(method, params = {}, sessionId) {
+          const id = nextId;
+          nextId += 1;
+          return new Promise((resolveCall, rejectCall) => {
+            pending.set(id, { resolve: resolveCall, reject: rejectCall, method });
+            const message = { id, method, params };
+            if (sessionId) message.sessionId = sessionId;
+            socket.send(JSON.stringify(message));
+          });
+        },
+        close() {
+          socket.close();
+        }
+      });
+    });
+    socket.addEventListener('message', (event) => {
+      let message;
+      try {
+        message = JSON.parse(String(event.data));
+      } catch {
+        return;
+      }
+      if (typeof message.id !== 'number') return;
+      const entry = pending.get(message.id);
+      if (!entry) return;
+      pending.delete(message.id);
+      if (message.error) entry.reject(new Error(`${entry.method}: ${message.error.message}`));
+      else entry.resolve(message.result ?? {});
+    });
+    socket.addEventListener('error', () => {
+      for (const entry of pending.values()) entry.reject(new Error('DevTools socket error'));
+      pending.clear();
+      reject(new Error(`Could not connect to DevTools at ${url}`));
+    });
+  });
+}
+
+let cdp;
 try {
-  browser = await chromium.connectOverCDP(debuggerUrl);
-  let pages = browser.contexts().flatMap((context) => context.pages());
-  if (pages.length === 0) {
-    const context = browser.contexts()[0];
-    if (!context) throw new Error('No Electron browser context was exposed');
-    pages = [await context.waitForEvent('page', { timeout: 15000 })];
+  cdp = await connectCdp(debuggerUrl);
+  let target;
+  const targetDeadline = Date.now() + 15000;
+  while (!target && Date.now() < targetDeadline) {
+    const { targetInfos } = await cdp.send('Target.getTargets');
+    target = targetInfos?.find((info) => info.type === 'page');
+    if (!target) await new Promise((resolve) => setTimeout(resolve, 150));
   }
+  if (!target) throw new Error(`No renderer page target was exposed:\n${logs}`);
+  const { sessionId } = await cdp.send('Target.attachToTarget', {
+    targetId: target.targetId,
+    flatten: true
+  });
   let heading = '';
+  let details = '';
   const deadline = Date.now() + 20000;
   while (Date.now() < deadline) {
-    for (const page of pages) {
-      const locator = page.locator('article[aria-label="Page content"] h1');
-      if ((await locator.count()) > 0) {
-        heading = ((await locator.first().textContent()) ?? '').trim();
-        break;
+    try {
+      const result = await cdp.send(
+        'Runtime.evaluate',
+        {
+          expression:
+            "(() => { const h = document.querySelector('article[aria-label=\"Page content\"] h1'); return { heading: h ? h.textContent.trim() : '', body: document.body ? document.body.innerText.slice(0, 300) : '' }; })()",
+          returnByValue: true
+        },
+        sessionId
+      );
+      const value = result.result?.value;
+      if (value && typeof value === 'object') {
+        heading = typeof value.heading === 'string' ? value.heading : '';
+        details = typeof value.body === 'string' ? value.body : '';
+        if (heading !== '') break;
       }
+    } catch (error) {
+      details = error instanceof Error ? error.message : String(error);
     }
-    if (heading !== '') break;
     await new Promise((resolve) => setTimeout(resolve, 200));
-    pages = browser.contexts().flatMap((context) => context.pages());
   }
   if (heading !== 'Welcome') {
     throw new Error(
-      `Packaged app did not render the fixture Welcome heading (got ${JSON.stringify(heading)}):\n${logs}`
+      `Packaged app did not render the fixture Welcome heading (got ${JSON.stringify(heading)}; page text ${JSON.stringify(details)}):\n${logs}`
     );
   }
   console.log(`Rendered fixture heading: ${heading}`);
 } finally {
-  if (browser) await browser.close().catch(() => undefined);
+  cdp?.close();
   if (child.exitCode === null && child.signalCode === null) {
     child.kill('SIGTERM');
     await Promise.race([once(child, 'exit'), new Promise((resolve) => setTimeout(resolve, 5000))]);

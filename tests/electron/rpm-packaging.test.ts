@@ -311,7 +311,10 @@ describe('RPM packaging', () => {
     ]) {
       expect(smoke, command).toContain(command);
     }
-    expect(existsSync(join(ROOT, 'scripts/rpm-smoke.mjs'))).toBe(true);
+    const smokeRunner = readFileSync(join(ROOT, 'scripts/rpm-smoke.mjs'), 'utf8');
+    expect(smokeRunner).not.toContain('playwright');
+    expect(smokeRunner).toContain('Target.attachToTarget');
+    expect(smokeRunner).toContain('Page content');
 
     const release = parse(readFileSync(join(ROOT, '.github/workflows/release.yml'), 'utf8')) as {
       on: { push: { tags: string[] } };
