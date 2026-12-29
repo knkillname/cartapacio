@@ -209,6 +209,7 @@ describe('Windows host, installer, staging, and CI verification workflow', () =>
     expect(macText).not.toContain('--mode signed');
     expect(macText).toContain('scripts/release/check-release-metadata.sh');
     expect(macText).toContain('bash scripts/i18n/i18n.sh check');
+    expect(macText).toContain('C:\\Program Files\\gettext-iconv');
     expect(macText).toContain('npm run build');
     expect(macText).toContain('scripts/release/windows/package-windows.ts');
     expect(macText).toContain('--stage-only');

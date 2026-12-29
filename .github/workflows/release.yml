@@ -225,11 +225,20 @@ jobs:
           $ErrorActionPreference = 'Stop'
           choco install gettext -y --no-progress
           $msgfmt = Get-Command msgfmt.exe -ErrorAction SilentlyContinue
-          if (-not $msgfmt) {
-            $found = Get-ChildItem 'C:\ProgramData\chocolatey' -Recurse -Filter msgfmt.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($msgfmt) {
+            $msgfmtDir = Split-Path -Parent $msgfmt.Source
+          } else {
+            $found = $null
+            foreach ($root in @('C:\Program Files\gettext-iconv', 'C:\Program Files (x86)\gettext-iconv', 'C:\ProgramData\chocolatey')) {
+              if (Test-Path $root) {
+                $found = Get-ChildItem $root -Recurse -Filter msgfmt.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($found) { break }
+              }
+            }
             if (-not $found) { throw 'msgfmt.exe was not found after installing gettext' }
-            Add-Content -Path $env:GITHUB_PATH -Value $found.DirectoryName
+            $msgfmtDir = $found.DirectoryName
           }
+          Add-Content -Path $env:GITHUB_PATH -Value $msgfmtDir
 
       - name: Install Node dependencies and Electron runtime
         run: |
