@@ -82,7 +82,12 @@ describe('CI workflows and devcontainer', () => {
     expect(verify.on).toHaveProperty('pull_request');
     expect(verify.on).toHaveProperty('workflow_call');
     const verifySteps = verify.jobs.verify.steps;
-    expect(verifySteps.some((step) => step.uses?.startsWith('actions/setup-node'))).toBe(true);
+    const verifyUses = verifySteps
+      .map((step) => step.uses)
+      .filter((uses): uses is string => Boolean(uses));
+    expect(verifyUses).toEqual(
+      expect.arrayContaining(['actions/checkout@v7', 'actions/setup-node@v7'])
+    );
     const verifyText = verifySteps.map((step) => step.run ?? '').join('\n');
     expect(verifyText).toContain('scripts/verify.sh');
     expect(verifyText).toContain('gettext');
@@ -127,10 +132,27 @@ describe('CI workflows and devcontainer', () => {
         expect.objectContaining({ runner: 'ubuntu-26.04-arm', arch: 'aarch64' })
       ])
     );
-    const releaseText = Object.values(release.jobs)
-      .flatMap((job) => job.steps ?? [])
-      .map((step) => step.run ?? '')
-      .join('\n');
+    const releaseSteps = Object.values(release.jobs).flatMap((job) => job.steps ?? []);
+    const releaseUses = releaseSteps
+      .map((step) => step.uses)
+      .filter((uses): uses is string => Boolean(uses));
+    expect(releaseUses).toEqual(
+      expect.arrayContaining([
+        'actions/checkout@v7',
+        'actions/setup-node@v7',
+        'actions/upload-artifact@v7',
+        'actions/download-artifact@v8'
+      ])
+    );
+    const allWorkflowUses = [...verifyUses, ...releaseUses];
+    expect(
+      allWorkflowUses.filter((uses) =>
+        /^actions\/(?:checkout|setup-node|upload-artifact|download-artifact)@v[1-4](?:$|\.)/u.test(
+          uses
+        )
+      )
+    ).toEqual([]);
+    const releaseText = releaseSteps.map((step) => step.run ?? '').join('\n');
     expect(releaseText).toContain('check-release-metadata.sh');
     expect(releaseText).toContain('package-release.sh');
     expect(releaseText).toContain('cartapacio-mcp');

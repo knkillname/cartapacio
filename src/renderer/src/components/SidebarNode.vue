@@ -77,9 +77,9 @@ function onKeydown(event: KeyboardEvent): void {
         @contextmenu="onContext"
         @keydown="onKeydown"
       >
-        <span aria-hidden="true" class="cp-page-icon"
-          ><Icon :name="node.pending ? 'circle' : 'document'" :size="16"
-        /></span>
+        <span aria-hidden="true" class="cp-page-icon">
+          <Icon :name="node.pending ? 'circle' : 'document'" :size="16" />
+        </span>
         <span class="cp-page-label">{{ node.title }}</span>
       </button>
     </div>

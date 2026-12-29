@@ -351,9 +351,9 @@ async function finishReviewAction(): Promise<void> {
         </header>
 
         <div v-if="!productivity.layoutComplete" class="cp-placeholder cp-productivity-setup">
-          <span class="cp-status-symbolic" aria-hidden="true"
-            ><Icon name="target" :size="48"
-          /></span>
+          <span class="cp-status-symbolic" aria-hidden="true">
+            <Icon name="target" :size="48" />
+          </span>
           <h2>{{ t('Configure Productivity') }}</h2>
           <p class="cp-row-description">
             {{ t('Choose where the inbox, actions, waiting, someday lists, and projects live') }}
@@ -554,9 +554,11 @@ async function finishReviewAction(): Promise<void> {
                     <span class="cp-productivity-caption">{{ project.outcome }}</span>
                   </button>
                   <span class="cp-productivity-tag">{{ statusLabel(project.status) }}</span>
-                  <span v-if="project.stalled" class="cp-productivity-warning"
-                    >● {{ t('Stalled: No Next Step') }}</span
-                  >
+                  <span
+                    v-if="project.stalled"
+                    class="cp-productivity-warning"
+                    v-text="`● ${t('Stalled: No Next Step')}`"
+                  ></span>
                 </div>
                 <p class="cp-productivity-caption">
                   {{

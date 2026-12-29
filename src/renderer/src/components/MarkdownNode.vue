@@ -217,8 +217,8 @@ function onLinkClick(event: MouseEvent): void {
     class="cp-emoji"
     role="img"
     :aria-label="node.shortcode ? `:${node.shortcode}:` : (node.value ?? '')"
-    >{{ node.value ?? '' }}</span
-  >
+    v-text="node.value ?? ''"
+  ></span>
   <code v-else-if="node.type === 'inlineCode'" class="cp-inline-code">{{ node.value ?? '' }}</code>
   <MathNode v-else-if="node.type === 'inlineMath'" :tex="node.value ?? ''" :display="false" />
   <MathNode v-else-if="node.type === 'math'" :tex="node.value ?? ''" :display="true" />
@@ -288,8 +288,8 @@ function onLinkClick(event: MouseEvent): void {
       :class="node.checked ? 'cp-task-marker--done' : 'cp-task-marker--pending'"
       :aria-label="node.checked ? t('Completed task') : t('Pending task')"
       role="img"
-      >{{ node.checked ? '☑' : '☒' }}</span
-    >
+      v-text="node.checked ? '☑' : '☒'"
+    ></span>
     <div class="cp-list-item-content">
       <MarkdownNode
         v-for="(child, index) in node.children ?? []"

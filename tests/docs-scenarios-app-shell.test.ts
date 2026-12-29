@@ -315,7 +315,7 @@ describe('app-shell scenarios', () => {
       scripts: Record<string, string>;
     };
     expect(packageJson.scripts.lint).toBe(
-      'eslint --config config/eslint.config.js . && node scripts/check-tsconfig.mjs'
+      'eslint --config config/eslint.config.js --max-warnings=0 . && node scripts/check-tsconfig.mjs'
     );
     expect(packageJson.scripts.format).toBe(
       'prettier --config config/prettier.json --ignore-path config/prettierignore --write .'

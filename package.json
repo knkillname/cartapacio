@@ -14,7 +14,7 @@
     "test": "vitest run --config config/vitest.config.ts",
     "test:watch": "vitest --config config/vitest.config.ts",
     "test:e2e": "npm run build && playwright test --config config/playwright.config.ts",
-    "lint": "eslint --config config/eslint.config.js . && node scripts/check-tsconfig.mjs",
+    "lint": "eslint --config config/eslint.config.js --max-warnings=0 . && node scripts/check-tsconfig.mjs",
     "format": "prettier --config config/prettier.json --ignore-path config/prettierignore --write .",
     "format:check": "prettier --config config/prettier.json --ignore-path config/prettierignore --check .",
     "check:limits": "node scripts/check-source-limits.mjs",

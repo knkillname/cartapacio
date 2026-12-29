@@ -84,9 +84,9 @@ function onOptionKeydown(event: KeyboardEvent, index: number): void {
     class="cp-placeholder cp-status-page"
     :aria-label="t('No Results')"
   >
-    <span class="cp-status-symbolic" aria-hidden="true"
-      ><Icon name="search-empty" :size="48"
-    /></span>
+    <span class="cp-status-symbolic" aria-hidden="true">
+      <Icon name="search-empty" :size="48" />
+    </span>
     <h2>{{ t('No Results') }}</h2>
     <p class="cp-row-description">{{ t('Try a different search term') }}</p>
   </section>

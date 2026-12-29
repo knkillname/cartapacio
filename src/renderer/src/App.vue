@@ -112,6 +112,13 @@ const productivityToggleVisible = computed(
     (notebook.contentView === 'productivity' ||
       (notebook.contentView === 'content' && !notebook.openInEdit))
 );
+const tasksToggleVisible = computed(
+  () =>
+    notebook.hasNotebook &&
+    tasksExplorerActive.value &&
+    (notebook.contentView === 'tasks' ||
+      (notebook.contentView === 'content' && !notebook.openInEdit))
+);
 const headerTitle = computed(() =>
   notebook.contentView === 'productivity' ? t('Productivity') : notebook.activeTitle
 );
@@ -524,12 +531,7 @@ defineExpose({ setTheme });
         <Icon name="target" />
       </button>
       <button
-        v-if="
-          notebook.hasNotebook &&
-          tasksExplorerActive &&
-          (notebook.contentView === 'tasks' ||
-            (notebook.contentView === 'content' && !notebook.openInEdit))
-        "
+        v-if="tasksToggleVisible"
         type="button"
         class="cp-icon-button"
         :aria-label="t('Tasks')"
