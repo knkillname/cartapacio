@@ -8,7 +8,10 @@
 
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 /** Minimal CDP response shape consumed by the smoke test. */
 interface CdpResponse {
@@ -46,11 +49,19 @@ function freePort(): Promise<number> {
 }
 
 const debugPort = await freePort();
+const profileDir = mkdtempSync(join(tmpdir(), 'cartapacio-smoke-profile-'));
 const child = spawn(
   executable,
-  [`--remote-debugging-port=${debugPort}`, '--disable-gpu', '--no-sandbox', notebookDir],
+  [
+    `--user-data-dir=${profileDir}`,
+    `--remote-debugging-port=${debugPort}`,
+    '--enable-logging=stderr',
+    '--disable-gpu',
+    '--no-sandbox',
+    notebookDir
+  ],
   {
-    env: { ...process.env },
+    env: { ...process.env, ELECTRON_ENABLE_LOGGING: '1' },
     stdio: ['ignore', 'pipe', 'pipe']
   }
 );
@@ -225,4 +236,5 @@ try {
     await Promise.race([once(child, 'exit'), new Promise((resolve) => setTimeout(resolve, 5000))]);
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
   }
+  rmSync(profileDir, { recursive: true, force: true });
 }
