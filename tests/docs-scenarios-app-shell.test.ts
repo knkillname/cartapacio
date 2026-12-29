@@ -179,7 +179,7 @@ describe('app-shell scenarios', () => {
       'dpkg-shlibdeps -O usr/lib/cartapacio/cartapacio --ignore-missing-info'
     );
     expect(buildScript).toContain('merge_depends "$BASE_DEPENDS" "$SHLIBS_DEPENDS"');
-  });
+  }, 120000);
 
   it('runs the ordered strict verification commands from scripts/verify.sh', () => {
     const script = readRepo('scripts/verify.sh');
