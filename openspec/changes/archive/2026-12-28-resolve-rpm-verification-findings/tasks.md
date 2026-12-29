@@ -10,4 +10,4 @@
 ## 2. Verification and refactor
 
 - [x] 2.1 Update relevant documentation timestamps and links, then verify `bash scripts/verify.sh`, `xvfb-run -a npm run test:e2e`, `npm run check:scenarios`, and `openspec validate --all --strict`; confirm all earlier RPM verification warning/suggestions are resolved.
-- [ ] 2.2 Refactor the workflow matrix expressions, RPM spec macro usage, and contract tests for clarity and reuse without changing specified behavior, keep source files below 1,000 lines, re-run `bash scripts/verify.sh`, `xvfb-run -a npm run test:e2e`, `npm run check:scenarios`, and `openspec validate --all --strict`, then archive the change and commit/push it.
+- [x] 2.2 Refactor the workflow matrix expressions, RPM spec macro usage, and contract tests for clarity and reuse without changing specified behavior, keep source files below 1,000 lines, re-run `bash scripts/verify.sh`, `xvfb-run -a npm run test:e2e`, `npm run check:scenarios`, and `openspec validate --all --strict`, then archive the change and commit/push it.
