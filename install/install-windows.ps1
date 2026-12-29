@@ -13,10 +13,10 @@ state, and Trash outside the installation directory. Use -Uninstall to remove
 application files, shortcuts, and registry entries only.
 
 .EXAMPLE
-irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install-windows.ps1 | iex
+irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-windows.ps1 | iex
 
 .EXAMPLE
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install-windows.ps1))) -Version 1.0.0 -InstallDir "$env:LOCALAPPDATA\Programs\Cartapacio" -DesktopShortcut
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-windows.ps1))) -Version 1.0.0 -InstallDir "$env:LOCALAPPDATA\Programs\Cartapacio" -DesktopShortcut
 #>
 [CmdletBinding()]
 param(

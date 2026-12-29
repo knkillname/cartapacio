@@ -22,7 +22,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$installScript = Join-Path $repoRoot 'install-windows.ps1'
+$installScript = Join-Path $repoRoot 'install/install-windows.ps1'
 $packagedSmoke = Join-Path $repoRoot 'scripts\packaged-app-smoke.ts'
 $finalizeScript = Join-Path $repoRoot 'scripts\finalize-windows.ts'
 $tsxLoader = if ($env:CARTAPACIO_TSX_LOADER) { $env:CARTAPACIO_TSX_LOADER } else { ([System.Uri]::new((Join-Path $repoRoot 'node_modules\tsx\dist\loader.mjs'))).AbsoluteUri }

@@ -307,7 +307,10 @@ function shellTranslateStrings(text: string): string[] {
 
 function commandCheck(): void {
   const files = potFiles();
-  for (const required of ['install.sh', 'packaging/io.github.cartapacio.Cartapacio.desktop.in']) {
+  for (const required of [
+    'install/install-linux.sh',
+    'packaging/io.github.cartapacio.Cartapacio.desktop.in'
+  ]) {
     if (!files.includes(required)) throw new Error(`POTFILES must include ${required}`);
   }
   for (const file of files) {

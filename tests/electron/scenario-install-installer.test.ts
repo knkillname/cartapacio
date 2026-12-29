@@ -276,7 +276,7 @@ function runInstaller(
   args: string[],
   env: NodeJS.ProcessEnv
 ): { status: number | null; stdout: string; stderr: string } {
-  const result = spawnSync(BASH, [join(ROOT, 'install.sh'), ...args], {
+  const result = spawnSync(BASH, [join(ROOT, 'install', 'install-linux.sh'), ...args], {
     cwd: ROOT,
     encoding: 'utf8',
     env
@@ -723,6 +723,7 @@ describe.skipIf(process.platform !== 'linux')('release installer scenarios', () 
     expect(help.status, help.stderr).toBe(0);
     expect(help.stdout).toContain('Instala Cartapacio desde una versión de GitHub.');
     expect(help.stdout).toContain('Opciones:');
+    expect(help.stdout).toContain('install-linux.sh [OPTIONS]');
 
     const error = runInstaller(['--version'], env);
     expect(error.status).not.toBe(0);

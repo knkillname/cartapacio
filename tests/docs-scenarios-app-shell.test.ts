@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -251,13 +252,27 @@ describe('app-shell scenarios', () => {
       'LICENSE',
       'README.md',
       '.gitignore',
-      'install.sh',
       'openmcp.json',
       'package-lock.json',
       'package.json',
       'tsconfig.json'
     ]) {
       expect(existsSync(join(ROOT, file)), file).toBe(true);
+    }
+    for (const legacy of ['install.sh', 'install-macos.sh', 'install-windows.ps1']) {
+      expect(existsSync(join(ROOT, legacy)), legacy).toBe(false);
+    }
+    for (const file of [
+      'install/install-linux.sh',
+      'install/install-macos.sh',
+      'install/install-windows.ps1'
+    ]) {
+      expect(existsSync(join(ROOT, file)), file).toBe(true);
+    }
+    if (process.platform !== 'win32') {
+      for (const file of ['install/install-linux.sh', 'install/install-macos.sh']) {
+        expect(statSync(join(ROOT, file)).mode & 0o111, file).toBeGreaterThan(0);
+      }
     }
     for (const file of [
       'config/electron.vite.config.ts',

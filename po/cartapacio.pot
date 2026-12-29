@@ -1663,13 +1663,13 @@ msgstr ""
 msgid "notes;markdown;wiki;notebook;journal;"
 msgstr ""
 
-#: install.sh:71
+#: install/install-linux.sh:71
 #, sh-format
 msgid ""
 "Install Cartapacio from a GitHub release.\n"
 "\n"
 "Usage:\n"
-"  install.sh [OPTIONS]\n"
+"  install-linux.sh [OPTIONS]\n"
 "\n"
 "Options:\n"
 "  --version VERSION     Install a specific release (for example 0.1.0 or "
@@ -1679,95 +1679,95 @@ msgid ""
 "  -h, --help            Show this help"
 msgstr ""
 
-#: install.sh:292
+#: install/install-linux.sh:292
 msgid "Error: --version requires a value"
 msgstr ""
 
-#: install.sh:295
+#: install/install-linux.sh:295
 msgid "Error: --prefix requires a value"
 msgstr ""
 
-#: install.sh:298
+#: install/install-linux.sh:298
 #, sh-format
 msgid "Error: unknown option: %1$s (run with --help for usage)"
 msgstr ""
 
-#: install.sh:307
+#: install/install-linux.sh:307
 msgid "Error: --prefix must not be empty"
 msgstr ""
 
-#: install.sh:310
+#: install/install-linux.sh:310
 msgid "Error: --version must not be empty"
 msgstr ""
 
-#: install.sh:315
+#: install/install-linux.sh:315
 #, sh-format
 msgid "Error: Cartapacio only supports Linux (detected %1$s)."
 msgstr ""
 
-#: install.sh:322
+#: install/install-linux.sh:322
 #, sh-format
 msgid "Error: Unsupported CPU architecture: %1$s. Supported: x86_64, aarch64."
 msgstr ""
 
-#: install.sh:327
+#: install/install-linux.sh:327
 msgid "Error: Either curl or wget is required to download Cartapacio."
 msgstr ""
 
-#: install.sh:330
+#: install/install-linux.sh:330
 msgid "Error: tar is required to extract Cartapacio."
 msgstr ""
 
-#: install.sh:338
+#: install/install-linux.sh:338
 msgid "Error: sha256sum or shasum is required to verify the download."
 msgstr ""
 
-#: install.sh:414
+#: install/install-linux.sh:414
 #, sh-format
 msgid "Downloading Cartapacio (%1$s)..."
 msgstr ""
 
-#: install.sh:417
+#: install/install-linux.sh:417
 #, sh-format
 msgid ""
 "Error: Could not download Cartapacio %1$s. Check that the release exists."
 msgstr ""
 
-#: install.sh:419
+#: install/install-linux.sh:419
 msgid ""
 "Error: Could not download the latest release. Check your connection or "
 "publish a release tag first."
 msgstr ""
 
-#: install.sh:424
+#: install/install-linux.sh:424
 #, sh-format
 msgid "Error: Could not download the checksum for %1$s."
 msgstr ""
 
-#: install.sh:427
+#: install/install-linux.sh:427
 msgid "Verifying SHA-256 checksum..."
 msgstr ""
 
-#: install.sh:430 install.sh:433
+#: install/install-linux.sh:430 install/install-linux.sh:433
 msgid "Error: Checksum verification failed."
 msgstr ""
 
-#: install.sh:444
+#: install/install-linux.sh:444
 #, sh-format
 msgid "Error: Release archive is missing %1$s."
 msgstr ""
 
-#: install.sh:461
+#: install/install-linux.sh:461
 #, sh-format
 msgid "Updating Cartapacio in %1$s..."
 msgstr ""
 
-#: install.sh:463
+#: install/install-linux.sh:463
 #, sh-format
 msgid "Installing Cartapacio in %1$s..."
 msgstr ""
 
-#: install.sh:564 install.sh:580
+#: install/install-linux.sh:564 install/install-linux.sh:580
 #, sh-format
 msgid ""
 "\n"
@@ -1775,30 +1775,30 @@ msgid ""
 "  export PATH=\"%1$s:$PATH\""
 msgstr ""
 
-#: install.sh:578
+#: install/install-linux.sh:578
 #, sh-format
 msgid "Added %1$s to PATH in %2$s (open a new terminal to use it)."
 msgstr ""
 
-#: install.sh:587
+#: install/install-linux.sh:587
 msgid "Cartapacio updated successfully."
 msgstr ""
 
-#: install.sh:589
+#: install/install-linux.sh:589
 msgid "Cartapacio installed successfully."
 msgstr ""
 
-#: install.sh:591
+#: install/install-linux.sh:591
 #, sh-format
 msgid "  Binary:   %1$s"
 msgstr ""
 
-#: install.sh:592
+#: install/install-linux.sh:592
 #, sh-format
 msgid "  Launcher: %1$s"
 msgstr ""
 
-#: install.sh:593
+#: install/install-linux.sh:593
 #, sh-format
 msgid "Open Cartapacio from the application grid or run: %1$s"
 msgstr ""
@@ -2015,7 +2015,7 @@ msgstr ""
 msgid "%1$s, level %2$d"
 msgstr ""
 
-#: install.sh
+#: install/install-linux.sh
 msgid "Error: Could not install the Cartapacio application bundle."
 msgstr ""
 

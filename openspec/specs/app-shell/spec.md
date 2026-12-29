@@ -69,7 +69,7 @@ The desktop entry template MUST accept a folder path argument and declare folder
 - **THEN** its `Exec` uses the executable followed by `%f` and its `MimeType` includes `inode/directory`
 
 #### Scenario: Installed desktop entry keeps the placeholder
-- **WHEN** `install.sh` rewrites `Exec` to the installed binary's absolute path
+- **WHEN** `install/install-linux.sh` rewrites `Exec` to the installed binary's absolute path
 - **THEN** the resulting `Exec` line ends with `%f` and passes the selected folder path to Cartapacio
 
 #### Scenario: Desktop launch opens the selected folder

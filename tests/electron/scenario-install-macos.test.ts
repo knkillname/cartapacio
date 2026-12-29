@@ -219,7 +219,7 @@ function runInstaller(
   args: string[],
   env: NodeJS.ProcessEnv
 ): { status: number | null; stdout: string; stderr: string } {
-  const result = spawnSync(BASH, [join(ROOT, 'install-macos.sh'), ...args], {
+  const result = spawnSync(BASH, [join(ROOT, 'install', 'install-macos.sh'), ...args], {
     cwd: ROOT,
     encoding: 'utf8',
     env
@@ -583,6 +583,6 @@ describe.skipIf(process.platform === 'win32')('macOS one-line installer', () => 
     expect(help.status, help.stderr).toBe(0);
     expect(help.stdout).toContain('--no-modify-path');
     expect(help.stdout).toContain('--prefix DIR');
-    expect(mustRun(BASH, ['-n', 'install-macos.sh'])).toBe('');
+    expect(mustRun(BASH, ['-n', 'install/install-macos.sh'])).toBe('');
   });
 });

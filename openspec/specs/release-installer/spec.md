@@ -7,10 +7,10 @@ Provide a one-line, checksum-verified installation path from published GitHub re
 ## Requirements
 
 ### Requirement: One-line release installer
-The repository MUST provide `install.sh` at a stable raw URL that installs a prebuilt Cartapacio Electron release when fetched with `wget` or `curl` and piped to `bash`, without reading standard input and without requiring a development toolchain or Node.js.
+The repository MUST provide `install/install-linux.sh` at a stable raw URL that installs a prebuilt Cartapacio Electron release when fetched with `wget` or `curl` and piped to `bash`, without reading standard input and without requiring a development toolchain or Node.js.
 
 #### Scenario: Latest release installation
-- **WHEN** a user on Ubuntu 26.04 with an `x86_64` or `aarch64` CPU runs `wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash`
+- **WHEN** a user on Ubuntu 26.04 with an `x86_64` or `aarch64` CPU runs `wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-linux.sh | bash`
 - **THEN** the installer downloads the matching `cartapacio-linux-<arch>.tar.gz` asset and its `.sha256` file from the latest GitHub release, verifies the checksum, and installs the launcher, Electron app bundle, localized desktop entry, icon, and compiled locale catalogs
 
 #### Scenario: Pinned version installation
@@ -87,7 +87,7 @@ A GitHub Actions workflow MUST run on `v*` tags, validate the tag against `packa
 - **THEN** the guide identifies `cartapacio-mcp`, its Node.js 22+ runtime requirement, and links to the MCP server configuration documentation
 
 ### Requirement: In-place update of an existing installation
-When Cartapacio is already installed under the selected prefix, rerunning `install.sh` MUST update the existing installation in place using the same verified release flow, replacing the binary, desktop entry, icon, and compiled locale catalogs atomically and reporting that Cartapacio was updated.
+When Cartapacio is already installed under the selected prefix, rerunning `install/install-linux.sh` MUST update the existing installation in place using the same verified release flow, replacing the binary, desktop entry, icon, and compiled locale catalogs atomically and reporting that Cartapacio was updated.
 
 #### Scenario: Rerunning the installer updates an existing installation
 - **WHEN** a user who already installed Cartapacio under a prefix runs the same install command again, for the latest release or with `--version`
@@ -106,7 +106,7 @@ When Cartapacio is already installed under the selected prefix, rerunning `insta
 - **THEN** the documentation states that rerunning the install command updates an existing installation while preserving notebooks and preferences
 
 ### Requirement: Same-version reinstallation
-Rerunning `install.sh` MUST replace the binary, desktop entry, icon, and compiled locale catalogs even when the requested release version is already installed, so the command can repair damaged or incomplete installations.
+Rerunning `install/install-linux.sh` MUST replace the binary, desktop entry, icon, and compiled locale catalogs even when the requested release version is already installed, so the command can repair damaged or incomplete installations.
 
 #### Scenario: Reinstalling an unchanged version
 - **WHEN** a user runs the installer for a release version that is already installed under the selected prefix, including when an installed binary or launcher is missing or corrupted
@@ -128,7 +128,7 @@ The repository MUST maintain a `CHANGELOG.md` following the Keep a Changelog for
 - **THEN** the documentation links to `CHANGELOG.md` for the release history
 
 ### Requirement: Localized installer output
-`install.sh` MUST translate its user-facing help, diagnostics, progress, update, and success messages through the shared gettext catalog when a matching `cartapacio-locale-<locale>.mo` asset and the system `gettext` command are available, including for `es`, `fr`, `de`, `pt_BR`, and `it`. Missing localization support or an unavailable catalog MUST fall back silently to English without changing installer behavior, exit status, or file-safety guarantees.
+`install/install-linux.sh` MUST translate its user-facing help, diagnostics, progress, update, and success messages through the shared gettext catalog when a matching `cartapacio-locale-<locale>.mo` asset and the system `gettext` command are available, including for `es`, `fr`, `de`, `pt_BR`, and `it`. Missing localization support or an unavailable catalog MUST fall back silently to English without changing installer behavior, exit status, or file-safety guarantees.
 
 #### Scenario: Matching locale translates installer output
 - **WHEN** a user runs the installer with a locale that matches a published catalog asset for the selected release and `gettext` is available

@@ -111,7 +111,7 @@ describe.skipIf(process.platform === 'win32')('macOS host and CI verification wo
     for (const token of [
       'shasum -a 256 -c',
       'unzip -tq',
-      'install-macos.sh',
+      'install/install-macos.sh',
       'cartapacio-mcp',
       'damaged-marker',
       'Documents/Notebook/Journal.md',

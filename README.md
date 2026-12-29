@@ -26,7 +26,7 @@ Cartapacio is a personal desktop wiki that turns an ordinary folder into a thoug
 - 📅 Default-enabled Journal, Productivity, and GitHub Markdown plugins, with optional notebook-scoped Tasks Explorer and global Breadcrumbs.
 - 🌍 Complete translations for Spanish, French, German, Brazilian Portuguese, and Italian alongside English, with locale-aware dates/calendar/file sizes and localized installer output.
 - 🤖 Local stdio MCP server (`cartapacio-mcp`) for authorized notebooks with CRUD/search/task/resource/Trash/config tools, resources, prompts, and a generated OpenMCP 1.0.0 description (`openmcp.json`); no HTTP loopback server or network access.
-- 📦 Ubuntu 26.04 release tarballs, Debian packages, downloadable Fedora-compatible RPM packages, and direct-download macOS arm64/x64 and Windows x64 ZIPs with checksums, Electron fuses, AppArmor/setuid sandbox handling, and checksum-verified user-local installer/updaters. macOS releases are Developer ID signed/notarized with `install-macos.sh`; Windows releases are Authenticode-signed with `install-windows.ps1`; browser and Android degraded adapters are conditional post-1.0 work.
+- 📦 Ubuntu 26.04 release tarballs, Debian packages, downloadable Fedora-compatible RPM packages, and direct-download macOS arm64/x64 and Windows x64 ZIPs with checksums, Electron fuses, AppArmor/setuid sandbox handling, and checksum-verified user-local installer/updaters. macOS releases are Developer ID signed/notarized with `install/install-macos.sh`; Windows releases are Authenticode-signed with `install/install-windows.ps1`; browser and Android degraded adapters are conditional post-1.0 work.
 
 ## Quick start
 
@@ -35,13 +35,13 @@ Cartapacio is a personal desktop wiki that turns an ordinary folder into a thoug
 Install the latest Linux release with one command:
 
 ```bash
-wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
+wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-linux.sh | bash
 ```
 
 or with `curl`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-linux.sh | bash
 ```
 
 ### 🍎 macOS installer
@@ -49,13 +49,13 @@ curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.
 On macOS (arm64 or x64), install the signed and notarized release from GitHub with one bash command:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install-macos.sh | bash
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-macos.sh | bash
 ```
 
 or with `wget`:
 
 ```bash
-wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install-macos.sh | bash
+wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-macos.sh | bash
 ```
 
 Pass `--version VERSION`, `--prefix DIR`, or `--no-modify-path` after `bash -s --`. The installer verifies the ZIP checksum, code signature, Gatekeeper assessment, and notarization ticket, installs `Cartapacio.app` and `cartapacio-mcp` under `~/Applications` by default, and preserves notebooks, preferences, state, and Trash on update or same-version repair. There is no Mac App Store or DMG distribution.
@@ -65,7 +65,7 @@ Pass `--version VERSION`, `--prefix DIR`, or `--no-modify-path` after `bash -s -
 On Windows x64, install the signed release from PowerShell with one command:
 
 ```powershell
-irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install-windows.ps1 | iex
+irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-windows.ps1 | iex
 ```
 
 Pass `-Version`, `-InstallDir`, `-DesktopShortcut`, or `-Uninstall` (or set `CARTAPACIO_VERSION` / `CARTAPACIO_INSTALL_DIR`). The installer verifies the ZIP checksum and Authenticode signature, installs under `%LOCALAPPDATA%\Programs\Cartapacio` without administrator rights, creates Start Menu and optional Desktop shortcuts plus an Explorer folder context menu, preserves notebooks, preferences, state, and Trash on update or same-version repair, and removes only application artifacts on uninstall. There is no Microsoft Store, MSIX, or NSIS distribution.

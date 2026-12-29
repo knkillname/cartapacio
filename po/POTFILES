@@ -1,6 +1,6 @@
 # Files containing translatable strings for the TypeScript rewrite.
 packaging/io.github.cartapacio.Cartapacio.desktop.in
-install.sh
+install/install-linux.sh
 src/electron/main/index.ts
 src/renderer/src/errors.ts
 src/renderer/src/App.vue

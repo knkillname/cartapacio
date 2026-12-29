@@ -72,7 +72,7 @@ describe('Windows host, installer, staging, and CI verification workflow', () =>
 
     const packaging = readRepo('scripts/package-windows.ts');
     const finalize = readRepo('scripts/finalize-windows.ts');
-    const installer = readRepo('install-windows.ps1');
+    const installer = readRepo('install/install-windows.ps1');
     const smoke = readRepo('scripts/windows-smoke.ps1');
     expect(packaging).toContain('createDeterministicZip');
     expect(packaging).toContain("const BUNDLE_DIR = 'Cartapacio-win32-x64'");
@@ -99,6 +99,7 @@ describe('Windows host, installer, staging, and CI verification workflow', () =>
     expect(smoke).toContain("ValidateSet('ci', 'release')");
     expect(smoke).toContain("$Mode -eq 'ci'");
     expect(smoke).toContain("$Mode -eq 'release'");
+    expect(smoke).toContain('install/install-windows.ps1');
     expect(smoke).toContain('Get-AuthenticodeSignature');
     expect(smoke).toContain('Cartapacio uninstalled successfully.');
     expect(existsSync(join(ROOT, 'assets', 'app-icon.ico'))).toBe(true);

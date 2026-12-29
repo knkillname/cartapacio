@@ -1735,13 +1735,13 @@ msgstr "Wiki personale desktop per pagine Markdown locali"
 msgid "notes;markdown;wiki;notebook;journal;"
 msgstr "note;markdown;wiki;taccuino;diario;"
 
-#: install.sh:71
+#: install/install-linux.sh:71
 #, sh-format
 msgid ""
 "Install Cartapacio from a GitHub release.\n"
 "\n"
 "Usage:\n"
-"  install.sh [OPTIONS]\n"
+"  install-linux.sh [OPTIONS]\n"
 "\n"
 "Options:\n"
 "  --version VERSION     Install a specific release (for example 0.1.0 or "
@@ -1753,7 +1753,7 @@ msgstr ""
 "Installa Cartapacio da una release di GitHub.\n"
 "\n"
 "Uso:\n"
-"  install.sh [OPTIONS]\n"
+"  install-linux.sh [OPTIONS]\n"
 "\n"
 "Opzioni:\n"
 "  --version VERSION     Installa una versione specifica (ad esempio 0.1.0 o "
@@ -1762,57 +1762,57 @@ msgstr ""
 "  --no-modify-path      Non aggiunge DIR/bin al file rc della shell\n"
 "  -h, --help            Mostra questa guida"
 
-#: install.sh:292
+#: install/install-linux.sh:292
 msgid "Error: --version requires a value"
 msgstr "Errore: --version richiede un valore"
 
-#: install.sh:295
+#: install/install-linux.sh:295
 msgid "Error: --prefix requires a value"
 msgstr "Errore: --prefix richiede un valore"
 
-#: install.sh:298
+#: install/install-linux.sh:298
 #, sh-format
 msgid "Error: unknown option: %1$s (run with --help for usage)"
 msgstr "Errore: opzione sconosciuta: %1$s (esegui --help per l'uso)"
 
-#: install.sh:307
+#: install/install-linux.sh:307
 msgid "Error: --prefix must not be empty"
 msgstr "Errore: --prefix non può essere vuoto"
 
-#: install.sh:310
+#: install/install-linux.sh:310
 msgid "Error: --version must not be empty"
 msgstr "Errore: --version non può essere vuoto"
 
-#: install.sh:315
+#: install/install-linux.sh:315
 #, sh-format
 msgid "Error: Cartapacio only supports Linux (detected %1$s)."
 msgstr "Errore: Cartapacio supporta solo Linux (rilevato: %1$s)."
 
-#: install.sh:322
+#: install/install-linux.sh:322
 #, sh-format
 msgid "Error: Unsupported CPU architecture: %1$s. Supported: x86_64, aarch64."
 msgstr ""
 "Errore: architettura della CPU non supportata: %1$s. Supportate: x86_64, "
 "aarch64."
 
-#: install.sh:327
+#: install/install-linux.sh:327
 msgid "Error: Either curl or wget is required to download Cartapacio."
 msgstr "Errore: è necessario curl o wget per scaricare Cartapacio."
 
-#: install.sh:330
+#: install/install-linux.sh:330
 msgid "Error: tar is required to extract Cartapacio."
 msgstr "Errore: è necessario tar per estrarre Cartapacio."
 
-#: install.sh:338
+#: install/install-linux.sh:338
 msgid "Error: sha256sum or shasum is required to verify the download."
 msgstr "Errore: è necessario sha256sum o shasum per verificare il download."
 
-#: install.sh:414
+#: install/install-linux.sh:414
 #, sh-format
 msgid "Downloading Cartapacio (%1$s)..."
 msgstr "Download di Cartapacio (%1$s)..."
 
-#: install.sh:417
+#: install/install-linux.sh:417
 #, sh-format
 msgid ""
 "Error: Could not download Cartapacio %1$s. Check that the release exists."
@@ -1820,7 +1820,7 @@ msgstr ""
 "Errore: impossibile scaricare Cartapacio %1$s. Verifica che la versione "
 "esista."
 
-#: install.sh:419
+#: install/install-linux.sh:419
 msgid ""
 "Error: Could not download the latest release. Check your connection or "
 "publish a release tag first."
@@ -1828,35 +1828,35 @@ msgstr ""
 "Errore: impossibile scaricare l'ultima versione. Controlla la connessione o "
 "pubblica prima un tag di versione."
 
-#: install.sh:424
+#: install/install-linux.sh:424
 #, sh-format
 msgid "Error: Could not download the checksum for %1$s."
 msgstr "Errore: impossibile scaricare il checksum di %1$s."
 
-#: install.sh:427
+#: install/install-linux.sh:427
 msgid "Verifying SHA-256 checksum..."
 msgstr "Verifica del checksum SHA-256..."
 
-#: install.sh:430 install.sh:433
+#: install/install-linux.sh:430 install/install-linux.sh:433
 msgid "Error: Checksum verification failed."
 msgstr "Errore: verifica del checksum non riuscita."
 
-#: install.sh:444
+#: install/install-linux.sh:444
 #, sh-format
 msgid "Error: Release archive is missing %1$s."
 msgstr "Errore: %1$s manca nell'archivio della release."
 
-#: install.sh:461
+#: install/install-linux.sh:461
 #, sh-format
 msgid "Updating Cartapacio in %1$s..."
 msgstr "Aggiornamento di Cartapacio in %1$s..."
 
-#: install.sh:463
+#: install/install-linux.sh:463
 #, sh-format
 msgid "Installing Cartapacio in %1$s..."
 msgstr "Installazione di Cartapacio in %1$s..."
 
-#: install.sh:564 install.sh:580
+#: install/install-linux.sh:564 install/install-linux.sh:580
 #, sh-format
 msgid ""
 "\n"
@@ -1867,31 +1867,31 @@ msgstr ""
 "Aggiungi %1$s al tuo PATH per eseguire cartapacio da un terminale:\n"
 "  export PATH=\"%1$s:$PATH\""
 
-#: install.sh:578
+#: install/install-linux.sh:578
 #, sh-format
 msgid "Added %1$s to PATH in %2$s (open a new terminal to use it)."
 msgstr ""
 "%1$s è stato aggiunto al PATH in %2$s (apri un nuovo terminale per usarlo)."
 
-#: install.sh:587
+#: install/install-linux.sh:587
 msgid "Cartapacio updated successfully."
 msgstr "Cartapacio aggiornato correttamente."
 
-#: install.sh:589
+#: install/install-linux.sh:589
 msgid "Cartapacio installed successfully."
 msgstr "Cartapacio installato correttamente."
 
-#: install.sh:591
+#: install/install-linux.sh:591
 #, sh-format
 msgid "  Binary:   %1$s"
 msgstr "  Binario:   %1$s"
 
-#: install.sh:592
+#: install/install-linux.sh:592
 #, sh-format
 msgid "  Launcher: %1$s"
 msgstr "  Avviatore: %1$s"
 
-#: install.sh:593
+#: install/install-linux.sh:593
 #, sh-format
 msgid "Open Cartapacio from the application grid or run: %1$s"
 msgstr "Apri Cartapacio dalla griglia delle applicazioni o esegui: %1$s"
@@ -2108,7 +2108,7 @@ msgstr "Caricamento cestino…"
 msgid "%1$s, level %2$d"
 msgstr "%1$s, livello %2$d"
 
-#: install.sh
+#: install/install-linux.sh
 msgid "Error: Could not install the Cartapacio application bundle."
 msgstr "Errore: impossibile installare il pacchetto dell’applicazione Cartapacio."
 

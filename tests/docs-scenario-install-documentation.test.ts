@@ -30,10 +30,10 @@ describe('release and installation documentation scenarios', () => {
     const start = quickStart();
     for (const text of [start, INSTALL]) {
       expect(text).toContain(
-        'wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash'
+        'wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-linux.sh | bash'
       );
       expect(text).toContain(
-        'curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash'
+        'curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-linux.sh | bash'
       );
       for (const flag of ['--version', '--prefix', '--no-modify-path']) {
         expect(text, flag).toContain(flag);
@@ -113,7 +113,7 @@ describe('release and installation documentation scenarios', () => {
   it('installation guide and README show both release installer and Debian package paths with architectures', () => {
     for (const text of [quickStart(), INSTALL]) {
       expect(text).toContain(
-        'wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash'
+        'wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-linux.sh | bash'
       );
       expect(text).toContain('sudo apt install ./cartapacio_<version>_amd64.deb');
     }

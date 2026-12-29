@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Internationalization
 created: 2026-12-17T12:00:00+00:00
-updated: 2026-12-29T04:05:40+00:00
+updated: 2026-12-29T13:30:00+00:00
 tags:
   - documentation
   - development
@@ -34,7 +34,7 @@ Use the [Translation Glossary](translation-glossary.md) for consistent product t
 
 Only text translation sources are versioned in the repository:
 
-- `po/POTFILES` lists every TypeScript/Vue source file containing `t`, `tn`, `tf`, or `tnf` translatable calls, plus `packaging/io.github.cartapacio.Cartapacio.desktop.in` and `install.sh`.
+- `po/POTFILES` lists every TypeScript/Vue source file containing `t`, `tn`, `tf`, or `tnf` translatable calls, plus `packaging/io.github.cartapacio.Cartapacio.desktop.in` and `install/install-linux.sh`.
 - `po/cartapacio.pot` is the gettext template.
 - `po/<locale>/LC_MESSAGES/cartapacio.po` holds translations for one locale.
 - `po/LINGUAS` lists the shipped translated locales.
@@ -48,7 +48,7 @@ In the Vue renderer, use the reactive helpers from `src/renderer/src/i18n/` (`t`
 
 The renderer bundles the raw source `.po` catalogs for the five shipped locales at build time so locale selection/fallback works offline even without a compiled catalog directory; when the host supplies a compiled JSON catalog (from `CARTAPACIO_LOCALEDIR`, `<app>/resources/locale`, or XDG/installed locale paths), that catalog overrides the bundled one. Native main-process strings, the desktop entry, and the installer use compiled catalogs.
 
-Add every source file containing translatable calls to `po/POTFILES` before running extraction. Shell messages in `install.sh` use the `translate` and `translate_format` helpers extracted by `scripts/i18n.ts extract`.
+Add every source file containing translatable calls to `po/POTFILES` before running extraction. Shell messages in `install/install-linux.sh` use the `translate` and `translate_format` helpers extracted by `scripts/i18n.ts extract`.
 
 ## Catalog workflow
 
@@ -68,9 +68,9 @@ scripts/i18n.sh compile target/locale
 scripts/i18n.sh desktop target/cartapacio.desktop
 ```
 
-`scripts/i18n.ts compile [outDir]` writes `.mo` files under `<outDir>/<locale>/LC_MESSAGES/cartapacio.mo` and `cartapacio.<locale>.json` files only for locales listed in `po/LINGUAS`, defaulting to `target/locale`. The host locale adapter resolves `CARTAPACIO_LOCALEDIR` first, then `target/locale` in development or `<resources>/locale` / `share/locale` in packaged/installed builds. `install.sh` populates `$PREFIX/share/locale` from the release archive.
+`scripts/i18n.ts compile [outDir]` writes `.mo` files under `<outDir>/<locale>/LC_MESSAGES/cartapacio.mo` and `cartapacio.<locale>.json` files only for locales listed in `po/LINGUAS`, defaulting to `target/locale`. The host locale adapter resolves `CARTAPACIO_LOCALEDIR` first, then `target/locale` in development or `<resources>/locale` / `share/locale` in packaged/installed builds. `install/install-linux.sh` populates `$PREFIX/share/locale` from the release archive.
 
-Each catalog must contain a matching `Language` header, a UTF-8 `Content-Type`, and a valid `Plural-Forms` declaration. `scripts/i18n.sh check` requires `po/POTFILES` to exist, list existing files, and include `install.sh` and the desktop template; it rejects stale templates, malformed catalogs, mismatched or missing headers, invalid plural rules or plural message shapes, and incomplete or fuzzy catalogs listed in `po/LINGUAS`.
+Each catalog must contain a matching `Language` header, a UTF-8 `Content-Type`, and a valid `Plural-Forms` declaration. `scripts/i18n.sh check` requires `po/POTFILES` to exist, list existing files, and include `install/install-linux.sh` and the desktop template; it rejects stale templates, malformed catalogs, mismatched or missing headers, invalid plural rules or plural message shapes, and incomplete or fuzzy catalogs listed in `po/LINGUAS`.
 
 ## Updating catalogs with msgmerge
 

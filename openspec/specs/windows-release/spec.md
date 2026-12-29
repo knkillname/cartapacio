@@ -44,7 +44,7 @@ The repository MUST provide a cross-platform staging step that transforms an Ele
 - **THEN** it produces `Cartapacio-<version>-win32-x64.zip` and `.sha256`, extracts the archive, and launches the packaged executable against a fixture notebook successfully
 
 ### Requirement: Windows PowerShell installer
-The repository MUST provide `install-windows.ps1` at a stable raw GitHub URL that installs Cartapacio from GitHub Releases with a one-line PowerShell command, downloads the matching ZIP and `.sha256`, verifies the checksum and Authenticode signature, and installs under `%LOCALAPPDATA%\Programs\Cartapacio` or a custom install directory without administrator privileges.
+The repository MUST provide `install/install-windows.ps1` at a stable raw GitHub URL that installs Cartapacio from GitHub Releases with a one-line PowerShell command, downloads the matching ZIP and `.sha256`, verifies the checksum and Authenticode signature, and installs under `%LOCALAPPDATA%\Programs\Cartapacio` or a custom install directory without administrator privileges.
 
 #### Scenario: Latest release installs with one PowerShell command
 - **WHEN** a user on Windows runs the documented `irm ... | iex` or equivalent one-line PowerShell command

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING**: moved the user-facing release installers from repository-root `install.sh`, `install-macos.sh`, and `install-windows.ps1` to `install/install-linux.sh`, `install/install-macos.sh`, and `install/install-windows.ps1`; update one-line raw GitHub installer URLs to the new `install/` paths.
 - Positioned Cartapacio as a calm, personal desktop wiki across README, documentation, package metadata, desktop launcher, and Debian description, with complete localized desktop metadata and a refreshed screenshot.
 
 ### Removed

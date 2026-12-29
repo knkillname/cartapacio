@@ -139,7 +139,7 @@ beforeAll(() => {
 }, 120000);
 
 function copyI18nSourceTree(destination: string, includePackaging = false): void {
-  for (const entry of ['install.sh', 'po', 'packaging']) {
+  for (const entry of ['install', 'po', 'packaging']) {
     cpSync(join(ROOT, entry), join(destination, entry), { recursive: true });
   }
   mkdirSync(join(destination, 'scripts'), { recursive: true });
@@ -211,7 +211,7 @@ describe.skipIf(process.platform !== 'linux')('release packaging and Debian scen
     copyI18nSourceTree(repo);
     const script = join(repo, 'scripts', 'i18n.ts');
     const esCatalog = join(repo, 'po', 'es', 'LC_MESSAGES', 'cartapacio.po');
-    const installScript = join(repo, 'install.sh');
+    const installScript = join(repo, 'install', 'install-linux.sh');
     const originalEs = readFileSync(esCatalog, 'utf8');
     const originalInstall = readFileSync(installScript, 'utf8');
     const check = () => run(process.execPath, nodeTsArgs(script, ['check']), { cwd: repo });

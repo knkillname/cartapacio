@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Installation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-29T04:05:40+00:00
+updated: 2026-12-29T13:30:00+00:00
 tags:
   - documentation
   - installation
@@ -44,13 +44,13 @@ To upgrade or reinstall, download the newer RPM and checksum and run `sudo dnf u
 Direct GitHub Releases are the only macOS distribution channel: there is no Mac App Store listing, DMG, or packaged installer. On macOS, install the latest release with one bash command:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install-macos.sh | bash
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-macos.sh | bash
 ```
 
 Or with `wget`:
 
 ```bash
-wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install-macos.sh | bash
+wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-macos.sh | bash
 ```
 
 The script detects `arm64` or `x64` (`x86_64`), resolves the latest release tag, downloads `Cartapacio-<version>-arm64.zip` or `Cartapacio-<version>-x64.zip` with its `.sha256` checksum from GitHub Releases, and verifies the SHA-256 checksum plus the app code signature, Gatekeeper assessment, and notarization ticket before touching an existing installation. It installs `Cartapacio.app` and the `cartapacio-mcp` launcher under `--prefix`, defaulting to `~/Applications` (`~/Applications/Cartapacio.app` and `~/Applications/bin/cartapacio-mcp`), and adds that `bin` directory to your zsh or bash shell configuration when needed. The MCP launcher requires Node.js 22 or newer on `PATH`; desktop installation does not require Node.js.
@@ -59,10 +59,10 @@ Pass options after `bash -s --`:
 
 ```bash
 # Install a specific release tag
-curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install-macos.sh | bash -s -- --version 1.0.0
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-macos.sh | bash -s -- --version 1.0.0
 
 # Install under a custom prefix without changing shell configuration
-curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install-macos.sh | bash -s -- --prefix "$HOME/apps/cartapacio" --no-modify-path
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-macos.sh | bash -s -- --prefix "$HOME/apps/cartapacio" --no-modify-path
 ```
 
 Supported options are `--version VERSION`, `--prefix DIR`, and `--no-modify-path`. Rerunning the command updates or reinstalls the same or a newer version and repairs a damaged or incomplete app atomically; notebooks, preferences, window state, and Trash live under `~/Library/Application Support/cartapacio` (or your notebook folders) outside the application bundle and are preserved. A failed download, checksum, signature, Gatekeeper, notarization, or archive validation exits non-zero before replacing the existing app or launcher. Official tag releases are signed with a Developer ID Application certificate under the hardened runtime, notarized with Apple notarization, stapled, and verified before publication.
@@ -72,7 +72,7 @@ Supported options are `--version VERSION`, `--prefix DIR`, and `--no-modify-path
 Direct GitHub Releases are the only Windows distribution channel: there is no Microsoft Store listing, MSIX, or NSIS installer. On Windows x64, install the latest release from PowerShell with one command:
 
 ```powershell
-irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install-windows.ps1 | iex
+irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-windows.ps1 | iex
 ```
 
 The installer resolves the latest release tag (or uses `CARTAPACIO_VERSION`), downloads `Cartapacio-<version>-win32-x64.zip` and its `.sha256` checksum from GitHub Releases, verifies the SHA-256 hash and the Authenticode signature of `Cartapacio.exe` with `Get-AuthenticodeSignature`, and installs under `%LOCALAPPDATA%\Programs\Cartapacio` or a custom `-InstallDir` without administrator privileges. It creates a Start Menu shortcut, an optional Desktop shortcut with `-DesktopShortcut`, and a per-user Explorer folder context menu (`HKCU:\Software\Classes\Directory\shell\Cartapacio`) that passes the selected folder as `"%1"` to the same validated workspace flow as a command-line launch. The optional MCP launcher `cartapacio-mcp.cmd` requires Node.js 22 or newer on `PATH`; desktop installation does not require Node.js.
@@ -81,10 +81,10 @@ Pass parameters through `-InstallDir`, `-Version`, `-DesktopShortcut`, and `-Uni
 
 ```powershell
 # Install a specific release tag or use a custom directory
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install-windows.ps1))) -Version 1.0.0 -InstallDir "$env:LOCALAPPDATA\Programs\Cartapacio" -DesktopShortcut
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-windows.ps1))) -Version 1.0.0 -InstallDir "$env:LOCALAPPDATA\Programs\Cartapacio" -DesktopShortcut
 
 # Remove application files, shortcuts, and the per-user context-menu entry only
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install-windows.ps1))) -Uninstall
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-windows.ps1))) -Uninstall
 ```
 
 Rerunning the installer updates or reinstalls the same or a newer version and repairs damaged or incomplete application files atomically; notebooks, preferences under `%APPDATA%\cartapacio`, window state, and Trash live outside the installation directory and are preserved. A failed download, checksum, signature, archive extraction, or replacement exits non-zero before replacing the existing installation, leaving the previous installation usable. Official tag releases Authenticode-sign `Cartapacio.exe` with a trusted timestamp and verify the signature with `signtool` before creating the ZIP; pull-request and main-branch CI upload unsigned `windows-dry-run-x64` artifacts for inspection only.
@@ -94,13 +94,13 @@ Rerunning the installer updates or reinstalls the same or a newer version and re
 Install the latest Cartapacio release on Ubuntu 26.04 with one command:
 
 ```bash
-wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
+wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-linux.sh | bash
 ```
 
 Or with `curl`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-linux.sh | bash
 ```
 
 The installer detects `x86_64` or `aarch64`, downloads the matching `cartapacio-linux-<arch>.tar.gz` archive and its SHA-256 checksum from the latest GitHub release, verifies the archive, and installs the launchers under `~/.local/bin/cartapacio` and `~/.local/bin/cartapacio-mcp`, the Electron application bundle under `~/.local/lib/cartapacio/`, the generated localized desktop launcher and icon in the user's XDG data directories, and compiled translation catalogs under `~/.local/share/locale/<locale>/LC_MESSAGES/cartapacio.mo`. The installed launcher resolves the app bundle and exports `CARTAPACIO_LOCALEDIR` for the installed locale directory. It adds `~/.local/bin` to your shell configuration when needed. The installed desktop entry preserves `Exec="<installed-binary>" %f` and `MimeType=inode/directory;`, so opening a notebook folder from the file manager or desktop launcher passes that folder to the same path-opening flow as running `cartapacio /path/to/notebook` in a terminal; forwarding to an already running window uses Electron's single-instance lock and `second-instance` forwarding.
@@ -113,10 +113,10 @@ Pass installer options after `bash -s --`:
 
 ```bash
 # Install a specific release tag
-wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash -s -- --version 1.0.0
+wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-linux.sh | bash -s -- --version 1.0.0
 
 # Install under a custom prefix without changing shell configuration
-curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash -s -- --prefix "$HOME/apps/cartapacio" --no-modify-path
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-linux.sh | bash -s -- --prefix "$HOME/apps/cartapacio" --no-modify-path
 ```
 
 Supported options:

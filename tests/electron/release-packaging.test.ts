@@ -184,7 +184,7 @@ describe.skipIf(process.platform !== 'linux')('Linux release packaging', () => {
     };
     const first = run(
       'bash',
-      ['install.sh', '--version', '1.0.0', '--prefix', prefix, '--no-modify-path'],
+      ['install/install-linux.sh', '--version', '1.0.0', '--prefix', prefix, '--no-modify-path'],
       installEnv
     );
     expect(first).toContain('Cartapacio installed successfully.');
@@ -203,7 +203,7 @@ describe.skipIf(process.platform !== 'linux')('Linux release packaging', () => {
     expect(desktop).toContain(`Exec="${join(prefix, 'bin', 'cartapacio')}" %f`);
     const second = run(
       'bash',
-      ['install.sh', '--version', '1.0.0', '--prefix', prefix, '--no-modify-path'],
+      ['install/install-linux.sh', '--version', '1.0.0', '--prefix', prefix, '--no-modify-path'],
       installEnv
     );
     expect(second).toContain('Cartapacio updated successfully.');
@@ -305,7 +305,7 @@ describe.skipIf(process.platform !== 'linux')('Linux release packaging', () => {
       'utf8'
     );
     expect(profile).toContain('userns,');
-    run('bash', ['-n', 'install.sh']);
+    run('bash', ['-n', 'install/install-linux.sh']);
     run('bash', ['-n', 'scripts/package-release.sh']);
     run('bash', ['-n', 'scripts/build-deb.sh']);
   });

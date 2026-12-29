@@ -43,12 +43,16 @@ function createI18nFixture(label: string): {
   const root = tempDir(label);
   mkdirSync(join(root, 'scripts'));
   mkdirSync(join(root, 'packaging'));
+  mkdirSync(join(root, 'install'));
   mkdirSync(join(root, 'po', 'es', 'LC_MESSAGES'), { recursive: true });
   const script = join(root, 'scripts', 'i18n.ts');
   copyFileSync(join(ROOT, 'scripts', 'i18n.ts'), script);
   const potfiles = join(root, 'po', 'POTFILES');
-  writeFileSync(potfiles, 'install.sh\npackaging/io.github.cartapacio.Cartapacio.desktop.in\n');
-  writeFileSync(join(root, 'install.sh'), '#!/bin/sh\nexit 0\n');
+  writeFileSync(
+    potfiles,
+    'install/install-linux.sh\npackaging/io.github.cartapacio.Cartapacio.desktop.in\n'
+  );
+  writeFileSync(join(root, 'install', 'install-linux.sh'), '#!/bin/sh\nexit 0\n');
   writeFileSync(
     join(root, 'packaging', 'io.github.cartapacio.Cartapacio.desktop.in'),
     '[Desktop Entry]\nName=Cartapacio\nComment=Calm notebook\nKeywords=notes;markdown;\nExec=cartapacio %f\nMimeType=inode/directory;\n'
@@ -132,7 +136,7 @@ msgstr "Hola %2$s"
     const fixture = createI18nFixture('i18n-stale');
     writeFileSync(
       fixture.potfiles,
-      'install.sh\npackaging/io.github.cartapacio.Cartapacio.desktop.in\nsrc/stale.ts\n'
+      'install/install-linux.sh\npackaging/io.github.cartapacio.Cartapacio.desktop.in\nsrc/stale.ts\n'
     );
     mkdirSync(join(fixture.root, 'src'));
     writeFileSync(

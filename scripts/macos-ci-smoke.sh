@@ -56,7 +56,7 @@ run_install() {
   HOME="$SMOKE_DIR/home" \
     SHELL=/bin/zsh \
     CARTAPACIO_DOWNLOAD_BASE="file://${DIST_ABS}" \
-    bash "$ROOT/install-macos.sh" \
+    bash "$ROOT/install/install-macos.sh" \
       --version "$VERSION" \
       --prefix "$PREFIX" \
       --no-modify-path

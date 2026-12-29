@@ -154,7 +154,7 @@ describe('project documentation scenarios', () => {
     expect(quickStartMatch).not.toBeNull();
     const quickStart = quickStartMatch?.[1] ?? '';
     expect(quickStart).toContain(
-      'https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh'
+      'https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-linux.sh'
     );
     expect(quickStart).toMatch(/wget -qO-|curl -fsSL/u);
     expect(quickStart).toContain('[Installation](docs/installation.md)');

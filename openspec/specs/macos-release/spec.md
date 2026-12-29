@@ -36,7 +36,7 @@ The repository MUST provide a cross-platform staging step that transforms an Ele
 - **THEN** it produces `Cartapacio-<version>-<arch>.zip` and `.sha256` with `Cartapacio.app` and the expected resources inside, and the staged app launches for a fixture notebook smoke check
 
 ### Requirement: macOS one-line installer
-The repository MUST provide `install-macos.sh` at a stable raw GitHub URL that installs Cartapacio from GitHub Releases with a bash command, detects arm64 or x64, downloads the matching ZIP and `.sha256`, verifies the checksum and app signature/notarization, and installs `Cartapacio.app` under `~/Applications` or a custom `--prefix` plus a `cartapacio-mcp` launcher.
+The repository MUST provide `install/install-macos.sh` at a stable raw GitHub URL that installs Cartapacio from GitHub Releases with a bash command, detects arm64 or x64, downloads the matching ZIP and `.sha256`, verifies the checksum and app signature/notarization, and installs `Cartapacio.app` under `~/Applications` or a custom `--prefix` plus a `cartapacio-mcp` launcher.
 
 #### Scenario: Latest release installs with one bash command
 - **WHEN** a user on macOS runs the documented `curl` or `wget` command piped to `bash`
@@ -51,7 +51,7 @@ The repository MUST provide `install-macos.sh` at a stable raw GitHub URL that i
 - **THEN** the script exits non-zero and leaves any previously installed app and user files untouched
 
 ### Requirement: macOS in-place updates and reinstall
-Rerunning `install-macos.sh` MUST update or reinstall an existing Cartapacio installation atomically for the latest or requested version, keep at most one PATH block when `--no-modify-path` is not passed, and preserve notebooks, preferences, window state, and Trash outside the application bundle.
+Rerunning `install/install-macos.sh` MUST update or reinstall an existing Cartapacio installation atomically for the latest or requested version, keep at most one PATH block when `--no-modify-path` is not passed, and preserve notebooks, preferences, window state, and Trash outside the application bundle.
 
 #### Scenario: Rerunning the installer updates or repairs the app
 - **WHEN** a user reruns the install command for a newer or identical version, including when the installed app is damaged or incomplete

@@ -8,8 +8,8 @@
 # the application bundle.
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install-macos.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install-macos.sh | bash -s -- --version 1.0.0
+#   curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-macos.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-macos.sh | bash -s -- --version 1.0.0
 
 set -euo pipefail
 

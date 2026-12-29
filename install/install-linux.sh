@@ -6,8 +6,8 @@
 # icon, and locale catalogs under the user's XDG data directories.
 #
 # Usage:
-#   wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install.sh | bash -s -- --version 0.1.0
+#   wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-linux.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-linux.sh | bash -s -- --version 0.1.0
 
 set -euo pipefail
 
@@ -69,7 +69,7 @@ usage() {
   printf '%s\n' "$(translate 'Install Cartapacio from a GitHub release.
 
 Usage:
-  install.sh [OPTIONS]
+  install-linux.sh [OPTIONS]
 
 Options:
   --version VERSION     Install a specific release (for example 0.1.0 or v0.1.0)
