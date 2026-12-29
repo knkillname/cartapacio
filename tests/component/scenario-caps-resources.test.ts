@@ -289,6 +289,10 @@ describe('resource explorer scenarios', () => {
     const styles = readFileSync('src/renderer/src/styles/resources.css', 'utf8');
     expect(styles).toMatch(/\.cp-resource-open:focus-visible[^{]*\{[^}]*outline:\s*2px solid/su);
     expect(styles).toMatch(/\.cp-resource-icon\s*\{[^}]*color:\s*var\(--cp-chrome-muted\)/su);
+    expect(styles).toMatch(/\.cp-resource-item\s*\{[^}]*min-width:\s*0/su);
+    expect(styles).toMatch(/\.cp-resource-actions\s*\{[^}]*flex-wrap:\s*wrap[^}]*min-width:\s*0/su);
+    expect(styles).toMatch(/\.cp-resource-open\s*\{[^}]*min-width:\s*0/su);
+    expect(styles).toContain('minmax(min(220px, 100%), 1fr)');
     wrapper.unmount();
   });
 
