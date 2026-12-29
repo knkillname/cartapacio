@@ -706,20 +706,13 @@ describe('productivity views and review', () => {
 
   it('shows and focuses inline quick capture when the view opens and uses a gear settings button', async () => {
     const payloads: unknown[] = [];
+    let resolveCapture: ((value: unknown) => void) | null = null;
     installBridge((channel, payload) => {
       if (channel === 'productivity:capture') {
         payloads.push(payload);
-        return {
-          capture: {
-            path: 'Productivity/Inbox.md',
-            blockStart: 0,
-            blockEnd: 10,
-            blockText: '- Inline idea',
-            baseline: { hash: 'h', size: 10, mtimeMs: 1, exists: true },
-            createdNote: false
-          },
-          snapshot: makeSnapshot()
-        };
+        return new Promise((resolve) => {
+          resolveCapture = resolve;
+        });
       }
       if (channel === 'productivity:overview') return emptyOverview();
       return {};
@@ -739,9 +732,24 @@ describe('productivity views and review', () => {
     expect(gear.exists()).toBe(true);
     await input.setValue('Inline idea');
     await input.trigger('keydown', { key: 'Enter' });
-    await flushPromises();
-    expect(payloads).toEqual([{ text: 'Inline idea' }]);
     await nextTick();
+    expect(payloads).toEqual([{ text: 'Inline idea' }]);
+    expect((input.element as HTMLInputElement).disabled).toBe(true);
+    expect(resolveCapture).not.toBeNull();
+    resolveCapture!({
+      capture: {
+        path: 'Productivity/Inbox.md',
+        blockStart: 0,
+        blockEnd: 10,
+        blockText: '- Inline idea',
+        baseline: { hash: 'h', size: 10, mtimeMs: 1, exists: true },
+        createdNote: false
+      },
+      snapshot: makeSnapshot()
+    });
+    await flushPromises();
+    await nextTick();
+    expect((input.element as HTMLInputElement).disabled).toBe(false);
     expect((input.element as HTMLInputElement).value).toBe('');
     expect(document.activeElement).toBe(input.element);
   });

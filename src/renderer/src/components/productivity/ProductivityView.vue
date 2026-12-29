@@ -25,32 +25,36 @@ const captureField = ref<HTMLInputElement | null>(null);
 const inlineCaptureText = ref('');
 const capturing = ref(false);
 
-function focusCapture(): void {
-  void nextTick(() => captureField.value?.focus());
+async function focusCapture(): Promise<void> {
+  await nextTick();
+  if (captureField.value && !captureField.value.disabled) captureField.value.focus();
 }
 
-onMounted(focusCapture);
+onMounted(() => {
+  void focusCapture();
+});
 watch(
   () => productivity.captureVersion,
   () => {
     inlineCaptureText.value = '';
-    focusCapture();
+    if (!capturing.value) void focusCapture();
   }
 );
 
 async function submitInlineCapture(): Promise<void> {
   if (inlineCaptureText.value.trim() === '') {
-    focusCapture();
+    await focusCapture();
     return;
   }
   capturing.value = true;
   try {
     const captured = await productivity.submitCapture(inlineCaptureText.value);
     if (captured) inlineCaptureText.value = '';
-    if (!productivity.layoutDialogOpen) focusCapture();
   } finally {
     capturing.value = false;
   }
+  await nextTick();
+  if (!productivity.layoutDialogOpen) captureField.value?.focus();
 }
 
 const sections = computed<{ id: ProductivitySection; label: string }[]>(() => [
