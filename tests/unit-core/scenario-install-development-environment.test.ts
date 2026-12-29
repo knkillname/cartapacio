@@ -56,7 +56,9 @@ describe('development environment scenarios', () => {
 
     const electronPath = run(process.execPath, ['-e', "process.stdout.write(require('electron'))"]);
     expect(electronPath.status, electronPath.stderr).toBe(0);
-    expect(existsSync(electronPath.stdout.trim())).toBe(true);
+    const resolvedElectron = electronPath.stdout.trim().split(/\r?\n/u).filter(Boolean).at(-1);
+    expect(resolvedElectron, electronPath.stdout).toBeTruthy();
+    expect(existsSync(resolvedElectron ?? ''), electronPath.stdout).toBe(true);
   });
 
   it('devcontainer installs opencode and openspec and exposes them on PATH for non-interactive shells', () => {

@@ -40,6 +40,9 @@ jobs:
       - name: Install Node dependencies and Electron runtime
         run: npm ci
 
+      - name: Download Electron runtime binary
+        run: node -e "require('electron')"
+
       - name: Run shared strict verification suite
         run: bash scripts/verify.sh
 

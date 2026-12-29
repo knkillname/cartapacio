@@ -68,7 +68,7 @@ shlibs_depends() {
   mkdir -p "$PKG/debian"
   printf 'Source: cartapacio\n\nPackage: cartapacio\nArchitecture: any\n' > "$PKG/debian/control"
   local output
-  output=$(cd "$PKG" && dpkg-shlibdeps -O usr/lib/cartapacio/cartapacio 2>/dev/null || true)
+  output=$(cd "$PKG" && dpkg-shlibdeps -O usr/lib/cartapacio/cartapacio --ignore-missing-info 2>/dev/null || true)
   rm -rf "$PKG/debian"
   printf '%s\n' "${output#shlibs:Depends=}"
 }

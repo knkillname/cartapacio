@@ -54,6 +54,9 @@ jobs:
       - name: Install Node dependencies and Electron runtime
         run: npm ci
 
+      - name: Download Electron runtime binary
+        run: node -e "require('electron')"
+
       - name: Validate release tag metadata
         run: bash scripts/check-release-metadata.sh "${GITHUB_REF_NAME}"
 

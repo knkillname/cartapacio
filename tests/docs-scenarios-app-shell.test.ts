@@ -169,13 +169,15 @@ describe('app-shell scenarios', () => {
     const probe = spawnSync('dpkg-shlibdeps', ['--version'], { encoding: 'utf8' });
     expect(probe.status).toBe(0);
     const base = tempDir('deb-shlibs');
-    const stage = createDebStage(base, readFileSync('/bin/true'));
+    const stage = createDebStage(base, readFileSync(process.execPath));
     const deb = buildDeb(base, stage);
     const info = execFileSync('dpkg-deb', ['--info', deb], { encoding: 'utf8' });
     expect(info).toMatch(/Depends:.*libgtk-3-0t64/u);
     expect(info).toMatch(/Depends:.*libc6/u);
     const buildScript = readRepo('scripts/build-deb.sh');
-    expect(buildScript).toContain('dpkg-shlibdeps -O usr/lib/cartapacio/cartapacio');
+    expect(buildScript).toContain(
+      'dpkg-shlibdeps -O usr/lib/cartapacio/cartapacio --ignore-missing-info'
+    );
     expect(buildScript).toContain('merge_depends "$BASE_DEPENDS" "$SHLIBS_DEPENDS"');
   });
 
