@@ -121,6 +121,8 @@ describe.skipIf(process.platform === 'win32')('macOS host and CI verification wo
     ]) {
       expect(smoke, token).toContain(token);
     }
+    expect(smoke).not.toContain('stubs/spctl');
+    expect(smoke).not.toContain('stubs/xcrun');
     expect(
       spawnSync('/bin/bash', ['-n', join(ROOT, 'scripts/release/macos/macos-ci-smoke.sh')]).status
     ).toBe(0);
@@ -169,7 +171,7 @@ describe.skipIf(process.platform === 'win32')('macOS host and CI verification wo
     }
   });
 
-  it('release workflow fails closed on missing secrets, signs Developer ID, notarizes, validates, and publishes mac ZIPs', () => {
+  it('release workflow ad-hoc signs, validates, and publishes macOS ZIPs without signing secrets', () => {
     const release = parse(readRepo('.github/workflows/release.yml')) as {
       on: { push: { tags: string[] } };
       jobs: Record<string, WorkflowJob>;
@@ -185,47 +187,26 @@ describe.skipIf(process.platform === 'win32')('macOS host and CI verification wo
       ])
     );
     const steps = macos?.steps ?? [];
-    const secretStep = steps.find(
-      (step) => step.name === 'Fail closed when macOS signing and notarization secrets are missing'
+    const macText = normalize(
+      steps
+        .map(
+          (step) =>
+            `${step.name ?? ''} ${step.run ?? ''} ${step.env ? JSON.stringify(step.env) : ''}`
+        )
+        .join('\n')
     );
-    expect(secretStep).toBeTruthy();
-    const secretNames = [
-      'MACOS_CERTIFICATE_P12',
-      'MACOS_CERTIFICATE_PASSWORD',
-      'MACOS_SIGNING_IDENTITY',
-      'MACOS_NOTARY_APPLE_ID',
-      'MACOS_NOTARY_TEAM_ID',
-      'MACOS_NOTARY_PASSWORD'
-    ];
-    for (const name of secretNames) {
-      expect(JSON.stringify(secretStep?.env ?? {})).toContain(name);
-      expect(secretStep?.run ?? '').toContain(name);
-    }
-    const cleanEnv: NodeJS.ProcessEnv = { PATH: process.env.PATH, HOME: process.env.HOME };
-    const missingSecrets = spawnSync('/bin/bash', ['-c', secretStep?.run ?? ''], {
-      encoding: 'utf8',
-      env: cleanEnv
-    });
-    expect(missingSecrets.status).not.toBe(0);
-    expect(missingSecrets.stderr).toContain('MACOS_CERTIFICATE_P12');
-    expect(missingSecrets.stderr).toContain('MACOS_NOTARY_PASSWORD');
-    const providedEnv: NodeJS.ProcessEnv = { ...cleanEnv };
-    for (const name of secretNames) providedEnv[name] = `value-${name}`;
-    const secretsPresent = spawnSync('/bin/bash', ['-c', secretStep?.run ?? ''], {
-      encoding: 'utf8',
-      env: providedEnv
-    });
-    expect(secretsPresent.status, secretsPresent.stderr).toBe(0);
-
-    const macText = normalize(steps.map((step) => step.run ?? '').join('\n'));
+    expect(macText).not.toContain('MACOS_CERTIFICATE');
+    expect(macText).not.toContain('MACOS_NOTARY');
+    expect(macText).not.toContain('MACOS_SIGNING_IDENTITY');
+    expect(macText).not.toContain('security import');
+    expect(macText).not.toContain('security delete-keychain');
+    expect(macText).not.toContain('--mode developer-id');
     expect(macText).toContain('scripts/release/check-release-metadata.sh');
     expect(macText).toContain('bash scripts/i18n/i18n.sh check');
     expect(macText).toContain('npm run build');
-    expect(macText).toContain('security import');
-    expect(macText).toContain('security delete-keychain');
     expect(macText).toContain('scripts/release/macos/package-macos.ts');
     expect(macText).toContain('scripts/release/macos/finalize-macos.ts');
-    expect(macText).toContain('--mode developer-id');
+    expect(macText).toContain('--mode adhoc');
     expect(macText).toContain('shasum -a 256 -c');
     expect(macText).toContain('unzip -tq');
     expect(macText).not.toContain('hdiutil');
@@ -257,10 +238,14 @@ describe.skipIf(process.platform === 'win32')('macOS host and CI verification wo
     ]) {
       expect(validationScript, token).toContain(token);
     }
+    const notesStep = publishSteps.find((step) => step.name === 'Prepare release notes');
+    expect(notesStep?.run ?? '').toContain('ad-hoc signed and not notarized');
+    expect(notesStep?.run ?? '').toContain('unknown publisher');
     const publishScript = publishSteps[publishIndex]?.run ?? '';
     expect(publishScript).toContain('dist/Cartapacio-*.zip');
     expect(publishScript).toContain('dist/Cartapacio-*.zip.sha256');
     expect(publishScript).toContain('gh release');
+    expect(publishScript).toContain('--notes-file dist/release-notes.md');
     expect(readRepo('.github/workflows/release.yml')).not.toMatch(/hdiutil|\.dmg|\bDMG\b/u);
     expect(readRepo('scripts/release/macos/finalize-macos.ts')).not.toMatch(
       /hdiutil|\.dmg|\bDMG\b/u

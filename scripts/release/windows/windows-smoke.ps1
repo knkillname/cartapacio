@@ -3,13 +3,11 @@
 Windows CI/release smoke for the portable ZIP and PowerShell installer.
 
 .DESCRIPTION
-Validates ZIP checksums/layout, launches the packaged application and MCP
-launcher against a fixture notebook, exercises installer checksum/signature
-rejection, install/update/repair, shortcut and Explorer context-menu creation,
-uninstall cleanup, and user-data preservation. In ci mode the CI artifact stays
-unsigned and an ephemeral self-signed copy is used for the successful install
-smoke (real Authenticode verification still runs through
-Get-AuthenticodeSignature); release mode validates the signed release ZIP.
+Validates ZIP checksums/layout, confirms the artifact is unsigned, launches the
+packaged application and MCP launcher against a fixture notebook, exercises
+installer checksum rejection, install/update/repair, shortcut and Explorer
+context-menu creation, uninstall cleanup, and user-data preservation. CI and
+release artifacts are both unsigned personal-project builds.
 #>
 [CmdletBinding()]
 param(
@@ -24,7 +22,6 @@ $ProgressPreference = 'SilentlyContinue'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
 $installScript = Join-Path $repoRoot 'install/install-windows.ps1'
 $packagedSmoke = Join-Path $repoRoot 'scripts\release\smoke\packaged-app-smoke.ts'
-$finalizeScript = Join-Path $repoRoot 'scripts\release\windows\finalize-windows.ts'
 $tsxLoader = if ($env:CARTAPACIO_TSX_LOADER) { $env:CARTAPACIO_TSX_LOADER } else { ([System.Uri]::new((Join-Path $repoRoot 'node_modules\tsx\dist\loader.mjs'))).AbsoluteUri }
 $scriptHost = if (Test-Path -LiteralPath (Join-Path $PSHOME 'pwsh.exe')) {
   Join-Path $PSHOME 'pwsh.exe'
@@ -160,7 +157,6 @@ $dist = Resolve-RepoPath -Path $DistDir
 $zipName = "Cartapacio-$Version-win32-x64.zip"
 $zipPath = Join-Path $dist $zipName
 $smokeRoot = Join-Path ([IO.Path]::GetTempPath()) ('cartapacio-windows-smoke-' + [Guid]::NewGuid().ToString('N'))
-$cert = $null
 $originalAppData = $env:APPDATA
 $originalLocalAppData = $env:LOCALAPPDATA
 $originalUserProfile = $env:USERPROFILE
@@ -179,12 +175,8 @@ try {
   $extractedBundle = Expand-AndValidateBundle -ZipPath $zipPath -Destination $extractDir
   $extractedExe = Join-Path $extractedBundle 'Cartapacio.exe'
   $extractedSignature = Get-AuthenticodeSignature -LiteralPath $extractedExe
-  if ($Mode -eq 'release') {
-    if ($extractedSignature.Status -ne 'Valid') {
-      throw "Windows smoke: release executable signature is $($extractedSignature.Status)"
-    }
-  } elseif ($extractedSignature.Status -eq 'Valid') {
-    throw 'Windows smoke: CI artifact unexpectedly has a valid Authenticode signature'
+  if ($extractedSignature.Status -eq 'Valid') {
+    throw 'Windows smoke: artifact unexpectedly has a valid Authenticode signature'
   }
 
   $notebookDir = Join-Path $env:USERPROFILE 'smoke-notebook'
@@ -206,67 +198,6 @@ Windows packaged app smoke fixture.
   Test-McpLauncher -LauncherPath (Join-Path $extractedBundle 'cartapacio-mcp.cmd')
 
   $downloadDist = $dist
-  if ($Mode -eq 'ci') {
-    Write-Host 'Checking unsigned installer rejection...'
-    $env:CARTAPACIO_DOWNLOAD_BASE = $dist
-    $unsignedInstall = Join-Path $smokeRoot 'unsigned-install'
-    $unsignedResult = Invoke-InstallerScript -Arguments @(
-      '-Version', $Version,
-      '-InstallDir', $unsignedInstall
-    )
-    if ($unsignedResult.ExitCode -eq 0) {
-      throw 'Windows smoke: installer accepted an unsigned executable'
-    }
-    if ($unsignedResult.Output -notmatch 'Signature verification failed') {
-      throw "Windows smoke: unsigned installer rejection did not report signature failure:`n$($unsignedResult.Output)"
-    }
-    if (Test-Path -LiteralPath $unsignedInstall) {
-      throw 'Windows smoke: rejected unsigned installer wrote an installation'
-    }
-
-    Write-Host 'Creating an ephemeral trusted certificate and signed local smoke fixture...'
-    Write-Host '  generating ephemeral code-signing certificate...'
-    $cert = New-SelfSignedCertificate `
-      -Type CodeSigningCert `
-      -Subject 'CN=Cartapacio CI Smoke' `
-      -CertStoreLocation 'Cert:\CurrentUser\My' `
-      -KeyExportPolicy Exportable `
-      -NotAfter (Get-Date).AddDays(1)
-    $cerPath = Join-Path $smokeRoot 'ci-smoke.cer'
-    Write-Host '  exporting ephemeral certificate...'
-    Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
-    Write-Host '  trusting ephemeral certificate as root...'
-    & certutil.exe -addstore -f Root $cerPath | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-      throw 'Windows smoke: failed to trust ephemeral root certificate'
-    }
-    Write-Host '  trusting ephemeral certificate as publisher...'
-    & certutil.exe -addstore -f TrustedPublisher $cerPath | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-      throw 'Windows smoke: failed to trust ephemeral publisher certificate'
-    }
-    $signedParent = Join-Path $smokeRoot 'signed-release'
-    New-Item -ItemType Directory -Force -Path $signedParent | Out-Null
-    $signedBundle = Join-Path $signedParent 'Cartapacio-win32-x64'
-    Write-Host '  copying extracted bundle for signing...'
-    Copy-Item -LiteralPath $extractedBundle -Destination $signedBundle -Recurse -Force
-    Write-Host '  signing Cartapacio.exe with ephemeral certificate...'
-    Set-AuthenticodeSignature `
-      -LiteralPath (Join-Path $signedBundle 'Cartapacio.exe') `
-      -Certificate $cert `
-      -HashAlgorithm SHA256 | Out-Null
-    $signedStatus = (Get-AuthenticodeSignature -LiteralPath (Join-Path $signedBundle 'Cartapacio.exe')).Status
-    if ($signedStatus -ne 'Valid') {
-      throw "Windows smoke: ephemeral signed fixture status is $signedStatus"
-    }
-    $downloadDist = Join-Path $smokeRoot 'signed-dist'
-    New-Item -ItemType Directory -Force -Path $downloadDist | Out-Null
-    Write-Host '  finalizing signed smoke ZIP...'
-    & node --import $tsxLoader $finalizeScript --mode unsigned --bundle $signedBundle --version $Version --arch x64 --output-dir $downloadDist
-    if ($LASTEXITCODE -ne 0) {
-      throw 'Windows smoke: finalizing signed smoke fixture failed'
-    }
-  }
 
   $env:CARTAPACIO_DOWNLOAD_BASE = $downloadDist
   $installDir = Join-Path $smokeRoot 'Programs\Cartapacio'
@@ -388,21 +319,6 @@ Windows packaged app smoke fixture.
   Assert-UserDataUnchanged -Before $userDataBefore -Label 'uninstall'
   Write-Host "Windows installer smoke passed for $Version (x64, mode $Mode)"
 } finally {
-  if ($cert) {
-    foreach ($certPath in @(
-        "Cert:\CurrentUser\My\$($cert.Thumbprint)",
-        "Cert:\LocalMachine\Root\$($cert.Thumbprint)",
-        "Cert:\LocalMachine\TrustedPublisher\$($cert.Thumbprint)"
-      )) {
-      if (Test-Path -LiteralPath $certPath) {
-        try {
-          Remove-Item -LiteralPath $certPath -Force -ErrorAction Stop
-        } catch {
-          Write-Warning "Windows smoke: could not remove temporary certificate $certPath"
-        }
-      }
-    }
-  }
   if (Test-Path -LiteralPath $smokeRoot) {
     Remove-Item -LiteralPath $smokeRoot -Recurse -Force -ErrorAction SilentlyContinue
   }

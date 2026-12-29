@@ -4,13 +4,15 @@ Install or update Cartapacio from GitHub Releases on Windows without administrat
 
 .DESCRIPTION
 Downloads Cartapacio-<version>-win32-x64.zip and its .sha256 checksum, verifies
-the checksum and Authenticode signature of Cartapacio.exe, then atomically
-installs or updates the portable application under
+the checksum and archive layout, then atomically installs or updates the
+portable application under
 %LOCALAPPDATA%\Programs\Cartapacio (or -InstallDir), creates Start Menu and
 optional Desktop shortcuts, and registers a per-user Explorer folder context
 menu. Rerunning repairs the same version and preserves notebooks, preferences,
-state, and Trash outside the installation directory. Use -Uninstall to remove
-application files, shortcuts, and registry entries only.
+state, and Trash outside the installation directory. Windows builds are
+unsigned, so Windows may show an unknown publisher or SmartScreen warning; if
+prompted, choose More info and Run anyway. Use -Uninstall to remove application
+files, shortcuts, and registry entries only.
 
 .EXAMPLE
 irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-windows.ps1 | iex
@@ -276,11 +278,8 @@ try {
     }
   }
 
-  Write-Host 'Verifying Authenticode signature...'
-  $signature = Get-AuthenticodeSignature -LiteralPath (Join-Path $sourceBundle 'Cartapacio.exe')
-  if ($null -eq $signature -or $signature.Status -ne 'Valid') {
-    throw 'Signature verification failed.'
-  }
+  Write-Host 'Note: Cartapacio Windows builds are unsigned; Windows may show an unknown publisher or SmartScreen warning.'
+  Write-Host 'If prompted, choose "More info" and "Run anyway".'
 
   $installParent = Split-Path -Parent $installPath
   if (-not (Test-Path -LiteralPath $installParent)) {

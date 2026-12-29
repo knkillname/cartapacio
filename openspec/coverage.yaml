@@ -10860,7 +10860,7 @@ scenarios:
         runner: vitest
         file: tests/electron/scenario-install-macos.test.ts
         title: macOS one-line installer latest release resolves the tag, verifies
-          checksum/signature/notarization, and installs default layout
+          checksum/signature, and installs default layout
   - spec: macos-release
     requirement: macOS one-line installer
     scenario: Pinned version and custom prefix work
@@ -10878,8 +10878,8 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/electron/scenario-install-macos.test.ts
-        title: macOS one-line installer checksum, missing-checksum, invalid-archive,
-          and signature/Gatekeeper/notarization failures preserve existing installs
+        title: macOS one-line installer checksum, missing-checksum, invalid-archive, and
+          signature failures preserve existing installs
   - spec: macos-release
     requirement: macOS in-place updates and reinstall
     scenario: Rerunning the installer updates or repairs the app
@@ -10902,11 +10902,11 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/electron/scenario-install-macos.test.ts
-        title: macOS one-line installer checksum, missing-checksum, invalid-archive,
-          and signature/Gatekeeper/notarization failures preserve existing installs
+        title: macOS one-line installer checksum, missing-checksum, invalid-archive, and
+          signature failures preserve existing installs
   - spec: macos-release
-    requirement: macOS Developer ID signing and hardened runtime
-    scenario: Unsigned development CI remains testable
+    requirement: macOS ad-hoc signing for release builds
+    scenario: Ad-hoc development CI remains testable
     evidence:
       - type: test
         runner: vitest
@@ -10920,50 +10920,43 @@ scenarios:
           verification jobs with E2E, ad-hoc packaging, installer smoke, and dry-run
           artifacts
   - spec: macos-release
-    requirement: macOS Developer ID signing and hardened runtime
-    scenario: Missing signing credentials fail release closed
+    requirement: macOS ad-hoc signing for release builds
+    scenario: Tag release builds ad-hoc without credentials
     evidence:
       - type: test
         runner: vitest
         file: tests/electron/macos-packaging.test.ts
-        title: macOS native finalization fails closed when signing or notarization
-          credentials are missing before running tools
+        title: macOS native finalization ad-hoc signs, verifies, zips, and checksums
+          without calling notarization tools
       - type: test
         runner: vitest
         file: tests/electron/macos-release-workflows.test.ts
-        title: macOS host and CI verification workflow release workflow fails closed
-          on missing secrets, signs Developer ID, notarizes, validates, and publishes
-          mac ZIPs
+        title: macOS host and CI verification workflow release workflow ad-hoc signs,
+          validates, and publishes macOS ZIPs without signing secrets
   - spec: macos-release
-    requirement: macOS notarization and verification
-    scenario: Signed tag release is notarized and verified
+    requirement: macOS signature verification and Gatekeeper disclosure
+    scenario: Ad-hoc tag release is verified and packaged
     evidence:
       - type: test
         runner: vitest
         file: tests/electron/macos-packaging.test.ts
-        title: macOS native finalization Developer ID signs with hardened runtime,
-          notarizes, staples, verifies, and redacts secrets
+        title: macOS native finalization ad-hoc signs, verifies, zips, and checksums
+          without calling notarization tools
       - type: test
         runner: vitest
         file: tests/electron/macos-release-workflows.test.ts
-        title: macOS host and CI verification workflow release workflow fails closed
-          on missing secrets, signs Developer ID, notarizes, validates, and publishes
-          mac ZIPs
+        title: macOS host and CI verification workflow release workflow ad-hoc signs,
+          validates, and publishes macOS ZIPs without signing secrets
   - spec: macos-release
-    requirement: macOS notarization and verification
-    scenario: Missing notarization credentials fail release closed
+    requirement: macOS signature verification and Gatekeeper disclosure
+    scenario: Release documentation explains macOS approval
     evidence:
       - type: test
         runner: vitest
-        file: tests/electron/macos-packaging.test.ts
-        title: macOS native finalization fails closed when signing or notarization
-          credentials are missing before running tools
-      - type: test
-        runner: vitest
-        file: tests/electron/macos-release-workflows.test.ts
-        title: macOS host and CI verification workflow release workflow fails closed
-          on missing secrets, signs Developer ID, notarizes, validates, and publishes
-          mac ZIPs
+        file: tests/electron/scenario-install-macos.test.ts
+        title: macOS one-line installer latest release resolves the tag, verifies
+          checksum/signature, and installs default layout
+
   - spec: macos-release
     requirement: macOS release assets and publication
     scenario: Release publishes both macOS architectures
@@ -10971,9 +10964,8 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/electron/macos-release-workflows.test.ts
-        title: macOS host and CI verification workflow release workflow fails closed
-          on missing secrets, signs Developer ID, notarizes, validates, and publishes
-          mac ZIPs
+        title: macOS host and CI verification workflow release workflow ad-hoc signs,
+          validates, and publishes macOS ZIPs without signing secrets
       - type: test
         runner: vitest
         file: tests/electron/scenario-install-packaging.test.ts
@@ -10991,9 +10983,8 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/electron/macos-release-workflows.test.ts
-        title: macOS host and CI verification workflow release workflow fails closed
-          on missing secrets, signs Developer ID, notarizes, validates, and publishes
-          mac ZIPs
+        title: macOS host and CI verification workflow release workflow ad-hoc signs,
+          validates, and publishes macOS ZIPs without signing secrets
   - spec: macos-release
     requirement: macOS CI verification and Ubuntu-local testability
     scenario: macOS runners execute the cross-platform gates
@@ -11032,13 +11023,13 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/electron/macos-packaging.test.ts
-        title: macOS native finalization Developer ID signs with hardened runtime,
-          notarizes, staples, verifies, and redacts secrets
+        title: macOS native finalization ad-hoc signs, verifies, zips, and checksums
+          without calling notarization tools
       - type: test
         runner: vitest
         file: tests/electron/scenario-install-macos.test.ts
         title: macOS one-line installer latest release resolves the tag, verifies
-          checksum/signature/notarization, and installs default layout
+          checksum/signature, and installs default layout
       - type: manual
         document: docs/development/verification.md
         section: macOS verification and CI dry-run artifacts
@@ -11199,7 +11190,7 @@ scenarios:
         section: Windows verification and CI dry-run artifacts
   - spec: windows-release
     requirement: Windows PowerShell installer
-    scenario: Checksum or signature failure aborts installation
+    scenario: Checksum or archive failure aborts installation
     evidence:
       - type: test
         runner: vitest
@@ -11263,7 +11254,7 @@ scenarios:
         document: docs/development/verification.md
         section: Windows verification and CI dry-run artifacts
   - spec: windows-release
-    requirement: Windows Authenticode signing
+    requirement: Windows unsigned release builds
     scenario: Unsigned Windows CI remains testable
     evidence:
       - type: test
@@ -11276,36 +11267,35 @@ scenarios:
         document: docs/development/verification.md
         section: Windows verification and CI dry-run artifacts
   - spec: windows-release
-    requirement: Windows Authenticode signing
-    scenario: Signed tag release is verified
+    requirement: Windows unsigned release builds
+    scenario: Unsigned tag release is packaged and verified
     evidence:
       - type: test
         runner: vitest
         file: tests/electron/windows-packaging.test.ts
-        title: Windows finalization and Authenticode signing signed finalization
-          constructs signtool sign/verify commands, writes ZIP/checksum, and redacts
-          secrets
+        title: Windows finalization and Authenticode signing unsigned finalization zips
+          a staged tree without invoking signing tools
       - type: test
         runner: vitest
         file: tests/electron/windows-release-workflows.test.ts
         title: Windows host, installer, staging, and CI verification workflow release
-          workflow fails closed on missing secrets, signs/verifies with signtool,
-          smoke-tests, and gates publication
+          workflow builds an unsigned Windows ZIP without signing secrets, smoke-tests,
+          and gates publication
   - spec: windows-release
-    requirement: Windows Authenticode signing
-    scenario: Missing signing credentials fail release closed
+    requirement: Windows unsigned release builds
+    scenario: Tag release works without signing credentials
     evidence:
       - type: test
         runner: vitest
         file: tests/electron/windows-packaging.test.ts
-        title: Windows finalization and Authenticode signing fails closed when signing
-          credentials are missing before invoking signtool
+        title: Windows finalization and Authenticode signing unsigned finalization zips
+          a staged tree without invoking signing tools
       - type: test
         runner: vitest
         file: tests/electron/windows-release-workflows.test.ts
         title: Windows host, installer, staging, and CI verification workflow release
-          workflow fails closed on missing secrets, signs/verifies with signtool,
-          smoke-tests, and gates publication
+          workflow builds an unsigned Windows ZIP without signing secrets, smoke-tests,
+          and gates publication
   - spec: windows-release
     requirement: Windows release assets and publication
     scenario: Release publishes Windows asset
@@ -11314,8 +11304,8 @@ scenarios:
         runner: vitest
         file: tests/electron/windows-release-workflows.test.ts
         title: Windows host, installer, staging, and CI verification workflow release
-          workflow fails closed on missing secrets, signs/verifies with signtool,
-          smoke-tests, and gates publication
+          workflow builds an unsigned Windows ZIP without signing secrets, smoke-tests,
+          and gates publication
       - type: test
         runner: vitest
         file: tests/electron/scenario-install-packaging.test.ts
@@ -11334,8 +11324,8 @@ scenarios:
         runner: vitest
         file: tests/electron/windows-release-workflows.test.ts
         title: Windows host, installer, staging, and CI verification workflow release
-          workflow fails closed on missing secrets, signs/verifies with signtool,
-          smoke-tests, and gates publication
+          workflow builds an unsigned Windows ZIP without signing secrets, smoke-tests,
+          and gates publication
   - spec: windows-release
     requirement: Windows CI verification and Ubuntu-local testability
     scenario: Windows runner executes the cross-platform and installer gates
@@ -11369,9 +11359,8 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/electron/windows-packaging.test.ts
-        title: Windows finalization and Authenticode signing signed finalization
-          constructs signtool sign/verify commands, writes ZIP/checksum, and redacts
-          secrets
+        title: Windows finalization and Authenticode signing unsigned finalization zips
+          a staged tree without invoking signing tools
       - type: test
         runner: vitest
         file: tests/electron/windows-release-workflows.test.ts

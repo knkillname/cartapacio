@@ -2,10 +2,10 @@
 # Cartapacio one-line macOS installer and updater.
 #
 # Downloads the architecture-specific ZIP and SHA-256 checksum from GitHub
-# Releases, verifies the checksum, code signature, Gatekeeper assessment, and
-# notarization ticket, then atomically installs or updates Cartapacio.app and
-# the cartapacio-mcp launcher while preserving notebooks and user data outside
-# the application bundle.
+# Releases, verifies the checksum and ad-hoc code signature, then atomically
+# installs or updates Cartapacio.app and the cartapacio-mcp launcher while
+# preserving notebooks and user data outside the application bundle. Releases
+# are not notarized; the installer prints how to allow the app if macOS blocks it.
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-macos.sh | bash
@@ -50,6 +50,10 @@ Options:
   --prefix DIR          Install under DIR (default: $HOME/Applications)
   --no-modify-path      Do not add DIR/bin to your shell rc file
   -h, --help            Show this help
+
+Note:
+  Releases are ad-hoc signed and not notarized. If macOS blocks the app, allow it
+  in System Settings > Privacy & Security > Open Anyway.
 USAGE
 }
 
@@ -178,7 +182,7 @@ select_download_tool
 [ -n "$DOWNLOAD_TOOL" ] || die "Either curl or wget is required to download Cartapacio."
 select_checksum_tool
 [ -n "$CHECKSUM_TOOL" ] || die "shasum or sha256sum is required to verify the download."
-for tool in ditto codesign spctl xcrun; do
+for tool in ditto codesign; do
   require_tool "$tool" "$tool is required to install and verify Cartapacio on macOS."
 done
 
@@ -244,16 +248,12 @@ if ! find "${SOURCE_APP}/Contents/Resources/locale" -type f -name 'cartapacio.*.
   die "Release archive is missing shipped locale catalogs."
 fi
 
-printf 'Verifying code signature and notarization...\n'
+printf 'Verifying code signature...\n'
 if ! codesign --verify --deep --strict --verbose=2 "$SOURCE_APP" >/dev/null 2>&1; then
   die "Signature verification failed."
 fi
-if ! spctl --assess --type execute --verbose=4 "$SOURCE_APP" >/dev/null 2>&1; then
-  die "Gatekeeper assessment failed."
-fi
-if ! xcrun stapler validate "$SOURCE_APP" >/dev/null 2>&1; then
-  die "Notarization validation failed."
-fi
+printf 'Note: Cartapacio macOS builds are ad-hoc signed and not notarized.\n'
+printf 'If macOS blocks the app, open System Settings > Privacy & Security > Open Anyway.\n'
 
 mkdir -p "$PREFIX"
 PREFIX=$(cd "$PREFIX" && pwd -P)

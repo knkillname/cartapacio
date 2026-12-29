@@ -9,105 +9,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Consolidated push/pull-request verification into four named jobs (`Verify`, `Linux`, `Windows`, and `MacOS`) while keeping all tests and platform builds enabled; `Verify` runs the strict suite, unconditional Playwright E2E, and coverage, while the `Linux` matrix builds/validates tarball, `.deb`, and `.rpm` artifacts on Ubuntu 26.04 and ARM, runs Fedora 43 RPM validation, and uploads `deb-dry-run-<arch>`/`rpm-dry-run-<arch>` artifacts.
-- Reorganized repository automation scripts into domain directories under `scripts/verify/`, `scripts/coverage/`, `scripts/i18n/`, `scripts/release/` (`linux/`, `macos/`, `windows/`, `smoke/`), and `scripts/lib/` while keeping existing npm script names and behavior unchanged.
-- **BREAKING**: moved the user-facing release installers from repository-root `install.sh`, `install-macos.sh`, and `install-windows.ps1` to `install/install-linux.sh`, `install/install-macos.sh`, and `install/install-windows.ps1`; update one-line raw GitHub installer URLs to the new `install/` paths.
-- Positioned Cartapacio as a calm, personal desktop wiki across README, documentation, package metadata, desktop launcher, and Debian description, with complete localized desktop metadata and a refreshed screenshot.
+- No unreleased changes yet.
 
-### Removed
-
-- Removed legacy Rust/GTK4-era specification wording, installer GTK4/libadwaita runtime dependency handling and `--no-install-deps`, unused CI/devcontainer GTK4/libadwaita packages, the Rust test-inventory fixture, and the Rust reference capture script.
-
-### Fixed
-
-- Fixed Windows verification failures by opening temporary files with `r+` before `fsyncSync` in `ZipStorageAdapter` and `FolderTrashArea`, and by guarding POSIX-only test assumptions in archive and MCP suites.
-- Fixed pipefail failures in Linux/release artifact validation by avoiding early-closing `grep -q` pipelines against `tar`/`rpm`/`unzip`/`dpkg-deb` output.
+## [1.0.0] - 2026-12-29
 
 ### Added
 
-- Added the default-enabled **Tables** Markdown capability and Read-view table rendering for GitHub-style pipe tables as accessible, theme-aware grid widgets with column alignment, word-wrapped naturally sized cells, adaptive page width that expands for wide tables up to the available window width with horizontal scrolling only when still needed, inline formatting, disabled fallback to strict Markdown text, and raw source preserved in Edit view.
-- Added global-ready shell plugin scope metadata and the optional default-disabled global **Breadcrumbs** shell plugin, configured app-wide in Preferences for every notebook or none, showing a slim dedicated clickable ancestor-to-current page hierarchy bar directly beneath the content header on Read and Resources surfaces with cached page titles, normal navigation and pending-draft behavior, an uncluttered title bar, independent location entry, and no bar or extra vertical space when disabled.
-
-## [1.0.0] - 2026-12-19
-
-### Added
-
-- Added an on-demand header location/address entry activated by clicking the page title or pressing `Ctrl+L`, with case- and accent-tolerant page autocomplete that navigates existing and pending pages while keeping the default header free of persistent breadcrumb chrome.
-- Added Edit-view text undo/redo with the GNOME standard `Ctrl+Z` and
-  `Ctrl+Shift+Z` shortcuts, isolated crash-recovery snapshots under the XDG
-  state directory with a persistent startup recovery banner and deliberate
-  recovery list, external-change save conflict detection with HIG alert
-  dialogs and a persistent conflict banner, and durable
-  permission-preserving atomic note replacement.
-- Added live notebook search with a HIG `GtkSearchBar` beneath the content
-  header, a `Search Pages` header toggle, `Ctrl+F` and `Esc`/toggle
-  restoration, incremental content-view results with symbolic placeholders,
-  tolerant accent/typo multi-token matching, relevance ordering, snippets,
-  accessible result activation, cancellable coalesced queries, and complete
-  active-notebook scope exclusions.
-- Added persistent app-wide Trash for deleted pages, pending directories, and
-  resources with exact-byte restore, toast Undo sharing the same entry,
-  collision protection, HIG permanent-deletion confirmations, and an
-  accessible Trash dialog from the main menu.
-- Added bounded recent notebooks with a HIG boxed-list `Recent Notebooks…`
-  picker, per-notebook last-page restoration with initial-page fallback,
-  version-2 state migration, command-line folder launch, desktop `%f` folder
-  association, and single-instance folder forwarding.
-- Added cancellable off-main-loop notebook opening, refresh scanning, task
-  collection, and search coordination with stale-generation rejection, a
-  bounded process-local page metadata cache, a grace-delayed accessible
-  loading spinner, preserved previous snapshots on failure, and a
-  deterministic 1,000+ page stress test with timing output.
-- Added native Ubuntu 26.04 Debian packaging for `amd64` and `arm64` via
-  `scripts/build-deb.sh` and `packaging/debian/control.in`, with resolved
-  runtime dependencies, localized system assets, checksummed release
-  publication, packaging tests, and `apt` installation documentation.
-- Added a strict continuous-integration verification workflow, reusable
-  Ubuntu 26.04 verification gate, release metadata validator, release-readiness
-  checklist, and `scripts/verify.sh`; tag release builds and publication are
-  gated on the same checks.
-- Added gettext-based internationalization with source-only `.pot`/`.po`
-  catalogs, runtime locale helpers, locale-aware date and file-size formatting,
-  Unicode mnemonic allocation, and localized desktop metadata. Compiled `.mo`
-  catalogs are generated only during development or release packaging and
-  installed with releases; no compiled binaries are stored in the repository.
-- Added complete gettext translation catalogs for Spanish (`es`), French
-  (`fr`), German (`de`), Brazilian Portuguese (`pt_BR`), and Italian (`it`),
-  covering interface text, diagnostics, accessibility labels, installer
-  messages, and desktop metadata; English remains the source language and
-  fallback.
-- Added a multilingual translation glossary and a per-locale verification
-  checklist, including string-freeze, `msgmerge`, and Weblate-ready source-only
-  workflows.
-- Added optional localized output for `install.sh` using release
-  `cartapacio-locale-<locale>.mo` assets for every shipped locale, with silent
-  English fallback when `gettext`, a matching catalog, or a valid asset is
-  unavailable.
-- Added Zim Light and Zim Dark color themes inspired by Zim Desktop Wiki's
-  Tango-based palette, with green headings, blue links, and contrast-checked
-  code and task colors.
+- Added full support for **folder and single-file `.zip` notebooks**, including live editing, resources, images, search, links, Trash, and recovery.
+- Added **notebook-scoped Trash** with restore, undo, permanent deletion, and optional automatic emptying after 1 hour, 1 day, 3 days, 7 days, 14 days, or 30 days from Notebook Settings.
+- Added the **Productivity** plugin with inbox capture, tasks, projects, waiting, and someday views, plus the default-enabled **GitHub Markdown** plugin with alerts, footnotes, strikethrough, safe HTML, autolinks, and offline emoji shortcodes.
+- Added the optional **Breadcrumbs** navigation bar and optional **Tasks Explorer**, plus default-enabled Read-view **Tables** with accessible, theme-aware layout and raw Markdown preserved in Edit view.
+- Added quick page navigation from the header with `Ctrl+L`, case- and accent-tolerant autocomplete, and a clickable page title.
+- Added Edit-view undo/redo, crash recovery, external-change conflict protection, and safer saves that preserve file permissions.
+- Added recent notebooks with last-page restoration, notebook opening from the command line and file manager, and faster background loading for large notebooks with a loading indicator.
+- Added complete translations for Spanish, French, German, Brazilian Portuguese, and Italian, including localized dates, file sizes, desktop entries, and installer messages.
+- Added downloadable releases for Ubuntu/Debian (amd64 and arm64), Fedora-compatible RPM distributions (x86_64 and aarch64), macOS (arm64 and x64, ad-hoc signed and not notarized), and Windows (x64, unsigned), with checksums, documented Gatekeeper/SmartScreen approval steps, and one-line installers and updaters.
+- Added a local **MCP server** for authorized folder and `.zip` notebooks, with tools, resources, prompts, and OpenMCP compatibility.
+- Added Zim Light and Zim Dark themes alongside the existing appearance and reading theme options.
 
 ### Changed
 
-- Converted UI strings, accessible names, tooltips, toasts, capability/plugin
-  descriptors, configuration diagnostics, and domain error presentation to
-  complete translatable messages, and replaced notebook `InvalidPath` reason
-  strings with typed path problems and typed configuration problems.
-- Added automated integration tests for catalog validation, template
-  freshness, catalog headers, shipped-locale completeness, localized desktop
-  generation, plural rules and fallbacks, localized installer output, and
-  release installer install/update/reinstall flows, and made Properties and
-  Page Information timestamps locale-aware.
-- Strengthened `scripts/i18n.sh` to enforce template freshness, matching
-  locale headers, UTF-8 `Content-Type`, valid `Plural-Forms`, complete shipped
-  catalogs, source-only rules, and shipped-locale-only compilation while
-  allowing unlisted work-in-progress catalogs.
-- Updated release packaging to publish one `cartapacio-locale-<locale>.mo`
-  asset per shipped locale alongside archives, Debian packages, and checksums,
-  and fail before publishing when the quality gate, release metadata, shipped
-  catalog, package, or expected asset is missing or invalid.
-- Ordered the Color Theme preferences list alphabetically by displayed
-  localized label.
+- Cartapacio is now presented as a **calm, personal desktop wiki** throughout the app, documentation, package metadata, and screenshots.
+- **BREAKING:** the one-line installer commands moved to new `install/` locations (`install/install-linux.sh`, `install/install-macos.sh`, and `install/install-windows.ps1`); update saved installer URLs.
+- Tasks Explorer is now optional, while Productivity and GitHub Markdown are enabled by default for new and existing notebooks unless disabled.
+- Tab, search, and settings controls now follow the calmer desktop styling, with clearer icons and keyboard-friendly navigation.
+- Color Theme options are now listed alphabetically by their displayed localized names.
+
+### Removed
+
+- Removed obsolete GTK4/libadwaita installer requirements, the old `--no-install-deps` installer option, and legacy Rust-era tooling and documentation.
+
+### Fixed
+
+- Fixed resource card buttons overflowing their cards at narrow window widths.
+- Fixed saving ZIP notebooks and notebook Trash entries on Windows.
+- Fixed release packaging and validation problems on Linux, macOS, and Windows.
 
 ## [0.3.0] - 2026-12-17
 

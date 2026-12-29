@@ -93,7 +93,9 @@ describe('Windows host, installer, staging, and CI verification workflow', () =>
     expect(installer).toContain('[switch]$DesktopShortcut');
     expect(installer).toContain('[switch]$Uninstall');
     expect(installer).toContain('Get-FileHash -Algorithm SHA256');
-    expect(installer).toContain('Get-AuthenticodeSignature');
+    expect(installer).toContain('SmartScreen');
+    expect(installer).toContain('Cartapacio Windows builds are unsigned');
+    expect(installer).not.toContain('Get-AuthenticodeSignature');
     expect(installer).toContain('Expand-Archive');
     expect(installer).toContain('LOCALAPPDATA');
     expect(installer).toContain('Microsoft\\Windows\\Start Menu\\Programs\\Cartapacio.lnk');
@@ -103,10 +105,11 @@ describe('Windows host, installer, staging, and CI verification workflow', () =>
     expect(installer).toContain('Cartapacio uninstalled successfully.');
     expect(installer).not.toMatch(/RunAsAdministrator|Verb RunAs|MSIX|NSIS/u);
     expect(smoke).toContain("ValidateSet('ci', 'release')");
-    expect(smoke).toContain("$Mode -eq 'ci'");
-    expect(smoke).toContain("$Mode -eq 'release'");
     expect(smoke).toContain('install/install-windows.ps1');
     expect(smoke).toContain('Get-AuthenticodeSignature');
+    expect(smoke).toContain('artifact unexpectedly has a valid Authenticode signature');
+    expect(smoke).not.toContain('New-SelfSignedCertificate');
+    expect(smoke).not.toContain('certutil.exe');
     expect(smoke).toContain('Cartapacio uninstalled successfully.');
     expect(existsSync(join(ROOT, 'assets', 'app-icon.ico'))).toBe(true);
     expect(
@@ -182,7 +185,7 @@ describe('Windows host, installer, staging, and CI verification workflow', () =>
     }
   });
 
-  it('release workflow fails closed on missing secrets, signs/verifies with signtool, smoke-tests, and gates publication', () => {
+  it('release workflow builds an unsigned Windows ZIP without signing secrets, smoke-tests, and gates publication', () => {
     const release = parse(readRepo('.github/workflows/release.yml')) as {
       on: { push: { tags: string[] } };
       jobs: Record<string, WorkflowJob>;
@@ -193,17 +196,6 @@ describe('Windows host, installer, staging, and CI verification workflow', () =>
     expect(windows?.needs).toEqual(expect.arrayContaining(['verify', 'metadata']));
     expect(windows?.['runs-on']).toBe('windows-2025');
     const steps = windows?.steps ?? [];
-    const secretStep = steps.find(
-      (step) => step.name === 'Fail closed when Windows Authenticode signing secrets are missing'
-    );
-    expect(secretStep).toBeTruthy();
-    for (const name of ['WINDOWS_CERTIFICATE_PFX', 'WINDOWS_CERTIFICATE_PASSWORD']) {
-      expect(JSON.stringify(secretStep?.env ?? {})).toContain(name);
-      expect(secretStep?.run ?? '').toContain(name);
-    }
-    expect(normalize(secretStep?.run ?? '')).toContain('IsNullOrWhiteSpace');
-    expect(normalize(secretStep?.run ?? '')).toContain('exit 1');
-
     const macText = normalize(
       steps
         .map(
@@ -212,19 +204,21 @@ describe('Windows host, installer, staging, and CI verification workflow', () =>
         )
         .join('\n')
     );
+    expect(macText).not.toContain('WINDOWS_CERTIFICATE');
+    expect(macText).not.toContain('Locate Windows SDK signtool');
+    expect(macText).not.toContain('--mode signed');
     expect(macText).toContain('scripts/release/check-release-metadata.sh');
     expect(macText).toContain('bash scripts/i18n/i18n.sh check');
     expect(macText).toContain('npm run build');
-    expect(macText).toContain('Locate Windows SDK signtool');
     expect(macText).toContain('scripts/release/windows/package-windows.ts');
     expect(macText).toContain('--stage-only');
     expect(macText).toContain('scripts/release/windows/finalize-windows.ts');
-    expect(macText).toContain('--mode signed');
-    expect(macText).toContain('WINDOWS_CERTIFICATE_PFX');
-    expect(macText).toContain('WINDOWS_CERTIFICATE_PASSWORD');
+    expect(macText).toContain('--mode unsigned');
     expect(macText).toContain('Get-FileHash');
     expect(macText).toContain('scripts/release/windows/windows-smoke.ps1');
     expect(macText).toContain('-Mode release');
+    expect(macText).toContain('Finalize unsigned Windows ZIP');
+    expect(macText).toContain('Validate unsigned Windows ZIP and run installer smoke');
     expect(macText).not.toMatch(/MSIX|NSIS/u);
     const releaseSmokeIndex = steps.findIndex((step) => (step.run ?? '').includes('-Mode release'));
     const releaseUploadIndex = steps.findIndex((step) =>
@@ -260,10 +254,14 @@ describe('Windows host, installer, staging, and CI verification workflow', () =>
     ]) {
       expect(validationScript, token).toContain(token);
     }
+    const notesStep = publishSteps.find((step) => step.name === 'Prepare release notes');
+    expect(notesStep?.run ?? '').toContain('ad-hoc signed and not notarized');
+    expect(notesStep?.run ?? '').toContain('unknown publisher');
     const publishScript = publishSteps[publishIndex]?.run ?? '';
     expect(publishScript).toContain('dist/Cartapacio-*.zip');
     expect(publishScript).toContain('dist/Cartapacio-*.zip.sha256');
     expect(publishScript).toContain('gh release');
+    expect(publishScript).toContain('--notes-file dist/release-notes.md');
     expect(readRepo('.github/workflows/release.yml')).not.toMatch(/MSIX|NSIS/u);
     expect(existsSync(join(ROOT, 'scripts', 'release', 'windows', 'finalize-windows.ts'))).toBe(
       true

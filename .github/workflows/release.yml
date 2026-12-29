@@ -170,62 +170,21 @@ jobs:
       - name: Validate release tag metadata
         run: bash scripts/release/check-release-metadata.sh "${GITHUB_REF_NAME}"
 
-      - name: Fail closed when macOS signing and notarization secrets are missing
-        env:
-          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
-          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
-          MACOS_NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
-          MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
-          MACOS_NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          missing=0
-          for name in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD MACOS_SIGNING_IDENTITY MACOS_NOTARY_APPLE_ID MACOS_NOTARY_TEAM_ID MACOS_NOTARY_PASSWORD; do
-            if [ -z "${!name:-}" ]; then
-              printf '::error::Missing required macOS release secret: %s\n' "$name" >&2
-              missing=1
-            fi
-          done
-          [ "$missing" -eq 0 ] || exit 1
-
       - name: Validate translation catalogs
         run: bash scripts/i18n/i18n.sh check
 
       - name: Build production bundles
         run: npm run build
 
-      - name: Import Developer ID certificate into a temporary keychain
-        env:
-          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
-          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-        run: |
-          set -euo pipefail
-          keychain_path="$RUNNER_TEMP/cartapacio-signing.keychain-db"
-          keychain_password=$(openssl rand -hex 24)
-          printf '%s' "$MACOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cartapacio-cert.p12"
-          security create-keychain -p "$keychain_password" "$keychain_path"
-          security set-keychain-settings -lut 21600 "$keychain_path"
-          security unlock-keychain -p "$keychain_password" "$keychain_path"
-          security import "$RUNNER_TEMP/cartapacio-cert.p12" -k "$keychain_path" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain_path"
-          rm -f "$RUNNER_TEMP/cartapacio-cert.p12"
-          echo "MACOS_KEYCHAIN_PATH=$keychain_path" >> "$GITHUB_ENV"
-
-      - name: Stage signed and notarized macOS package
-        env:
-          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
-          MACOS_NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
-          MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
-          MACOS_NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_PASSWORD }}
+      - name: Stage ad-hoc macOS package
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           arch="${{ matrix.arch }}"
           node --import tsx scripts/release/macos/package-macos.ts --arch "$arch" --version "$version" --output dist --skip-build
-          node --import tsx scripts/release/macos/finalize-macos.ts --mode developer-id --app dist/Cartapacio.app --version "$version" --arch "$arch" --output-dir dist
+          node --import tsx scripts/release/macos/finalize-macos.ts --mode adhoc --app dist/Cartapacio.app --version "$version" --arch "$arch" --output-dir dist
 
-      - name: Validate signed macOS ZIP assets
+      - name: Validate macOS ZIP assets
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
@@ -238,14 +197,6 @@ jobs:
           unzip -l "$zip" | grep -F 'Cartapacio.app/Contents/MacOS/Cartapacio' >/dev/null
           unzip -l "$zip" | grep -F 'Cartapacio.app/Contents/MacOS/cartapacio-mcp' >/dev/null
           unzip -l "$zip" | grep -F 'Cartapacio.app/Contents/Resources/locale/cartapacio.es.json' >/dev/null
-
-      - name: Clean up temporary signing keychain
-        if: always()
-        run: |
-          set -euo pipefail
-          if [ -n "${MACOS_KEYCHAIN_PATH:-}" ] && [ -f "$MACOS_KEYCHAIN_PATH" ]; then
-            security delete-keychain "$MACOS_KEYCHAIN_PATH" || true
-          fi
 
       - uses: actions/upload-artifact@v7
         with:
@@ -289,40 +240,6 @@ jobs:
         shell: bash
         run: bash scripts/release/check-release-metadata.sh "${GITHUB_REF_NAME}"
 
-      - name: Fail closed when Windows Authenticode signing secrets are missing
-        shell: pwsh
-        env:
-          WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
-          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $missing = @()
-          foreach ($name in @('WINDOWS_CERTIFICATE_PFX', 'WINDOWS_CERTIFICATE_PASSWORD')) {
-            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
-              Write-Host "::error::Missing required Windows release secret: $name"
-              $missing += $name
-            }
-          }
-          if ($missing.Count -gt 0) { exit 1 }
-
-      - name: Locate Windows SDK signtool
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $signtool = Get-Command signtool.exe -ErrorAction SilentlyContinue
-          if ($signtool) {
-            Add-Content -Path $env:GITHUB_ENV -Value "WINDOWS_SIGNTOOL=$($signtool.Source)"
-          } else {
-            $roots = @([Environment]::GetFolderPath('ProgramFilesX86'), [Environment]::GetFolderPath('ProgramFiles')) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
-            $candidates = foreach ($root in $roots) {
-              Get-ChildItem -Path $root -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
-                Where-Object { $_.FullName -match '\\x64\\' }
-            }
-            $selected = $candidates | Sort-Object FullName -Descending | Select-Object -First 1
-            if (-not $selected) { throw 'signtool.exe was not found in the Windows Kits installation' }
-            Add-Content -Path $env:GITHUB_ENV -Value "WINDOWS_SIGNTOOL=$($selected.FullName)"
-          }
-
       - name: Validate translation catalogs
         shell: bash
         run: bash scripts/i18n/i18n.sh check
@@ -338,18 +255,15 @@ jobs:
           node --import tsx scripts/release/windows/package-windows.ts --version $version --output dist --skip-build --stage-only
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Sign and finalize Windows ZIP
+      - name: Finalize unsigned Windows ZIP
         shell: pwsh
-        env:
-          WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
-          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
           $ErrorActionPreference = 'Stop'
           $version = $env:GITHUB_REF_NAME -replace '^v', ''
-          node --import tsx scripts/release/windows/finalize-windows.ts --mode signed --bundle dist/Cartapacio-win32-x64 --version $version --arch x64 --output-dir dist
+          node --import tsx scripts/release/windows/finalize-windows.ts --mode unsigned --bundle dist/Cartapacio-win32-x64 --version $version --arch x64 --output-dir dist
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Validate signed Windows ZIP and run installer smoke
+      - name: Validate unsigned Windows ZIP and run installer smoke
         shell: pwsh
         timeout-minutes: 10
         run: |
@@ -448,6 +362,21 @@ jobs:
             test -s "dist/cartapacio-locale-${locale}.mo"
           done < po/LINGUAS
 
+      - name: Prepare release notes
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          awk -v heading="## [${version}]" '
+            $0 == heading || index($0, heading " - ") == 1 { capture = 1; next }
+            capture && /^## \[/ { exit }
+            capture { print }
+          ' CHANGELOG.md > dist/release-notes.md
+          test -s dist/release-notes.md
+          cat >> dist/release-notes.md <<'NOTES'
+
+          > **Build verification note:** macOS builds are ad-hoc signed and not notarized; Windows builds are unsigned. On macOS, if the app is blocked, allow it in **System Settings → Privacy & Security → Open Anyway**. On Windows, if SmartScreen warns about an unknown publisher, choose **More info → Run anyway**. Verify every download against its published SHA-256 checksum.
+          NOTES
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -457,6 +386,7 @@ jobs:
           assets=(dist/cartapacio-linux-*.tar.gz dist/cartapacio-linux-*.tar.gz.sha256 dist/cartapacio_*.deb dist/cartapacio_*.deb.sha256 dist/cartapacio-*.rpm dist/cartapacio-*.rpm.sha256 dist/Cartapacio-*.zip dist/Cartapacio-*.zip.sha256 dist/cartapacio-locale-*.mo)
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
+            gh release edit "$GITHUB_REF_NAME" --notes-file dist/release-notes.md
           else
-            gh release create "$GITHUB_REF_NAME" "${assets[@]}" --title "Cartapacio ${GITHUB_REF_NAME#v}" --generate-notes
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" --title "Cartapacio ${GITHUB_REF_NAME#v}" --notes-file dist/release-notes.md
           fi

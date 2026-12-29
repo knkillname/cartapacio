@@ -125,18 +125,6 @@ ${logger}
 if [ "\${FAKE_CODESIGN_FAIL:-0}" = "1" ]; then exit 1; fi
 exit 0
 `,
-    spctl: `#!/usr/bin/env bash
-set -euo pipefail
-${logger}
-if [ "\${FAKE_SPCTL_FAIL:-0}" = "1" ]; then exit 1; fi
-exit 0
-`,
-    xcrun: `#!/usr/bin/env bash
-set -euo pipefail
-${logger}
-if [ "\${FAKE_STAPLER_FAIL:-0}" = "1" ] && [ "\${1:-}" = "stapler" ]; then exit 1; fi
-exit 0
-`,
     ditto: `#!/usr/bin/env bash
 set -euo pipefail
 ${logger}
@@ -242,7 +230,7 @@ function fileSnapshot(files: string[]): Record<string, string> {
 }
 
 describe.skipIf(process.platform === 'win32')('macOS one-line installer', () => {
-  it('latest release resolves the tag, verifies checksum/signature/notarization, and installs default layout', () => {
+  it('latest release resolves the tag, verifies checksum/signature, and installs default layout', () => {
     const home = tempDir('macos-home-latest');
     mkdirSync(home, { recursive: true });
     const fixture = createReleaseFixture();
@@ -265,7 +253,9 @@ describe.skipIf(process.platform === 'win32')('macOS one-line installer', () => 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('Downloading Cartapacio (1.2.3)...');
     expect(result.stdout).toContain('Verifying SHA-256 checksum...');
-    expect(result.stdout).toContain('Verifying code signature and notarization...');
+    expect(result.stdout).toContain('Verifying code signature...');
+    expect(result.stdout).toContain('ad-hoc signed and not notarized');
+    expect(result.stdout).toContain('Open Anyway');
     expect(result.stdout).toContain(`Installing Cartapacio in ${join(home, 'Applications')}...`);
     expect(result.stdout).toContain('Cartapacio installed successfully.');
 
@@ -309,20 +299,7 @@ describe.skipIf(process.platform === 'win32')('macOS one-line installer', () => 
           call.some((arg) => arg.endsWith('/Cartapacio.app'))
       )
     ).toBe(true);
-    expect(
-      calls.some(
-        (call) =>
-          call[0] === 'spctl' &&
-          call.includes('--assess') &&
-          call.includes('--type') &&
-          call.includes('execute')
-      )
-    ).toBe(true);
-    expect(
-      calls.some(
-        (call) => call[0] === 'xcrun' && call.includes('stapler') && call.includes('validate')
-      )
-    ).toBe(true);
+    expect(calls.some((call) => call[0] === 'spctl' || call[0] === 'xcrun')).toBe(false);
     expect(
       calls.some((call) => call[0] === 'ditto' && call.includes('-x') && call.includes('-k'))
     ).toBe(true);
@@ -436,7 +413,7 @@ describe.skipIf(process.platform === 'win32')('macOS one-line installer', () => 
     expect(noPath.stdout).toContain('export PATH="');
   });
 
-  it('checksum, missing-checksum, invalid-archive, and signature/Gatekeeper/notarization failures preserve existing installs', () => {
+  it('checksum, missing-checksum, invalid-archive, and signature failures preserve existing installs', () => {
     const home = tempDir('macos-home-failures');
     mkdirSync(home, { recursive: true });
     const fixture = createReleaseFixture();
@@ -522,9 +499,7 @@ describe.skipIf(process.platform === 'win32')('macOS one-line installer', () => 
     expect(fileSnapshot(installedFiles)).toEqual(before);
 
     for (const [flag, message] of [
-      ['FAKE_CODESIGN_FAIL', 'Signature verification failed.'],
-      ['FAKE_SPCTL_FAIL', 'Gatekeeper assessment failed.'],
-      ['FAKE_STAPLER_FAIL', 'Notarization validation failed.']
+      ['FAKE_CODESIGN_FAIL', 'Signature verification failed.']
     ] as const) {
       const failed = runInstaller(
         ['--version', fixture.version, '--prefix', prefix, '--no-modify-path'],

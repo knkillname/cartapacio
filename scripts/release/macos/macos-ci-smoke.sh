@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # macOS CI installer/update smoke for an ad-hoc signed Cartapacio ZIP.
 #
-# Pull-request and main-branch macOS artifacts are ad-hoc signed rather than
-# Developer ID signed/notarized, so Gatekeeper/stapler checks are stubbed here
-# while checksum, real codesign verification, ditto extraction, MCP launcher,
-# atomic replacement, repair, and user-data preservation run on macOS. Signed
-# tag releases verify real Gatekeeper and notarization in finalize-macos.ts.
+# Release and development macOS artifacts are ad-hoc signed and not notarized,
+# so checksum verification, real codesign verification, ditto extraction, MCP
+# launcher, atomic replacement, repair, and user-data preservation run here.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 TSX_LOADER="${CARTAPACIO_TSX_LOADER:-$(cd "$ROOT" && node -p "require('node:url').pathToFileURL(require.resolve('tsx')).href")}"
@@ -39,17 +37,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-mkdir -p "$SMOKE_DIR/stubs" "$SMOKE_DIR/home"
-cat >"$SMOKE_DIR/stubs/spctl" <<'STUB'
-#!/bin/sh
-exit 0
-STUB
-cat >"$SMOKE_DIR/stubs/xcrun" <<'STUB'
-#!/bin/sh
-exit 0
-STUB
-chmod 0755 "$SMOKE_DIR/stubs/spctl" "$SMOKE_DIR/stubs/xcrun"
-export PATH="$SMOKE_DIR/stubs:$PATH"
+mkdir -p "$SMOKE_DIR/home"
 
 PREFIX="$SMOKE_DIR/prefix"
 run_install() {
