@@ -8371,8 +8371,8 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/electron/scenario-caps-trash.test.ts
-        title: persistent trash storage scenarios stores a pending directory page tree
-          in trash without creating a content file
+        title: notebook-local Trash and plugin behavior stores a pending directory page
+          tree under the notebook hidden Trash and restores it
   - spec: notebook-trash
     requirement: Persistent deletion trash storage
     scenario: Trash failure aborts deletion safely
@@ -8380,8 +8380,8 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/electron/scenario-caps-trash.test.ts
-        title: persistent trash storage scenarios aborts page and resource deletion
-          safely when the trash directory cannot be written
+        title: notebook-local Trash and plugin behavior aborts page and resource deletion
+          safely when the notebook Trash cannot be written
       - type: test
         runner: vitest
         file: tests/component/scenario-caps-trash.test.ts
@@ -8394,8 +8394,8 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/electron/scenario-caps-trash.test.ts
-        title: persistent trash storage scenarios keeps a deleted page in trash and
-          restorable after dismissing undo and restarting
+        title: notebook-local Trash and plugin behavior keeps a deleted page in its
+          notebook Trash and restorable after restarting
   - spec: notebook-trash
     requirement: Trash dialog listing and accessibility
     scenario: Trash is accessible and localized
@@ -8413,8 +8413,8 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/electron/scenario-caps-trash.test.ts
-        title: permanent deletion trash boundary scenarios permanently removes only the
-          stored trash copy and leaves every outside file untouched
+        title: notebook-local Trash and plugin behavior permanently removes only the
+          notebook hidden Trash copy and leaves every other file untouched
   - spec: productivity-workflow
     requirement: Configurable productivity layout
     scenario: Repointing leaves existing notes untouched
@@ -8625,8 +8625,8 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/component/scenario-nav-shell.test.ts
-        title: notebook interface scenarios opens the notebook folder chooser with
-          Ctrl+O
+        title: notebook interface scenarios opens the HIG notebook picker and folder
+          chooser with Ctrl+O
   - spec: notebook-interface
     requirement: Keyboard shortcuts and accessible controls
     scenario: Accessible labels and tooltips
@@ -11386,3 +11386,1059 @@ scenarios:
       - type: manual
         document: docs/development/verification.md
         section: Windows verification and CI dry-run artifacts
+  - spec: mcp-server
+    requirement: MCP runtime safety and concurrency
+    scenario: Archive lock lifecycle follows server shutdown
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-archive.test.ts
+        title: MCP ZIP notebook runtime rejects concurrent writers and releases or rolls back archive locks
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-stdio.test.ts
+        title: MCP production bundle and CLI serves an authorized ZIP notebook root and releases its lock on clean EOF
+  - spec: mcp-server
+    requirement: MCP runtime safety and concurrency
+    scenario: Archive writer lock coordinates with desktop and other MCP processes
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-archive.test.ts
+        title: MCP ZIP notebook runtime rejects concurrent writers and releases or rolls back archive locks
+  - spec: mcp-server
+    requirement: Notebook and page read tools
+    scenario: Archive read-only calls preserve ZIP integrity
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-archive.test.ts
+        title: MCP ZIP notebook runtime reads archive notebooks without modifying archive entries or app state
+  - spec: mcp-server
+    requirement: Page CRUD tools
+    scenario: Archive mutations commit atomically
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-archive.test.ts
+        title: MCP ZIP notebook runtime writes pages and resources atomically inside archives and keeps unknown entries
+  - spec: mcp-server
+    requirement: Trash and configuration tools
+    scenario: Archive Trash and configuration stay inside the ZIP
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-archive.test.ts
+        title: MCP ZIP notebook runtime stores archive Trash and config inside the ZIP and enforces plugin gating
+  - spec: mcp-server
+    requirement: Trash and configuration tools
+    scenario: Cross-workspace Trash entry is rejected
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-trash-plugin.test.ts
+        title: MCP Trash plugin gating and workspace isolation isolates Trash entries per workspace and rejects cross-workspace access
+  - spec: mcp-server
+    requirement: Trash and configuration tools
+    scenario: Inactive Trash plugin returns structured error
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-trash-plugin.test.ts
+        title: MCP Trash plugin gating and workspace isolation rejects Trash tools and deletions when the trash plugin is inactive
+  - spec: mcp-server
+    requirement: Trash and configuration tools
+    scenario: Trash operations stay inside the authorized workspace
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-trash-plugin.test.ts
+        title: MCP Trash plugin gating and workspace isolation isolates Trash entries per workspace and rejects cross-workspace access
+  - spec: note-management
+    requirement: Delete a note with undo
+    scenario: Inactive plugin deletion uses memory-only undo
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: memory-only Undo when the Trash plugin is inactive deletes and restores pages and resources without a persistent Trash id
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: notebook-local Trash and plugin behavior uses memory-only undo and no persistent Trash when the trash plugin is disabled
+  - spec: note-management
+    requirement: Delete a note with undo
+    scenario: Toast closes without undo with active plugin
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-nav-management.test.ts
+        title: note management scenarios keeps a deleted page deleted when the toast is dismissed without Undo
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: notebook-local Trash and plugin behavior keeps a deleted page in its notebook Trash and restorable after restarting
+  - spec: note-management
+    requirement: Delete a note with undo
+    scenario: Toast closes without undo with inactive plugin
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: memory-only Undo when the Trash plugin is inactive deletes and restores pages and resources without a persistent Trash id
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-nav-management.test.ts
+        title: note management scenarios keeps a deleted page deleted when the toast is dismissed without Undo
+  - spec: notebook-archive
+    requirement: Archive external watcher and reconcile
+    scenario: Corrupt external archive is non-fatal
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: archive watcher, strict conflicts, Trash, and assets shows a non-fatal error and keeps the snapshot when the archive becomes corrupt externally
+  - spec: notebook-archive
+    requirement: Archive external watcher and reconcile
+    scenario: Dirty editor is preserved on external archive change
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-content-performance.test.ts
+        title: external watcher changes and dirty editor safety preserves dirty editor content across external changes and presents conflict choices on explicit save
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: archive watcher, strict conflicts, Trash, and assets reloads clean external changes and returns strict conflict on dirty save without rebase
+  - spec: notebook-archive
+    requirement: Archive external watcher and reconcile
+    scenario: External archive edit refreshes notebook state
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: archive watcher, strict conflicts, Trash, and assets reloads clean external changes and returns strict conflict on dirty save without rebase
+  - spec: notebook-archive
+    requirement: Archive external watcher and reconcile
+    scenario: Own commit does not reload the notebook
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: archive watcher, strict conflicts, Trash, and assets suppresses watcher echoes for its own archive commit
+  - spec: notebook-archive
+    requirement: Archive internal Trash namespace
+    scenario: Active plugin delete commits Trash snapshot and removal atomically
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: archive watcher, strict conflicts, Trash, and assets uses the Trash plugin inside archives and keeps folder-opener assets available
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: archive watcher, strict conflicts, Trash, and assets keeps the previous archive and page intact when a Trash delete commit fails
+  - spec: notebook-archive
+    requirement: Archive internal Trash namespace
+    scenario: Archive Trash entries remain invisible
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces excludes hidden and ignored archive entries and keeps reserved Trash out of jobs
+  - spec: notebook-archive
+    requirement: Archive internal Trash namespace
+    scenario: Disabled plugin preserves existing hidden archive Trash
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: archive watcher, strict conflicts, Trash, and assets preserves existing archive Trash entries while the plugin is disabled and restores visibility
+  - spec: notebook-archive
+    requirement: Archive internal Trash namespace
+    scenario: Emptying archive Trash preserves notebook content
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: archive watcher, strict conflicts, Trash, and assets deletes and empties archive Trash entries atomically and entries travel with the archive
+  - spec: notebook-archive
+    requirement: Archive internal Trash namespace
+    scenario: Inactive plugin delete writes no archive Trash entry
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: archive watcher, strict conflicts, Trash, and assets writes no persistent archive Trash while disabled and keeps memory-only undo working
+  - spec: notebook-archive
+    requirement: Archive internal Trash namespace
+    scenario: Restore from archive Trash is atomic
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: archive watcher, strict conflicts, Trash, and assets uses the Trash plugin inside archives and keeps folder-opener assets available
+  - spec: notebook-archive
+    requirement: Archive path safety and bounded extraction
+    scenario: Duplicate or case-colliding entries are rejected
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZIP codec rejects unsafe names, duplicates, case collisions, symlinks, encryption, and bad checksums
+  - spec: notebook-archive
+    requirement: Archive path safety and bounded extraction
+    scenario: Oversized or bomb-like entry is rejected
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZIP codec rejects unsafe names, duplicates, case collisions, symlinks, encryption, and bad checksums
+  - spec: notebook-archive
+    requirement: Archive path safety and bounded extraction
+    scenario: Reserved entries stay hidden from notebook paths
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing keeps reserved Trash entries hidden from user paths and persists them with the archive
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces excludes hidden and ignored archive entries and keeps reserved Trash out of jobs
+  - spec: notebook-archive
+    requirement: Archive path safety and bounded extraction
+    scenario: Symlink or special entry is rejected
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZIP codec rejects unsafe names, duplicates, case collisions, symlinks, encryption, and bad checksums
+  - spec: notebook-archive
+    requirement: Archive path safety and bounded extraction
+    scenario: Traversal or absolute entry is rejected
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZIP codec rejects unsafe names, duplicates, case collisions, symlinks, encryption, and bad checksums
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces rejects malformed, unsafe, or encrypted archives without changing the active notebook
+  - spec: notebook-archive
+    requirement: Archive workspace identity and background jobs
+    scenario: Archive identity persists across reopen
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces restores the last archive and last page on startup and reports unavailable archives
+  - spec: notebook-archive
+    requirement: Archive workspace identity and background jobs
+    scenario: Background jobs operate on archives
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces runs scan, search, and tasks jobs against archives and authorizes valid ZIP MCP roots
+  - spec: notebook-archive
+    requirement: Archive workspace identity and background jobs
+    scenario: Invalid archive selection keeps current state
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces rejects malformed, unsafe, or encrypted archives without changing the active notebook
+  - spec: notebook-archive
+    requirement: Archive workspace identity and background jobs
+    scenario: Recovery and cache stay outside archives
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces opens an existing archive without creating configuration or rewriting it
+  - spec: notebook-archive
+    requirement: Archive writer locking and external-change detection
+    scenario: Concurrent writers cannot silently clobber
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing detects sidecar locks, stale locks, and external fingerprint changes
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: archive watcher, strict conflicts, Trash, and assets recovers stale locks and rejects a live second writer
+  - spec: notebook-archive
+    requirement: Archive writer locking and external-change detection
+    scenario: External repack is detected before overwrite
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing detects sidecar locks, stale locks, and external fingerprint changes
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: archive watcher, strict conflicts, Trash, and assets reloads clean external changes and returns strict conflict on dirty save without rebase
+  - spec: notebook-archive
+    requirement: Archive writer locking and external-change detection
+    scenario: Lock release follows workspace lifecycle
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: archive watcher, strict conflicts, Trash, and assets recovers stale locks and rejects a live second writer
+  - spec: notebook-archive
+    requirement: Archive writer locking and external-change detection
+    scenario: Stale lock is recovered
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing recovers expired live leases and cleans temporary files when the writer lock is lost
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: archive watcher, strict conflicts, Trash, and assets recovers stale locks and rejects a live second writer
+  - spec: notebook-archive
+    requirement: Archive-backed resources and temporary extraction
+    scenario: Archive image renders through the asset protocol
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/archive-adapters.test.ts
+        title: archive asset protocol and temporary opener serves archive images asynchronously and rejects traversal, hidden, non-image, and missing targets
+  - spec: notebook-archive
+    requirement: Archive-backed resources and temporary extraction
+    scenario: Archive resource opens with the system handler
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/archive-adapters.test.ts
+        title: archive asset protocol and temporary opener extracts archive resources with private permissions, cleans on close, and sweeps 24-hour leftovers
+  - spec: notebook-archive
+    requirement: Archive-backed resources and temporary extraction
+    scenario: Blocked executable resource is not extracted
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/archive-adapters.test.ts
+        title: archive asset protocol and temporary opener extracts archive resources with private permissions, cleans on close, and sweeps 24-hour leftovers
+  - spec: notebook-archive
+    requirement: Archive-backed resources and temporary extraction
+    scenario: Unsafe archive asset requests are rejected
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/archive-adapters.test.ts
+        title: archive asset protocol and temporary opener serves archive images asynchronously and rejects traversal, hidden, non-image, and missing targets
+      - type: test
+        runner: vitest
+        file: tests/electron/archive-adapters.test.ts
+        title: archive asset protocol and temporary opener extracts archive resources with private permissions, cleans on close, and sweeps 24-hour leftovers
+  - spec: notebook-archive
+    requirement: Live-editing ZIP storage adapter
+    scenario: Failed commit preserves the previous archive
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing recovers expired live leases and cleans temporary files when the writer lock is lost
+  - spec: notebook-archive
+    requirement: Live-editing ZIP storage adapter
+    scenario: Folder-only capabilities are declared truthfully
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing reads, stages, and commits raw-copied unchanged entries atomically with one transaction
+  - spec: notebook-archive
+    requirement: Live-editing ZIP storage adapter
+    scenario: Multi-write operation makes one archive commit
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing reads, stages, and commits raw-copied unchanged entries atomically with one transaction
+  - spec: notebook-archive
+    requirement: Live-editing ZIP storage adapter
+    scenario: Saving a page updates the archive atomically
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing reads, stages, and commits raw-copied unchanged entries atomically with one transaction
+  - spec: notebook-archive
+    requirement: Live-editing ZIP storage adapter
+    scenario: Unchanged entries are not recompressed
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing preserves unknown entry metadata, method, and compressed bytes across commits
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing rewrites a large-asset archive by raw-copying unchanged payloads within a bounded time
+  - spec: notebook-archive
+    requirement: Open archive dialog and creation flow
+    scenario: New action offers folder and ZIP choices
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/notebook-picker.test.ts
+        title: HIG notebook picker dialog offers localized Folder and ZIP choices for open and chooses ZIP
+  - spec: notebook-archive
+    requirement: Open archive dialog and creation flow
+    scenario: New ZIP notebook is initialized
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces creates a new ZIP notebook without overwriting existing paths, opens it, edits, and reopens
+  - spec: notebook-archive
+    requirement: Open archive dialog and creation flow
+    scenario: New ZIP notebook never overwrites an existing path
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces creates a new ZIP notebook without overwriting existing paths, opens it, edits, and reopens
+  - spec: notebook-archive
+    requirement: Open archive dialog and creation flow
+    scenario: No system-wide ZIP association is registered
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/archive-adapters.test.ts
+        title: archive asset protocol and temporary opener exposes pickNotebook in the dialog port and registers no OS-wide ZIP association
+  - spec: notebook-archive
+    requirement: Open archive dialog and creation flow
+    scenario: Open action uses HIG picker dialog
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/notebook-picker.test.ts
+        title: HIG notebook picker dialog offers localized Folder and ZIP choices for open and chooses ZIP
+  - spec: notebook-archive
+    requirement: ZIP notebook container format
+    scenario: Encrypted or unsupported archives are rejected
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZIP codec rejects unsafe names, duplicates, case collisions, symlinks, encryption, and bad checksums
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces rejects malformed, unsafe, or encrypted archives without changing the active notebook
+  - spec: notebook-archive
+    requirement: ZIP notebook container format
+    scenario: Standard ZIP extracts as a notebook
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZIP codec reads a fixture produced by an independent standard ZIP tool
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces creates a new ZIP notebook without overwriting existing paths, opens it, edits, and reopens
+  - spec: notebook-archive
+    requirement: ZIP notebook container format
+    scenario: Unknown entries are preserved
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing preserves unknown entry metadata, method, and compressed bytes across commits
+  - spec: notebook-archive
+    requirement: ZIP notebook container format
+    scenario: Wrapper directory is not auto-unwrapped
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces keeps strict root layout and does not auto-unwrap a wrapper directory
+  - spec: notebook-archive
+    requirement: ZIP notebook container format
+    scenario: Zip64 limits are supported
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZIP codec supports Zip64 extended records and standard archives above 65,535 entries
+  - spec: notebook-configuration
+    requirement: Archive notebook default configuration
+    scenario: Archive default configuration failure is non-fatal
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-startup-config.test.ts
+        title: startup configuration failure scenarios continues opening a new notebook when default configuration creation fails
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-nav-config-journal.test.ts
+        title: notebook configuration and journal scenarios shows a warning toast when default configuration creation fails and keeps the notebook open
+  - spec: notebook-configuration
+    requirement: Archive notebook default configuration
+    scenario: Existing archive open does not create config
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces opens an existing archive without creating configuration or rewriting it
+  - spec: notebook-configuration
+    requirement: Archive notebook default configuration
+    scenario: Existing ZIP configuration is preserved
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces preserves existing archive configuration and prefers the configured initial page
+  - spec: notebook-configuration
+    requirement: Archive notebook default configuration
+    scenario: New ZIP notebook gets default configuration
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces creates a new ZIP notebook without overwriting existing paths, opens it, edits, and reopens
+  - spec: notebook-configuration
+    requirement: Archive notebook default configuration
+    scenario: New ZIP notebook stores configuration inside the archive
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces creates a new ZIP notebook without overwriting existing paths, opens it, edits, and reopens
+  - spec: notebook-configuration
+    requirement: Trash retention configuration
+    scenario: Absent retention disables automatic emptying
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: automatic Trash retention does not write when nothing is expired and skips expiration without retention or plugin
+  - spec: notebook-configuration
+    requirement: Trash retention configuration
+    scenario: Disabling automatic emptying removes the key
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/config.test.ts
+        title: format-preserving config edits adds, updates, and removes Trash retention without losing formatting
+  - spec: notebook-configuration
+    requirement: Trash retention configuration
+    scenario: Failed retention write keeps previous configuration
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: Trash retention settings controls shows the static plugin row, switch and drop-down with 30d default and format-preserving edits
+  - spec: notebook-configuration
+    requirement: Trash retention configuration
+    scenario: Format-preserving retention updates
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/config.test.ts
+        title: format-preserving config edits adds, updates, and removes Trash retention without losing formatting
+  - spec: notebook-configuration
+    requirement: Trash retention configuration
+    scenario: Invalid retention value is ignored per key
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/config.test.ts
+        title: notebook config parser accepts only discrete Trash retention tokens and reports invalid values
+  - spec: notebook-configuration
+    requirement: Trash retention configuration
+    scenario: Valid retention tokens are read
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/trash-retention.test.ts
+        title: Trash retention policy exposes the six allowed tokens, 30d default, and 30-minute Nyquist cadence
+  - spec: notebook-configuration
+    requirement: Trash retention settings control
+    scenario: Choosing a period updates the token
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: Trash retention settings controls shows the static plugin row, switch and drop-down with 30d default and format-preserving edits
+  - spec: notebook-configuration
+    requirement: Trash retention settings control
+    scenario: Enabling automatic emptying selects 30 days by default
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: Trash retention settings controls shows the static plugin row, switch and drop-down with 30d default and format-preserving edits
+  - spec: notebook-configuration
+    requirement: Trash retention settings control
+    scenario: Retention controls are keyboard accessible and localized
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: Trash retention settings controls localizes the Trash plugin identity in every shipped locale
+  - spec: notebook-configuration
+    requirement: Trash retention settings control
+    scenario: Retention controls hide when Trash plugin is inactive
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: Trash plugin menu visibility hides Trash without an active notebook or active plugin and shows it otherwise
+  - spec: notebook-configuration
+    requirement: Trash retention settings control
+    scenario: Settings dialog shows stored period
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: Trash retention settings controls shows the static plugin row, switch and drop-down with 30d default and format-preserving edits
+  - spec: notebook-configuration
+    requirement: Trash retention settings control
+    scenario: Switching automatic emptying off disables the drop-down
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: Trash retention settings controls shows the static plugin row, switch and drop-down with 30d default and format-preserving edits
+  - spec: notebook-interface
+    requirement: Primary menu
+    scenario: Trash menu item depends on notebook and plugin
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: Trash plugin menu visibility hides Trash without an active notebook or active plugin and shows it otherwise
+  - spec: notebook-interface
+    requirement: Restore last archive notebook and window size
+    scenario: Last archive unavailable
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces restores the last archive and last page on startup and reports unavailable archives
+  - spec: notebook-interface
+    requirement: Restore last archive notebook and window size
+    scenario: Opening and resizing does not write into the archive
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces opens an existing archive without creating configuration or rewriting it
+  - spec: notebook-interface
+    requirement: Restore last archive notebook and window size
+    scenario: Reopen last archive on startup
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces restores the last archive and last page on startup and reports unavailable archives
+  - spec: notebook-trash
+    requirement: Automatic Trash retention
+    scenario: Absent retention or inactive plugin preserves entries
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: automatic Trash retention does not write when nothing is expired and skips expiration without retention or plugin
+  - spec: notebook-trash
+    requirement: Automatic Trash retention
+    scenario: Checks run at most every 30 minutes while open
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/trash-retention-scheduler.test.ts
+        title: Trash retention scheduler cadence runs on open and at most once every 30 minutes, serializing runs and cleaning up on stop
+  - spec: notebook-trash
+    requirement: Automatic Trash retention
+    scenario: Each allowed period maps to its age threshold
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/trash-retention.test.ts
+        title: Trash retention policy expires only entries strictly older than each duration and ignores invalid timestamps
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: automatic Trash retention expires entries by age for every token on open, silently, and leaves other files unchanged
+  - spec: notebook-trash
+    requirement: Automatic Trash retention
+    scenario: Expired entries are removed on notebook open
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: automatic Trash retention expires entries by age for every token on open, silently, and leaves other files unchanged
+  - spec: notebook-trash
+    requirement: Automatic Trash retention
+    scenario: Manual Trash remains available when retention is off
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: automatic Trash retention does not write when nothing is expired and skips expiration without retention or plugin
+  - spec: notebook-trash
+    requirement: Automatic Trash retention
+    scenario: Retention failure is non-fatal
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: automatic Trash retention reports retention failure as a non-fatal toast and keeps the expired entry
+  - spec: notebook-trash
+    requirement: Automatic Trash retention
+    scenario: Routine expiration is silent
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: automatic Trash retention expires entries by age for every token on open, silently, and leaves other files unchanged
+  - spec: notebook-trash
+    requirement: In-memory deletion undo when Trash plugin is inactive
+    scenario: Closing the toast discards the snapshot
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-nav-management.test.ts
+        title: note management scenarios keeps a deleted page deleted when the toast is dismissed without Undo
+  - spec: notebook-trash
+    requirement: In-memory deletion undo when Trash plugin is inactive
+    scenario: Page deletion skips persistent Trash
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: memory-only Undo when the Trash plugin is inactive deletes and restores pages and resources without a persistent Trash id
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: notebook-local Trash and plugin behavior uses memory-only undo and no persistent Trash when the trash plugin is disabled
+  - spec: notebook-trash
+    requirement: In-memory deletion undo when Trash plugin is inactive
+    scenario: Resource deletion skips persistent Trash
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: memory-only Undo when the Trash plugin is inactive deletes and restores pages and resources without a persistent Trash id
+  - spec: notebook-trash
+    requirement: In-memory deletion undo when Trash plugin is inactive
+    scenario: Undo restores from the in-memory snapshot
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: memory-only Undo when the Trash plugin is inactive deletes and restores pages and resources without a persistent Trash id
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: notebook-local Trash and plugin behavior uses memory-only undo and no persistent Trash when the trash plugin is disabled
+  - spec: notebook-trash
+    requirement: Legacy app-data trash migration
+    scenario: Inactive plugin defers migration
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: legacy app-data Trash migration defers migration while the plugin is inactive and reports non-fatal failures
+  - spec: notebook-trash
+    requirement: Legacy app-data trash migration
+    scenario: Matching legacy entry migrates on open
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: legacy app-data Trash migration migrates matching entries, preserves orphans, and is idempotent across repeated opens
+  - spec: notebook-trash
+    requirement: Legacy app-data trash migration
+    scenario: Migration failure preserves recovery data
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: legacy app-data Trash migration defers migration while the plugin is inactive and reports non-fatal failures
+  - spec: notebook-trash
+    requirement: Legacy app-data trash migration
+    scenario: Orphan legacy entries remain in app data
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: legacy app-data Trash migration migrates matching entries, preserves orphans, and is idempotent across repeated opens
+  - spec: notebook-trash
+    requirement: Legacy app-data trash migration
+    scenario: Repeated opens do not duplicate entries
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: legacy app-data Trash migration migrates matching entries, preserves orphans, and is idempotent across repeated opens
+  - spec: notebook-trash
+    requirement: Reserved Trash subtree isolation
+    scenario: Scanner ignores the reserved Trash subtree
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces excludes hidden and ignored archive entries and keeps reserved Trash out of jobs
+  - spec: notebook-trash
+    requirement: Reserved Trash subtree isolation
+    scenario: User paths cannot address reserved Trash files
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/trash-retention.test.ts
+        title: notebook Trash reserved paths and plugin descriptor builds hidden reserved paths and rejects unsafe entry ids
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing keeps reserved Trash entries hidden from user paths and persists them with the archive
+  - spec: notebook-trash
+    requirement: Trash dialog listing and accessibility
+    scenario: Each notebook lists only its own Trash
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-trash-plugin.test.ts
+        title: MCP Trash plugin gating and workspace isolation isolates Trash entries per workspace and rejects cross-workspace access
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-caps-trash.test.ts
+        title: trash dialog localization and accessibility scenarios exposes complete translated labels, accessible names, focus order, and confirm prompts in every shipped locale
+  - spec: notebook-workspace
+    requirement: Archive initial notebook page
+    scenario: Archive configured initial page takes precedence
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces preserves existing archive configuration and prefers the configured initial page
+  - spec: notebook-workspace
+    requirement: Archive initial notebook page
+    scenario: Archive namesake resolves from the ZIP stem
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces opens an existing archive without creating configuration or rewriting it
+  - spec: notebook-workspace
+    requirement: Archive initial notebook page
+    scenario: Malformed archive namesake page is not overwritten
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces opens pending namesake folders as drafts and never overwrites malformed namesakes
+  - spec: notebook-workspace
+    requirement: Archive initial notebook page
+    scenario: Matching archive implicit directory page opens as draft
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces opens pending namesake folders as drafts and never overwrites malformed namesakes
+  - spec: notebook-workspace
+    requirement: Archive initial notebook page
+    scenario: Missing archive namesake page is created in Edit
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces creates a new ZIP notebook without overwriting existing paths, opens it, edits, and reopens
+  - spec: notebook-workspace
+    requirement: Archive initial notebook page
+    scenario: Restored archive opens its initial page
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces restores the last archive and last page on startup and reports unavailable archives
+  - spec: notebook-workspace
+    requirement: Discover notebook folder hierarchy
+    scenario: Archive entries follow the same hierarchy rules
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces excludes hidden and ignored archive entries and keeps reserved Trash out of jobs
+  - spec: notebook-workspace
+    requirement: Folder-note page layout
+    scenario: Archive layout uses the same page and bundle paths
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: archive watcher, strict conflicts, Trash, and assets uses the Trash plugin inside archives and keeps folder-opener assets available
+  - spec: notebook-workspace
+    requirement: Open an existing notebook folder
+    scenario: Existing ZIP notebook opens
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces opens an existing archive without creating configuration or rewriting it
+  - spec: notebook-workspace
+    requirement: Open an existing notebook folder
+    scenario: Invalid ZIP notebook is rejected
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces rejects malformed, unsafe, or encrypted archives without changing the active notebook
+  - spec: notebook-workspace
+    requirement: Open notebook from command line or desktop path
+    scenario: Launch with a ZIP notebook argument
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/archive-adapters.test.ts
+        title: archive asset protocol and temporary opener accepts valid ZIP paths in lifecycle validation and rejects invalid archive arguments
+  - spec: notebook-workspace
+    requirement: Open notebook from command line or desktop path
+    scenario: Running instance receives a ZIP notebook path
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/archive-adapters.test.ts
+        title: archive asset protocol and temporary opener accepts valid ZIP paths in lifecycle validation and rejects invalid archive arguments
+  - spec: notebook-workspace
+    requirement: Start a notebook in an empty folder
+    scenario: Existing ZIP notebook open leaves archive unchanged
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces opens an existing archive without creating configuration or rewriting it
+  - spec: notebook-workspace
+    requirement: Start a notebook in an empty folder
+    scenario: New ZIP notebook becomes a notebook
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/workspace-archive.test.ts
+        title: ZIP notebook workspaces creates a new ZIP notebook without overwriting existing paths, opens it, edits, and reopens
+  - spec: page-resources
+    requirement: Archive resource system-handler opening
+    scenario: Archive resource opens from a managed temporary file
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/archive-adapters.test.ts
+        title: archive asset protocol and temporary opener extracts archive resources with private permissions, cleans on close, and sweeps 24-hour leftovers
+  - spec: page-resources
+    requirement: Archive resource system-handler opening
+    scenario: Archive system handler failure shows feedback
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/archive-adapters.test.ts
+        title: archive asset protocol and temporary opener extracts archive resources with private permissions, cleans on close, and sweeps 24-hour leftovers
+  - spec: page-resources
+    requirement: Archive resource system-handler opening
+    scenario: Unsafe archive resource is rejected
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/archive-adapters.test.ts
+        title: archive asset protocol and temporary opener extracts archive resources with private permissions, cleans on close, and sweeps 24-hour leftovers
+  - spec: page-resources
+    requirement: Custom asset protocol containment
+    scenario: Archive traversal and reserved paths are rejected
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/archive-adapters.test.ts
+        title: archive asset protocol and temporary opener serves archive images asynchronously and rejects traversal, hidden, non-image, and missing targets
+  - spec: page-resources
+    requirement: Delete a resource with undo
+    scenario: Active plugin persists the deleted resource
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/resources.test.ts
+        title: resource explorer UI integration shows header toggle, grid/list, opens assets, inline rename error, delete undo toast, and empty state
+      - type: test
+        runner: vitest
+        file: tests/electron/notebook-service.test.ts
+        title: NotebookService open/new/restore and page operations lists/manages page resources with pending materialization, link rewrites, trash undo, and collisions
+  - spec: page-resources
+    requirement: Delete a resource with undo
+    scenario: Inactive plugin uses memory-only undo
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: memory-only Undo when the Trash plugin is inactive deletes and restores pages and resources without a persistent Trash id
+  - spec: shell-plugins
+    requirement: Built-in trash plugin
+    scenario: Disabling hides Trash surfaces and stops persistence
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: Trash plugin menu visibility hides Trash without an active notebook or active plugin and shows it otherwise
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: notebook-local Trash and plugin behavior uses memory-only undo and no persistent Trash when the trash plugin is disabled
+  - spec: shell-plugins
+    requirement: Built-in trash plugin
+    scenario: Enabling restores Trash surfaces and existing entries
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-trash.test.ts
+        title: notebook-local Trash and plugin behavior preserves existing hidden Trash entries while disabled and restores them when re-enabled
+  - spec: shell-plugins
+    requirement: Built-in trash plugin
+    scenario: Localized identity
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: Trash retention settings controls localizes the Trash plugin identity in every shipped locale
+  - spec: shell-plugins
+    requirement: Built-in trash plugin
+    scenario: No Trash entry points without an active notebook or plugin
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: Trash plugin menu visibility hides Trash without an active notebook or active plugin and shows it otherwise
+  - spec: shell-plugins
+    requirement: Built-in trash plugin
+    scenario: Notebook override and global default follow notebook scope
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-caps-plugins.test.ts
+        title: shell plugin keyboard accessibility scenarios makes notebook-scoped plugin switches keyboard reachable, labelled, and dismissible with Esc
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-caps-plugins.test.ts
+        title: persisted shell plugin preference scenarios applies stored shell plugin states after restart across notebooks while respecting overrides
+  - spec: shell-plugins
+    requirement: Built-in trash plugin
+    scenario: Static row remains visible when disabled
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/trash-plugin-settings.test.ts
+        title: Trash retention settings controls shows the static plugin row, switch and drop-down with 30d default and format-preserving edits
+  - spec: shell-plugins
+    requirement: Built-in trash plugin
+    scenario: Trash plugin is registered enabled
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/trash-retention.test.ts
+        title: notebook Trash reserved paths and plugin descriptor registers the single notebook-scoped trash plugin enabled by default
