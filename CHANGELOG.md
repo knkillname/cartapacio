@@ -39,12 +39,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Removed obsolete GTK4/libadwaita installer requirements, the old `--no-install-deps` installer option, and legacy Rust-era tooling and documentation.
 
-### Fixed
-
-- Fixed resource card buttons overflowing their cards at narrow window widths.
-- Fixed saving ZIP notebooks and notebook Trash entries on Windows.
-- Fixed release packaging and validation problems on Linux, macOS, and Windows.
-
 ## [0.3.0] - 2026-12-17
 
 ### Added
