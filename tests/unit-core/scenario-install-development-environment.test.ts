@@ -120,29 +120,36 @@ describe('development environment scenarios', () => {
       expect(verifyText).toContain('rpm');
       expect(verifyText).toContain('cpio');
       expect(verifyText).toContain('file');
-      expect(verify.jobs.rpm).toBeTruthy();
-      expect(verify.jobs['rpm-fedora']).toBeTruthy();
+      expect(verify.jobs.linux).toBeTruthy();
+      expect(verify.jobs.deb).toBeUndefined();
+      expect(verify.jobs.rpm).toBeUndefined();
+      expect(verify.jobs['rpm-fedora']).toBeUndefined();
       const expectedMatrix = expect.arrayContaining([
         expect.objectContaining({
           runner: 'ubuntu-26.04',
           arch: 'x86_64',
+          deb_arch: 'amd64',
           platform: 'linux/amd64'
         }),
         expect.objectContaining({
           runner: 'ubuntu-26.04-arm',
           arch: 'aarch64',
+          deb_arch: 'arm64',
           platform: 'linux/arm64'
         })
       ]);
-      expect(verify.jobs.rpm?.strategy?.matrix?.include).toEqual(expectedMatrix);
-      expect(verify.jobs['rpm-fedora']?.strategy?.matrix?.include).toEqual(expectedMatrix);
-      const upload = verify.jobs.rpm?.steps.find((step) =>
+      expect(verify.jobs.linux?.strategy?.matrix?.include).toEqual(expectedMatrix);
+      const uploads = (verify.jobs.linux?.steps ?? []).filter((step) =>
         step.uses?.startsWith('actions/upload-artifact')
       );
-      expect(upload?.with?.name).toBe('rpm-dry-run-${{ matrix.arch }}');
-      expect(upload?.with?.path).toContain('dist/cartapacio-*.rpm');
-      const fedoraText =
-        verify.jobs['rpm-fedora']?.steps.map((step) => step.run ?? '').join('\n') ?? '';
+      expect(uploads.map((step) => step.with?.name)).toEqual(
+        expect.arrayContaining(['deb-dry-run-${{ matrix.arch }}', 'rpm-dry-run-${{ matrix.arch }}'])
+      );
+      const rpmUpload = uploads.find(
+        (step) => step.with?.name === 'rpm-dry-run-${{ matrix.arch }}'
+      );
+      expect(rpmUpload?.with?.path).toContain('dist/cartapacio-*.rpm');
+      const fedoraText = verify.jobs.linux?.steps.map((step) => step.run ?? '').join('\n') ?? '';
       expect(fedoraText).toContain('docker run --rm --platform "$platform"');
       expect(fedoraText).toContain('fedora:43');
       expect(fedoraText).toContain('scripts/release/linux/rpm-fedora-smoke.sh');

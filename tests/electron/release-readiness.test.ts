@@ -169,14 +169,27 @@ describe('CI workflows and devcontainer', () => {
       jobs: Record<
         string,
         {
+          name?: string;
           if?: unknown;
           'runs-on'?: string;
+          strategy?: {
+            matrix?: {
+              include?: { runner?: string; arch?: string; deb_arch?: string; platform?: string }[];
+            };
+          };
           steps?: { name?: string; run?: string; uses?: string; with?: Record<string, unknown> }[];
         }
       >;
     };
-    for (const job of ['verify', 'deb', 'rpm', 'rpm-fedora', 'macos', 'windows']) {
+    expect(Object.keys(verify.jobs)).toEqual(['verify', 'linux', 'windows', 'macos']);
+    for (const [job, name] of [
+      ['verify', 'Verify'],
+      ['linux', 'Linux'],
+      ['windows', 'Windows'],
+      ['macos', 'MacOS']
+    ] as const) {
       expect(verify.jobs[job], job).toBeTruthy();
+      expect(verify.jobs[job]?.name, job).toBe(name);
       expect(verify.jobs[job]?.if, `${job} must not be gated`).toBeUndefined();
     }
     const verifyText = (verify.jobs.verify?.steps ?? []).map((step) => step.run ?? '').join('\n');
@@ -185,25 +198,51 @@ describe('CI workflows and devcontainer', () => {
     expect(verifyText).not.toContain('if [ -f config/playwright.config.ts ]');
     expect(verifyText).not.toContain('CARTAPACIO_ENABLE_');
 
-    const deb = verify.jobs.deb!;
-    expect(deb['runs-on']).toBe('ubuntu-26.04');
-    const debText = (deb.steps ?? []).map((step) => step.run ?? '').join('\n');
-    expect(debText).toContain(
-      'scripts/release/linux/package-release.sh --arch x86_64 --output dist'
+    const linux = verify.jobs.linux!;
+    expect(linux['runs-on']).toBe('${{ matrix.runner }}');
+    expect(linux.strategy?.matrix?.include).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          runner: 'ubuntu-26.04',
+          arch: 'x86_64',
+          deb_arch: 'amd64',
+          platform: 'linux/amd64'
+        }),
+        expect.objectContaining({
+          runner: 'ubuntu-26.04-arm',
+          arch: 'aarch64',
+          deb_arch: 'arm64',
+          platform: 'linux/arm64'
+        })
+      ])
     );
-    expect(debText).toContain('cartapacio_${version}_amd64.deb');
-    expect(debText).toContain('sha256sum -c');
-    expect(debText).toContain('dpkg-deb --info "$deb"');
-    expect(debText).toContain('dpkg-deb --contents "$deb"');
-    expect(debText).toContain('dpkg-deb --field "$deb" Package');
-    expect(debText).toContain('dpkg-deb --field "$deb" Architecture');
-    const upload = (deb.steps ?? []).find((step) =>
+    const linuxText = (linux.steps ?? []).map((step) => step.run ?? '').join('\n');
+    expect(linuxText).toContain(
+      'scripts/release/linux/package-release.sh --arch "${{ matrix.arch }}" --output dist'
+    );
+    expect(linuxText).toContain('cartapacio_${version}_${deb_arch}.deb');
+    expect(linuxText).toContain('sha256sum -c');
+    expect(linuxText).toContain('dpkg-deb --info "$deb"');
+    expect(linuxText).toContain('dpkg-deb --contents "$deb"');
+    expect(linuxText).toContain('dpkg-deb --field "$deb" Package');
+    expect(linuxText).toContain('dpkg-deb --field "$deb" Architecture');
+    expect(linuxText).toContain('rpm -qp --qf');
+    expect(linuxText).toContain('docker run --rm --platform "$platform"');
+    expect(linuxText).toContain('fedora:43');
+    expect(linuxText).toContain('scripts/release/linux/rpm-fedora-smoke.sh');
+    const uploads = (linux.steps ?? []).filter((step) =>
       step.uses?.startsWith('actions/upload-artifact')
     );
-    expect(upload?.with?.name).toBe('deb-dry-run-x86_64');
-    expect(String(upload?.with?.path)).toContain('dist/cartapacio_*.deb');
-    expect(String(upload?.with?.path)).toContain('dist/cartapacio_*.deb.sha256');
-    expect(upload?.with?.['if-no-files-found']).toBe('error');
+    const debUpload = uploads.find((step) => step.with?.name === 'deb-dry-run-${{ matrix.arch }}');
+    expect(debUpload).toBeTruthy();
+    expect(String(debUpload?.with?.path)).toContain('dist/cartapacio_*.deb');
+    expect(String(debUpload?.with?.path)).toContain('dist/cartapacio_*.deb.sha256');
+    expect(debUpload?.with?.['if-no-files-found']).toBe('error');
+    const rpmUpload = uploads.find((step) => step.with?.name === 'rpm-dry-run-${{ matrix.arch }}');
+    expect(rpmUpload).toBeTruthy();
+    expect(String(rpmUpload?.with?.path)).toContain('dist/cartapacio-*.rpm');
+    expect(String(rpmUpload?.with?.path)).toContain('dist/cartapacio-*.rpm.sha256');
+    expect(rpmUpload?.with?.['if-no-files-found']).toBe('error');
   });
 
   it('devcontainer provides Node, Electron runtime libraries, Playwright display, gettext, and dpkg tooling', () => {

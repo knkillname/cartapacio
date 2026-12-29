@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-29T14:30:00+00:00
+updated: 2026-12-29T15:00:00+00:00
 tags:
   - documentation
   - development
@@ -92,6 +92,8 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 - Scripts organization change (`organize-scripts`) grouped repository automation under `scripts/verify/`, `scripts/coverage/`, `scripts/i18n/`, `scripts/release/linux/`, `scripts/release/macos/`, `scripts/release/windows/`, `scripts/release/smoke/`, and `scripts/lib/`, updating workflows, package scripts, fixtures, tests, specs, documentation, and root-layout contracts without changing behavior.
 
 - CI verification build change (`enable-ci-builds-and-deb`) enabled all push/PR platform verification jobs without opt-in variable gates, made Playwright E2E unconditional, and added an Ubuntu 26.04 Debian `.deb` dry-run build/validation/upload job (`deb-dry-run-x86_64`) with workflow contract coverage.
+
+- Verification workflow grouping change (`group-verification-by-platform`) consolidated Linux packaging and Fedora validation into a named `Linux` matrix job and named the four verification jobs `Verify`, `Linux`, `Windows`, and `MacOS`, preserving all tests/builds and dry-run artifacts.
 
 ## Result
 

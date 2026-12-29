@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   verify:
+    name: Verify
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -52,8 +53,21 @@ jobs:
       - name: Verify scenario coverage
         run: npm run check:scenarios
 
-  deb:
-    runs-on: ubuntu-26.04
+  linux:
+    name: Linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-26.04
+            arch: x86_64
+            deb_arch: amd64
+            platform: linux/amd64
+          - runner: ubuntu-26.04-arm
+            arch: aarch64
+            deb_arch: arm64
+            platform: linux/arm64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
 
@@ -62,7 +76,7 @@ jobs:
           node-version: 24
           cache: npm
 
-      - name: Install Debian packaging dependencies
+      - name: Install Linux packaging dependencies
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
@@ -77,19 +91,25 @@ jobs:
           npm ci
           node -e "require('electron')"
 
-      - name: Build Debian package dry-run artifact
-        run: bash scripts/release/linux/package-release.sh --arch x86_64 --output dist
+      - name: Build Linux release dry-run artifacts
+        run: bash scripts/release/linux/package-release.sh --arch "${{ matrix.arch }}" --output dist
 
-      - name: Validate Debian package dry-run artifact
+      - name: Validate Linux release dry-run artifacts
         run: |
           set -euo pipefail
           version=$(node -p "require('./package.json').version")
-          deb="dist/cartapacio_${version}_amd64.deb"
+          arch="${{ matrix.arch }}"
+          deb_arch="${{ matrix.deb_arch }}"
+          archive="dist/cartapacio-linux-${arch}.tar.gz"
+          test -f "$archive"
+          (cd dist && sha256sum -c "cartapacio-linux-${arch}.tar.gz.sha256")
+          tar -tzf "$archive" | grep -qx "cartapacio-linux-${arch}/cartapacio-mcp"
+          deb="dist/cartapacio_${version}_${deb_arch}.deb"
           test -f "$deb"
-          (cd dist && sha256sum -c "cartapacio_${version}_amd64.deb.sha256")
+          (cd dist && sha256sum -c "cartapacio_${version}_${deb_arch}.deb.sha256")
           test "$(dpkg-deb --field "$deb" Package)" = "cartapacio"
           test "$(dpkg-deb --field "$deb" Version)" = "$version"
-          test "$(dpkg-deb --field "$deb" Architecture)" = "amd64"
+          test "$(dpkg-deb --field "$deb" Architecture)" = "$deb_arch"
           dpkg-deb --field "$deb" Depends | grep -q 'nodejs'
           dpkg-deb --info "$deb" >/dev/null
           dpkg-deb --ctrl-tarfile "$deb" | tar -t | grep -Eq '(^|/)md5sums$'
@@ -108,64 +128,33 @@ jobs:
               exit 1
             }
           done
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: deb-dry-run-x86_64
-          path: |
-            dist/cartapacio_*.deb
-            dist/cartapacio_*.deb.sha256
-          if-no-files-found: error
-
-  rpm:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: ubuntu-26.04
-            arch: x86_64
-            platform: linux/amd64
-          - runner: ubuntu-26.04-arm
-            arch: aarch64
-            platform: linux/arm64
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install RPM packaging dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends \
-            gettext dpkg-dev fakeroot rpm cpio file \
-            libgtk-3-0t64 libatk1.0-0t64 libatk-bridge2.0-0t64 libcairo2 libcups2t64 \
-            libdbus-1-3 libexpat1 libglib2.0-0t64 libpango-1.0-0 libudev1 libx11-6 \
-            libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 \
-            libnss3 libasound2t64 libgbm1 libxss1 libxtst6 libatspi2.0-0 libsecret-1-0
-
-      - name: Install Node dependencies and Electron runtime
-        run: |
-          npm ci
-          node -e "require('electron')"
-
-      - name: Build RPM dry-run artifact
-        run: bash scripts/release/linux/package-release.sh --arch "${{ matrix.arch }}" --output dist
-
-      - name: Validate RPM dry-run artifact
-        run: |
-          set -euo pipefail
-          version=$(node -p "require('./package.json').version")
-          arch="${{ matrix.arch }}"
           rpm="dist/cartapacio-${version}-1.${arch}.rpm"
           test -f "$rpm"
           (cd dist && sha256sum -c "cartapacio-${version}-1.${arch}.rpm.sha256")
           rpm -qp --qf '%{NAME} %{VERSION} %{ARCH}\n' "$rpm" | grep -qx "cartapacio ${version} ${arch}"
           rpm -qp --requires "$rpm" | grep -qx nodejs
           rpm -qpl "$rpm" | grep -qx '/usr/bin/cartapacio-mcp'
+
+      - name: Validate RPM install launch reinstall and remove in Fedora
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          arch="${{ matrix.arch }}"
+          platform="${{ matrix.platform }}"
+          rpm="dist/cartapacio-${version}-1.${arch}.rpm"
+          test -f "$rpm"
+          docker run --rm --platform "$platform" \
+            -v "$PWD:/workspace:ro" \
+            -v "$PWD/dist:/dist:ro" \
+            fedora:43 bash /workspace/scripts/release/linux/rpm-fedora-smoke.sh "/dist/$(basename "$rpm")" /workspace
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb-dry-run-${{ matrix.arch }}
+          path: |
+            dist/cartapacio_*.deb
+            dist/cartapacio_*.deb.sha256
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
         with:
@@ -175,115 +164,8 @@ jobs:
             dist/cartapacio-*.rpm.sha256
           if-no-files-found: error
 
-  rpm-fedora:
-    needs:
-      - rpm
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: ubuntu-26.04
-            arch: x86_64
-            platform: linux/amd64
-          - runner: ubuntu-26.04-arm
-            arch: aarch64
-            platform: linux/arm64
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install TypeScript smoke runner loader
-        run: npm ci --ignore-scripts
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: rpm-dry-run-${{ matrix.arch }}
-          path: dist
-
-      - name: Validate RPM install launch reinstall and remove in Fedora
-        run: |
-          set -euo pipefail
-          arch="${{ matrix.arch }}"
-          platform="${{ matrix.platform }}"
-          rpm=$(find dist -maxdepth 1 -type f -name "cartapacio-*.${arch}.rpm" -print -quit)
-          test -f "$rpm"
-          docker run --rm --platform "$platform" \
-            -v "$PWD:/workspace:ro" \
-            -v "$PWD/dist:/dist:ro" \
-            fedora:43 bash /workspace/scripts/release/linux/rpm-fedora-smoke.sh "/dist/$(basename "$rpm")" /workspace
-
-  macos:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-15
-            arch: arm64
-          - runner: macos-15-intel
-            arch: x64
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install macOS verification dependencies
-        run: |
-          brew install gettext
-          echo "$(brew --prefix gettext)/bin" >> "$GITHUB_PATH"
-          curl -fsSL https://openspec.dev/cli/install.sh | sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: Install Node dependencies and Electron runtime
-        run: |
-          npm ci
-          node -e "require('electron')"
-
-      - name: Run platform-neutral strict verification suite
-        run: bash scripts/verify/verify-platform.sh
-
-      - name: Run Playwright Electron smoke tests
-        run: npm run test:e2e
-
-      - name: Build, ad-hoc sign, validate, and smoke-test macOS ZIP
-        run: |
-          set -euo pipefail
-          version=$(node -p "require('./package.json').version")
-          arch="${{ matrix.arch }}"
-          mkdir -p dist
-          {
-            CARTAPACIO_SKIP_BUILD=1 node --import tsx scripts/release/macos/package-macos.ts \
-              --arch "$arch" \
-              --version "$version" \
-              --output dist \
-              --skip-build
-            node --import tsx scripts/release/macos/finalize-macos.ts \
-              --mode adhoc \
-              --app dist/Cartapacio.app \
-              --version "$version" \
-              --arch "$arch" \
-              --output-dir dist
-            bash scripts/release/macos/macos-ci-smoke.sh "$version" "$arch" dist
-          } 2>&1 | tee "dist/macos-validation-${arch}.log"
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: macos-dry-run-${{ matrix.arch }}
-          path: |
-            dist/Cartapacio-*.zip
-            dist/Cartapacio-*.zip.sha256
-            dist/macos-validation-*.log
-          if-no-files-found: error
-
   windows:
+    name: Windows
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7
@@ -349,4 +231,71 @@ jobs:
             dist/Cartapacio-*-win32-x64.zip
             dist/Cartapacio-*-win32-x64.zip.sha256
             dist/windows-validation-x64.log
+          if-no-files-found: error
+
+  macos:
+    name: MacOS
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install macOS verification dependencies
+        run: |
+          brew install gettext
+          echo "$(brew --prefix gettext)/bin" >> "$GITHUB_PATH"
+          curl -fsSL https://openspec.dev/cli/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install Node dependencies and Electron runtime
+        run: |
+          npm ci
+          node -e "require('electron')"
+
+      - name: Run platform-neutral strict verification suite
+        run: bash scripts/verify/verify-platform.sh
+
+      - name: Run Playwright Electron smoke tests
+        run: npm run test:e2e
+
+      - name: Build, ad-hoc sign, validate, and smoke-test macOS ZIP
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          arch="${{ matrix.arch }}"
+          mkdir -p dist
+          {
+            CARTAPACIO_SKIP_BUILD=1 node --import tsx scripts/release/macos/package-macos.ts \
+              --arch "$arch" \
+              --version "$version" \
+              --output dist \
+              --skip-build
+            node --import tsx scripts/release/macos/finalize-macos.ts \
+              --mode adhoc \
+              --app dist/Cartapacio.app \
+              --version "$version" \
+              --arch "$arch" \
+              --output-dir dist
+            bash scripts/release/macos/macos-ci-smoke.sh "$version" "$arch" dist
+          } 2>&1 | tee "dist/macos-validation-${arch}.log"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-dry-run-${{ matrix.arch }}
+          path: |
+            dist/Cartapacio-*.zip
+            dist/Cartapacio-*.zip.sha256
+            dist/macos-validation-*.log
           if-no-files-found: error

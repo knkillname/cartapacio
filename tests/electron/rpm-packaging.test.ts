@@ -288,58 +288,46 @@ describe.skipIf(process.platform !== 'linux')('RPM packaging', () => {
     const verifyInstall = verify.jobs.verify?.steps.map((step) => step.run ?? '').join('\n') ?? '';
     expect(verifyInstall).toContain('rpm');
     expect(verifyInstall).toContain('cpio');
-    const rpmJob = verify.jobs.rpm;
-    expect(rpmJob).toBeTruthy();
-    expect(rpmJob?.strategy?.matrix?.include).toEqual(
+    const linuxJob = verify.jobs.linux;
+    expect(linuxJob).toBeTruthy();
+    expect(verify.jobs.deb).toBeUndefined();
+    expect(verify.jobs.rpm).toBeUndefined();
+    expect(verify.jobs['rpm-fedora']).toBeUndefined();
+    expect(linuxJob?.strategy?.matrix?.include).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           runner: 'ubuntu-26.04',
           arch: 'x86_64',
+          deb_arch: 'amd64',
           platform: 'linux/amd64'
         }),
         expect.objectContaining({
           runner: 'ubuntu-26.04-arm',
           arch: 'aarch64',
+          deb_arch: 'arm64',
           platform: 'linux/arm64'
         })
       ])
     );
-    const rpmSteps = rpmJob?.steps ?? [];
-    expect(
-      rpmSteps.some((step) => (step.run ?? '').includes('scripts/release/linux/package-release.sh'))
-    ).toBe(true);
-    expect(rpmSteps.map((step) => step.run ?? '').join('\n')).toContain(
-      '--arch "${{ matrix.arch }}"'
+    const linuxSteps = linuxJob?.steps ?? [];
+    const linuxText = linuxSteps.map((step) => step.run ?? '').join('\n');
+    expect(linuxText).toContain('scripts/release/linux/package-release.sh');
+    expect(linuxText).toContain('--arch "${{ matrix.arch }}"');
+    expect(linuxText).toContain('cartapacio_${version}_${deb_arch}.deb');
+    expect(linuxText).toContain('dpkg-deb --info "$deb"');
+    expect(linuxText).toContain('rpm -qp --qf');
+    expect(linuxText).toContain('docker run --rm --platform "$platform"');
+    expect(linuxText).toContain('fedora:43');
+    expect(linuxText).toContain('scripts/release/linux/rpm-fedora-smoke.sh');
+    const uploads = linuxSteps.filter((step) => step.uses?.startsWith('actions/upload-artifact'));
+    const debUpload = uploads.find((step) => step.with?.name === 'deb-dry-run-${{ matrix.arch }}');
+    expect(debUpload?.with?.path).toContain('dist/cartapacio_*.deb');
+    const rpmUpload = uploads.find((step) => step.with?.name === 'rpm-dry-run-${{ matrix.arch }}');
+    expect(rpmUpload?.with?.path).toContain('dist/cartapacio-*.rpm');
+    expect(rpmUpload?.with?.path).toContain('dist/cartapacio-*.rpm.sha256');
+    expect(linuxSteps.some((step) => step.uses?.startsWith('actions/download-artifact'))).toBe(
+      false
     );
-    const upload = rpmSteps.find((step) => step.uses?.startsWith('actions/upload-artifact'));
-    expect(upload).toBeTruthy();
-    expect(upload?.with?.name).toBe('rpm-dry-run-${{ matrix.arch }}');
-    expect(upload?.with?.path).toContain('dist/cartapacio-*.rpm');
-    expect(upload?.with?.path).toContain('dist/cartapacio-*.rpm.sha256');
-    const fedora = verify.jobs['rpm-fedora'];
-    expect(fedora).toBeTruthy();
-    expect(fedora?.strategy?.matrix?.include).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          runner: 'ubuntu-26.04',
-          arch: 'x86_64',
-          platform: 'linux/amd64'
-        }),
-        expect.objectContaining({
-          runner: 'ubuntu-26.04-arm',
-          arch: 'aarch64',
-          platform: 'linux/arm64'
-        })
-      ])
-    );
-    const download = fedora?.steps.find((step) =>
-      step.uses?.startsWith('actions/download-artifact')
-    );
-    expect(download?.with?.name).toBe('rpm-dry-run-${{ matrix.arch }}');
-    const fedoraText = fedora?.steps.map((step) => step.run ?? '').join('\n') ?? '';
-    expect(fedoraText).toContain('docker run --rm --platform "$platform"');
-    expect(fedoraText).toContain('fedora:43');
-    expect(fedoraText).toContain('scripts/release/linux/rpm-fedora-smoke.sh');
 
     const smoke = readFileSync(join(ROOT, 'scripts/release/linux/rpm-fedora-smoke.sh'), 'utf8');
     for (const command of [

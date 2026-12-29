@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Enabled all platform verification jobs (RPM, Fedora RPM validation, macOS arm64/x64, Windows x64, and unconditional Playwright E2E) on every push and pull request, and added an Ubuntu 26.04 Debian `.deb` dry-run build/validation artifact job (`deb-dry-run-x86_64`).
+- Consolidated push/pull-request verification into four named jobs (`Verify`, `Linux`, `Windows`, and `MacOS`) while keeping all tests and platform builds enabled; `Verify` runs the strict suite, unconditional Playwright E2E, and coverage, while the `Linux` matrix builds/validates tarball, `.deb`, and `.rpm` artifacts on Ubuntu 26.04 and ARM, runs Fedora 43 RPM validation, and uploads `deb-dry-run-<arch>`/`rpm-dry-run-<arch>` artifacts.
 - Reorganized repository automation scripts into domain directories under `scripts/verify/`, `scripts/coverage/`, `scripts/i18n/`, `scripts/release/` (`linux/`, `macos/`, `windows/`, `smoke/`), and `scripts/lib/` while keeping existing npm script names and behavior unchanged.
 - **BREAKING**: moved the user-facing release installers from repository-root `install.sh`, `install-macos.sh`, and `install-windows.ps1` to `install/install-linux.sh`, `install/install-macos.sh`, and `install/install-windows.ps1`; update one-line raw GitHub installer URLs to the new `install/` paths.
 - Positioned Cartapacio as a calm, personal desktop wiki across README, documentation, package metadata, desktop launcher, and Debian description, with complete localized desktop metadata and a refreshed screenshot.
