@@ -256,4 +256,20 @@ describe('project documentation scenarios', () => {
       ])
     );
   });
+
+  it('requires resolving OpenSpec verification findings before archiving changes', () => {
+    const agents = readRepo('AGENTS.md');
+    expect(agents).toContain('Before archiving a change, run the OpenSpec verification workflow');
+    expect(agents).toContain('resolve every CRITICAL, WARNING, and SUGGESTION finding');
+    const workflow = readRepo('docs/development/openspec-workflow.md');
+    expect(workflow).toContain('run the `openspec-verify-change` verification workflow');
+    expect(workflow).toContain('resolve every CRITICAL, WARNING, and SUGGESTION finding');
+    expect(workflow).toContain(
+      'changes with unresolved verification findings MUST NOT be archived'
+    );
+    const config = readRepo('openspec/config.yaml').replace(/\s+/gu, ' ');
+    expect(config).toContain('run the OpenSpec verify-change workflow');
+    expect(config).toContain('resolve every CRITICAL, WARNING, and SUGGESTION finding');
+    expect(config).toContain('never archive with unresolved recommendations');
+  });
 });

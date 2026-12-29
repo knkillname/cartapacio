@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: OpenSpec Workflow
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-27T01:30:00+00:00
+updated: 2026-12-29T02:00:00+00:00
 tags:
   - documentation
   - development
@@ -28,6 +28,6 @@ The project documentation lives in the [Cartapacio Documentation](../home.md) no
 
 ## Verifying and archiving
 
-Run `openspec validate --all --strict` and the full [verification suite](verification.md) before finishing. Archive completed changes with the OpenSpec archive workflow after review so their delta specs are merged into `openspec/specs/`. The repository configuration and `AGENTS.md` carry the same task rules for contributors and agents.
+Run `openspec validate --all --strict` and the full [verification suite](verification.md) before finishing. Before archiving, run the `openspec-verify-change` verification workflow against the implemented change and resolve every CRITICAL, WARNING, and SUGGESTION finding by updating implementation, tests, or artifacts. Re-run the strict checks and confirm there are no unresolved recommendations; changes with unresolved verification findings MUST NOT be archived. Archive completed changes with the OpenSpec archive workflow after review so their delta specs are merged into `openspec/specs/`. The repository configuration and `AGENTS.md` carry the same task and verification-before-archive rules for contributors and agents.
 
 Back to [Development](../development.md) or [Cartapacio Documentation](../home.md).

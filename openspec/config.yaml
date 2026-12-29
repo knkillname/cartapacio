@@ -45,4 +45,8 @@ operations:
         checks and archive the change."
       - "Run the project's strict verification commands before completing a
         change: `scripts/verify.sh` and `openspec validate --all --strict`."
+      - "Before archiving a change, run the OpenSpec verify-change workflow and
+        resolve every CRITICAL, WARNING, and SUGGESTION finding in
+        implementation, tests, or artifacts; never archive with unresolved
+        recommendations."
 skillsScope: project

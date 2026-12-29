@@ -102,7 +102,12 @@ describe('development environment scenarios', () => {
       on: Record<string, unknown>;
       jobs: Record<
         string,
-        { steps: { run?: string; uses?: string; with?: Record<string, unknown> }[] }
+        {
+          strategy?: {
+            matrix?: { include?: { runner?: string; arch?: string; platform?: string }[] };
+          };
+          steps: { run?: string; uses?: string; with?: Record<string, unknown> }[];
+        }
       >;
     };
     expect(verify.on).toHaveProperty('workflow_dispatch');
@@ -112,13 +117,24 @@ describe('development environment scenarios', () => {
     expect(verifyText).toContain('file');
     expect(verify.jobs.rpm).toBeTruthy();
     expect(verify.jobs['rpm-fedora']).toBeTruthy();
+    const expectedMatrix = expect.arrayContaining([
+      expect.objectContaining({ runner: 'ubuntu-26.04', arch: 'x86_64', platform: 'linux/amd64' }),
+      expect.objectContaining({
+        runner: 'ubuntu-26.04-arm',
+        arch: 'aarch64',
+        platform: 'linux/arm64'
+      })
+    ]);
+    expect(verify.jobs.rpm?.strategy?.matrix?.include).toEqual(expectedMatrix);
+    expect(verify.jobs['rpm-fedora']?.strategy?.matrix?.include).toEqual(expectedMatrix);
     const upload = verify.jobs.rpm?.steps.find((step) =>
       step.uses?.startsWith('actions/upload-artifact')
     );
+    expect(upload?.with?.name).toBe('rpm-dry-run-${{ matrix.arch }}');
     expect(upload?.with?.path).toContain('dist/cartapacio-*.rpm');
     const fedoraText =
       verify.jobs['rpm-fedora']?.steps.map((step) => step.run ?? '').join('\n') ?? '';
-    expect(fedoraText).toContain('docker run');
+    expect(fedoraText).toContain('docker run --rm --platform "$platform"');
     expect(fedoraText).toContain('fedora:43');
     expect(fedoraText).toContain('scripts/rpm-fedora-smoke.sh');
     const release = readFileSync(join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');

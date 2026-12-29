@@ -33,5 +33,6 @@ It runs formatting, ESLint (including core/renderer import restrictions), `vue-t
 - Every implementation item must map one-to-one to an OpenSpec change listed in `tmp/masterplan.md` §10. No implementation work outside a change.
 - Changes affecting specs use delta specs under `specs/<capability>/spec.md`; changes with no spec-level behavior change set `skip_specs: true` in `.openspec.yaml` and contain no delta files.
 - Proposals include Mermaid UML design applying SOLID/DRY/KISS. Every `tasks.md` ends with a documentation update task followed by a refactor task.
+- Before archiving a change, run the OpenSpec verification workflow (`openspec-verify-change`) and resolve every CRITICAL, WARNING, and SUGGESTION finding by updating implementation, tests, or artifacts; never archive a change with unresolved recommendations.
 - Validate with `openspec validate --all --strict`, archive completed changes, and commit after each change.
 - All repository content is written in English.

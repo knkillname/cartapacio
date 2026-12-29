@@ -56,7 +56,17 @@ jobs:
         run: npm run check:scenarios
 
   rpm:
-    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-26.04
+            arch: x86_64
+            platform: linux/amd64
+          - runner: ubuntu-26.04-arm
+            arch: aarch64
+            platform: linux/arm64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
 
@@ -81,22 +91,23 @@ jobs:
           node -e "require('electron')"
 
       - name: Build RPM dry-run artifact
-        run: bash scripts/package-release.sh --arch x86_64 --output dist
+        run: bash scripts/package-release.sh --arch "${{ matrix.arch }}" --output dist
 
       - name: Validate RPM dry-run artifact
         run: |
           set -euo pipefail
           version=$(node -p "require('./package.json').version")
-          rpm="dist/cartapacio-${version}-1.x86_64.rpm"
+          arch="${{ matrix.arch }}"
+          rpm="dist/cartapacio-${version}-1.${arch}.rpm"
           test -f "$rpm"
-          (cd dist && sha256sum -c "cartapacio-${version}-1.x86_64.rpm.sha256")
-          rpm -qp --qf '%{NAME} %{VERSION} %{ARCH}\n' "$rpm" | grep -qx "cartapacio ${version} x86_64"
+          (cd dist && sha256sum -c "cartapacio-${version}-1.${arch}.rpm.sha256")
+          rpm -qp --qf '%{NAME} %{VERSION} %{ARCH}\n' "$rpm" | grep -qx "cartapacio ${version} ${arch}"
           rpm -qp --requires "$rpm" | grep -qx nodejs
           rpm -qpl "$rpm" | grep -qx '/usr/bin/cartapacio-mcp'
 
       - uses: actions/upload-artifact@v7
         with:
-          name: rpm-dry-run
+          name: rpm-dry-run-${{ matrix.arch }}
           path: |
             dist/cartapacio-*.rpm
             dist/cartapacio-*.rpm.sha256
@@ -105,21 +116,33 @@ jobs:
   rpm-fedora:
     needs:
       - rpm
-    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-26.04
+            arch: x86_64
+            platform: linux/amd64
+          - runner: ubuntu-26.04-arm
+            arch: aarch64
+            platform: linux/arm64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/download-artifact@v8
         with:
-          name: rpm-dry-run
+          name: rpm-dry-run-${{ matrix.arch }}
           path: dist
 
       - name: Validate RPM install launch reinstall and remove in Fedora
         run: |
           set -euo pipefail
-          rpm=$(find dist -maxdepth 1 -type f -name 'cartapacio-*.x86_64.rpm' -print -quit)
+          arch="${{ matrix.arch }}"
+          platform="${{ matrix.platform }}"
+          rpm=$(find dist -maxdepth 1 -type f -name "cartapacio-*.${arch}.rpm" -print -quit)
           test -f "$rpm"
-          docker run --rm --platform linux/amd64 \
+          docker run --rm --platform "$platform" \
             -v "$PWD:/workspace:ro" \
             -v "$PWD/dist:/dist:ro" \
             fedora:43 bash /workspace/scripts/rpm-fedora-smoke.sh "/dist/$(basename "$rpm")" /workspace

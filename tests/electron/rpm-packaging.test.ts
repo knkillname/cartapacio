@@ -194,6 +194,10 @@ describe('RPM packaging', () => {
       existsSync(join(extract, 'usr', 'lib64', 'cartapacio', 'resources', 'app', 'package.json'))
     ).toBe(true);
     expect(existsSync(join(extract, 'etc', 'apparmor.d'))).toBe(false);
+    const spec = readFileSync(join(ROOT, 'packaging/rpm/cartapacio.spec'), 'utf8');
+    expect(spec).toContain('%global _libdir /usr/lib64');
+    expect(spec).toContain('%{_libdir}/cartapacio');
+    expect(spec).not.toContain('cartapacio_libdir');
   });
 
   it('rejects missing staged inputs and unsupported architectures before writing output', () => {
@@ -270,7 +274,12 @@ describe('RPM packaging', () => {
       on: Record<string, unknown>;
       jobs: Record<
         string,
-        { steps: { name?: string; run?: string; uses?: string; with?: Record<string, unknown> }[] }
+        {
+          strategy?: {
+            matrix?: { include?: { runner?: string; arch?: string; platform?: string }[] };
+          };
+          steps: { name?: string; run?: string; uses?: string; with?: Record<string, unknown> }[];
+        }
       >;
     };
     expect(verify.on).toHaveProperty('push');
@@ -281,23 +290,56 @@ describe('RPM packaging', () => {
     expect(verifyInstall).toContain('cpio');
     const rpmJob = verify.jobs.rpm;
     expect(rpmJob).toBeTruthy();
+    expect(rpmJob?.strategy?.matrix?.include).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          runner: 'ubuntu-26.04',
+          arch: 'x86_64',
+          platform: 'linux/amd64'
+        }),
+        expect.objectContaining({
+          runner: 'ubuntu-26.04-arm',
+          arch: 'aarch64',
+          platform: 'linux/arm64'
+        })
+      ])
+    );
     const rpmSteps = rpmJob?.steps ?? [];
     expect(rpmSteps.some((step) => (step.run ?? '').includes('scripts/package-release.sh'))).toBe(
       true
     );
+    expect(rpmSteps.map((step) => step.run ?? '').join('\n')).toContain(
+      '--arch "${{ matrix.arch }}"'
+    );
     const upload = rpmSteps.find((step) => step.uses?.startsWith('actions/upload-artifact'));
     expect(upload).toBeTruthy();
+    expect(upload?.with?.name).toBe('rpm-dry-run-${{ matrix.arch }}');
     expect(upload?.with?.path).toContain('dist/cartapacio-*.rpm');
     expect(upload?.with?.path).toContain('dist/cartapacio-*.rpm.sha256');
     const fedora = verify.jobs['rpm-fedora'];
     expect(fedora).toBeTruthy();
+    expect(fedora?.strategy?.matrix?.include).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          runner: 'ubuntu-26.04',
+          arch: 'x86_64',
+          platform: 'linux/amd64'
+        }),
+        expect.objectContaining({
+          runner: 'ubuntu-26.04-arm',
+          arch: 'aarch64',
+          platform: 'linux/arm64'
+        })
+      ])
+    );
+    const download = fedora?.steps.find((step) =>
+      step.uses?.startsWith('actions/download-artifact')
+    );
+    expect(download?.with?.name).toBe('rpm-dry-run-${{ matrix.arch }}');
     const fedoraText = fedora?.steps.map((step) => step.run ?? '').join('\n') ?? '';
-    expect(fedoraText).toContain('docker run');
+    expect(fedoraText).toContain('docker run --rm --platform "$platform"');
     expect(fedoraText).toContain('fedora:43');
     expect(fedoraText).toContain('scripts/rpm-fedora-smoke.sh');
-    expect(fedora?.steps.some((step) => step.uses?.startsWith('actions/download-artifact'))).toBe(
-      true
-    );
 
     const smoke = readFileSync(join(ROOT, 'scripts/rpm-fedora-smoke.sh'), 'utf8');
     for (const command of [

@@ -10678,6 +10678,9 @@ scenarios:
         file: tests/electron/rpm-packaging.test.ts
         title: RPM packaging documents the Fedora container validation and CI dry-run
           artifact workflow
+      - type: manual
+        document: docs/development/verification.md
+        section: Fedora RPM container validation
   - spec: rpm-packaging
     requirement: Fedora RPM runtime validation
     scenario: Ubuntu-local structural verification works without Fedora
