@@ -57,7 +57,6 @@ import {
 } from '../../../core/notebook/index.js';
 import { entryDays } from '../../../core/notebook/calendar.js';
 import { collectPendingTasks, completeTask } from '../../../core/tasks/index.js';
-import { saveIndexSnapshot } from '../../../core/search/index-cache.js';
 import type { IndexSnapshot } from '../../../core/search/snapshot.js';
 import type { JobRequest, JobRunner } from '../../../core/ports/jobs.js';
 import type { FileWatcher } from '../../../core/ports/watcher.js';
@@ -92,6 +91,7 @@ import {
   nowIso
 } from './presentation.js';
 import { createActiveWorkspace } from './workspace.js';
+import { IndexCacheWriter, indexSnapshotChanged } from './index-cache-writer.js';
 import { WatchRecovery } from './watch-recovery.js';
 import { validateNotebookRoot } from './root-validation.js';
 import {
@@ -171,6 +171,7 @@ export class NotebookService {
   private readonly appState: AppStateStore;
   private readonly dataStorage: NodeStorageAdapter;
   private readonly cacheStorage: NodeStorageAdapter;
+  private readonly indexCacheWriter: IndexCacheWriter;
   private readonly trash: NotebookTrashCoordinator;
   private readonly recoveryStore: RecoveryStore;
   private readonly persistGuiState: boolean;
@@ -191,6 +192,7 @@ export class NotebookService {
     this.appState = new AppStateStore(this.paths);
     this.dataStorage = new NodeStorageAdapter(this.paths.rootPath('data'), { create: true });
     this.cacheStorage = new NodeStorageAdapter(this.paths.rootPath('cache'), { create: true });
+    this.indexCacheWriter = new IndexCacheWriter(this.jobRunner, this.cacheStorage.root);
     this.trash = new NotebookTrashCoordinator({
       legacyStore: new TrashStore(new LegacyTrashArea(this.dataStorage), 'trash/entries'),
       settingsFor: (ws) => this.effectiveFor(ws),
@@ -292,10 +294,13 @@ export class NotebookService {
       Date.now(),
       { cache: ws.scanCache }
     );
+    const shouldPersistIndex = indexSnapshotChanged(ws.index, result.index, result.updatedEntries);
     ws.pages = result.pages;
     ws.index = result.index;
     ws.titles = new Map(result.index.pages.map((page) => [String(page.basePath), page.title]));
-    await saveIndexSnapshot(this.cacheStorage, ws.workspaceKey, result.index);
+    if (shouldPersistIndex) {
+      this.indexCacheWriter.schedule(ws.record.id, ws.workspaceKey, result.index);
+    }
     ws.generation += 1;
   }
 

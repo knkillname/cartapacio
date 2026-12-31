@@ -68,6 +68,30 @@ describe('persistent index cache', () => {
     expect(await loadIndexSnapshot(cache, 'workspace/one & two')).toBeNull();
     expect(await clearIndexSnapshot(cache, 'missing')).toBeUndefined();
   });
+
+  it('persists index snapshots through the background index-cache job', async () => {
+    const cacheRoot = tempDir('cache-job');
+    const page = createIndexedPage({
+      basePath: asRelPath('Plan'),
+      contentPath: asRelPath('Plan.md'),
+      pending: false,
+      title: 'Plan',
+      stat: { kind: 'file', size: 10, mtimeMs: 1 },
+      contentHash: 'abc',
+      normalizedText: 'plan body'
+    });
+    const snapshot = buildIndexSnapshot('ws-cache', [page], 100);
+    expect(
+      await executeJob({
+        requestId: 'cache-1',
+        kind: 'index-cache',
+        workspaceId: 'ws',
+        input: { cacheRoot, workspaceKey: 'ws-cache', snapshot }
+      })
+    ).toEqual({ saved: true });
+    const cache = new NodeStorageAdapter(cacheRoot);
+    expect(await loadIndexSnapshot(cache, 'ws-cache')).toEqual(snapshot);
+  });
 });
 
 describe('job core and runners', () => {

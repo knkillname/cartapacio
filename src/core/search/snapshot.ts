@@ -157,6 +157,21 @@ export function buildIndexSnapshot(
   };
 }
 
+/** Compare two index entries without serializing normalized body text. */
+function sameIndexedPage(left: IndexedPage, right: IndexedPage): boolean {
+  if (left === right) return true;
+  return (
+    left.basePath === right.basePath &&
+    left.contentPath === right.contentPath &&
+    left.pending === right.pending &&
+    left.title === right.title &&
+    left.size === right.size &&
+    left.mtimeMs === right.mtimeMs &&
+    left.contentHash === right.contentHash &&
+    left.normalizedText === right.normalizedText
+  );
+}
+
 /** Reconcile a previous snapshot with fresh entries, reporting reuse counts. */
 export function reconcileIndex(
   previous: IndexSnapshot | null,
@@ -179,7 +194,7 @@ export function reconcileIndex(
   let updated = 0;
   const pages = fresh.map((entry) => {
     const before = previousByPath.get(entry.basePath);
-    if (before && JSON.stringify(before) === JSON.stringify(entry)) {
+    if (before && sameIndexedPage(before, entry)) {
       reused += 1;
       return before;
     }

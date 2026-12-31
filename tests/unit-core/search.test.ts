@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { asRelPath } from '../../src/core/model/index.js';
 import { NOTE_MIME } from '../../src/core/document/index.js';
 import {
@@ -147,6 +147,7 @@ describe('tolerant notebook search', () => {
     expect(snippetAround('', 0)).toBe('');
     expect(snippetAround('hello world', 0)).toBe('hello world');
     expect(normalizeText('Café Página ÑANDÚ')).toBe('cafe pagina nandu');
+    expect(normalizeText('ÁÉÍÓÚÜÑÇÝŸ áéíóúüñçýÿ İ ΟΣ')).toBe('aeiouuncyy aeiouuncyy i\u0307 οσ');
     const direct = searchDocuments(
       [{ basePath: asRelPath('A'), title: 'Alpha', body: 'beta', pending: false }],
       'alpha beta'
@@ -181,8 +182,12 @@ describe('index snapshots and job contracts', () => {
     expect(canReuseIndexedPage(entry, { kind: 'file', size: 10, mtimeMs: 101 }, 'abc')).toBe(false);
     expect(canReuseIndexedPage(entry, { kind: 'file', size: 10, mtimeMs: 100 }, 'def')).toBe(false);
     const first = buildIndexSnapshot('ws', [entry], 1);
+    const stringify = vi.spyOn(JSON, 'stringify');
     const reconciled = reconcileIndex(first, 'ws', [entry], 2);
     expect(reconciled).toMatchObject({ reused: 1, updated: 0 });
+    expect(reconciled.snapshot.pages[0]).toBe(first.pages[0]);
+    expect(stringify).not.toHaveBeenCalled();
+    stringify.mockRestore();
     const changed = { ...entry, contentHash: 'new', normalizedText: 'changed' };
     expect(reconcileIndex(first, 'ws', [changed], 3)).toMatchObject({ reused: 0, updated: 1 });
     expect(reconcileIndex(first, 'other-ws', [entry], 4)).toMatchObject({ reused: 0, updated: 1 });

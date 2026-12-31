@@ -18,7 +18,12 @@ import {
   scanNotebook
 } from '../../src/core/notebook/index.js';
 import { readProductivityOverview } from '../../src/core/productivity/views.js';
-import { flattenPages, searchFinal } from '../../src/core/search/index.js';
+import {
+  flattenPages,
+  normalizeText,
+  saveIndexSnapshot,
+  searchFinal
+} from '../../src/core/search/index.js';
 import { collectPendingTasks } from '../../src/core/tasks/index.js';
 
 const ROOT = process.argv[2] ?? process.cwd() + '/tmp/benchmarks/Don_Quijote';
@@ -120,6 +125,19 @@ async function main(): Promise<void> {
     t = performance.now();
     parseMarkdown(body, { tables: true, math: true, githubMarkdown: true });
     out.parseLargestNoteMs = elapsed(t);
+    t = performance.now();
+    normalizeText(body);
+    out.normalizeLargestNoteMs = elapsed(t);
+  }
+
+  const cacheDir = mkdtempSync(join(tmpdir(), 'dq-index-cache-'));
+  try {
+    const cacheStorage = new NodeStorageAdapter(cacheDir, { create: true });
+    t = performance.now();
+    await saveIndexSnapshot(cacheStorage, key, second.index);
+    out.indexCacheSaveMs = elapsed(t);
+  } finally {
+    rmSync(cacheDir, { recursive: true, force: true });
   }
 
   // Link rewrite in isolation on a throwaway copy.

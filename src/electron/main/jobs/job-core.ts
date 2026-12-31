@@ -43,6 +43,13 @@ export interface TasksJobInput {
   ignoredFolders: string[];
 }
 
+/** Input for asynchronous disposable index cache persistence jobs. */
+export interface IndexCacheJobInput {
+  cacheRoot: string;
+  workspaceKey: string;
+  snapshot: IndexSnapshot;
+}
+
 /** Reconcile/scan job output carrying pages and refreshed index snapshot. */
 export interface NotebookJobResult {
   pages: PageNode[];
@@ -125,6 +132,12 @@ export async function executeJob(
       } finally {
         opened.close();
       }
+    }
+    case 'index-cache': {
+      const input = request.input as IndexCacheJobInput;
+      const cache = new NodeStorageAdapter(input.cacheRoot, { create: true });
+      await saveIndexSnapshot(cache, input.workspaceKey, input.snapshot);
+      return { saved: true };
     }
     case 'tasks': {
       const input = request.input as TasksJobInput;

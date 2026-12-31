@@ -4137,6 +4137,46 @@ scenarios:
         title: Don Quijote performance benchmark corpus keeps generated output ignored
           and avoids personal data or network access
   - spec: notebook-performance
+    requirement: Efficient index reconciliation and persistence
+    scenario: Unchanged entries are compared without body serialization
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/search.test.ts
+        title: index snapshots and job contracts reuses unchanged entries and invalidates
+          changed stat/hash
+  - spec: notebook-performance
+    requirement: Efficient index reconciliation and persistence
+    scenario: No-op refresh skips cache rewrite
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-content-performance.test.ts
+        title: notebook performance safety scenarios skips rewriting the cache snapshot
+          on a no-op refresh
+  - spec: notebook-performance
+    requirement: Efficient index reconciliation and persistence
+    scenario: Cache persistence stays off the interaction path
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/index-cache-writer.test.ts
+        title: IndexCacheWriter coalesces latest snapshots per workspace and queues different
+          workspaces
+      - type: test
+        runner: vitest
+        file: tests/electron/jobs.test.ts
+        title: persistent index cache persists index snapshots through the background
+          index-cache job
+  - spec: notebook-performance
+    requirement: Efficient index reconciliation and persistence
+    scenario: Normalization output remains exact and faster
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/search.test.ts
+        title: tolerant notebook search snippets are single-line Unicode safe
+  - spec: notebook-performance
     requirement: Persistent disposable incremental index
     scenario: Warm start uses cached metadata
     evidence:

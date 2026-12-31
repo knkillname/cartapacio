@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -198,6 +199,47 @@ describe('notebook performance safety scenarios', () => {
     await new Promise((resolve) => setTimeout(resolve, 80));
     expect(events).toEqual([]);
     expect(ws.generation).toBe(generation);
+  });
+
+  it('skips rewriting the cache snapshot on a no-op refresh', async () => {
+    const base = tempDir();
+    const root = join(base, 'Stable');
+    mkdirSync(root);
+    writeFileSync(join(root, 'Stable.md'), note('Stable', '# Stable\n\nbody\n'));
+    const service = installService(base);
+    await service.init();
+    const opened = await service.openNotebookPath(root, 'open');
+    const ws = service.requireWorkspace(opened.snapshot.workspaceId);
+    const indexDir = join(base, 'xdg-cache', 'cartapacio', 'index');
+    await waitFor(() => existsSync(indexDir) && readdirSync(indexDir).length > 0);
+    const file = join(indexDir, readdirSync(indexDir)[0]!);
+    const before = statSync(file).mtimeMs;
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    await service.refresh(ws);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(statSync(file).mtimeMs).toBe(before);
+  });
+
+  it('persists a cache snapshot when a refresh only removes a note', async () => {
+    const base = tempDir();
+    const root = join(base, 'Removal');
+    mkdirSync(root);
+    writeFileSync(join(root, 'Kept.md'), note('Kept', '# Kept\n'));
+    writeFileSync(join(root, 'Gone.md'), note('Gone', '# Gone\n'));
+    const service = installService(base);
+    await service.init();
+    const opened = await service.openNotebookPath(root, 'open');
+    const ws = service.requireWorkspace(opened.snapshot.workspaceId);
+    const indexDir = join(base, 'xdg-cache', 'cartapacio', 'index');
+    await waitFor(() => existsSync(indexDir) && readdirSync(indexDir).length > 0);
+    rmSync(join(root, 'Gone.md'));
+    await service.refresh(ws);
+    await waitFor(
+      () => !readFileSync(join(indexDir, readdirSync(indexDir)[0]!), 'utf8').includes('Gone')
+    );
+    const pages = service.snapshot(ws).pages.map((page) => page.basePath);
+    expect(pages).toContain('Kept');
+    expect(pages).not.toContain('Gone');
   });
 
   it('never writes cache, index, or manifest files inside the notebook folder', async () => {
