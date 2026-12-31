@@ -4,9 +4,9 @@
  * authoritative for the caller after completion.
  */
 
-import { loadSearchDocuments } from '../search/search.js';
 import type { IndexedPage, IndexSnapshot } from '../search/snapshot.js';
-import { reconcileIndex } from '../search/snapshot.js';
+import { INDEX_VERSION, reconcileIndex } from '../search/snapshot.js';
+import { flattenPages, loadSearchDocument } from '../search/search.js';
 import { normalizeText } from '../search/normalize.js';
 import { asRelPath, pageContentPath, type RelPath } from '../model/paths.js';
 import type { PageNode } from '../model/types.js';
@@ -38,22 +38,67 @@ export async function reconcileNotebook(
   options: ScanOptions = {}
 ): Promise<ReconcileResult> {
   const pages = await scanNotebook(storage, ignoredFolders, options);
-  const documents = await loadSearchDocuments(storage, pages);
+  const previousByPath = new Map<string, IndexedPage>();
+  if (
+    previousIndex &&
+    previousIndex.version === INDEX_VERSION &&
+    previousIndex.workspaceKey === workspaceKey
+  ) {
+    for (const page of previousIndex.pages) previousByPath.set(page.basePath, page);
+  }
   const fresh: IndexedPage[] = [];
-  for (const doc of documents) {
-    const contentPath = pageContentPath(doc.basePath);
-    const stat = doc.pending ? null : await storage.stat(contentPath);
-    const hash = doc.pending ? '' : ((await storage.hash(contentPath)) ?? '');
-    fresh.push({
-      basePath: asRelPath(doc.basePath),
-      contentPath,
-      pending: doc.pending,
-      title: pageDisplayTitle(doc.basePath),
-      size: stat?.size ?? 0,
-      mtimeMs: stat?.mtimeMs ?? 0,
-      contentHash: hash,
-      normalizedText: normalizeText(doc.body)
-    });
+  for (const page of flattenPages(pages)) {
+    if (options.shouldCancel?.()) throw new Error('cancelled');
+    const basePath = asRelPath(page.basePath);
+    const contentPath = pageContentPath(basePath);
+    const title = pageDisplayTitle(basePath);
+    if (!page.hasContentFile) {
+      fresh.push({
+        basePath,
+        contentPath,
+        pending: true,
+        title,
+        size: 0,
+        mtimeMs: 0,
+        contentHash: '',
+        normalizedText: ''
+      });
+      continue;
+    }
+    let stat;
+    try {
+      stat = await storage.stat(contentPath);
+    } catch {
+      continue;
+    }
+    if (!stat || stat.kind !== 'file') continue;
+    const previous = previousByPath.get(String(basePath));
+    if (
+      previous &&
+      !previous.pending &&
+      previous.size === stat.size &&
+      previous.mtimeMs === stat.mtimeMs
+    ) {
+      fresh.push(previous.title === title ? previous : { ...previous, title });
+      continue;
+    }
+    try {
+      const doc = await loadSearchDocument(storage, page);
+      if (!doc) continue;
+      const contentHash = (await storage.hash(contentPath)) ?? '';
+      fresh.push({
+        basePath,
+        contentPath,
+        pending: false,
+        title,
+        size: stat.size,
+        mtimeMs: stat.mtimeMs,
+        contentHash,
+        normalizedText: normalizeText(doc.body)
+      });
+    } catch {
+      // skip unreadable or malformed pages
+    }
   }
   const reconciled = reconcileIndex(previousIndex, workspaceKey, fresh, now);
   return {

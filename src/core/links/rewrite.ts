@@ -8,12 +8,13 @@ import { parseMarkdown } from '../document/markdown.js';
 import { parseNote, serializeNote } from '../document/note.js';
 import {
   asRelPath,
+  fileName,
   pageBaseFromContent,
   pageContentPath,
   remapPath,
   type RelPath
 } from '../model/paths.js';
-import { scanNotebook } from '../notebook/scan.js';
+import { scanNotebook, type ScanOptions } from '../notebook/scan.js';
 import { notePaths } from '../notebook/slug.js';
 import type { StorageAdapter } from '../ports/storage.js';
 import { schemeOf } from './classify.js';
@@ -215,16 +216,33 @@ function remapContentPathFromBase(
   return mapped ? pageContentPath(mapped) : null;
 }
 
+/** Build cheap raw/encoded needles that any changed destination must contain. */
+function pathNeedles(path: RelPath): string[] {
+  const leaf = fileName(path);
+  return [...new Set([leaf, encodeURIComponent(leaf), encodeURI(leaf)])].map((needle) =>
+    needle.toLowerCase()
+  );
+}
+
+/** Fast prefilter: changed inline link/image destinations must mention the old leaf name. */
+function mayReferencePath(text: string, needles: readonly string[]): boolean {
+  if (!text.includes('](')) return false;
+  const lower = text.toLowerCase();
+  return needles.some((needle) => lower.includes(needle));
+}
+
 /** Documented `rewriteMatching`. */
 async function rewriteMatching(
   storage: StorageAdapter,
   ignoredFolders: readonly RelPath[],
   now: string,
-  replacement: (noteRel: RelPath, destination: string) => string | null
+  replacement: (noteRel: RelPath, destination: string) => string | null,
+  needles: readonly string[],
+  scanOptions?: ScanOptions
 ): Promise<LinkRewriteError[]> {
   let pages;
   try {
-    pages = await scanNotebook(storage, ignoredFolders);
+    pages = await scanNotebook(storage, ignoredFolders, scanOptions);
   } catch {
     return [];
   }
@@ -236,6 +254,7 @@ async function rewriteMatching(
     } catch {
       continue;
     }
+    if (needles.length > 0 && !mayReferencePath(text, needles)) continue;
     const note = parseNote(text, '', now, now);
     if (!note) continue;
     const rewrites = destinationRewrites(note.body, noteRel, replacement);
@@ -264,21 +283,29 @@ export async function rewriteLinks(
   oldBase: RelPath,
   newBase: RelPath,
   now: string,
-  ignoredFolders: readonly RelPath[] = []
+  ignoredFolders: readonly RelPath[] = [],
+  scanOptions?: ScanOptions
 ): Promise<LinkRewriteError[]> {
   const oldContent = pageContentPath(oldBase);
   const newContent = pageContentPath(newBase);
-  return rewriteMatching(storage, ignoredFolders, now, (noteRel, destination) => {
-    const oldNoteRel = remapContentPathFromBase(noteRel, newBase, oldBase) ?? noteRel;
-    const resolved = resolveRewriteTarget(oldNoteRel, destination);
-    if (!resolved) return null;
-    let mapped: RelPath | null = null;
-    if (resolved === oldContent) mapped = newContent;
-    else if (resolved.startsWith(`${oldBase}/`)) {
-      mapped = asRelPath(`${newBase}${resolved.slice(oldBase.length)}`);
-    }
-    return mapped ? relativeLinkPath(noteRel, mapped) : null;
-  });
+  return rewriteMatching(
+    storage,
+    ignoredFolders,
+    now,
+    (noteRel, destination) => {
+      const oldNoteRel = remapContentPathFromBase(noteRel, newBase, oldBase) ?? noteRel;
+      const resolved = resolveRewriteTarget(oldNoteRel, destination);
+      if (!resolved) return null;
+      let mapped: RelPath | null = null;
+      if (resolved === oldContent) mapped = newContent;
+      else if (resolved.startsWith(`${oldBase}/`)) {
+        mapped = asRelPath(`${newBase}${resolved.slice(oldBase.length)}`);
+      }
+      return mapped ? relativeLinkPath(noteRel, mapped) : null;
+    },
+    pathNeedles(oldBase),
+    scanOptions
+  );
 }
 
 /** Rewrite link/image destinations that resolved to a renamed asset path. */
@@ -287,11 +314,19 @@ export async function rewriteAssetLinks(
   oldAssetRel: RelPath,
   newAssetRel: RelPath,
   now: string,
-  ignoredFolders: readonly RelPath[] = []
+  ignoredFolders: readonly RelPath[] = [],
+  scanOptions?: ScanOptions
 ): Promise<LinkRewriteError[]> {
-  return rewriteMatching(storage, ignoredFolders, now, (noteRel, destination) => {
-    const resolved = resolveRewriteTarget(noteRel, destination);
-    if (resolved !== oldAssetRel) return null;
-    return relativeLinkPath(noteRel, newAssetRel);
-  });
+  return rewriteMatching(
+    storage,
+    ignoredFolders,
+    now,
+    (noteRel, destination) => {
+      const resolved = resolveRewriteTarget(noteRel, destination);
+      if (resolved !== oldAssetRel) return null;
+      return relativeLinkPath(noteRel, newAssetRel);
+    },
+    pathNeedles(oldAssetRel),
+    scanOptions
+  );
 }

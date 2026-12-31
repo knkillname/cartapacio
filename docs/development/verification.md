@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Verification
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-29T19:30:00+00:00
+updated: 2026-12-31T00:10:00+00:00
 tags:
   - documentation
   - development
@@ -49,7 +49,7 @@ The `Linux` verification matrix builds real release RPMs (alongside Debian packa
 
 ## Performance and security verification baseline
 
-The large-notebook stress test (`tests/unit-core/search.test.ts`) generates a deterministic fixture with 1,000 marker-valid pages plus nested folders, bundles, assets, ignored folders, and pending tasks; it verifies scan/task/sidebar/search correctness, early scan cancellation, stale-generation rejection, and logs timing/memory measurements. Job tests also verify bounded worker/utility-process crash isolation, streaming search batches, and superseded-search cancellation. Latest recorded baseline (2026-12-27): scan 75.0ms, task aggregation 139.5ms, sidebar flattening 0.2ms, search 51.5ms, heap delta 16.6MB, flattened pages 1,010; job-core search 2.0ms; 400-page inline batch/cancel 126ms; 300-page superseded-generation cancel 95ms.
+The large-notebook stress test (`tests/unit-core/search.test.ts`) generates a deterministic fixture with 1,000 marker-valid pages plus nested folders, bundles, assets, ignored folders, and pending tasks; it verifies scan/task/sidebar/search correctness, early scan cancellation, stale-generation rejection, and logs timing/memory measurements. Job tests also verify bounded worker/utility-process crash isolation, streaming search batches, and superseded-search cancellation. Latest recorded baseline (2026-12-27): scan 75.0ms, task aggregation 139.5ms, sidebar flattening 0.2ms, search 51.5ms, heap delta 16.6MB, flattened pages 1,010; job-core search 2.0ms; 400-page inline batch/cancel 126ms; 300-page superseded-generation cancel 95ms. Mutation link rewrites now prefilter unrelated notes before Markdown parsing, reconcile reuses stat-identical previous index entries, and scans share an in-memory metadata cache; on the deterministic Don Quijote benchmark corpus (391 entries, multi-megabyte manuscripts), `rewriteLinks` measured 5,767.6 ms → 256.5 ms, warm reconcile 1,715.2 ms → 158.1 ms, and end-to-end `service.rename` 7,098.6 ms → 347.0 ms with identical rewrite results and task/backlink counts.
 
 Security checks in `tests/electron/ipc-security.test.ts` and adapter suites cover payload validation, opaque workspace authorization, cancellation hooks, external URL allowlisting, navigation/window-open/webview/permission denial, session-level network denial (http/https/ws/wss except trusted dev renderer origin), CSP directives (`connect-src 'none'`, script/style/asset restrictions), asset protocol traversal/symlink/MIME rejection, opener blocked extensions, and safe SVG/Math/Mermaid rendering. Packaging enables Electron fuses during release builds. Run `bash scripts/verify/verify.sh` and the focused stress/security tests before release; record environment-specific timings and any deviations in the [Release Checklist](release-checklist.md).
 

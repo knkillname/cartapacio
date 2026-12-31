@@ -43,7 +43,8 @@ export async function renamePageOperation(
       change.oldBase,
       change.newBase,
       now,
-      ws.ignoredFolders
+      ws.ignoredFolders,
+      { cache: ws.scanCache }
     );
     await hooks.refresh();
     return {
@@ -79,7 +80,8 @@ export async function movePageOperation(
       change.oldBase,
       change.newBase,
       now,
-      ws.ignoredFolders
+      ws.ignoredFolders,
+      { cache: ws.scanCache }
     );
     await hooks.refresh();
     return {

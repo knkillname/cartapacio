@@ -110,7 +110,7 @@ export function flattenPages(pages: readonly PageNode[]): PageNode[] {
 }
 
 /** Load one search document for a scanned page, skipping malformed/unreadable pages. */
-async function loadSearchDocument(
+export async function loadSearchDocument(
   storage: StorageAdapter,
   page: PageNode
 ): Promise<SearchDocument | null> {

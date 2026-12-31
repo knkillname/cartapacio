@@ -170,6 +170,23 @@ describe('link rewriting and navigation history', () => {
     expect(await storage.readText(asRelPath('ignored.md'))).toContain('[Ignored](b.md)');
   });
 
+  it('skips large unrelated notes and preserves encoded and angle links for candidates', async () => {
+    const storage = new MemoryStorageAdapter();
+    const hugePlain = `${'palabra sin enlaces '.repeat(20_000)}\n`;
+    const hugeOtherLinks = `${'[Otro](otro.md) '.repeat(5_000)}\n`;
+    storage.seedFile(asRelPath('Huge plain.md'), note('Huge plain', hugePlain));
+    storage.seedFile(asRelPath('Huge other links.md'), note('Huge other', hugeOtherLinks));
+    storage.seedFile(asRelPath('ref.md'), note('Ref', '[Target](Sancho.md) and <img src="x">\n'));
+    storage.seedFile(asRelPath('Sancho.md'), note('Sancho', '# Sancho\n'));
+    const errors = await rewriteLinks(storage, asRelPath('Sancho'), asRelPath('Escudero'), NOW);
+    expect(errors).toEqual([]);
+    expect(await storage.readText(asRelPath('Huge plain.md'))).toBe(note('Huge plain', hugePlain));
+    expect(await storage.readText(asRelPath('Huge other links.md'))).toBe(
+      note('Huge other', hugeOtherLinks)
+    );
+    expect(await storage.readText(asRelPath('ref.md'))).toContain('[Target](Escudero.md)');
+  });
+
   it('maintains bounded back/forward history and remaps moved pages', () => {
     const history = new NavigationHistory();
     expect(history.isEmpty).toBe(true);

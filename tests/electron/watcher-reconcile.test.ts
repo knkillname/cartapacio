@@ -14,6 +14,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { asRelPath, asWorkspaceId } from '../../src/core/model/index.js';
 import { NOTE_MIME } from '../../src/core/document/index.js';
 import { reconcileNotebook } from '../../src/core/notebook/reconcile.js';
+import { scanNotebook } from '../../src/core/notebook/scan.js';
+import { createScanMetadataCache } from '../../src/electron/main/notebook/scan-cache.js';
 import { NodeFileWatcher } from '../../src/electron/main/adapters/node-watcher.js';
 import { NodeStorageAdapter } from '../../src/electron/main/adapters/node-storage.js';
 
@@ -131,6 +133,29 @@ describe('NodeFileWatcher and reconcile', () => {
     await waitFor(() => batches.length >= 1);
     expect(batches.flat()).toContain('created:AfterRecovery.md');
     stop();
+  });
+
+  it('reuses scan metadata only until path, size, or mtime changes', async () => {
+    const root = tempDir();
+    const storage = new NodeStorageAdapter(root);
+    await storage.writeExclusive(
+      asRelPath('Note.md'),
+      new TextEncoder().encode(note('Note', 'body')),
+      { createParents: true }
+    );
+    const cache = createScanMetadataCache();
+    await scanNotebook(storage, [], { cache });
+    let reads = 0;
+    const originalRead = storage.readText.bind(storage);
+    storage.readText = async (rel, opts) => {
+      reads += 1;
+      return originalRead(rel, opts);
+    };
+    await scanNotebook(storage, [], { cache });
+    expect(reads).toBe(0);
+    writeFileSync(join(root, 'Note.md'), note('Note', 'body changed'));
+    await scanNotebook(storage, [], { cache });
+    expect(reads).toBe(1);
   });
 
   it('reconciles external edits into page tree and index with reuse and invalidation counts', async () => {

@@ -4074,6 +4074,42 @@ scenarios:
         title: large notebook pure stress scans, searches, aggregates tasks, and
           flattens a >=1,000-page fixture with timings and cancellation safety
   - spec: notebook-performance
+    requirement: Responsive page mutation link rewrites
+    scenario: Unrelated large notes are skipped during link rewrites
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/links-tasks.test.ts
+        title: link rewriting and navigation history skips large unrelated notes and
+          preserves encoded and angle links for candidates
+  - spec: notebook-performance
+    requirement: Responsive page mutation link rewrites
+    scenario: Mutation follow-up reconcile reuses unchanged entries
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/watcher-reconcile.test.ts
+        title: NodeFileWatcher and reconcile reconciles external edits into page tree
+          and index with reuse and invalidation counts
+  - spec: notebook-performance
+    requirement: Responsive page mutation link rewrites
+    scenario: Scan metadata cache stays in memory and invalidates on change
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/watcher-reconcile.test.ts
+        title: NodeFileWatcher and reconcile reuses scan metadata only until path, size,
+          or mtime changes
+  - spec: notebook-performance
+    requirement: Responsive page mutation link rewrites
+    scenario: Large-notebook rename remains interactive
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/notebook-service.test.ts
+        title: NotebookService open/new/restore and page operations deletes with
+          persistent trash, restores via undo/trash, and mutates rename/move
+  - spec: notebook-performance
     requirement: Persistent disposable incremental index
     scenario: Warm start uses cached metadata
     evidence:

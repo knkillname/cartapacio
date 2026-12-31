@@ -116,7 +116,8 @@ export async function renameResourceOperation(
     change.oldPath,
     change.newPath,
     now,
-    ws.ignoredFolders
+    ws.ignoredFolders,
+    { cache: ws.scanCache }
   );
   await hooks.refresh();
   return {

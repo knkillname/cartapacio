@@ -63,6 +63,7 @@ import type { JobRequest, JobRunner } from '../../../core/ports/jobs.js';
 import type { FileWatcher } from '../../../core/ports/watcher.js';
 import type { StorageAdapter } from '../../../core/ports/storage.js';
 import type { PageNode } from '../../../core/model/types.js';
+import type { ScanMetadataCache } from '../../../core/notebook/scan.js';
 import type { IpcEventType } from '../../../core/model/ipc.js';
 import { RouterError, type WorkspaceRecord, type WorkspaceRegistry } from '../ipc/router.js';
 import { NodeStorageAdapter } from '../adapters/node-storage.js';
@@ -151,6 +152,7 @@ export interface ActiveWorkspace {
   pages: PageNode[];
   titles: Map<string, string>;
   index: IndexSnapshot | null;
+  scanCache: ScanMetadataCache;
   generation: number;
   suppressUntil: number;
   stopWatcher: (() => void) | null;
@@ -287,7 +289,8 @@ export class NotebookService {
       ws.workspaceKey,
       ws.ignoredFolders,
       ws.index,
-      Date.now()
+      Date.now(),
+      { cache: ws.scanCache }
     );
     ws.pages = result.pages;
     ws.index = result.index;

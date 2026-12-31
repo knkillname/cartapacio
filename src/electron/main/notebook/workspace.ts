@@ -8,6 +8,7 @@ import type { StorageAdapter } from '../../../core/ports/storage.js';
 import type { NodeStorageAdapter } from '../adapters/node-storage.js';
 import type { TrashStore } from '../adapters/trash-store.js';
 import { loadWorkspaceConfig, workspaceKeyFor } from './presentation.js';
+import { createScanMetadataCache } from './scan-cache.js';
 import type { ActiveWorkspace } from './service.js';
 import type { WorkspaceKind } from './workspace-storage.js';
 
@@ -38,6 +39,7 @@ export async function createActiveWorkspace(
     pages: [],
     titles: new Map(),
     index,
+    scanCache: createScanMetadataCache(),
     generation: 0,
     suppressUntil: 0,
     stopWatcher: null,
