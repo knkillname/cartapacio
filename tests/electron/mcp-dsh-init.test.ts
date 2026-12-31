@@ -581,7 +581,9 @@ describe('DSH initialization file writing and Flatpak parsing', () => {
     expect(writeFileAtomicallyIfChanged(file, 'old\n')).toBe(false);
     expect(writeFileAtomicallyIfChanged(file, 'new\n')).toBe(true);
     expect(readFileSync(file, 'utf8')).toBe('new\n');
-    expect(statSync(file).mode & 0o777).toBe(0o600);
+    if (process.platform !== 'win32') {
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+    }
   });
 
   it('keeps the previous file intact when an atomic write fails', () => {

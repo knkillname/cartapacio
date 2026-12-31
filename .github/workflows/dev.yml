@@ -1,0 +1,295 @@
+name: Development build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: development-release
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-26.04
+            arch: x86_64
+          - runner: ubuntu-26.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            gettext dpkg-dev fakeroot rpm cpio file \
+            libgtk-3-0t64 libatk1.0-0t64 libatk-bridge2.0-0t64 libcairo2 libcups2t64 \
+            libdbus-1-3 libexpat1 libglib2.0-0t64 libpango-1.0-0 libudev1 libx11-6 \
+            libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 \
+            libnss3 libasound2t64 libgbm1 libxss1 libxtst6 libatspi2.0-0 libsecret-1-0
+
+      - name: Install Node dependencies and Electron runtime
+        run: |
+          npm ci
+          node -e "require('electron')"
+
+      - name: Validate translation catalogs
+        run: bash scripts/i18n/i18n.sh check
+
+      - name: Build development Linux tarball
+        run: bash scripts/release/linux/package-release.sh --arch "${{ matrix.arch }}" --output dist
+
+      - name: Compile published locale assets
+        run: |
+          set -euo pipefail
+          node --import "${CARTAPACIO_TSX_LOADER:-tsx}" scripts/i18n/i18n.ts compile target/locale
+          while IFS= read -r locale || [ -n "$locale" ]; do
+            locale=${locale%%#*}
+            locale=$(printf '%s' "$locale" | tr -d '[:space:]')
+            [ -n "$locale" ] || continue
+            mo="target/locale/${locale}/LC_MESSAGES/cartapacio.mo"
+            test -f "$mo"
+            cp "$mo" "dist/cartapacio-locale-${locale}.mo"
+          done < po/LINGUAS
+
+      - name: Validate development Linux artifacts
+        run: |
+          set -euo pipefail
+          arch="${{ matrix.arch }}"
+          archive="dist/cartapacio-linux-${arch}.tar.gz"
+          test -f "$archive"
+          (cd dist && sha256sum -c "cartapacio-linux-${arch}.tar.gz.sha256")
+          tar -tzf "$archive" | grep -Fx "cartapacio-linux-${arch}/cartapacio-mcp" >/dev/null
+          while IFS= read -r locale || [ -n "$locale" ]; do
+            locale=${locale%%#*}
+            locale=$(printf '%s' "$locale" | tr -d '[:space:]')
+            [ -n "$locale" ] || continue
+            test -s "dist/cartapacio-locale-${locale}.mo"
+          done < po/LINGUAS
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dev-linux-${{ matrix.arch }}
+          path: |
+            dist/cartapacio-linux-${{ matrix.arch }}.tar.gz
+            dist/cartapacio-linux-${{ matrix.arch }}.tar.gz.sha256
+            dist/cartapacio-locale-*.mo
+          if-no-files-found: error
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install macOS packaging dependencies
+        run: |
+          brew install gettext
+          echo "$(brew --prefix gettext)/bin" >> "$GITHUB_PATH"
+
+      - name: Install Node dependencies and Electron runtime
+        run: |
+          npm ci
+          node -e "require('electron')"
+
+      - name: Validate translation catalogs
+        run: bash scripts/i18n/i18n.sh check
+
+      - name: Build production bundles
+        run: npm run build
+
+      - name: Stage and finalize development macOS package
+        run: |
+          set -euo pipefail
+          arch="${{ matrix.arch }}"
+          node --import tsx scripts/release/macos/package-macos.ts --arch "$arch" --version dev --output dist --skip-build
+          node --import tsx scripts/release/macos/finalize-macos.ts --mode adhoc --app dist/Cartapacio.app --version dev --arch "$arch" --output-dir dist
+
+      - name: Validate development macOS ZIP
+        run: |
+          set -euo pipefail
+          arch="${{ matrix.arch }}"
+          zip="dist/Cartapacio-dev-${arch}.zip"
+          test -f "$zip"
+          test -f "${zip}.sha256"
+          (cd dist && shasum -a 256 -c "$(basename "${zip}.sha256")")
+          unzip -tq "$zip"
+          unzip -l "$zip" | grep -F 'Cartapacio.app/Contents/MacOS/Cartapacio' >/dev/null
+          unzip -l "$zip" | grep -F 'Cartapacio.app/Contents/MacOS/cartapacio-mcp' >/dev/null
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dev-macos-${{ matrix.arch }}
+          path: |
+            dist/Cartapacio-dev-${{ matrix.arch }}.zip
+            dist/Cartapacio-dev-${{ matrix.arch }}.zip.sha256
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install Windows packaging dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          choco install gettext -y --no-progress
+          $msgfmt = Get-Command msgfmt.exe -ErrorAction SilentlyContinue
+          if ($msgfmt) {
+            $msgfmtDir = Split-Path -Parent $msgfmt.Source
+          } else {
+            $found = $null
+            foreach ($root in @('C:\Program Files\gettext-iconv', 'C:\Program Files (x86)\gettext-iconv', 'C:\ProgramData\chocolatey')) {
+              if (Test-Path $root) {
+                $found = Get-ChildItem $root -Recurse -Filter msgfmt.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($found) { break }
+              }
+            }
+            if (-not $found) { throw 'msgfmt.exe was not found after installing gettext' }
+            $msgfmtDir = $found.DirectoryName
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $msgfmtDir
+
+      - name: Install Node dependencies and Electron runtime
+        run: |
+          npm ci
+          node -e "require('electron')"
+
+      - name: Validate translation catalogs
+        shell: bash
+        run: bash scripts/i18n/i18n.sh check
+
+      - name: Build production bundles
+        run: npm run build
+
+      - name: Stage development Windows portable bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node --import tsx scripts/release/windows/package-windows.ts --version dev --output dist --skip-build --stage-only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Finalize development Windows ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node --import tsx scripts/release/windows/finalize-windows.ts --mode unsigned --bundle dist/Cartapacio-win32-x64 --version dev --arch x64 --output-dir dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Validate development Windows ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = 'dist\Cartapacio-dev-win32-x64.zip'
+          $checksum = "$zip.sha256"
+          if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { throw 'Windows development ZIP is missing' }
+          if (-not (Test-Path -LiteralPath $checksum -PathType Leaf)) { throw 'Windows development checksum is missing' }
+          $expected = ((Get-Content -LiteralPath $checksum -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw 'Windows development checksum verification failed' }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dev-windows-x64
+          path: |
+            dist/Cartapacio-dev-win32-x64.zip
+            dist/Cartapacio-dev-win32-x64.zip.sha256
+          if-no-files-found: error
+
+  publish:
+    needs:
+      - linux
+      - macos
+      - windows
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dev-*
+          path: dist
+          merge-multiple: true
+
+      - name: Validate development asset set
+        run: |
+          set -euo pipefail
+          for arch in x86_64 aarch64; do
+            test -f "dist/cartapacio-linux-${arch}.tar.gz"
+            test -f "dist/cartapacio-linux-${arch}.tar.gz.sha256"
+            (cd dist && sha256sum -c "cartapacio-linux-${arch}.tar.gz.sha256")
+            tar -tzf "dist/cartapacio-linux-${arch}.tar.gz" | grep -Fx "cartapacio-linux-${arch}/cartapacio-mcp" >/dev/null
+          done
+          for arch in arm64 x64; do
+            test -f "dist/Cartapacio-dev-${arch}.zip"
+            test -f "dist/Cartapacio-dev-${arch}.zip.sha256"
+            (cd dist && sha256sum -c "Cartapacio-dev-${arch}.zip.sha256")
+            unzip -tq "dist/Cartapacio-dev-${arch}.zip" >/dev/null
+          done
+          test -f dist/Cartapacio-dev-win32-x64.zip
+          test -f dist/Cartapacio-dev-win32-x64.zip.sha256
+          (cd dist && sha256sum -c Cartapacio-dev-win32-x64.zip.sha256)
+          unzip -tq dist/Cartapacio-dev-win32-x64.zip >/dev/null
+          while IFS= read -r locale || [ -n "$locale" ]; do
+            locale=${locale%%#*}
+            locale=$(printf '%s' "$locale" | tr -d '[:space:]')
+            [ -n "$locale" ] || continue
+            test -s "dist/cartapacio-locale-${locale}.mo"
+          done < po/LINGUAS
+
+      - name: Prepare development notes
+        run: |
+          set -euo pipefail
+          cat > dist/dev-notes.md <<EOF
+          # Cartapacio development build
+
+          This prerelease contains the latest artifacts built from \`main\` at commit \`${GITHUB_SHA}\` (run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).
+
+          > **Warning:** development builds are unstable, may lose data or break notebooks, and are provided for testing only. Install them with \`--dev\` (Linux/macOS) or \`-Dev\` (Windows) at your own risk. Stable users should keep the default installer behavior.
+          EOF
+
+      - name: Publish development prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          assets=(dist/cartapacio-linux-*.tar.gz dist/cartapacio-linux-*.tar.gz.sha256 dist/Cartapacio-dev-*.zip dist/Cartapacio-dev-*.zip.sha256 dist/cartapacio-locale-*.mo)
+          if gh release view dev >/dev/null 2>&1; then
+            gh release upload dev "${assets[@]}" --clobber
+            gh release edit dev --prerelease --title "Cartapacio development build" --notes-file dist/dev-notes.md
+          else
+            gh release create dev "${assets[@]}" --target "$GITHUB_SHA" --prerelease --title "Cartapacio development build" --notes-file dist/dev-notes.md
+          fi

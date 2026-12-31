@@ -2870,3 +2870,19 @@ msgstr "O Ubuntu restringe o sandbox do Electron. Instalar o perfil AppArmor req
 #: install/install-linux.sh
 msgid "Warning: Could not install the AppArmor sandbox profile. Cartapacio may fail to start from the application grid; rerun this installer from a terminal or install the Debian package."
 msgstr "Aviso: não foi possível instalar o perfil de sandbox AppArmor. O Cartapacio pode não iniciar pela grade de aplicativos; execute este instalador novamente em um terminal ou instale o pacote Debian."
+
+#: install/install-linux.sh
+msgid "  --dev                 Install the latest development build from main (unstable; use at your own risk)"
+msgstr "  --dev                 Instala a compilação de desenvolvimento mais recente da main (instável; use por sua conta e risco)"
+
+#: install/install-linux.sh
+msgid "Error: --dev cannot be combined with --version"
+msgstr "Erro: --dev não pode ser combinado com --version"
+
+#: install/install-linux.sh
+msgid "Warning: development builds come from the latest main branch, may be unstable or lose data, and are used at your own risk."
+msgstr "Aviso: as compilações de desenvolvimento vêm do branch main mais recente, podem ser instáveis ou perder dados e são usadas por sua conta e risco."
+
+#: install/install-linux.sh
+msgid "Error: Could not download the latest development build from the dev prerelease."
+msgstr "Erro: não foi possível baixar a compilação de desenvolvimento mais recente da pré-versão dev."

@@ -12639,3 +12639,104 @@ scenarios:
         file: tests/electron/mcp-dsh-init.test.ts
         title: DSH initialization file writing and Flatpak parsing keeps the previous
           file intact when an atomic write fails
+  - spec: release-installer
+    requirement: Development build publication workflow
+    scenario: Main push updates the dev prerelease
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/release-readiness.test.ts
+        title: CI workflows and devcontainer publishes a rolling dev prerelease from
+          main without changing stable latest resolution
+  - spec: release-installer
+    requirement: Development build publication workflow
+    scenario: Stable latest release remains stable
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/release-readiness.test.ts
+        title: CI workflows and devcontainer publishes a rolling dev prerelease from
+          main without changing stable latest resolution
+  - spec: release-installer
+    requirement: Linux development installer option
+    scenario: Linux dev installation uses dev assets
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-installer.test.ts
+        title: release installer scenarios dev installation uses the dev prerelease
+          with a warning and rejects a pinned version
+  - spec: release-installer
+    requirement: Linux development installer option
+    scenario: Linux dev conflicts with pinned version
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-installer.test.ts
+        title: release installer scenarios dev installation uses the dev prerelease
+          with a warning and rejects a pinned version
+  - spec: release-installer
+    requirement: Linux development installer option
+    scenario: Linux dev download failure is clear
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-installer.test.ts
+        title: release installer scenarios dev installation uses the dev prerelease
+          with a warning and rejects a pinned version
+  - spec: release-installer
+    requirement: Development channel documentation
+    scenario: Reader finds the development option
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/docs-scenario-install-documentation.test.ts
+        title: release and installation documentation scenarios documents the explicit
+          development-channel installer options and stability warning
+  - spec: release-installer
+    requirement: Development channel documentation
+    scenario: Reader sees stable remains the default
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/docs-scenario-install-documentation.test.ts
+        title: release and installation documentation scenarios documents the explicit
+          development-channel installer options and stability warning
+  - spec: macos-release
+    requirement: macOS development installer option
+    scenario: macOS dev installation uses dev assets
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-macos.test.ts
+        title: macOS one-line installer dev installation uses Cartapacio-dev assets
+          with a warning and rejects pinned versions
+  - spec: macos-release
+    requirement: macOS development installer option
+    scenario: macOS dev conflicts with pinned version
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-install-macos.test.ts
+        title: macOS one-line installer dev installation uses Cartapacio-dev assets
+          with a warning and rejects pinned versions
+  - spec: windows-release
+    requirement: Windows development installer option
+    scenario: Windows dev installation uses dev assets
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow uses shared
+          file URLs, Electron/Windows locale inputs, userData paths, and
+          capability-aware storage
+  - spec: windows-release
+    requirement: Windows development installer option
+    scenario: Windows dev conflicts with pinned version
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/windows-release-workflows.test.ts
+        title: Windows host, installer, staging, and CI verification workflow uses shared
+          file URLs, Electron/Windows locale inputs, userData paths, and
+          capability-aware storage

@@ -19,12 +19,19 @@ irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install
 
 .EXAMPLE
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-windows.ps1))) -Version 1.0.0 -InstallDir "$env:LOCALAPPDATA\Programs\Cartapacio" -DesktopShortcut
+
+.EXAMPLE
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-windows.ps1))) -Dev
+
+.NOTES
+-Dev installs the latest development build from main. Development builds are unstable and used at your own risk.
 #>
 [CmdletBinding()]
 param(
   [string]$Version = $env:CARTAPACIO_VERSION,
   [string]$InstallDir = $env:CARTAPACIO_INSTALL_DIR,
   [switch]$DesktopShortcut,
+  [switch]$Dev,
   [switch]$Uninstall
 )
 
@@ -105,6 +112,8 @@ function Initialize-CartapacioReleaseBase {
     } else {
       $script:BaseUrl = $raw
     }
+  } elseif ($ResolvedVersion -eq 'dev') {
+    $script:BaseUrl = "https://github.com/$script:Repo/releases/download/dev"
   } else {
     $script:BaseUrl = "https://github.com/$script:Repo/releases/download/v$ResolvedVersion"
   }
@@ -215,13 +224,22 @@ function Remove-CartapacioInstallation {
 
 $installPath = Resolve-CartapacioInstallDir -Requested $InstallDir
 
+if ($Dev -and -not [string]::IsNullOrWhiteSpace($Version)) {
+  throw '-Dev cannot be combined with -Version or CARTAPACIO_VERSION.'
+}
+
 if ($Uninstall) {
   Remove-CartapacioInstallation -InstallPath $installPath
   Write-Host 'Cartapacio uninstalled successfully.'
   return
 }
 
-$resolvedVersion = Resolve-CartapacioVersion -Requested $Version
+if ($Dev) {
+  Write-Warning 'development builds come from the latest main branch, may be unstable or lose data, and are used at your own risk.'
+  $resolvedVersion = 'dev'
+} else {
+  $resolvedVersion = Resolve-CartapacioVersion -Requested $Version
+}
 Initialize-CartapacioReleaseBase -ResolvedVersion $resolvedVersion
 $archiveName = "Cartapacio-$resolvedVersion-win32-x64.zip"
 $tempDir = Join-Path ([IO.Path]::GetTempPath()) ('cartapacio-install-' + [Guid]::NewGuid().ToString('N'))
@@ -235,6 +253,9 @@ try {
   try {
     Get-CartapacioReleaseFile -AssetName $archiveName -Destination $archivePath
   } catch {
+    if ($Dev) {
+      throw 'Could not download the latest development build from the dev prerelease.'
+    }
     throw "Could not download Cartapacio $resolvedVersion. Check that the release exists."
   }
   try {

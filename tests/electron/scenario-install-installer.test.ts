@@ -142,14 +142,15 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 printf '%s\\n' "$url" >> "\${FAKE_CURL_LOG:?}"
-if [[ "$url" =~ ^https://github\\.com/[^/]+/[^/]+/releases/(latest/download|download/v([^/]+))/(.+)$ ]]; then
-  version="\${BASH_REMATCH[2]:-}"
-  asset="\${BASH_REMATCH[3]}"
+if [[ "$url" =~ ^https://github\\.com/[^/]+/[^/]+/releases/(latest/download|download/(dev|v([^/]+)))/(.+)$ ]]; then
+  tag="\${BASH_REMATCH[2]:-}"
+  version="\${BASH_REMATCH[3]:-}"
+  asset="\${BASH_REMATCH[4]}"
 else
   exit 22
 fi
 source_file="\${FAKE_CURL_MIRROR:?}/\${asset}"
-if [ -n "\${version:-}" ] && [ -f "\${FAKE_CURL_MIRROR}/v\${version}/\${asset}" ]; then
+if [ "\${tag:-}" != "dev" ] && [ -n "\${version:-}" ] && [ -f "\${FAKE_CURL_MIRROR}/v\${version}/\${asset}" ]; then
   source_file="\${FAKE_CURL_MIRROR}/v\${version}/\${asset}"
 fi
 [ -f "$source_file" ] || exit 22
@@ -371,6 +372,66 @@ describe.skipIf(process.platform !== 'linux')('release installer scenarios', () 
     );
     expect(existsSync(join(prefix, 'bin', 'cartapacio'))).toBe(true);
     expect(existsSync(join(prefix, 'lib', 'cartapacio', 'cartapacio'))).toBe(true);
+  });
+
+  it('dev installation uses the dev prerelease with a warning and rejects a pinned version', () => {
+    const home = tempDir('home-dev');
+    mkdirSync(home, { recursive: true });
+    const prefix = join(home, 'prefix');
+    const { bin, log } = createFakeCurl();
+    const env = installEnv({
+      home,
+      path: `${bin}:${process.env.PATH}`,
+      mirror: fixture.dist,
+      log
+    });
+    const result = runInstaller(['--dev', '--prefix', prefix, '--no-modify-path'], env);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain('Warning: development builds come from the latest main branch');
+    expect(result.stdout).toContain('Downloading Cartapacio (dev)...');
+    expect(result.stdout).toContain('Cartapacio installed successfully.');
+    const requests = readFileSync(log, 'utf8');
+    expect(requests).toContain(
+      'https://github.com/knkillname/cartapacio/releases/download/dev/cartapacio-linux-x86_64.tar.gz'
+    );
+    expect(requests).not.toContain('/releases/latest/download/');
+    expect(existsSync(join(prefix, 'bin', 'cartapacio'))).toBe(true);
+    const conflictHome = tempDir('home-dev-conflict');
+    mkdirSync(conflictHome, { recursive: true });
+    const conflictPrefix = join(conflictHome, 'prefix');
+    const conflictLog = join(conflictHome, 'requests.log');
+    const conflict = runInstaller(
+      ['--dev', '--version', '1.0.0', '--prefix', conflictPrefix, '--no-modify-path'],
+      installEnv({
+        home: conflictHome,
+        path: `${bin}:${process.env.PATH}`,
+        mirror: fixture.dist,
+        log: conflictLog
+      })
+    );
+    expect(conflict.status).not.toBe(0);
+    expect(conflict.stderr).toContain('Error: --dev cannot be combined with --version');
+    expect(existsSync(conflictPrefix)).toBe(false);
+    expect(existsSync(conflictLog)).toBe(false);
+    const failureHome = tempDir('home-dev-failure');
+    mkdirSync(failureHome, { recursive: true });
+    const missingMirror = tempDir('mirror-dev-missing');
+    const failure = runInstaller(
+      ['--dev', '--prefix', join(failureHome, 'prefix')],
+      installEnv({
+        home: failureHome,
+        path: `${bin}:${process.env.PATH}`,
+        mirror: missingMirror,
+        log: join(failureHome, 'requests.log')
+      })
+    );
+    expect(failure.status).not.toBe(0);
+    expect(failure.stderr).toContain(
+      'Error: Could not download the latest development build from the dev prerelease.'
+    );
+    expect(existsSync(join(failureHome, 'prefix'))).toBe(false);
+    const help = runInstaller(['--help'], env);
+    expect(help.stdout).toContain('--dev');
   });
 
   it('pinned version installation downloads assets from the requested release tag', () => {

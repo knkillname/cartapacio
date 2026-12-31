@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Installation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-30T00:00:00+00:00
+updated: 2026-12-30T20:00:00+00:00
 tags:
   - documentation
   - installation
@@ -66,6 +66,26 @@ curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/
 ```
 
 Supported options are `--version VERSION`, `--prefix DIR`, and `--no-modify-path`. Rerunning the command updates or reinstalls the same or a newer version and repairs a damaged or incomplete app atomically; notebooks, preferences, window state, and Trash live under `~/Library/Application Support/cartapacio` (or your notebook folders) outside the application bundle and are preserved. A failed download, checksum, code-signature, or archive validation exits non-zero before replacing the existing app or launcher. Official tag releases are ad-hoc signed and not notarized; no Developer ID or notarization credentials are required, and the ZIP checksum plus ad-hoc signature are verified before publication.
+
+### Install the latest development build (at your own risk)
+
+The default installers always install the latest stable GitHub release. If you explicitly want the latest development build from the `main` branch, pass `--dev` on Linux or macOS and `-Dev` on Windows:
+
+```bash
+# Linux
+wget -qO- https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-linux.sh | bash -s -- --dev
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-linux.sh | bash -s -- --dev
+
+# macOS
+curl -fsSL https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-macos.sh | bash -s -- --dev
+```
+
+```powershell
+# Windows
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/knkillname/cartapacio/main/install/install-windows.ps1))) -Dev
+```
+
+Development builds are published automatically from `main` to a rolling GitHub prerelease tagged `dev` and use the assets `cartapacio-linux-<arch>.tar.gz`, `Cartapacio-dev-<arch>.zip`, and `Cartapacio-dev-win32-x64.zip`. They receive the same SHA-256 checksum, signature, archive-layout, and atomic-install checks as stable builds, but their content may be unstable, incomplete, or lose data. They are provided for testing only, are not auto-updates or release candidates, and are installed entirely at your own risk. Do not combine `--dev` / `-Dev` with a pinned `--version` / `-Version` option. Stable users should continue using the default installer commands above.
 
 ### Install on Windows with the one-line installer
 

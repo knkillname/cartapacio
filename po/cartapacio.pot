@@ -2790,3 +2790,19 @@ msgstr ""
 #: install/install-linux.sh
 msgid "Ubuntu restricts the Electron sandbox. Installing the AppArmor profile requires administrator permission."
 msgstr ""
+
+#: install/install-linux.sh
+msgid "  --dev                 Install the latest development build from main (unstable; use at your own risk)"
+msgstr ""
+
+#: install/install-linux.sh
+msgid "Error: --dev cannot be combined with --version"
+msgstr ""
+
+#: install/install-linux.sh
+msgid "Warning: development builds come from the latest main branch, may be unstable or lose data, and are used at your own risk."
+msgstr ""
+
+#: install/install-linux.sh
+msgid "Error: Could not download the latest development build from the dev prerelease."
+msgstr ""

@@ -91,7 +91,13 @@ describe('Windows host, installer, staging, and CI verification workflow', () =>
     expect(installer).toContain('[string]$Version');
     expect(installer).toContain('[string]$InstallDir');
     expect(installer).toContain('[switch]$DesktopShortcut');
+    expect(installer).toContain('[switch]$Dev');
     expect(installer).toContain('[switch]$Uninstall');
+    expect(installer).toContain('development builds come from the latest main branch');
+    expect(installer).toContain('-Dev cannot be combined with -Version');
+    expect(installer).toContain('releases/download/dev');
+    expect(installer).toContain("$resolvedVersion = 'dev'");
+    expect(installer).toContain('Cartapacio-$resolvedVersion-win32-x64.zip');
     expect(installer).toContain('Get-FileHash -Algorithm SHA256');
     expect(installer).toContain('SmartScreen');
     expect(installer).toContain('Cartapacio Windows builds are unsigned');

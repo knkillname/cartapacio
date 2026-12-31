@@ -15,6 +15,7 @@ set -euo pipefail
 
 REPO="${CARTAPACIO_REPO:-knkillname/cartapacio}"
 VERSION="${CARTAPACIO_VERSION:-}"
+DEV=0
 PREFIX="${HOME}/Applications"
 MODIFY_PATH=1
 SHOW_HELP=0
@@ -49,6 +50,7 @@ Options:
   --version VERSION     Install a specific release (for example 1.0.0 or v1.0.0)
   --prefix DIR          Install under DIR (default: $HOME/Applications)
   --no-modify-path      Do not add DIR/bin to your shell rc file
+  --dev                 Install the latest development build from main (unstable; use at your own risk)
   -h, --help            Show this help
 
 Note:
@@ -138,6 +140,10 @@ while [ "$#" -gt 0 ]; do
       MODIFY_PATH=0
       shift
       ;;
+    --dev)
+      DEV=1
+      shift
+      ;;
     -h | --help)
       SHOW_HELP=1
       break
@@ -160,6 +166,13 @@ if [ "$SHOW_HELP" -eq 1 ]; then
   exit 0
 fi
 [ -n "$PREFIX" ] || die "--prefix must not be empty"
+if [ "$DEV" -eq 1 ] && [ -n "$VERSION" ]; then
+  die "--dev cannot be combined with --version"
+fi
+if [ "$DEV" -eq 1 ]; then
+  VERSION=dev
+  printf '%s\n' "Warning: development builds come from the latest main branch, may be unstable or lose data, and are used at your own risk." >&2
+fi
 if [ -n "$VERSION" ]; then
   VERSION=${VERSION#v}
   [ -n "$VERSION" ] || die "--version must not be empty"
@@ -203,6 +216,8 @@ fi
 
 if [ -n "${CARTAPACIO_DOWNLOAD_BASE:-}" ]; then
   BASE_URL=${CARTAPACIO_DOWNLOAD_BASE%/}
+elif [ "$DEV" -eq 1 ]; then
+  BASE_URL="https://github.com/${REPO}/releases/download/dev"
 else
   BASE_URL="https://github.com/${REPO}/releases/download/v${VERSION}"
 fi
@@ -210,6 +225,9 @@ fi
 ARCHIVE_NAME="Cartapacio-${VERSION}-${ARCH}.zip"
 printf 'Downloading Cartapacio (%s)...\n' "$VERSION"
 if ! fetch "${BASE_URL}/${ARCHIVE_NAME}" "${TMP_DIR}/${ARCHIVE_NAME}"; then
+  if [ "$DEV" -eq 1 ]; then
+    die "Could not download the latest development build from the dev prerelease for ${ARCH}."
+  fi
   die "Could not download Cartapacio ${VERSION}. Check that the release exists for ${ARCH}."
 fi
 if ! fetch "${BASE_URL}/${ARCHIVE_NAME}.sha256" "${TMP_DIR}/${ARCHIVE_NAME}.sha256"; then

@@ -53,6 +53,16 @@ describe('release and installation documentation scenarios', () => {
     expect(INSTALL).toContain('does not block desktop installation when Node is absent');
   });
 
+  it('documents the explicit development-channel installer options and stability warning', () => {
+    for (const text of [INSTALL, README]) {
+      expect(text).toContain('--dev');
+      expect(text).toContain('-Dev');
+      expect(text).toContain('dev');
+      expect(text).toMatch(/unstable|inestable|risk|riesgo/i);
+    }
+    expect(INSTALL).toMatch(/releases\/download\/dev|prerelease.*dev/i);
+  });
+
   it('README quick start documents rerunning the installer updates while preserving notebooks and preferences', () => {
     const start = quickStart();
     expect(start).toMatch(/Rerunning the install command updates or repairs/i);

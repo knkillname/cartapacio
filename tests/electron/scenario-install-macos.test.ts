@@ -168,7 +168,7 @@ if [[ "$url" == https://api.github.com/repos/*/releases/latest ]]; then
   printf '{"tag_name":"v%s"}\\n' "\${FAKE_CURL_VERSION:?}"
   exit 0
 fi
-if [[ "$url" =~ ^https://github.com/[^/]+/[^/]+/releases/download/v([^/]+)/(.+)$ ]]; then
+if [[ "$url" =~ ^https://github.com/[^/]+/[^/]+/releases/download/(v[^/]+|dev)/(.+)$ ]]; then
   asset="\${BASH_REMATCH[2]}"
 else
   exit 22
@@ -303,6 +303,60 @@ describe.skipIf(process.platform === 'win32')('macOS one-line installer', () => 
     expect(
       calls.some((call) => call[0] === 'ditto' && call.includes('-x') && call.includes('-k'))
     ).toBe(true);
+  });
+
+  it('dev installation uses Cartapacio-dev assets with a warning and rejects pinned versions', () => {
+    const home = tempDir('macos-home-dev');
+    mkdirSync(home, { recursive: true });
+    const fixture = createReleaseFixture('dev');
+    const stubs = createMacStubs(tempDir('macos-stubs-dev'));
+    const fakeCurl = createFakeCurl(tempDir('macos-curl-dev'));
+    const env = installEnv({
+      home,
+      stubs: `${fakeCurl.bin}:${stubs.bin}`,
+      log: stubs.log,
+      extra: {
+        SHELL: '/bin/zsh',
+        FAKE_CURL_LOG: fakeCurl.log,
+        FAKE_CURL_MIRROR: fixture.mirror
+      }
+    });
+    const result = runInstaller(
+      ['--dev', '--prefix', join(home, 'prefix'), '--no-modify-path'],
+      env
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain('Warning: development builds come from the latest main branch');
+    expect(result.stdout).toContain('Downloading Cartapacio (dev)...');
+    expect(result.stdout).toContain('Cartapacio installed successfully.');
+    const requests = readFileSync(fakeCurl.log, 'utf8');
+    expect(requests).toContain(
+      'https://github.com/knkillname/cartapacio/releases/download/dev/Cartapacio-dev-arm64.zip'
+    );
+    expect(requests).not.toContain('/releases/latest');
+
+    const conflictHome = tempDir('macos-home-dev-conflict');
+    mkdirSync(conflictHome, { recursive: true });
+    const conflict = runInstaller(
+      ['--dev', '--version', '1.2.3', '--prefix', join(conflictHome, 'prefix')],
+      installEnv({
+        home: conflictHome,
+        stubs: `${fakeCurl.bin}:${stubs.bin}`,
+        log: stubs.log,
+        extra: {
+          SHELL: '/bin/zsh',
+          FAKE_CURL_LOG: join(conflictHome, 'curl.log'),
+          FAKE_CURL_MIRROR: fixture.mirror
+        }
+      })
+    );
+    expect(conflict.status).not.toBe(0);
+    expect(conflict.stderr).toContain('--dev cannot be combined with --version');
+    expect(existsSync(join(conflictHome, 'prefix'))).toBe(false);
+    expect(existsSync(join(conflictHome, 'curl.log'))).toBe(false);
+
+    const help = runInstaller(['--help'], env);
+    expect(help.stdout).toContain('--dev');
   });
 
   it('pinned version and custom prefix select x64, skip PATH changes, and repair same-version installs without touching user data', () => {

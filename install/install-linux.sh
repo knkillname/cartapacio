@@ -14,6 +14,7 @@ set -euo pipefail
 REPO="${CARTAPACIO_REPO:-knkillname/cartapacio}"
 APP_ID="io.github.cartapacio.Cartapacio"
 VERSION="${CARTAPACIO_VERSION:-}"
+DEV=0
 PREFIX="${HOME}/.local"
 MODIFY_PATH=1
 SHOW_HELP=0
@@ -76,6 +77,7 @@ Options:
   --prefix DIR          Install under DIR (default: $HOME/.local)
   --no-modify-path      Do not add DIR/bin to your shell rc file
   -h, --help            Show this help')"
+  printf '%s\n' "$(translate '  --dev                 Install the latest development build from main (unstable; use at your own risk)')"
 }
 
 select_download_tool() {
@@ -165,6 +167,8 @@ install_sandbox_profile() {
 reset_base_url() {
   if [ -n "${CARTAPACIO_DOWNLOAD_BASE:-}" ]; then
     BASE_URL=${CARTAPACIO_DOWNLOAD_BASE%/}
+  elif [ "$DEV" -eq 1 ]; then
+    BASE_URL="https://github.com/${REPO}/releases/download/dev"
   elif [ -n "$VERSION" ]; then
     BASE_URL="https://github.com/${REPO}/releases/download/v${VERSION#v}"
   else
@@ -329,6 +333,10 @@ while [ "$#" -gt 0 ]; do
       MODIFY_PATH=0
       shift
       ;;
+    --dev)
+      DEV=1
+      shift
+      ;;
     -h | --help)
       SHOW_HELP=1
       break
@@ -375,6 +383,9 @@ if [ "$SHOW_HELP" -eq 1 ]; then
 fi
 
 [ -n "$PREFIX" ] || die "$(translate "Error: --prefix must not be empty")"
+if [ "$DEV" -eq 1 ] && [ -n "$VERSION" ]; then
+  die "$(translate "Error: --dev cannot be combined with --version")"
+fi
 if [ -n "$VERSION" ]; then
   VERSION=${VERSION#v}
   [ -n "$VERSION" ] || die "$(translate "Error: --version must not be empty")"
@@ -410,9 +421,14 @@ fi
 
 ARCHIVE_NAME="cartapacio-linux-${ARCH}.tar.gz"
 
-printf '%s\n' "$(translate_format "Downloading Cartapacio (%1\$s)..." "${VERSION:-latest}")"
+if [ "$DEV" -eq 1 ]; then
+  printf '%s\n' "$(translate "Warning: development builds come from the latest main branch, may be unstable or lose data, and are used at your own risk.")" >&2
+fi
+printf '%s\n' "$(translate_format "Downloading Cartapacio (%1\$s)..." "$([ "$DEV" -eq 1 ] && printf dev || printf '%s' "${VERSION:-latest}")")"
 if ! fetch "${BASE_URL}/${ARCHIVE_NAME}" "${TMP_DIR}/${ARCHIVE_NAME}"; then
-  if [ -n "$VERSION" ]; then
+  if [ "$DEV" -eq 1 ]; then
+    die "$(translate "Error: Could not download the latest development build from the dev prerelease.")"
+  elif [ -n "$VERSION" ]; then
     die "$(translate_format "Error: Could not download Cartapacio %1\$s. Check that the release exists." "$VERSION")"
   else
     die "$(translate "Error: Could not download the latest release. Check your connection or publish a release tag first.")"

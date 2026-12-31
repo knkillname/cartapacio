@@ -164,6 +164,54 @@ describe('CI workflows and devcontainer', () => {
     expect(releaseText).toContain('aarch64');
   });
 
+  it('publishes a rolling dev prerelease from main without changing stable latest resolution', () => {
+    const dev = parse(readFileSync(join(ROOT, '.github/workflows/dev.yml'), 'utf8')) as {
+      on: { push?: { branches?: string[] }; workflow_dispatch?: unknown };
+      permissions?: { contents?: string };
+      concurrency?: { group?: string; 'cancel-in-progress'?: boolean };
+      jobs: Record<
+        string,
+        {
+          needs?: string[];
+          strategy?: { matrix?: { include?: { arch?: string; runner?: string }[] } };
+          steps?: { name?: string; run?: string; uses?: string; with?: Record<string, unknown> }[];
+        }
+      >;
+    };
+    expect(dev.on.push?.branches).toEqual(['main']);
+    expect(dev.on).toHaveProperty('workflow_dispatch');
+    expect(dev.permissions?.contents).toBe('write');
+    expect(dev.concurrency?.group).toBe('development-release');
+    expect(dev.concurrency?.['cancel-in-progress']).toBe(true);
+    expect(dev.jobs.linux?.strategy?.matrix?.include).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ runner: 'ubuntu-26.04', arch: 'x86_64' }),
+        expect.objectContaining({ runner: 'ubuntu-26.04-arm', arch: 'aarch64' })
+      ])
+    );
+    expect(dev.jobs.macos?.strategy?.matrix?.include).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ runner: 'macos-15', arch: 'arm64' }),
+        expect.objectContaining({ runner: 'macos-15-intel', arch: 'x64' })
+      ])
+    );
+    expect(dev.jobs.publish?.needs).toEqual(expect.arrayContaining(['linux', 'macos', 'windows']));
+    const allSteps = Object.values(dev.jobs).flatMap((job) => job.steps ?? []);
+    const text = allSteps.map((step) => step.run ?? '').join('\n');
+    expect(text).toContain('scripts/release/linux/package-release.sh');
+    expect(text).toContain('scripts/i18n/i18n.ts compile');
+    expect(text).toContain('--version dev');
+    expect(text).toContain('scripts/release/macos/finalize-macos.ts');
+    expect(text).toContain('scripts/release/windows/finalize-windows.ts');
+    expect(text).toContain('gh release view dev');
+    expect(text).toContain('gh release create dev');
+    expect(text).toContain('gh release upload dev');
+    expect(text).toContain('--prerelease');
+    expect(text).toContain('--clobber');
+    expect(text).toContain('Cartapacio-dev-win32-x64.zip');
+    expect(text).not.toContain('/releases/latest');
+  });
+
   it('enables every platform verification job and builds a Debian package dry-run artifact on Ubuntu 26.04', () => {
     const verify = parse(readFileSync(join(ROOT, '.github/workflows/verify.yml'), 'utf8')) as {
       jobs: Record<
