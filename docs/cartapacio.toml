@@ -19,3 +19,6 @@ actions = "Productividad/Acciones.md"
 waiting = "Productividad/En espera.md"
 someday = "Productividad/Algún día.md"
 projects_folder = "Proyectos"
+
+[trash]
+retention = "30d"

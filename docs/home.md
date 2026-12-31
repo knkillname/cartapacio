@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Documentation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-29T19:30:00+00:00
+updated: 2026-12-30T00:00:00+00:00
 tags:
   - documentation
   - index
@@ -20,6 +20,7 @@ This `docs/` folder is itself a Cartapacio wiki: open it in Cartapacio to browse
 
 - [Installation](installation.md) — install a release, configure the installer, or run from source.
 - [User Guide](user-guide.md) — read, edit, organize, link, manage resources, and customize notebooks.
+- [MCP Server and DeepSeek Harness](user-guide/mcp.md) — connect the local stdio MCP server to DeepSeek Harness or another MCP client in one command or one prompt.
 - [Note Format](note-format.md) — YAML front matter, managed fields, tags, and Markdown rules.
 - [Development](development.md) — TypeScript architecture, platform support, verification, TSDoc, and contributor workflows.
 - [Collaborating](collaborating.md) — contribution expectations and license information.

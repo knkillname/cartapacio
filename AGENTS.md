@@ -11,6 +11,10 @@ Cartapacio is a personal desktop wiki backed by a local-first Markdown notebook,
 - `docs/` is a Cartapacio documentation notebook, not loose Markdown; keep front matter, headings, relative links, and updated timestamps valid.
 - No Rust backend, no third-party plugin execution, no local HTTP loopback server, and no network fetches for content/assets.
 
+## Working communication
+
+- Think out loud for the user by sharing brief, visible progress updates before and during work: state what you are about to do, what you found, what you will do next, and any blocker or failed assumption. Keep the narration concise, factual, and in the user's language.
+
 ## Source organization
 
 - Organize by domain; files stay at or below 1,000 lines (enforced by `scripts/verify/check-source-limits.ts`).

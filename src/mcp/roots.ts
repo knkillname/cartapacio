@@ -19,13 +19,18 @@ export interface AuthorizedRoot {
   kind: AuthorizedRootKind;
 }
 
-interface ValidatedRoot {
+/** One canonical notebook root validated against the MCP root rules. */
+export interface ValidatedNotebookRoot {
   canonical: string;
   name: string;
   kind: AuthorizedRootKind;
 }
 
-function validateRoot(rawPath: string, cwd: string): ValidatedRoot {
+/** Validate and canonicalize one explicit folder or `.zip` root without opening a workspace. */
+export function validateNotebookRoot(
+  rawPath: string,
+  cwd: string = process.cwd()
+): ValidatedNotebookRoot {
   if (rawPath.trim() === '') throw new McpError('invalid-root', 'Notebook path is empty');
   const absolute = isAbsolute(rawPath) ? rawPath : resolve(cwd, rawPath);
   if (!existsSync(absolute)) {
@@ -79,7 +84,7 @@ export class AuthorizedRoots {
 
   /** Validate and register one explicit folder or `.zip` root; duplicate canonical roots are rejected. */
   add(rawPath: string): AuthorizedRoot {
-    const { canonical, name, kind } = validateRoot(rawPath, this.cwd);
+    const { canonical, name, kind } = validateNotebookRoot(rawPath, this.cwd);
     for (const existing of this.roots.values()) {
       if (existing.root === canonical) {
         throw new McpError('duplicate-root', `Notebook is already authorized: ${rawPath}`);

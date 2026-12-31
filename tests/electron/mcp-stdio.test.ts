@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { parse as parseYaml } from 'yaml';
 import { NOTE_MIME } from '../../src/core/document/index.js';
 import {
   encodeZipEntry,
@@ -95,6 +96,188 @@ describe('MCP production bundle and CLI', () => {
     );
     expect(execFileSync(process.execPath, [CLI, '--print-openmcp'], { encoding: 'utf8' })).toBe(
       readFileSync(join(ROOT, 'openmcp.json'), 'utf8')
+    );
+  });
+
+  it('initializes a DSH profile and the generated row launches the bundled server with folder and ZIP roots', async () => {
+    const base = tempDir('mcp-dsh-cli');
+    const folder = join(base, 'Folder');
+    mkdirSync(folder);
+    writeFileSync(join(folder, 'Page.md'), note('Page'));
+    const archive = join(base, 'Archive.zip');
+    writeFileSync(
+      archive,
+      writeZipArchive([encodeZipEntry('Home.md', new TextEncoder().encode(note('Home')))])
+    );
+    const profileDir = join(base, '.dsh', 'profiles', 'web');
+    mkdirSync(profileDir, { recursive: true });
+    const patchPath = join(profileDir, 'cordis.patch.yml');
+    writeFileSync(
+      patchPath,
+      '# keep this comment\n- id: ui-chat\n  name: "@deepseek-ai/dsh-client-ui-chat"\n  config:\n    transcriptView: standard\n'
+    );
+    const env: Record<string, string> = {};
+    for (const [key, value] of Object.entries(process.env)) {
+      if (value !== undefined) env[key] = value;
+    }
+    Object.assign(env, {
+      HOME: base,
+      USERPROFILE: base,
+      APPDATA: join(base, 'appdata'),
+      LOCALAPPDATA: join(base, 'localappdata'),
+      XDG_CONFIG_HOME: join(base, 'xdg-config'),
+      XDG_STATE_HOME: join(base, 'xdg-state'),
+      XDG_DATA_HOME: join(base, 'xdg-data'),
+      XDG_CACHE_HOME: join(base, 'xdg-cache'),
+      DSH_HOME: join(base, '.dsh')
+    });
+
+    const stdout = execFileSync(
+      process.execPath,
+      [CLI, '--init', 'dsh', '--notebook', folder, '--notebook', archive],
+      { encoding: 'utf8', env, cwd: ROOT }
+    );
+    expect(stdout).toContain('Configured DeepSeek Harness MCP server "cartapacio".');
+    expect(stdout).toContain(patchPath);
+    expect(stdout).not.toContain('jsonrpc');
+
+    const updated = readFileSync(patchPath, 'utf8');
+    expect(updated).toContain('# keep this comment');
+    const parsed = parseYaml(updated) as {
+      id?: string;
+      insert?: { id?: string; config?: { command?: string; args?: string[] } }[];
+    }[];
+    expect(parsed.some((entry) => entry.id === 'ui-chat')).toBe(true);
+    const row = parsed
+      .flatMap((entry) => entry.insert ?? [])
+      .find((entry) => entry.id === 'mcp-server-cartapacio');
+    expect(row?.config?.command).toBe(process.execPath);
+    expect(row?.config?.args).toEqual([
+      realpathSync(CLI),
+      '--notebook',
+      folder,
+      '--notebook',
+      archive
+    ]);
+
+    const client = new Client({ name: 'dsh-init-client', version: '1.0.0' });
+    const transport = new StdioClientTransport({
+      command: row!.config!.command!,
+      args: row!.config!.args!,
+      env,
+      cwd: ROOT
+    });
+    await client.connect(transport);
+    try {
+      const listed = parseResult(await client.callTool({ name: 'list_notebooks', arguments: {} }));
+      const roots = (listed.notebooks as { root: string }[]).map((entry) => entry.root);
+      expect(roots).toEqual(expect.arrayContaining([folder, archive]));
+    } finally {
+      await client.close();
+    }
+
+    const missingRoots = spawnSync(process.execPath, [CLI, '--init', 'dsh'], {
+      encoding: 'utf8',
+      env
+    });
+    expect(missingRoots.status).not.toBe(0);
+    expect(missingRoots.stderr).toContain('--notebook');
+    const unknownClient = spawnSync(
+      process.execPath,
+      [CLI, '--init', 'unknown', '--notebook', folder],
+      {
+        encoding: 'utf8',
+        env
+      }
+    );
+    expect(unknownClient.status).not.toBe(0);
+    expect(unknownClient.stderr).toContain('Unsupported --init client');
+    expect(readFileSync(patchPath, 'utf8')).toBe(updated);
+  });
+
+  it('copies the complete Flatpak bundle module graph so the installed entry can load its chunks', () => {
+    const base = tempDir('mcp-dsh-flatpak');
+    const folder = join(base, 'Folder');
+    mkdirSync(folder);
+    writeFileSync(join(folder, 'Page.md'), note('Page'));
+    const flatpakHome = join(base, '.var', 'app', 'com.deepseek.harness', 'data', 'dsh');
+    const profileDir = join(flatpakHome, 'profiles', 'desktop');
+    mkdirSync(profileDir, { recursive: true });
+    const patchPath = join(profileDir, 'cordis.patch.yml');
+    writeFileSync(
+      patchPath,
+      '# flatpak comment\n- id: ui-chat\n  name: "@deepseek-ai/dsh-client-ui-chat"\n  config:\n    transcriptView: standard\n'
+    );
+    const bin = join(base, 'bin');
+    mkdirSync(bin);
+    const state = join(base, 'flatpak-override-state');
+    const flatpak = join(bin, 'flatpak');
+    writeFileSync(
+      flatpak,
+      `#!/bin/sh\n` +
+        `state="${state}"\n` +
+        `if [ "$1" = "info" ] && [ "$2" = "com.deepseek.harness" ]; then exit 0; fi\n` +
+        `if [ "$1" = "override" ] && [ "$2" = "--user" ] && [ "$3" = "--show" ] && [ "$4" = "com.deepseek.harness" ]; then\n` +
+        `  if [ -f "$state" ]; then printf '[Context]\\n'; cat "$state"; fi\n` +
+        `  exit 0\n` +
+        `fi\n` +
+        `if [ "$1" = "override" ] && [ "$2" = "--user" ] && [ "$4" = "com.deepseek.harness" ]; then\n` +
+        `  case "$3" in\n` +
+        `    --filesystem=*) entry=\${3#--filesystem=}; printf 'filesystems=%s;\\n' "$entry" > "$state"; exit 0 ;;\n` +
+        `  esac\n` +
+        `fi\n` +
+        `echo "unexpected flatpak args: $*" >&2\nexit 1\n`,
+      { mode: 0o755 }
+    );
+    chmodSync(flatpak, 0o755);
+    const env: Record<string, string> = {};
+    for (const [key, value] of Object.entries(process.env)) {
+      if (value !== undefined) env[key] = value;
+    }
+    Object.assign(env, {
+      HOME: base,
+      USERPROFILE: base,
+      APPDATA: join(base, 'appdata'),
+      LOCALAPPDATA: join(base, 'localappdata'),
+      XDG_CONFIG_HOME: join(base, 'xdg-config'),
+      XDG_STATE_HOME: join(base, 'xdg-state'),
+      XDG_DATA_HOME: join(base, 'xdg-data'),
+      XDG_CACHE_HOME: join(base, 'xdg-cache'),
+      DSH_HOME: join(base, 'no-native-dsh'),
+      PATH: `${bin}:${process.env.PATH ?? ''}`
+    });
+
+    const stdout = execFileSync(process.execPath, [CLI, '--init', 'dsh', '--notebook', folder], {
+      encoding: 'utf8',
+      env,
+      cwd: ROOT
+    });
+    expect(stdout).toContain('Configured DeepSeek Harness MCP server "cartapacio".');
+    expect(stdout).toContain(patchPath);
+    expect(stdout).toContain('Restart DeepSeek Harness');
+    expect(readFileSync(state, 'utf8')).toBe(`filesystems=${folder};\n`);
+
+    const parsed = parseYaml(readFileSync(patchPath, 'utf8')) as {
+      insert?: {
+        id?: string;
+        config?: { command?: string; args?: string[]; env?: Record<string, string> };
+      }[];
+    }[];
+    const row = parsed
+      .flatMap((entry) => entry.insert ?? [])
+      .find((entry) => entry.id === 'mcp-server-cartapacio');
+    const copiedEntry = join(flatpakHome, 'mcp', 'cartapacio-mcp.mjs');
+    expect(row?.config).toEqual({
+      serverName: 'cartapacio',
+      transport: 'stdio',
+      command: '/app/main/deepseek-harness',
+      args: [copiedEntry, '--notebook', folder],
+      env: { ELECTRON_RUN_AS_NODE: '1' }
+    });
+    expect(existsSync(copiedEntry)).toBe(true);
+    expect(existsSync(join(flatpakHome, 'mcp', 'chunks'))).toBe(true);
+    expect(execFileSync(process.execPath, [copiedEntry, '--version'], { encoding: 'utf8' })).toBe(
+      'cartapacio-mcp 1.0.0\n'
     );
   });
 

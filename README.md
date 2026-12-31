@@ -141,6 +141,7 @@ The isomorphic core lives in `src/core/`, the Electron host in `src/electron/`, 
 | 📚 Browse the full docs like a wiki    | [Cartapacio Documentation notebook](docs/home.md)              |
 | 🛠️ Understand the codebase and tooling | [development guide](docs/development.md)                       |
 | 🤖 Connect an MCP client               | [MCP Server and OpenMCP guide](docs/development/mcp-server.md) |
+| 🧭 Set up DeepSeek Harness for MCP     | [MCP Server and DeepSeek Harness](docs/user-guide/mcp.md)      |
 | 🧭 Read architecture decisions         | [platform decisions](docs/development/platform-spikes.md)      |
 | 📜 Check release history               | [changelog](CHANGELOG.md)                                      |
 | ⚖️ Read the license                    | [MIT License](LICENSE)                                         |

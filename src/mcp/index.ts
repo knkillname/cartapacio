@@ -4,6 +4,7 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { serializeOpenMcpDescription } from '../core/mcp/omd.js';
 import { CLI_HELP, CLI_VERSION, parseCliArgs } from './cli.js';
+import { formatDshInitSummary, runDshInit } from './dsh-init.js';
 import { createMcpServer } from './server.js';
 import { McpRuntime } from './runtime.js';
 
@@ -23,6 +24,11 @@ async function main(): Promise<void> {
   }
   if (options.printOpenMcp) {
     process.stdout.write(serializeOpenMcpDescription());
+    return;
+  }
+  if (options.initClient !== null) {
+    const summary = runDshInit({ client: options.initClient, notebooks: options.notebooks });
+    process.stdout.write(formatDshInitSummary(summary));
     return;
   }
   if (options.notebooks.length === 0) {

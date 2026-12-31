@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Installation
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-29T19:45:00+00:00
+updated: 2026-12-30T00:00:00+00:00
 tags:
   - documentation
   - installation
@@ -163,6 +163,6 @@ Run the local MCP server from source with Node.js 22+ after building:
 npm run mcp -- --notebook /path/to/notebook
 ```
 
-The installed `cartapacio-mcp` command takes the same repeatable `--notebook <path>` options. See [MCP Server and OpenMCP](development/mcp-server.md) for client configuration, the tool/resource/prompt catalog, and security model.
+The installed `cartapacio-mcp` command takes the same repeatable `--notebook <path>` options. Configure DeepSeek Harness automatically with `cartapacio-mcp --init dsh --notebook /path/to/notebook`, or see [MCP Server and DeepSeek Harness](user-guide/mcp.md) for one-prompt setup, manual client configuration, the tool/resource/prompt catalog, and safety boundaries. Developers can also read [MCP Server and OpenMCP](development/mcp-server.md) for the architecture and catalog workflow.
 
 Back to [Development](development.md) or [Cartapacio Documentation](home.md).

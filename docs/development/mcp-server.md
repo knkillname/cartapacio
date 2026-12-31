@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: MCP Server and OpenMCP
 created: 2026-12-27T05:00:00+00:00
-updated: 2026-12-29T13:00:00+00:00
+updated: 2026-12-30T00:00:00+00:00
 tags:
   - documentation
   - development
@@ -21,7 +21,7 @@ npm run build
 npm run mcp -- --notebook /home/me/Notes --notebook /home/me/Travel.zip
 ```
 
-Installed release packages provide `cartapacio-mcp --notebook /path/to/notebook` or `--notebook /path/to/notebook.zip` with the same options (`--help`, `--version`, `--print-openmcp`). Typical local MCP client configuration references the command and authorized roots:
+Installed release packages provide `cartapacio-mcp --notebook /path/to/notebook` or `--notebook /path/to/notebook.zip` with the same options (`--help`, `--version`, `--print-openmcp`). `cartapacio-mcp --init dsh --notebook <path>` configures existing native and Linux Flatpak DeepSeek Harness profiles without starting the stdio server: `src/mcp/dsh-init.ts` validates roots through the shared root validator, discovers `$DSH_HOME`/`~/.dsh` and Flatpak profile patches (creating the Flatpak desktop profile patch when the installed app has never been opened), upserts one `mcp-server-cartapacio` row in each `cordis.patch.yml` while preserving comments and unrelated entries, copies the bundle entry and every relative imported chunk into the Flatpak-visible data directory, grants only requested Flatpak notebook roots, and writes atomically. See the user handbook [MCP Server and DeepSeek Harness](../user-guide/mcp.md) for setup and usage. Typical local MCP client configuration references the command and authorized roots:
 
 ```json
 {

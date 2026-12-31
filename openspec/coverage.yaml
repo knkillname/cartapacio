@@ -12521,3 +12521,121 @@ scenarios:
         file: tests/electron/scenario-install-installer-apparmor.test.ts
         title: release installer AppArmor sandbox scenarios skips AppArmor prompts
           non-interactively and warns when profile installation fails
+  - spec: mcp-server
+    requirement: DeepSeek Harness initialization command
+    scenario: Initialization runs without starting the server
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-stdio.test.ts
+        title: MCP production bundle and CLI initializes a DSH profile and the generated
+          row launches the bundled server with folder and ZIP roots
+  - spec: mcp-server
+    requirement: DeepSeek Harness initialization command
+    scenario: Invalid initialization input fails before writing
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-dsh-init.test.ts
+        title: DSH initialization discovery and root validation rejects invalid roots
+          and missing profiles before writing anything
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-dsh-init.test.ts
+        title: MCP CLI initialization options rejects missing, duplicate, unknown, and
+          conflicting initialization options
+  - spec: mcp-server
+    requirement: DeepSeek Harness profile discovery
+    scenario: Native and Flatpak profiles are discovered
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-dsh-init.test.ts
+        title: DSH initialization discovery and root validation discovers native
+          DSH_HOME or ~/.dsh profiles plus the Flatpak desktop home
+  - spec: mcp-server
+    requirement: DeepSeek Harness profile discovery
+    scenario: Flatpak profile is created before first launch
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-dsh-init.test.ts
+        title: DSH initialization apply flow creates the Flatpak desktop profile
+          automatically when DSH is installed but never opened
+  - spec: mcp-server
+    requirement: DeepSeek Harness profile discovery
+    scenario: Missing profiles fails cleanly
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-dsh-init.test.ts
+        title: DSH initialization discovery and root validation rejects invalid roots
+          and missing profiles before writing anything
+  - spec: mcp-server
+    requirement: DeepSeek Harness server row upsert
+    scenario: Profiles receive the Cartapacio server row
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-dsh-init.test.ts
+        title: DSH initialization apply flow updates native and Flatpak profiles with
+          the correct launch rows and narrow grants
+  - spec: mcp-server
+    requirement: DeepSeek Harness server row upsert
+    scenario: Repeated initialization stays idempotent
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-dsh-init.test.ts
+        title: DSH initialization apply flow stays idempotent across reruns and skips
+          already-granted paths and unchanged copies
+  - spec: mcp-server
+    requirement: DeepSeek Harness server row upsert
+    scenario: Malformed profile prevents partial writes
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-dsh-init.test.ts
+        title: DSH initialization apply flow prevents partial profile writes when any
+          profile patch is malformed
+  - spec: mcp-server
+    requirement: Native DeepSeek Harness launch configuration
+    scenario: Native profile uses the host runtime
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-stdio.test.ts
+        title: MCP production bundle and CLI initializes a DSH profile and the generated
+          row launches the bundled server with folder and ZIP roots
+  - spec: mcp-server
+    requirement: Flatpak DeepSeek Harness launch configuration and permissions
+    scenario: Flatpak profile uses the bundled runtime and narrow permissions
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-stdio.test.ts
+        title: MCP production bundle and CLI copies the complete Flatpak bundle module
+          graph so the installed entry can load its chunks
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-dsh-init.test.ts
+        title: DSH initialization apply flow updates native and Flatpak profiles with
+          the correct launch rows and narrow grants
+  - spec: mcp-server
+    requirement: Non-destructive initialization guarantees
+    scenario: Initialization leaves notebooks untouched
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-dsh-init.test.ts
+        title: DSH initialization apply flow updates native and Flatpak profiles with
+          the correct launch rows and narrow grants
+  - spec: mcp-server
+    requirement: Non-destructive initialization guarantees
+    scenario: Failed write preserves the previous profile
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-dsh-init.test.ts
+        title: DSH initialization file writing and Flatpak parsing keeps the previous
+          file intact when an atomic write fails

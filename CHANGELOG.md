@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added `cartapacio-mcp --init dsh --notebook <path>` to configure existing native and Flatpak DeepSeek Harness profiles automatically (including the complete MCP bundle module graph and narrow Flatpak notebook access), plus a DeepSeek Harness MCP handbook with one-command setup, a copy-paste setup prompt, catalog-verified examples, and troubleshooting.
+
 ### Fixed
 
 - Fixed launching Cartapacio from the application grid on Ubuntu installations that restrict unprivileged user namespaces by having the one-line installer configure a per-user AppArmor sandbox profile.

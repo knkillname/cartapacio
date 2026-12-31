@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: User Guide
 created: 2026-12-16T05:11:14+00:00
-updated: 2026-12-28T23:45:00+00:00
+updated: 2026-12-30T00:00:00+00:00
 tags:
   - documentation
   - user-guide
@@ -28,5 +28,6 @@ Cartapacio opens a folder as your personal desktop wiki of Markdown pages and ke
 - [LaTeX Math](user-guide/latex-math.md) — render inline and display formulas.
 - [Mermaid Diagrams](user-guide/mermaid-diagrams.md) — render fenced Mermaid diagrams.
 - [Page Information](user-guide/page-information.md) — inspect backlinks, related pages, and page facts in Properties.
+- [MCP Server and DeepSeek Harness](user-guide/mcp.md) — connect `cartapacio-mcp` to DeepSeek Harness in one command or one prompt, and use its tools, resources, prompts, and safety boundaries from an MCP client.
 
 Return to the [Cartapacio Documentation](home.md) home page.
