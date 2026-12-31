@@ -21,7 +21,7 @@ import { open, readFile, writeFile } from 'node:fs/promises';
 import { Worker } from 'node:worker_threads';
 
 /** Files above this size use worker/async hashing and writes; smaller stay sync. */
-export const LARGE_IO_THRESHOLD = 256 * 1024;
+export const LARGE_IO_THRESHOLD = 1024 * 1024;
 
 const WORKER_SCRIPT = `
 const { parentPort } = require('node:worker_threads');

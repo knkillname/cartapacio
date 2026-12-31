@@ -3,7 +3,7 @@
  * validation, raw compressed-record preservation, and CRC verification.
  */
 
-import { deflateRawSync, inflateRawSync } from 'node:zlib';
+import { deflateRaw, deflateRawSync, inflateRawSync } from 'node:zlib';
 
 const LOCAL_SIG = 0x04034b50;
 const CENTRAL_SIG = 0x02014b50;
@@ -359,16 +359,23 @@ export function extractZipEntry(record: ZipEntryRecord, opts: { maxBytes?: numbe
   return out;
 }
 
-/** Prepare a new or changed entry by deflating its data and computing metadata. */
-export function encodeZipEntry(
+interface ZipEncodeOptions {
+  mtimeMs?: number;
+  externalAttrs?: number;
+  isDirectory?: boolean;
+  method?: number;
+}
+
+const ASYNC_COMPRESS_THRESHOLD = 256 * 1024;
+
+function buildZipEntryRecord(
   name: string,
-  data: Uint8Array,
-  options: { mtimeMs?: number; externalAttrs?: number; isDirectory?: boolean; method?: number } = {}
+  bytes: Buffer,
+  compressedData: Buffer,
+  options: ZipEncodeOptions,
+  isDirectory: boolean,
+  method: number
 ): ZipEntryRecord {
-  const isDirectory = options.isDirectory === true;
-  const method = isDirectory ? 0 : (options.method ?? 8);
-  const bytes = Buffer.from(data);
-  const compressedData = method === 8 ? deflateRawSync(bytes) : bytes;
   return {
     name,
     isDirectory,
@@ -385,6 +392,44 @@ export function encodeZipEntry(
     extra: Buffer.alloc(0),
     compressedData
   };
+}
+
+function deflateRawAsync(bytes: Buffer): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    deflateRaw(bytes, (error, result) => {
+      if (error) reject(error);
+      else resolve(result);
+    });
+  });
+}
+
+/** Prepare a new or changed entry by deflating its data and computing metadata. */
+export function encodeZipEntry(
+  name: string,
+  data: Uint8Array,
+  options: ZipEncodeOptions = {}
+): ZipEntryRecord {
+  const isDirectory = options.isDirectory === true;
+  const method = isDirectory ? 0 : (options.method ?? 8);
+  const bytes = Buffer.from(data);
+  const compressedData = method === 8 ? deflateRawSync(bytes) : bytes;
+  return buildZipEntryRecord(name, bytes, compressedData, options, isDirectory, method);
+}
+
+/** Async entry encoding that deflates large payloads on the libuv thread pool. */
+export async function encodeZipEntryAsync(
+  name: string,
+  data: Uint8Array,
+  options: ZipEncodeOptions = {}
+): Promise<ZipEntryRecord> {
+  const isDirectory = options.isDirectory === true;
+  const method = isDirectory ? 0 : (options.method ?? 8);
+  const bytes = Buffer.from(data);
+  if (isDirectory || method !== 8 || bytes.length <= ASYNC_COMPRESS_THRESHOLD) {
+    return encodeZipEntry(name, data, options);
+  }
+  const compressedData = await deflateRawAsync(bytes);
+  return buildZipEntryRecord(name, bytes, compressedData, options, isDirectory, method);
 }
 
 function stripExtraField(extra: Buffer, fieldId: number): Buffer {
@@ -410,14 +455,15 @@ function zip64Extra(values: number[]): Buffer {
   return extra;
 }
 
-/** Write matching local and central records and return the complete ZIP bytes. */
-export function writeZipArchive(
+/** Build ordered ZIP archive chunks (local headers/data, central directory, end records). */
+export function zipArchiveChunks(
   entries: readonly ZipEntryRecord[],
   options: { forceZip64?: boolean } = {}
-): Buffer {
-  const localParts: Buffer[] = [];
-  const centralParts: Buffer[] = [];
+): Buffer[] {
+  const chunks: Buffer[] = [];
+  const centralChunks: Buffer[] = [];
   let offset = 0;
+  let centralLength = 0;
   const seen = new Set<string>();
   for (const record of entries) {
     const { name, isDirectory } = validateZipEntryName(
@@ -448,12 +494,17 @@ export function writeZipArchive(
     local.writeUInt32LE(size64 ? MAX32 : record.uncompressedSize, 22);
     local.writeUInt16LE(encodedName.length, 26);
     local.writeUInt16LE(localExtra.length, 28);
-    const localRecord = Buffer.concat([local, encodedName, localExtra, record.compressedData]);
-    localParts.push(localRecord);
+    chunks.push(local, encodedName);
+    if (localExtra.length > 0) chunks.push(localExtra);
+    if (record.compressedData.length > 0) chunks.push(record.compressedData);
+    offset += 30 + encodedName.length + localExtra.length + record.compressedData.length;
 
     const centralValues: number[] = [];
     if (size64) centralValues.push(record.uncompressedSize, record.compressedSize);
-    if (offset64) centralValues.push(offset);
+    if (offset64)
+      centralValues.push(
+        offset - (30 + encodedName.length + localExtra.length + record.compressedData.length)
+      );
     const centralExtra =
       centralValues.length > 0 ? Buffer.concat([baseExtra, zip64Extra(centralValues)]) : baseExtra;
     const central = Buffer.alloc(46);
@@ -473,26 +524,34 @@ export function writeZipArchive(
     central.writeUInt16LE(0, 34);
     central.writeUInt16LE(0, 36);
     central.writeUInt32LE(record.externalAttrs >>> 0, 38);
-    central.writeUInt32LE(offset64 ? MAX32 : offset, 42);
-    centralParts.push(Buffer.concat([central, encodedName, centralExtra, record.comment]));
-    offset += localRecord.length;
+    central.writeUInt32LE(
+      offset64
+        ? MAX32
+        : offset - (30 + encodedName.length + localExtra.length + record.compressedData.length),
+      42
+    );
+    centralChunks.push(central, encodedName);
+    if (centralExtra.length > 0) centralChunks.push(centralExtra);
+    if (record.comment.length > 0) centralChunks.push(record.comment);
+    centralLength += 46 + encodedName.length + centralExtra.length + record.comment.length;
   }
   const centralOffset = offset;
-  const central = Buffer.concat(centralParts);
+  for (const chunk of centralChunks) chunks.push(chunk);
   const count = entries.length;
   const needZip64Eocd =
     options.forceZip64 === true ||
     count >= MAX16 ||
     centralOffset >= MAX32 ||
-    central.length >= MAX32;
+    centralLength >= MAX32;
   if (!needZip64Eocd) {
     const eocd = Buffer.alloc(22);
     eocd.writeUInt32LE(EOCD_SIG, 0);
     eocd.writeUInt16LE(count, 8);
     eocd.writeUInt16LE(count, 10);
-    eocd.writeUInt32LE(central.length, 12);
+    eocd.writeUInt32LE(centralLength, 12);
     eocd.writeUInt32LE(centralOffset, 16);
-    return Buffer.concat([...localParts, central, eocd]);
+    chunks.push(eocd);
+    return chunks;
   }
   const zip64Eocd = Buffer.alloc(56);
   zip64Eocd.writeUInt32LE(ZIP64_EOCD_SIG, 0);
@@ -501,11 +560,11 @@ export function writeZipArchive(
   zip64Eocd.writeUInt16LE(45, 14);
   zip64Eocd.writeBigUInt64LE(BigInt(count), 24);
   zip64Eocd.writeBigUInt64LE(BigInt(count), 32);
-  zip64Eocd.writeBigUInt64LE(BigInt(central.length), 40);
+  zip64Eocd.writeBigUInt64LE(BigInt(centralLength), 40);
   zip64Eocd.writeBigUInt64LE(BigInt(centralOffset), 48);
   const locator = Buffer.alloc(20);
   locator.writeUInt32LE(ZIP64_LOCATOR_SIG, 0);
-  locator.writeBigUInt64LE(BigInt(centralOffset + central.length), 8);
+  locator.writeBigUInt64LE(BigInt(centralOffset + centralLength), 8);
   locator.writeUInt32LE(1, 16);
   const eocd = Buffer.alloc(22);
   eocd.writeUInt32LE(EOCD_SIG, 0);
@@ -513,5 +572,14 @@ export function writeZipArchive(
   eocd.writeUInt16LE(MAX16, 10);
   eocd.writeUInt32LE(MAX32, 12);
   eocd.writeUInt32LE(MAX32, 16);
-  return Buffer.concat([...localParts, central, zip64Eocd, locator, eocd]);
+  chunks.push(zip64Eocd, locator, eocd);
+  return chunks;
+}
+
+/** Write matching local and central records and return the complete ZIP bytes. */
+export function writeZipArchive(
+  entries: readonly ZipEntryRecord[],
+  options: { forceZip64?: boolean } = {}
+): Buffer {
+  return Buffer.concat(zipArchiveChunks(entries, options));
 }

@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-31T02:00:00+00:00
+updated: 2026-12-31T02:15:00+00:00
 tags:
   - documentation
   - development
@@ -11,7 +11,7 @@ tags:
 
 # Spec Parity Audit
 
-This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 37 specifications, 378 requirements, and 1281 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
+This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 37 specifications, 379 requirements, and 1285 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
 
 ## Specification coverage
 
@@ -53,7 +53,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `shell-plugins` | 10 | 45 | `tests/unit-core/config.test.ts`, `tests/component/settings.test.ts`, `tests/component/github-markdown.test.ts`, `tests/unit-core/github-markdown-i18n.test.ts`, `tests/electron/github-markdown.test.ts`, `tests/component/location-breadcrumbs.test.ts`, `tests/component/journal.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/notebook-ui.test.ts`, `tests/component/productivity-ui.test.ts` | Visual gating/high-contrast and access-key checks |
 | `windows-release` | 9 | 24 | `tests/electron/windows-packaging.test.ts`, `tests/electron/windows-release-workflows.test.ts`, `tests/electron/node-storage.test.ts`, `tests/electron/lifecycle.test.ts`, `tests/electron/locale-adapter.test.ts`, `tests/electron/platform-adapters.test.ts`, `tests/electron/watcher-reconcile.test.ts` | GitHub-hosted Windows x64 filesystem, packaged launch, unsigned SmartScreen guidance, PowerShell install/update/uninstall, shortcut/context-menu, and dry-run artifact checks |
 | `task-tracking` | 11 | 23 | `tests/unit-core/config.test.ts`, `tests/unit-core/links-tasks.test.ts`, `tests/unit-core/document.test.ts`, `tests/component/settings.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/component/read-view.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/unit-core/lexical-tasks.test.ts`, `tests/unit-core/task-cache.test.ts`, `tests/electron/task-cache-service.test.ts` | Screen-reader/keyboard checkbox checks |
-| `notebook-archive` | 9 | 42 | `tests/electron/zip-codec.test.ts`, `tests/electron/workspace-archive.test.ts`, `tests/electron/archive-adapters.test.ts`, `tests/component/notebook-picker.test.ts` | Host visual review of picker/trash surfaces plus automated archive and host checks |
+| `notebook-archive` | 10 | 46 | `tests/electron/zip-codec.test.ts`, `tests/electron/workspace-archive.test.ts`, `tests/electron/archive-adapters.test.ts`, `tests/component/notebook-picker.test.ts` | Host visual review of picker/trash surfaces plus automated archive and host checks |
 
 ## Audit notes and fixes
 

@@ -91,7 +91,8 @@ describe('Don Quijote performance benchmark corpus', () => {
       'storageBaselineWarmMs',
       'storageHashWarmMs',
       'storageSaveLargeMs',
-      'watcherSetupMs'
+      'watcherSetupMs',
+      'zipRenameLargeMs'
     ]) {
       expect(benchmark, metric).toContain(metric);
     }

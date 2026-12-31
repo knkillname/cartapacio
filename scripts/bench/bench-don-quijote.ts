@@ -1,9 +1,19 @@
 import { performance } from 'node:perf_hooks';
-import { cpSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  cpSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { NodeStorageAdapter } from '../../src/electron/main/adapters/node-storage.js';
 import { NodeFileWatcher } from '../../src/electron/main/adapters/node-watcher.js';
+import { ZipStorageAdapter } from '../../src/electron/main/adapters/zip-storage.js';
+import { encodeZipEntry, writeZipArchive } from '../../src/electron/main/adapters/zip-codec.js';
 import { NodePlatformPaths } from '../../src/electron/main/adapters/platform-paths.js';
 import { InlineJobRunner } from '../../src/electron/main/jobs/inline-runner.js';
 import { WorkspaceRegistry } from '../../src/electron/main/ipc/router.js';
@@ -164,6 +174,36 @@ async function main(): Promise<void> {
       stopWatching();
     } finally {
       rmSync(storageCopy.base, { recursive: true, force: true });
+    }
+  }
+
+  if (largest) {
+    const zipBase = mkdtempSync(join(tmpdir(), 'dq-zip-'));
+    const zipFile = join(zipBase, 'Don_Quijote.zip');
+    try {
+      const entries: ReturnType<typeof encodeZipEntry>[] = [];
+      const walk = (dir: string): void => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          if (entry.name.startsWith('.')) continue;
+          const full = join(dir, entry.name);
+          if (entry.isDirectory()) walk(full);
+          else if (entry.isFile()) {
+            const rel = relative(ROOT, full).split(sep).join('/');
+            entries.push(encodeZipEntry(rel, readFileSync(full)));
+          }
+        }
+      };
+      walk(ROOT);
+      entries.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
+      writeFileSync(zipFile, writeZipArchive(entries));
+      const archive = ZipStorageAdapter.open(zipFile, { lock: true });
+      const largeZipRel = asRelPath(`${largest.basePath}.md`);
+      t = performance.now();
+      await archive.rename(largeZipRel, asRelPath('Historias/Manuscrito renombrado.md'));
+      out.zipRenameLargeMs = elapsed(t);
+      archive.close();
+    } finally {
+      rmSync(zipBase, { recursive: true, force: true });
     }
   }
 

@@ -5,17 +5,7 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto';
-import {
-  closeSync,
-  fsyncSync,
-  openSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  utimesSync,
-  writeFileSync
-} from 'node:fs';
+import { readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import type { RelPath } from '../../../core/model/paths.js';
 import type {
@@ -32,11 +22,13 @@ import type { TrashArea } from './trash-store.js';
 import {
   ZipFormatError,
   encodeZipEntry,
+  encodeZipEntryAsync,
   extractZipEntry,
   readZipArchive,
-  writeZipArchive,
+  zipArchiveChunks,
   type ZipEntryRecord
 } from './zip-codec.js';
+import { AsyncZipArchiveExecutor, type ZipArchiveExecutor } from './zip-archive-executor.js';
 
 function sha256(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
@@ -91,14 +83,28 @@ function validateReservedPath(rel: string): string[] {
   return segments;
 }
 
+/** Options for opening a ZIP workspace archive. */
+export interface ZipStorageAdapterOpenOptions {
+  /** Open without allowing mutations. */
+  readOnly?: boolean;
+  /** Acquire the cooperative sidecar writer lock (defaults to true unless read-only). */
+  lock?: boolean;
+  /** Optional async archive write/hash executor for tests or platform adapters. */
+  executor?: ZipArchiveExecutor;
+}
+
+type StagedFileValue = Buffer | ZipEntryRecord | null;
+
 /** ZIP-backed live workspace storage adapter. */
 export class ZipStorageAdapter implements StorageAdapter {
   readonly capabilities: StorageCapabilities;
   readonly filePath: string;
   private entries = new Map<string, ZipEntryRecord>();
   private dirs = new Set<string>();
-  private stagedFiles = new Map<string, Buffer | null>();
+  private dirRecords = new Map<string, ZipEntryRecord>();
+  private stagedFiles = new Map<string, StagedFileValue>();
   private stagedDirs = new Map<string, boolean>();
+  private readonly executor: ZipArchiveExecutor;
   private batchDepth = 0;
   private fingerprint: Fingerprint;
   private lockPath: string | null = null;
@@ -113,11 +119,13 @@ export class ZipStorageAdapter implements StorageAdapter {
     filePath: string,
     entries: readonly ZipEntryRecord[],
     fingerprint: Fingerprint,
-    readOnly: boolean
+    readOnly: boolean,
+    executor: ZipArchiveExecutor
   ) {
     this.filePath = filePath;
     this.fingerprint = fingerprint;
     this.readOnly = readOnly;
+    this.executor = executor;
     this.capabilities = {
       atomicRename: true,
       fsyncFile: true,
@@ -129,8 +137,10 @@ export class ZipStorageAdapter implements StorageAdapter {
       contentHash: 'sha256'
     };
     for (const entry of entries) {
-      if (entry.isDirectory) this.dirs.add(entry.name);
-      else this.entries.set(entry.name, entry);
+      if (entry.isDirectory) {
+        this.dirs.add(entry.name);
+        this.dirRecords.set(entry.name, entry);
+      } else this.entries.set(entry.name, entry);
     }
     this.trashArea = {
       listDir: async (rel) => this.rawListDir(rel),
@@ -158,17 +168,15 @@ export class ZipStorageAdapter implements StorageAdapter {
   }
 
   /** Open an existing ZIP archive, optionally taking the cooperative writer lock. */
-  static open(
-    filePath: string,
-    options: { readOnly?: boolean; lock?: boolean } = {}
-  ): ZipStorageAdapter {
+  static open(filePath: string, options: ZipStorageAdapterOpenOptions = {}): ZipStorageAdapter {
     const bytes = readFileSync(filePath);
     const records = readZipArchive(bytes);
     const adapter = new ZipStorageAdapter(
       filePath,
       records,
       { sha256: sha256(bytes), size: bytes.length, mtimeMs: statSync(filePath).mtimeMs },
-      options.readOnly === true
+      options.readOnly === true,
+      options.executor ?? new AsyncZipArchiveExecutor()
     );
     if (!options.readOnly && options.lock !== false) adapter.acquireLock();
     return adapter;
@@ -176,7 +184,7 @@ export class ZipStorageAdapter implements StorageAdapter {
 
   /** Roll back staged/batch state helper. */
   private snapshot(): {
-    stagedFiles: Map<string, Buffer | null>;
+    stagedFiles: Map<string, StagedFileValue>;
     stagedDirs: Map<string, boolean>;
   } {
     return {
@@ -198,7 +206,7 @@ export class ZipStorageAdapter implements StorageAdapter {
     this.batchDepth = 1;
     try {
       const result = await fn();
-      this.commit();
+      await this.commit();
       return result;
     } catch (error) {
       this.restore(previous);
@@ -312,12 +320,16 @@ export class ZipStorageAdapter implements StorageAdapter {
     const records = readZipArchive(bytes);
     const entries = new Map<string, ZipEntryRecord>();
     const dirs = new Set<string>();
+    const dirRecords = new Map<string, ZipEntryRecord>();
     for (const record of records) {
-      if (record.isDirectory) dirs.add(record.name);
-      else entries.set(record.name, record);
+      if (record.isDirectory) {
+        dirs.add(record.name);
+        dirRecords.set(record.name, record);
+      } else entries.set(record.name, record);
     }
     this.entries = entries;
     this.dirs = dirs;
+    this.dirRecords = dirRecords;
     this.stagedFiles.clear();
     this.stagedDirs.clear();
     this.fingerprint = {
@@ -333,6 +345,11 @@ export class ZipStorageAdapter implements StorageAdapter {
     if (this.closed) return;
     this.closed = true;
     this.releaseLock();
+    try {
+      void this.executor.close?.();
+    } catch {
+      // best effort executor shutdown
+    }
   }
 
   /** Current committed fingerprint plus file mtime/size for watcher checks. */
@@ -340,25 +357,25 @@ export class ZipStorageAdapter implements StorageAdapter {
     return { ...this.fingerprint };
   }
 
-  private commit(): void {
+  private async commit(): Promise<void> {
     if (this.stagedFiles.size === 0 && this.stagedDirs.size === 0) return;
-    const currentBytes = readFileSync(this.filePath);
-    if (sha256(currentBytes) !== this.fingerprint.sha256) {
-      throw errorWithCode('ECONFLICT: archive changed externally', 'ECONFLICT');
-    }
     const nextEntries = new Map(this.entries);
     const nextDirs = new Set(this.dirs);
+    const nextDirRecords = new Map(this.dirRecords);
     for (const [rel, value] of this.stagedFiles) {
-      if (value === null) nextEntries.delete(rel);
-      else {
+      if (value === null) {
+        nextEntries.delete(rel);
+      } else if (Buffer.isBuffer(value)) {
         const existing = nextEntries.get(rel);
         nextEntries.set(
           rel,
-          encodeZipEntry(rel, value, {
+          await encodeZipEntryAsync(rel, value, {
             mtimeMs: Date.now(),
             ...(existing ? { externalAttrs: existing.externalAttrs } : {})
           })
         );
+      } else {
+        nextEntries.set(rel, { ...value, name: rel });
       }
     }
     for (const [rel, present] of this.stagedDirs) {
@@ -376,56 +393,62 @@ export class ZipStorageAdapter implements StorageAdapter {
     }
     const records: ZipEntryRecord[] = [];
     for (const dir of [...nextDirs].sort()) {
-      records.push(
-        encodeZipEntry(dir, Buffer.alloc(0), { isDirectory: true, mtimeMs: Date.now() })
-      );
+      let record = nextDirRecords.get(dir);
+      if (!record) {
+        record = encodeZipEntry(dir, Buffer.alloc(0), {
+          isDirectory: true,
+          mtimeMs: Date.now()
+        });
+        nextDirRecords.set(dir, record);
+      }
+      records.push(record);
+    }
+    for (const dir of [...nextDirRecords.keys()]) {
+      if (!nextDirs.has(dir)) nextDirRecords.delete(dir);
     }
     for (const rel of [...nextEntries.keys()].sort()) {
       records.push(nextEntries.get(rel)!);
     }
-    const archiveBytes = writeZipArchive(records);
+    const chunks = zipArchiveChunks(records);
     const temporary = join(
       dirname(this.filePath),
       `.${basename(this.filePath)}.tmp-${process.pid}-${randomUUID().slice(0, 8)}`
     );
     const originalMode = statSync(this.filePath).mode & 0o777;
     try {
-      writeFileSync(temporary, archiveBytes, { mode: originalMode });
-      const fd = openSync(temporary, 'r+');
-      try {
-        fsyncSync(fd);
-      } finally {
-        closeSync(fd);
-      }
+      await this.executor.writeTempArchive(temporary, chunks, originalMode);
       this.verifyLock();
-      if (sha256(readFileSync(this.filePath)) !== this.fingerprint.sha256) {
+      const currentHash = await this.executor.hashFile(this.filePath);
+      if (currentHash !== this.fingerprint.sha256) {
         throw errorWithCode('ECONFLICT: archive changed externally', 'ECONFLICT');
       }
+      const nextHash = await this.executor.hashFile(temporary);
       renameSync(temporary, this.filePath);
       try {
-        const dirFd = openSync(dirname(this.filePath), 'r');
-        try {
-          fsyncSync(dirFd);
-        } finally {
-          closeSync(dirFd);
-        }
+        await this.executor.fsyncDirectory(dirname(this.filePath));
       } catch {
         // directory fsync is best effort on unsupported filesystems
       }
+      const stat = statSync(this.filePath);
+      this.entries = nextEntries;
+      this.dirs = nextDirs;
+      this.dirRecords = nextDirRecords;
+      this.stagedFiles.clear();
+      this.stagedDirs.clear();
+      this.commitCount += 1;
+      this.fingerprint = {
+        sha256: nextHash,
+        size: stat.size,
+        mtimeMs: stat.mtimeMs
+      };
     } catch (error) {
-      rmSync(temporary, { force: true });
+      try {
+        await this.executor.unlink(temporary);
+      } catch {
+        // ignore temp cleanup failure
+      }
       throw error;
     }
-    this.entries = nextEntries;
-    this.dirs = nextDirs;
-    this.stagedFiles.clear();
-    this.stagedDirs.clear();
-    this.commitCount += 1;
-    this.fingerprint = {
-      sha256: sha256(archiveBytes),
-      size: archiveBytes.length,
-      mtimeMs: statSync(this.filePath).mtimeMs
-    };
   }
 
   private effectiveFileNames(): Set<string> {
@@ -458,7 +481,11 @@ export class ZipStorageAdapter implements StorageAdapter {
     if (this.stagedFiles.has(rel)) {
       const staged = this.stagedFiles.get(rel);
       if (staged === null || staged === undefined) return null;
-      return Buffer.from(maxBytes !== undefined ? staged.subarray(0, maxBytes) : staged);
+      if (Buffer.isBuffer(staged)) {
+        return Buffer.from(maxBytes !== undefined ? staged.subarray(0, maxBytes) : staged);
+      }
+      const bytes = extractZipEntry(staged);
+      return maxBytes !== undefined ? bytes.subarray(0, maxBytes) : bytes;
     }
     const record = this.entries.get(rel);
     if (!record || record.isDirectory) return null;
@@ -504,7 +531,13 @@ export class ZipStorageAdapter implements StorageAdapter {
     if (this.stagedFiles.has(rel)) {
       const value = this.stagedFiles.get(rel);
       if (value === null || value === undefined) return null;
-      return { kind: 'file', size: value.length, mtimeMs: Date.now() };
+      if (Buffer.isBuffer(value)) return { kind: 'file', size: value.length, mtimeMs: Date.now() };
+      return {
+        kind: 'file',
+        size: value.uncompressedSize,
+        mtimeMs: value.mtimeMs,
+        mode: (value.externalAttrs >>> 16) & 0o7777 || 0o644
+      };
     }
     const record = this.entries.get(rel);
     if (record && !record.isDirectory) {
@@ -589,11 +622,19 @@ export class ZipStorageAdapter implements StorageAdapter {
       if (this.effectiveFileNames().has(to) || this.directoryExists(to))
         throw errorWithCode('EEXIST', 'EEXIST');
       for (const name of names) {
-        const bytes = this.fileBytes(name);
-        if (bytes === null) continue;
         const destination = `${to}${name.slice(from.length)}`;
+        let staged: StagedFileValue;
+        if (this.stagedFiles.has(name)) {
+          const value = this.stagedFiles.get(name);
+          if (value === null || value === undefined) continue;
+          staged = Buffer.isBuffer(value) ? Buffer.from(value) : { ...value, name: destination };
+        } else {
+          const record = this.entries.get(name);
+          if (!record) continue;
+          staged = { ...record, name: destination };
+        }
         this.stagedFiles.set(name, null);
-        this.stagedFiles.set(destination, bytes);
+        this.stagedFiles.set(destination, staged);
       }
       const dirs = new Set([
         ...this.dirs,
@@ -645,11 +686,20 @@ export class ZipStorageAdapter implements StorageAdapter {
 
   private effectiveBaselineSync(rel: string): FileBaseline {
     if (this.stagedFiles.has(rel)) {
-      const bytes = this.stagedFiles.get(rel);
-      if (bytes === null || bytes === undefined) {
+      const value = this.stagedFiles.get(rel);
+      if (value === null || value === undefined) {
         return { hash: '', size: 0, mtimeMs: 0, exists: false };
       }
-      return { hash: sha256(bytes), size: bytes.length, mtimeMs: Date.now(), exists: true };
+      if (Buffer.isBuffer(value)) {
+        return { hash: sha256(value), size: value.length, mtimeMs: Date.now(), exists: true };
+      }
+      const bytes = extractZipEntry(value);
+      return {
+        hash: sha256(bytes),
+        size: value.uncompressedSize,
+        mtimeMs: value.mtimeMs,
+        exists: true
+      };
     }
     const record = this.entries.get(rel);
     if (record && !record.isDirectory) {
@@ -738,7 +788,8 @@ export class ZipStorageAdapter implements StorageAdapter {
   private fileBytesForRaw(rel: string): Buffer | null {
     if (this.stagedFiles.has(rel)) {
       const value = this.stagedFiles.get(rel);
-      return value ? Buffer.from(value) : null;
+      if (!value) return null;
+      return Buffer.isBuffer(value) ? Buffer.from(value) : extractZipEntry(value);
     }
     const record = this.entries.get(rel);
     if (!record || record.isDirectory) return null;

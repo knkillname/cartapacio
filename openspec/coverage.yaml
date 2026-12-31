@@ -13264,3 +13264,64 @@ scenarios:
         file: tests/electron/watcher-reconcile.test.ts
         title: NodeFileWatcher and reconcile forwards watcher errors and unavailable
           events to subscribers and still emits later batches
+  - spec: notebook-archive
+    requirement: Incremental raw-entry archive commits
+    scenario: Unchanged entries reuse raw bytes
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing rewrites a large-asset archive by
+          raw-copying unchanged payloads within a bounded time
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing reuses raw compressed bytes when
+          renaming an unchanged large entry
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing preserves unknown entry metadata, method,
+          and compressed bytes across commits
+  - spec: notebook-archive
+    requirement: Incremental raw-entry archive commits
+    scenario: External change detection stays strict
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing detects sidecar locks, stale locks, and
+          external fingerprint changes
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing recovers expired live leases and cleans
+          temporary files when the writer lock is lost
+  - spec: notebook-archive
+    requirement: Incremental raw-entry archive commits
+    scenario: Failed or partial commit rolls back cleanly
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing cleans temporary archives and keeps
+          staged/original state on executor failure
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing detects sidecar locks, stale locks, and
+          external fingerprint changes
+  - spec: notebook-archive
+    requirement: Incremental raw-entry archive commits
+    scenario: Large archive mutation stays responsive and atomic
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing reuses raw compressed bytes when
+          renaming an unchanged large entry
+      - type: test
+        runner: vitest
+        file: tests/electron/zip-codec.test.ts
+        title: ZipStorageAdapter live editing rewrites a large-asset archive by
+          raw-copying unchanged payloads within a bounded time

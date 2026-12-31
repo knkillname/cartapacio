@@ -12,6 +12,7 @@ import {
   writeZipArchive
 } from '../../src/electron/main/adapters/zip-codec.js';
 import { ZipStorageAdapter } from '../../src/electron/main/adapters/zip-storage.js';
+import { AsyncZipArchiveExecutor } from '../../src/electron/main/adapters/zip-archive-executor.js';
 import { runStorageContract } from '../contract/storage-contract.js';
 
 const temps: string[] = [];
@@ -340,6 +341,67 @@ describe('ZipStorageAdapter live editing', () => {
         .get('large.bin')
         ?.compressedData.equals(before)
     ).toBe(true);
+    await reopened.close();
+  });
+
+  it('reuses raw compressed bytes when renaming an unchanged large entry', async () => {
+    const dir = tempDir();
+    const file = join(dir, 'Rename.zip');
+    const payload = Buffer.from(`${'texto comprimible '.repeat(40_000)}`);
+    writeFileSync(
+      file,
+      writeZipArchive([
+        encodeZipEntry('Home.md', Buffer.from('# Home\n')),
+        encodeZipEntry('large.bin', payload)
+      ])
+    );
+    const adapter = ZipStorageAdapter.open(file, { lock: true });
+    const internal = adapter as unknown as {
+      entries: Map<string, { compressedData: Buffer; method: number }>;
+    };
+    const before = internal.entries.get('large.bin')!.compressedData;
+    const method = internal.entries.get('large.bin')!.method;
+    await adapter.rename(asRelPath('large.bin'), asRelPath('large-renamed.bin'));
+    const after = internal.entries.get('large-renamed.bin');
+    expect(after?.compressedData.equals(before)).toBe(true);
+    expect(after?.method).toBe(method);
+    await adapter.close();
+    const reopened = ZipStorageAdapter.open(file, { lock: true });
+    expect(await reopened.readBytes(asRelPath('large-renamed.bin'))).toEqual(
+      new Uint8Array(payload)
+    );
+    await reopened.close();
+  });
+
+  it('cleans temporary archives and keeps staged/original state on executor failure', async () => {
+    const { file, adapter: original } = createArchive();
+    await original.close();
+    const originalBytes = readFileSync(file);
+    class FailingExecutor extends AsyncZipArchiveExecutor {
+      override async writeTempArchive(
+        path: string,
+        chunks: readonly Buffer[],
+        mode: number
+      ): Promise<void> {
+        await super.writeTempArchive(path, chunks, mode);
+        throw new Error('simulated archive fsync failure');
+      }
+    }
+    const adapter = ZipStorageAdapter.open(file, {
+      lock: true,
+      executor: new FailingExecutor()
+    });
+    await expect(
+      adapter.writeAtomic(asRelPath('Home.md'), new TextEncoder().encode('# Changed\n'), {
+        expected: await adapter.baseline(asRelPath('Home.md'))
+      })
+    ).rejects.toThrow(/simulated archive fsync failure/);
+    expect(readFileSync(file).equals(originalBytes)).toBe(true);
+    expect(readdirSync(dirname(file)).filter((name) => name.includes('.tmp-'))).toEqual([]);
+    expect(await adapter.readText(asRelPath('Home.md'))).toBe('# Home\n');
+    await adapter.close();
+    const reopened = ZipStorageAdapter.open(file, { lock: true });
+    expect(await reopened.readText(asRelPath('Home.md'))).toBe('# Home\n');
     await reopened.close();
   });
 
