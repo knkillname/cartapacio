@@ -18,6 +18,7 @@ import type { FileBaseline, WorkspaceId } from '@core/model/types';
 import { pageDisplayTitle } from '@core/notebook/index';
 import type { IpcChannel } from '@core/model/ipc';
 import { useAppStore } from './app';
+import { plainIpcPayload } from './host';
 import { showNotebookNotices } from './notebook-notices';
 import { presentError } from '../errors';
 import { NavigationHistory, brokenReasonMessage, type LinkResolution } from '@core/links/index';
@@ -106,7 +107,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     workspaceId?: WorkspaceId | null
   ): Promise<T> {
     const id = workspaceId === undefined ? snapshot.value?.workspaceId : (workspaceId ?? undefined);
-    return bridge().request<T>(channel, payload, id);
+    return bridge().request<T>(channel, plainIpcPayload(payload), id);
   }
 
   function expandAncestors(basePath: string): void {

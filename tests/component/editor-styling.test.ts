@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -260,6 +262,16 @@ describe('Edit view source styling', () => {
     expect(notebook.activeContentPath).toBe('Good.md');
     expect(notebook.openInEdit).toBe(false);
     wrapper.unmount();
+  });
+
+  it('keeps suggested and destructive button hover surfaces semantic', () => {
+    const css = readFileSync(join(process.cwd(), 'src/renderer/src/styles.css'), 'utf8');
+    expect(css).toMatch(
+      /\.cp-button--suggested:hover:not\(:disabled\)\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--cp-accent\) 88%, var\(--cp-chrome-ink\)\);/u
+    );
+    expect(css).toMatch(
+      /\.cp-button--destructive:hover:not\(:disabled\)\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--cp-danger\) 88%, var\(--cp-chrome-ink\)\);/u
+    );
   });
 
   it('preserves undo history, cursor, and selection across source/theme refreshes and supports undo/redo queries', () => {

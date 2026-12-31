@@ -208,10 +208,18 @@ textarea {
   border-color: transparent;
 }
 
+.cp-button--suggested:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--cp-accent) 88%, var(--cp-chrome-ink));
+}
+
 .cp-button--destructive {
   background: var(--cp-danger);
   color: #fff;
   border-color: transparent;
+}
+
+.cp-button--destructive:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--cp-danger) 88%, var(--cp-chrome-ink));
 }
 
 .cp-button--flat,

@@ -6138,6 +6138,15 @@ scenarios:
         file: tests/component/shell.test.ts
         title: Vue HIG primitives handles shortcut mapping and surface access keys
   - spec: note-editor
+    requirement: Read and edit mode controls
+    scenario: Suggested and destructive actions keep their surface on hover
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/editor-styling.test.ts
+        title: Edit view source styling keeps suggested and destructive button hover
+          surfaces semantic
+  - spec: note-editor
     requirement: Read view semantic theme colors
     scenario: High contrast flattens decoration
     evidence:
@@ -7290,6 +7299,20 @@ scenarios:
     requirement: Explicit save with Done or Ctrl+S
     scenario: Leaving with changes saves like Done
     evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-editor-note-flow.test.ts
+        title: note editor sidebar and mode flow flushes pending edits before closing
+          the window like Done
+  - spec: note-editor
+    requirement: Explicit save with Done or Ctrl+S
+    scenario: Loaded page saves through the desktop IPC bridge
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/editor-save.test.ts
+        title: explicit save, conflicts, and recovery store tracks content-based dirty
+          state, saves explicitly, clears errors, and toggles Edit/Done
       - type: test
         runner: vitest
         file: tests/component/scenario-editor-note-flow.test.ts

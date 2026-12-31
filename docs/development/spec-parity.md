@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-30T21:45:00+00:00
+updated: 2026-12-30T22:05:00+00:00
 tags:
   - documentation
   - development
@@ -11,7 +11,7 @@ tags:
 
 # Spec Parity Audit
 
-This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 37 specifications, 369 requirements, and 1240 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
+This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 37 specifications, 369 requirements, and 1242 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
 
 ## Specification coverage
 
@@ -31,7 +31,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `markdown-notes` | 9 | 30 | `tests/unit-core/note.test.ts`, `tests/fixtures.test.ts`, `tests/unit-core/github-markdown.test.ts`, `tests/electron/node-storage.test.ts` | Automated flows plus host UI checklist |
 | `mcp-server` | 18 | 60 | `tests/unit-core/mcp-catalog.test.ts`, `tests/unit-core/mcp-omd.test.ts`, `tests/electron/mcp-roots.test.ts`, `tests/electron/mcp-runtime-service.test.ts`, `tests/electron/mcp-archive.test.ts`, `tests/electron/mcp-trash-plugin.test.ts`, `tests/electron/mcp-stdio.test.ts`, `tests/electron/mcp-productivity.test.ts`, `tests/electron/mcp-dsh-init.test.ts`, `tests/docs-scenario-mcp-handbook.test.ts` | Node 22+ host/Flatpak DSH runtime and MCP client smoke/stdin EOF checks; no HTTP/network transport |
 | `mermaid-diagrams` | 9 | 27 | `tests/component/mermaid.test.ts`, `tests/docs.test.ts` | Automated flows plus host UI checklist |
-| `note-editor` | 32 | 112 | `tests/component/editor-save.test.ts`, `tests/component/editor-styling.test.ts`, `tests/component/read-view.test.ts`, `tests/component/github-markdown.test.ts`, `tests/component/scenario-editor-read-content.test.ts`, `tests/component/shell.test.ts`, `tests/component/trash-recovery.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/e2e/scenario-ui.spec.ts` | Interactive focus/scroll/selection/OS dialog checks |
+| `note-editor` | 32 | 114 | `tests/component/editor-save.test.ts`, `tests/component/editor-styling.test.ts`, `tests/component/read-view.test.ts`, `tests/component/github-markdown.test.ts`, `tests/component/scenario-editor-read-content.test.ts`, `tests/component/shell.test.ts`, `tests/component/trash-recovery.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/e2e/scenario-ui.spec.ts` | Interactive focus/scroll/selection/OS dialog checks |
 | `note-management` | 11 | 47 | `tests/component/page-management.test.ts`, `tests/component/scenario-nav-management.test.ts`, `tests/component/notebook-ui.test.ts`, `tests/unit-core/notebook-core.test.ts`, `tests/electron/notebook-service.test.ts` | Interactive dialog/context-menu/OS chooser checks |
 | `notebook-configuration` | 13 | 61 | `tests/unit-core/config.test.ts`, `tests/unit-core/productivity-layout.test.ts`, `tests/component/settings.test.ts`, `tests/component/scenario-nav-config-journal.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/electron/scenario-startup-config.test.ts`, `tests/docs.test.ts` | Automated flows plus host UI checklist |
 | `notebook-interface` | 22 | 78 | `tests/component/notebook-ui.test.ts`, `tests/component/shell.test.ts`, `tests/component/scenario-nav-shell.test.ts`, `tests/component/scenario-access-keys.test.ts`, `tests/component/location-breadcrumbs.test.ts`, `tests/component/appearance-i18n.test.ts`, `tests/component/settings.test.ts`, `tests/e2e/scenario-ui.spec.ts` | Host compositor, keyboard/access-key and responsive-window checks |

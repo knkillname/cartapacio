@@ -90,6 +90,8 @@ interface MockState {
 
 function installBridge(state: MockState) {
   const request = vi.fn(async (channel: string, payload?: unknown) => {
+    // Electron contextBridge/ipcRenderer rejects reactive Vue proxies before IPC dispatch.
+    if (payload !== undefined) structuredClone(payload);
     if (channel === 'notebook:get-snapshot') return openResult;
     if (channel === 'notebook:list-recent') return { entries: [] };
     if (channel === 'recovery:list') return { snapshots: state.snapshots };

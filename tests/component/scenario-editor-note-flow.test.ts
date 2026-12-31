@@ -99,6 +99,7 @@ function slugify(title: string): string {
 
 function installBridge(state: HarnessState) {
   const request = vi.fn(async (channel: string, payload?: unknown) => {
+    if (payload !== undefined) structuredClone(payload);
     state.calls.push({ channel, payload });
     if (channel === 'app:get-appearance') return { dark: false, highContrast: false, textScale: 1 };
     if (channel === 'app:get-platform-capabilities') return {};

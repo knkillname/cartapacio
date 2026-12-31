@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed page saving in the packaged app when a loaded page's baseline could not cross the Electron IPC bridge (`An object could not be cloned.`), so Ctrl+S, Done, window close, and quit can save edits again; suggested and destructive action buttons now keep their accent/danger hover surfaces instead of turning grey.
 - Fixed launching Cartapacio from the application grid on Ubuntu installations that restrict unprivileged user namespaces by having the one-line installer configure a per-user AppArmor sandbox profile.
 
 ## [1.0.0] - 2026-12-29

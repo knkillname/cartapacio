@@ -101,7 +101,7 @@ The Read view page and reading column MUST normally keep a comfortable reading m
 - **THEN** the page width resets to the default while away and recalculates from the current page content on return
 
 ### Requirement: Read and edit mode controls
-The header bar MUST show a visible labelled mode button: pencil icon plus `Edit` in Read view and check icon plus `Done` in Edit view. The button MUST have header-capitalized tooltips and accessible names, and `Ctrl+E` MUST toggle between Read and Edit without discarding editor content.
+The header bar MUST show a visible labelled mode button: pencil icon plus `Edit` in Read view and check icon plus `Done` in Edit view. The button MUST have header-capitalized tooltips and accessible names, and `Ctrl+E` MUST toggle between Read and Edit without discarding editor content. Suggested and destructive action buttons MUST keep their semantic background surfaces on hover.
 
 #### Scenario: Read header shows Edit
 - **WHEN** a page is shown in Read view with no error or tasks page active
@@ -114,6 +114,10 @@ The header bar MUST show a visible labelled mode button: pencil icon plus `Edit`
 #### Scenario: Ctrl+E toggles mode
 - **WHEN** the user presses `Ctrl+E` in Read view
 - **THEN** Edit view opens with the current content preserved; when pressed in Edit view it follows the same flush-and-return behavior as Done
+
+#### Scenario: Suggested and destructive actions keep their surface on hover
+- **WHEN** the user hovers a suggested or destructive action button such as Done
+- **THEN** its background stays tinted with its accent or danger color instead of reverting to the neutral grey button surface
 
 ### Requirement: Readable adaptive content layout
 The editor and preview MUST constrain text to a readable maximum width in wide windows and MUST use system typography or relative scaling that responds to large-text settings and stays readable in high-contrast mode.
@@ -383,7 +387,7 @@ The `.md` content file for a pending page or missing-link draft MUST be created 
 - **THEN** no partial `.md` file remains, the draft content stays visible, and the save-failure banner is shown
 
 ### Requirement: Explicit save with Done or Ctrl+S
-The application MUST save modifications to any page only when the user changes its title or body and then activates Done, presses `Ctrl+S`, or leaves the page, notebook, or window; leaving is equivalent to Done. There MUST be no debounce autosave, and saving MUST refresh `updated` while preserving metadata and handling failures with the persistent Retry banner.
+The application MUST save modifications to any page only when the user changes its title or body and then activates Done, presses `Ctrl+S`, or leaves the page, notebook, or window; leaving is equivalent to Done. There MUST be no debounce autosave, and saving MUST refresh `updated` while preserving metadata and handling failures with the persistent Retry banner. In the packaged desktop app, saving a loaded page MUST cross the Electron IPC boundary without a payload cloning error.
 
 #### Scenario: Editing does not autosave while staying in Edit
 - **WHEN** the user modifies the title or body and pauses in Edit view
@@ -404,6 +408,10 @@ The application MUST save modifications to any page only when the user changes i
 #### Scenario: No explicit Save control
 - **WHEN** a page is open in the editor
 - **THEN** the header bar does not show a Save button and no successful-save toast is displayed
+
+#### Scenario: Loaded page saves through the desktop IPC bridge
+- **WHEN** the user modifies an existing loaded page in Edit view and presses Ctrl+S, activates Done, or closes the window in the packaged desktop app
+- **THEN** the changes are written to disk without a save or payload cloning error, Ctrl+S stays in Edit view, and Done or closing the window proceeds after saving
 
 ### Requirement: Edit view styles raw CommonMark source
 Edit view MUST use CodeMirror 6 with decorations calculated from the isomorphic source model to style supported CommonMark constructs in place while every source character stays visible and editable in the active system monospace font at one stable size. Markers MUST be subdued; headings, strong, emphasis, quotes, lists, task markers, and thematic breaks MUST get semantic cues without changing note bytes. No syntax beyond strict CommonMark and task lists is added.
