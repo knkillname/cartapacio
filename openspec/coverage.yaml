@@ -13135,3 +13135,54 @@ scenarios:
         file: tests/electron/scenario-content-performance.test.ts
         title: notebook performance safety scenarios never writes cache, index, or
           manifest files inside the notebook folder
+  - spec: task-tracking
+    requirement: Cached lexical task extraction
+    scenario: Unrelated large notes are not parsed for tasks
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/lexical-tasks.test.ts
+        title: shared lexical list and task scanner skips multi-megabyte unrelated
+          bodies quickly and finds escaping markers
+  - spec: task-tracking
+    requirement: Cached lexical task extraction
+    scenario: Cached tasks accelerate repeated collection
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/task-cache.test.ts
+        title: task cache in WorkspaceIndex reuses cached task summaries without
+          rereading bodies and invalidates on changes
+      - type: test
+        runner: vitest
+        file: tests/electron/task-cache-service.test.ts
+        title: service workspace task cache updates pending tasks after external edits,
+          saves, and completion
+  - spec: task-tracking
+    requirement: Cached lexical task extraction
+    scenario: Task cache invalidates after mutations
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/task-cache.test.ts
+        title: task cache in WorkspaceIndex reuses cached task summaries without
+          rereading bodies and invalidates on changes
+      - type: test
+        runner: vitest
+        file: tests/electron/task-cache-service.test.ts
+        title: service workspace task cache updates pending tasks after external edits,
+          saves, and completion
+  - spec: task-tracking
+    requirement: Cached lexical task extraction
+    scenario: Code fences and non-task lines stay excluded
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/lexical-tasks.test.ts
+        title: shared lexical list and task scanner matches previous AST task
+          extraction for offsets, checked state, and text
+      - type: test
+        runner: vitest
+        file: tests/unit-core/lexical-tasks.test.ts
+        title: shared lexical list and task scanner excludes code fences, indented
+          code, and checkbox-like paragraphs

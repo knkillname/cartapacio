@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-31T01:15:00+00:00
+updated: 2026-12-31T01:30:00+00:00
 tags:
   - documentation
   - development
@@ -195,6 +195,10 @@ This page records the platform decisions that bound the Electron + Vue + TypeScr
 ## Indexed tolerant search postings
 
 - Decision: `SearchIndex` builds disposable word postings and a sorted vocabulary from cached `IndexSnapshot` normalized titles/bodies instead of rereading/normalizing every note during queries. Exact/prefix/substring candidates union postings for vocabulary words containing the token; fuzzy candidates apply the existing OSA edit-distance rule over length-bounded vocabulary words, and only intersected candidate pages are verified against preserved normalized metadata for rank/snippet parity. Pending-title matches avoid body reads; snippets load original bodies lazily only for matched pages needing a span. `replacePage`/`removePage` maintain postings incrementally, service saves update the workspace snapshot immediately, and search jobs consume the snapshot with cancellation/generation batching; without a snapshot the original disk path remains the fallback. No second persistent cache or in-notebook file is created. On the Don Quijote benchmark (`npm run bench:don-quijote:compare -- HEAD`), `searchFinal` dropped from 1279.6 ms to 334.6 ms (3.82×, 236 identical results) and `service.startSearch` from 1200.3 ms to 281.5 ms (4.26×, 226 identical results).
+
+## Lexical task scanning and workspace task cache
+
+- Decision: Added `src/core/document/lexical-list.ts` as the shared linear list/task scanner: a fast `[ ]`/`[x]`/`[X]` probe skips unrelated huge bodies, fence state and nesting/indent tracking exclude code blocks, and blockquote/nested lists preserve exact marker offsets, checked state, and trimmed text. `extractTasks` uses this scanner unless a legacy AST root is supplied, and productivity `scanTopLevelListItems` re-exports the same shared utility. `WorkspaceIndex` caches each valid page's lexical task entries by stat identity and invalidates them on changed/removed/unreadable pages; service task collection refreshes the index and reads cached summaries instead of bodies, while fallback collection still scans unindexed/malformed notes safely. On Don Quijote (`npm run bench:don-quijote:compare -- HEAD`), direct `collectPendingTasks` dropped from 2377.4 ms to 101.8 ms (23.36×) and service `collectTasks` from 2284.0 ms to 36.3 ms first / 34.7 ms warm (62.88×/64.81×), with identical 305 pending tasks.
 
 ## Job isolation, cancellation, and serialization
 

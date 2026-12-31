@@ -5,6 +5,7 @@ import { parseNote, serializeNote } from '../document/note.js';
 import { pageBaseFromContent, pageContentPath, type RelPath } from '../model/paths.js';
 import type { PageNode } from '../model/types.js';
 import type { StorageAdapter } from '../ports/storage.js';
+import type { WorkspaceIndex } from '../notebook/workspace-index.js';
 import { notePaths, pageDisplayTitle } from '../notebook/slug.js';
 
 /** One pending task associated with its source page. */
@@ -36,11 +37,29 @@ export async function collectPendingTasks(
   options: {
     /** Documented `shouldCancel` property value. */
     shouldCancel?: () => boolean;
+    /** Optional stat-invalidated workspace cache of lexical task summaries. */
+    workspaceIndex?: WorkspaceIndex;
   } = {}
 ): Promise<PendingTasks> {
   const result: PendingTasks = { tasks: [], skippedNotes: [] };
   for (const relativePath of notePaths(pages)) {
     if (options.shouldCancel?.()) throw new Error('cancelled');
+    const base = pageBaseFromContent(relativePath) ?? relativePath;
+    const title = pageDisplayTitle(base);
+    const cached = options.workspaceIndex?.taskEntries(base) ?? null;
+    if (cached !== null) {
+      for (const task of cached) {
+        if (task.checked) continue;
+        result.tasks.push({
+          noteRelativePath: relativePath,
+          noteTitle: title,
+          text: task.text,
+          markerStart: task.markerStart,
+          markerEnd: task.markerEnd
+        });
+      }
+      continue;
+    }
     try {
       const text = await storage.readText(relativePath);
       const note = parseNote(text, '', '1970-01-01T00:00:00Z', '1970-01-01T00:00:00Z');
@@ -48,8 +67,6 @@ export async function collectPendingTasks(
         result.skippedNotes.push(relativePath);
         continue;
       }
-      const base = pageBaseFromContent(relativePath) ?? relativePath;
-      const title = pageDisplayTitle(base);
       for (const task of extractTasks(note.body)) {
         if (task.checked) continue;
         result.tasks.push({

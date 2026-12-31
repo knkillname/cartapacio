@@ -52,11 +52,10 @@ import {
   planInitialPage,
   reconcileNotebook,
   resolveTemplateBody,
-  scanNotebook,
   type WorkspaceIndex
 } from '../../../core/notebook/index.js';
 import { entryDays } from '../../../core/notebook/calendar.js';
-import { collectPendingTasks, completeTask } from '../../../core/tasks/index.js';
+import { completeTask } from '../../../core/tasks/index.js';
 import type { IndexSnapshot } from '../../../core/search/snapshot.js';
 import type { JobRequest, JobRunner } from '../../../core/ports/jobs.js';
 import type { FileWatcher } from '../../../core/ports/watcher.js';
@@ -90,7 +89,12 @@ import {
   normalizeDiagnostics,
   nowIso
 } from './presentation.js';
-import { applySavedPageState, createActiveWorkspace, syncWorkspaceIndex } from './workspace.js';
+import {
+  applySavedPageState,
+  collectWorkspacePendingTasks,
+  createActiveWorkspace,
+  syncWorkspaceIndex
+} from './workspace.js';
 import { IndexCacheWriter, indexSnapshotChanged } from './index-cache-writer.js';
 import { WatchRecovery } from './watch-recovery.js';
 import { validateNotebookRoot } from './root-validation.js';
@@ -941,18 +945,10 @@ export class NotebookService {
   }
 
   async collectTasks(ws: ActiveWorkspace): Promise<PendingTasksDto> {
-    const pages = await scanNotebook(ws.storage, ws.ignoredFolders);
-    const result = await collectPendingTasks(ws.storage, pages);
-    return {
-      tasks: result.tasks.map((t) => ({
-        noteRelativePath: t.noteRelativePath,
-        noteTitle: t.noteTitle,
-        text: t.text,
-        markerStart: t.markerStart,
-        markerEnd: t.markerEnd
-      })),
-      skippedNotes: result.skippedNotes.map(String)
-    };
+    return collectWorkspacePendingTasks(
+      ws,
+      this.effectiveFor(ws).plugins.active.has('github-markdown')
+    );
   }
 
   /** Start a streaming search job; calls onBatch and onDone outside the handler return. */

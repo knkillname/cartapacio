@@ -84,6 +84,8 @@ describe('Don Quijote performance benchmark corpus', () => {
       'productivityOverviewMs',
       'servicePropertiesFirstMs',
       'servicePropertiesWarmMs',
+      'serviceTasksFirstMs',
+      'serviceTasksWarmMs',
       'serviceSearchMs',
       'serviceRenameMs'
     ]) {

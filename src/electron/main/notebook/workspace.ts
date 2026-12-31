@@ -3,8 +3,9 @@
 import type { IndexSnapshot } from '../../../core/search/snapshot.js';
 import { loadIndexSnapshot } from '../../../core/search/index-cache.js';
 import { createIndexedPage, normalizeText } from '../../../core/search/index.js';
-import { WorkspaceIndex, pageDisplayTitle } from '../../../core/notebook/index.js';
-import type { SavePageResult } from '../../../core/model/app.js';
+import { WorkspaceIndex, pageDisplayTitle, scanNotebook } from '../../../core/notebook/index.js';
+import { collectPendingTasks } from '../../../core/tasks/index.js';
+import type { PendingTasksDto, SavePageResult } from '../../../core/model/app.js';
 import type { PageNode, WorkspaceId } from '../../../core/model/types.js';
 import type { WorkspaceRecord } from '../ipc/router.js';
 import type { StorageAdapter } from '../../../core/ports/storage.js';
@@ -75,6 +76,28 @@ export function applySavedPageState(
     ? ws.index.pages.map((page) => (page.basePath === entry.basePath ? entry : page))
     : [...ws.index.pages, entry];
   ws.index = { ...ws.index, generatedAt: Date.now(), pages };
+}
+
+/** Collect pending tasks through the stat-invalidated workspace task cache. */
+export async function collectWorkspacePendingTasks(
+  ws: ActiveWorkspace,
+  githubMarkdown: boolean
+): Promise<PendingTasksDto> {
+  const pages = await scanNotebook(ws.storage, ws.ignoredFolders);
+  await syncWorkspaceIndex(ws, pages, githubMarkdown);
+  const result = await collectPendingTasks(ws.storage, pages, {
+    workspaceIndex: ws.workspaceIndex
+  });
+  return {
+    tasks: result.tasks.map((task) => ({
+      noteRelativePath: task.noteRelativePath,
+      noteTitle: task.noteTitle,
+      text: task.text,
+      markerStart: task.markerStart,
+      markerEnd: task.markerEnd
+    })),
+    skippedNotes: result.skippedNotes.map(String)
+  };
 }
 
 /** Refresh one workspace's disposable link/tag index after a scan/reconcile. */

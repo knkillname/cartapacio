@@ -33,6 +33,7 @@ import { gfmTable } from 'micromark-extension-gfm-table';
 import { math } from 'micromark-extension-math';
 import type { Extension } from 'micromark-util-types';
 import { normalizeGithubMarkdown } from './github-markdown.js';
+import { scanTaskEntries, type TaskEntry } from './lexical-list.js';
 
 /** Capability-driven parser switches. */
 export interface MarkdownFeatures {
@@ -70,17 +71,7 @@ export interface LinkEntry {
   end: number;
 }
 
-/** Task list marker found in a Markdown body. */
-export interface TaskEntry {
-  /** Documented `markerStart` property value. */
-  markerStart: number;
-  /** Documented `markerEnd` property value. */
-  markerEnd: number;
-  /** Documented `checked` property value. */
-  checked: boolean;
-  /** Documented `text` property value. */
-  text: string;
-}
+export type { TaskEntry } from './lexical-list.js';
 
 /** Parse a note body with strict CommonMark and gated extensions. */
 export function parseMarkdown(body: string, features: MarkdownFeatures = {}): Root {
@@ -238,11 +229,14 @@ export function extractLinks(root: Root): LinkEntry[] {
   return links;
 }
 
-/** Extract task markers from parsed list items; code blocks are naturally ignored. */
+/**
+ * Extract task markers with the linear lexical scanner. A pre-parsed AST root
+ * can still be supplied by legacy callers and is walked without reparsing.
+ */
 export function extractTasks(body: string, root?: Root): TaskEntry[] {
-  const document = root ?? parseMarkdown(body);
+  if (!root) return scanTaskEntries(body);
   const tasks: TaskEntry[] = [];
-  visit(document as unknown as AstNode, (node) => {
+  visit(root as unknown as AstNode, (node) => {
     if (node.type !== 'listItem') return;
     const item = node as unknown as ListItem;
     if (item.checked === null || item.checked === undefined) return;

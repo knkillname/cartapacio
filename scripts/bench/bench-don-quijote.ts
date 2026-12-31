@@ -178,6 +178,14 @@ async function main(): Promise<void> {
     out.servicePropertiesWarmMs = elapsed(t);
     out.servicePageInfoRelated = warmProperties.pageInformation.related.length;
     t = performance.now();
+    const firstTasks = await service.collectTasks(ws);
+    out.serviceTasksFirstMs = elapsed(t);
+    out.servicePendingTasks = firstTasks.tasks.length;
+    t = performance.now();
+    const warmTasks = await service.collectTasks(ws);
+    out.serviceTasksWarmMs = elapsed(t);
+    out.servicePendingTasksWarm = warmTasks.tasks.length;
+    t = performance.now();
     const searchCount = await new Promise<number>((resolve, reject) => {
       let count = 0;
       service.startSearch(ws, 'bench-search', 'molinos', 1, {

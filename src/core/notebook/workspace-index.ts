@@ -4,6 +4,7 @@
  */
 
 import { extractLinks, parseMarkdown, type MarkdownFeatures } from '../document/markdown.js';
+import { scanTaskEntries, type TaskEntry } from '../document/lexical-list.js';
 import { getTags, parseNote } from '../document/note.js';
 import { LinkClassificationCache, resolveRelativeTarget, schemeOf } from '../links/classify.js';
 import {
@@ -36,6 +37,8 @@ export interface WorkspaceIndexUpdateOptions {
 interface ExtractedPageLinks extends LinkGraphEdgeSet {
   /** Source tags when metadata has a valid sequence of strings; null otherwise. */
   tags: string[] | null;
+  /** Lexically extracted task entries for this page. */
+  tasks: readonly TaskEntry[];
 }
 
 /** Cached metadata and adjacency needed to reuse an unchanged source page. */
@@ -85,8 +88,9 @@ async function extractPageLinks(
   features: MarkdownFeatures,
   classifier: LinkClassificationCache
 ): Promise<ExtractedPageLinks> {
+  const tasks = scanTaskEntries(body);
   if (!mayContainLinks(body)) {
-    return { pageLinks: [], rewriteTargets: [], tags };
+    return { pageLinks: [], rewriteTargets: [], tags, tasks };
   }
   const entries = extractLinks(parseMarkdown(body, features));
   const pageLinks: RelPath[] = [];
@@ -114,7 +118,7 @@ async function extractPageLinks(
       pageLinks.push(pageTarget);
     }
   }
-  return { pageLinks, rewriteTargets, tags };
+  return { pageLinks, rewriteTargets, tags, tasks };
 }
 
 /** Collect content-backed pages from the scanned page tree. */
@@ -398,6 +402,11 @@ export class WorkspaceIndex {
     this.ignoredKey = null;
     this.markdownKey = null;
     this.generation += 1;
+  }
+
+  /** Return cached task entries for one valid source page, or null when absent. */
+  taskEntries(basePath: RelPath): readonly TaskEntry[] | null {
+    return this.sources.get(String(basePath))?.tasks ?? null;
   }
 
   /** Return source note content paths that link into a moved page subtree. */
