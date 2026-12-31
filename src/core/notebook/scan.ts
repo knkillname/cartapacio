@@ -11,7 +11,7 @@ import type { PageNode } from '../model/types.js';
 import { asRelPath, fileStem, pageBaseFromContent, type RelPath } from '../model/paths.js';
 import type { StorageAdapter, StoragePath } from '../ports/storage.js';
 import { contentPathIsIgnored, folderPathIsIgnored } from '../config/paths.js';
-import { sortPages } from './slug.js';
+import { comparePageNodes } from './slug.js';
 
 const MAX_HEADER_BYTES = 64 * 1024;
 
@@ -39,7 +39,23 @@ export async function scanNotebook(
 ): Promise<PageNode[]> {
   const pages: PageNode[] = [];
   await scanDirectory(storage, null, null, ignoredFolders, options, pages);
-  return sortPages(pages);
+  return pages;
+}
+
+interface DirectoryEntryToScan {
+  /** Documented `name` property value. */
+  name: string;
+  /** Documented `basePath` property value. */
+  basePath: RelPath;
+}
+
+interface MarkdownEntryToScan {
+  /** Documented `stem` property value. */
+  stem: string;
+  /** Documented `contentPath` property value. */
+  contentPath: RelPath;
+  /** Documented `isNote` property value. */
+  isNote: boolean;
 }
 
 /** Documented `scanDirectory`. */
@@ -53,20 +69,8 @@ async function scanDirectory(
 ): Promise<void> {
   if (options.shouldCancel?.()) throw new Error('cancelled');
   const entries = await storage.listDir(directoryRel);
-  const directories: {
-    /** Documented `name` property value. */
-    name: string;
-    /** Documented `basePath` property value. */
-    basePath: RelPath;
-  }[] = [];
-  const markdownFiles: {
-    /** Documented `stem` property value. */
-    stem: string;
-    /** Documented `contentPath` property value. */
-    contentPath: RelPath;
-    /** Documented `isNote` property value. */
-    isNote: boolean;
-  }[] = [];
+  const directories: DirectoryEntryToScan[] = [];
+  const markdownFiles: MarkdownEntryToScan[] = [];
 
   for (const entry of entries) {
     if (options.shouldCancel?.()) throw new Error('cancelled');
@@ -84,7 +88,11 @@ async function scanDirectory(
     }
   }
 
-  const matched = new Set<number>();
+  const byStem = new Map<string, MarkdownEntryToScan>();
+  for (const file of markdownFiles) {
+    if (!byStem.has(file.stem)) byStem.set(file.stem, file);
+  }
+  const matched = new Set<string>();
   for (const directory of directories) {
     const subpages: PageNode[] = [];
     await scanDirectory(
@@ -95,12 +103,9 @@ async function scanDirectory(
       options,
       subpages
     );
-    sortPages(subpages);
-    const contentIndex = markdownFiles.findIndex(
-      (file, index) => !matched.has(index) && file.isNote && file.stem === directory.name
-    );
-    if (contentIndex >= 0) {
-      matched.add(contentIndex);
+    const content = byStem.get(directory.name);
+    if (content?.isNote) {
+      matched.add(content.stem);
       pages.push({
         name: directory.name,
         basePath: directory.basePath,
@@ -117,17 +122,18 @@ async function scanDirectory(
     }
   }
 
-  markdownFiles.forEach((file, index) => {
-    if (matched.has(index) || !file.isNote) return;
+  for (const file of markdownFiles) {
+    if (matched.has(file.stem) || !file.isNote) continue;
     const base = pageBaseFromContent(file.contentPath);
-    if (!base) return;
+    if (!base) continue;
     pages.push({
       name: file.stem,
       basePath: base,
       hasContentFile: true,
       subpages: []
     });
-  });
+  }
+  pages.sort(comparePageNodes);
 }
 
 /** Documented `inspectEntry`. */

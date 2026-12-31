@@ -135,6 +135,53 @@ describe('NodeFileWatcher and reconcile', () => {
     stop();
   });
 
+  it('uses one recursive watcher when supported and falls back per directory when unavailable', async () => {
+    const root = tempDir();
+    mkdirSync(join(root, 'One', 'Two'), { recursive: true });
+    writeFileSync(join(root, 'Root.md'), note('Root', '# Root'));
+    writeFileSync(join(root, 'One', 'Child.md'), note('Child', '# Child'));
+    const workspace = asWorkspaceId('ws-recursive');
+    const calls: { dir: string; recursive?: boolean | undefined }[] = [];
+    const makeFake = () => {
+      const fake = new EventEmitter() as EventEmitter & { close: () => void };
+      fake.close = () => undefined;
+      return fake;
+    };
+    const recursiveWatch = ((
+      dir: string,
+      _callback: (event: string, filename: string | null) => void,
+      options?: { recursive?: boolean }
+    ) => {
+      calls.push({ dir, recursive: options?.recursive });
+      return makeFake();
+    }) as unknown as typeof watch;
+    const recursive = new NodeFileWatcher({ watchImpl: recursiveWatch });
+    recursive.registerWorkspace(workspace, root);
+    const stopRecursive = recursive.watch(workspace, () => undefined);
+    expect(calls).toEqual([{ dir: root, recursive: true }]);
+    stopRecursive();
+
+    const fallbackCalls: { dir: string; recursive?: boolean | undefined }[] = [];
+    const failingRecursive = ((
+      dir: string,
+      _callback: (event: string, filename: string | null) => void,
+      options?: { recursive?: boolean }
+    ) => {
+      if (options?.recursive)
+        throw Object.assign(new Error('recursive unsupported'), { code: 'ENOSYS' });
+      fallbackCalls.push({ dir, recursive: options?.recursive });
+      return makeFake();
+    }) as unknown as typeof watch;
+    const fallback = new NodeFileWatcher({ watchImpl: failingRecursive });
+    fallback.registerWorkspace(workspace, root);
+    const stopFallback = fallback.watch(workspace, () => undefined);
+    expect(fallbackCalls.map((call) => call.recursive)).toEqual([undefined, undefined, undefined]);
+    expect(fallbackCalls.map((call) => call.dir).sort()).toEqual(
+      [root, join(root, 'One'), join(root, 'One', 'Two')].sort()
+    );
+    stopFallback();
+  });
+
   it('reuses scan metadata only until path, size, or mtime changes', async () => {
     const root = tempDir();
     const storage = new NodeStorageAdapter(root);

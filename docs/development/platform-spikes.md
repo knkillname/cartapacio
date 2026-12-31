@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-31T01:45:00+00:00
+updated: 2026-12-31T02:00:00+00:00
 tags:
   - documentation
   - development
@@ -203,6 +203,10 @@ This page records the platform decisions that bound the Electron + Vue + TypeScr
 ## Storage hash cache and async large-file I/O
 
 - Decision: `NodeStorageAdapter` owns a bounded `HashCache` keyed by path plus size/mtime/inode, reuses cached hashes in `baseline()`, `hash()`, and expected-conflict checks, updates entries after successful atomic writes, and invalidates on stat mismatches, rename/remove/tree operations, explicit `invalidateHashes()`, and watcher refreshes in `NotebookService`. Heavy hashing runs in a lazy worker thread with an async WebCrypto fallback; large writes/file fsync use async filesystem operations, while small files keep a synchronous fast path. `StorageIoExecutor` is injectable for failure/durability tests and exposes explicit `close()` cleanup; atomic temp/fsync/rename, exclusive-create fallback, permission preservation, rollback cleanup, and conflict semantics are unchanged. On the Don Quijote 8.9 MB manuscript (`npm run bench:don-quijote:compare -- HEAD`), warm baseline reuse dropped 11.86 ms → 0.07 ms (169.43×), warm hash 13.77 ms → 0.03 ms (459×), and large save 15.02 ms → 9.03 ms (1.66×) with identical 64-hex digests; cold first hash includes ~32 ms lazy worker startup.
+
+## Indexed scan discovery and recursive watcher setup
+
+- Decision: `scanNotebook` builds a per-directory stem map for O(1) folder/content pairing, recurses once, and sorts each tree level shallowly once bottom-up; cancellation checks, marker inspection, metadata cache reuse, hidden/ignored/symlink exclusion, and deterministic ordering are unchanged. `NodeFileWatcher` discovers known files and directories in one DFS, prefers one `fs.watch({ recursive: true })` watcher, and falls back to per-directory watchers when recursive watching throws or reports an unsupported-platform error; debounce, suppression, error/overflow forwarding, deletion phantom filtering, and new-subdirectory attachment semantics remain intact. On Don Quijote (`npm run bench:don-quijote:compare -- HEAD`), `scanNotebook` measured 81.31 ms → 71.53 ms (1.14×) and watcher setup 2.74 ms → 2.08 ms (1.32×) with identical 391 flattened pages.
 
 ## Job isolation, cancellation, and serialization
 

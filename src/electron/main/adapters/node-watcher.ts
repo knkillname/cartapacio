@@ -1,7 +1,8 @@
 /**
  * Debounced recursive filesystem watcher for Electron workspaces.
- * Emits coalesced change batches; hidden/temp files are filtered and own
- * writes can be suppressed for a short window.
+ * Uses one discovery pass and platform recursive watching when available,
+ * falling back to per-directory watchers; emits coalesced batches and filters
+ * hidden/temp files while supporting own-write suppression.
  */
 
 import { existsSync, readdirSync, statSync, watch, type FSWatcher } from 'node:fs';
@@ -23,11 +24,31 @@ interface ActiveWatch {
   watchers: FSWatcher[];
   watchedDirs: Set<string>;
   known: Set<string>;
+  recursive: boolean;
   suppressed: Map<string, number>;
   pending: Map<string, FileChange>;
   timer: ReturnType<typeof setTimeout> | null;
   listener: (batch: FileChange[]) => void;
   onError: ((error: Error) => void) | undefined;
+}
+
+interface TreeDiscovery {
+  directories: string[];
+  known: Set<string>;
+}
+
+type WatchCall = (
+  dir: string,
+  listener: (event: string, filename: string | Buffer | null) => void,
+  options?: { recursive?: boolean }
+) => FSWatcher;
+
+function recursiveUnsupported(error: Error): boolean {
+  const code = (error as NodeJS.ErrnoException).code ?? '';
+  return (
+    ['ERR_FEATURE_UNAVAILABLE_ON_PLATFORM', 'ENOSYS', 'ENOTSUP', 'EINVAL'].includes(code) ||
+    /recursive/i.test(error.message)
+  );
 }
 
 /** Node recursive watcher implementing the core FileWatcher port. */
@@ -38,13 +59,13 @@ export class NodeFileWatcher implements FileWatcher {
   private readonly debounceMs: number;
   private readonly suppressMs: number;
   private readonly onError?: (error: Error) => void;
-  private readonly watchImpl: typeof watch;
+  private readonly watchImpl: WatchCall;
 
   constructor(options: NodeFileWatcherOptions = {}) {
     this.debounceMs = options.debounceMs ?? 350;
     this.suppressMs = options.suppressMs ?? 600;
     if (options.onError) this.onError = options.onError;
-    this.watchImpl = options.watchImpl ?? watch;
+    this.watchImpl = (options.watchImpl ?? watch) as unknown as WatchCall;
   }
 
   /** Associate a workspace id with its root directory before watching. */
@@ -63,9 +84,12 @@ export class NodeFileWatcher implements FileWatcher {
     return relPath.split('/').some((segment) => segment.startsWith('.'));
   }
 
-  private initialKnown(root: string): Set<string> {
+  /** Discover known files and directories in one traversal. */
+  private discoverTree(root: string): TreeDiscovery {
+    const directories: string[] = [];
     const known = new Set<string>();
     const walk = (dir: string): void => {
+      directories.push(dir);
       let entries;
       try {
         entries = readdirSync(dir, { withFileTypes: true });
@@ -83,7 +107,7 @@ export class NodeFileWatcher implements FileWatcher {
       }
     };
     walk(root);
-    return known;
+    return { directories, known };
   }
 
   watch(
@@ -94,11 +118,13 @@ export class NodeFileWatcher implements FileWatcher {
     this.stop(workspace);
     const root = this.roots.get(workspace as string);
     if (!root || !existsSync(root)) return () => undefined;
+    const discovered = this.discoverTree(root);
 
     const active: ActiveWatch = {
       watchers: [],
       watchedDirs: new Set(),
-      known: this.initialKnown(root),
+      known: discovered.known,
+      recursive: false,
       suppressed: new Map(),
       pending: new Map(),
       timer: null,
@@ -155,33 +181,23 @@ export class NodeFileWatcher implements FileWatcher {
       if (!active.timer) active.timer = setTimeout(flush, this.debounceMs);
     };
 
-    const attachTree = (dir: string): void => {
+    const attachFallbackDir = (dir: string): void => {
       if (active.watchedDirs.has(dir)) return;
       active.watchedDirs.add(dir);
       try {
         const watcher = this.watchImpl(dir, (event, filename) => {
-          if (!filename) {
-            notifyError(new Error('File watcher events are unavailable'));
-            return;
-          }
-          const rawName = filename.toString();
-          const full = isAbsolute(rawName) ? rawName : join(dir, rawName);
-          const rel = relative(root, full).split(sep).join('/');
-          if (rel === '' || rel === '..' || rel.startsWith('../') || this.isHidden(rel)) return;
-          enqueue(rel);
-          if (event === 'rename' && existsSync(full)) {
-            try {
-              if (statSync(full).isDirectory()) attachTree(full);
-            } catch {
-              // ignore racing delete
-            }
-          }
+          handleEvent(dir, event, filename);
         });
         watcher.on('error', (error) => notifyError(error));
         active.watchers.push(watcher);
       } catch (error) {
         notifyError(error);
       }
+    };
+
+    const attachFallbackTree = (dir: string): void => {
+      if (active.watchedDirs.has(dir)) return;
+      attachFallbackDir(dir);
       let entries;
       try {
         entries = readdirSync(dir, { withFileTypes: true });
@@ -190,11 +206,62 @@ export class NodeFileWatcher implements FileWatcher {
       }
       for (const entry of entries) {
         if (entry.name.startsWith('.') || !entry.isDirectory()) continue;
-        attachTree(join(dir, entry.name));
+        attachFallbackTree(join(dir, entry.name));
       }
     };
 
-    attachTree(root);
+    const attachFallback = (): void => {
+      active.recursive = false;
+      active.watchedDirs.clear();
+      for (const dir of discovered.directories) attachFallbackDir(dir);
+    };
+
+    const handleEvent = (dir: string, event: string, filename: string | Buffer | null): void => {
+      if (!filename) {
+        notifyError(new Error('File watcher events are unavailable'));
+        return;
+      }
+      const rawName = filename.toString();
+      const full = isAbsolute(rawName) ? rawName : join(dir, rawName);
+      const rel = relative(root, full).split(sep).join('/');
+      if (rel === '' || rel === '..' || rel.startsWith('../') || this.isHidden(rel)) return;
+      enqueue(rel);
+      if (event === 'rename' && existsSync(full)) {
+        try {
+          if (statSync(full).isDirectory() && !active.recursive) {
+            attachFallbackTree(full);
+          }
+        } catch {
+          // ignore racing delete
+        }
+      }
+    };
+
+    try {
+      const recursiveWatcher = this.watchImpl(
+        root,
+        (event, filename) => handleEvent(root, event, filename),
+        { recursive: true }
+      );
+      active.recursive = true;
+      recursiveWatcher.on('error', (error) => {
+        if (recursiveUnsupported(error) && active.watchers[0] === recursiveWatcher) {
+          try {
+            recursiveWatcher.close();
+          } catch {
+            // ignore close failure during fallback
+          }
+          active.watchers = [];
+          attachFallback();
+          return;
+        }
+        notifyError(error);
+      });
+      active.watchers.push(recursiveWatcher);
+    } catch {
+      attachFallback();
+    }
+
     this.active.set(workspace as string, active);
     return () => this.stop(workspace);
   }

@@ -3,6 +3,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NodeStorageAdapter } from '../../src/electron/main/adapters/node-storage.js';
+import { NodeFileWatcher } from '../../src/electron/main/adapters/node-watcher.js';
 import { NodePlatformPaths } from '../../src/electron/main/adapters/platform-paths.js';
 import { InlineJobRunner } from '../../src/electron/main/jobs/inline-runner.js';
 import { WorkspaceRegistry } from '../../src/electron/main/ipc/router.js';
@@ -10,7 +11,7 @@ import { NotebookService } from '../../src/electron/main/notebook/service.js';
 import { parseNote } from '../../src/core/document/note.js';
 import { parseMarkdown } from '../../src/core/document/markdown.js';
 import { rewriteLinks } from '../../src/core/links/index.js';
-import { asRelPath } from '../../src/core/model/index.js';
+import { asRelPath, asWorkspaceId } from '../../src/core/model/index.js';
 import {
   computePageInformation,
   reconcileNotebook,
@@ -154,6 +155,13 @@ async function main(): Promise<void> {
       });
       out.storageSaveLargeMs = elapsed(t);
       out.storageBaselineHashLength = coldBaseline.hash.length;
+      const watcher = new NodeFileWatcher();
+      const workspaceId = asWorkspaceId('don-quijote-watch');
+      watcher.registerWorkspace(workspaceId, storageCopy.root);
+      t = performance.now();
+      const stopWatching = watcher.watch(workspaceId, () => undefined);
+      out.watcherSetupMs = elapsed(t);
+      stopWatching();
     } finally {
       rmSync(storageCopy.base, { recursive: true, force: true });
     }

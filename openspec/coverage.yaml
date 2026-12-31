@@ -13227,3 +13227,40 @@ scenarios:
         file: tests/electron/storage-hash-cache.test.ts
         title: NodeStorageAdapter hash cache and async I/O propagates fsync failures
           cleanly and leaves original file and temp artifacts safe
+  - spec: notebook-workspace
+    requirement: Efficient deterministic discovery and watcher setup
+    scenario: Folder-content pairing is constant-time per entry
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/scan-efficiency.test.ts
+        title: deterministic indexed notebook discovery indexes large flat and nested
+          trees once with deterministic hierarchy and exclusions
+  - spec: notebook-workspace
+    requirement: Efficient deterministic discovery and watcher setup
+    scenario: Ignored and unsafe entries remain excluded
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/scan-efficiency.test.ts
+        title: deterministic indexed notebook discovery indexes large flat and nested
+          trees once with deterministic hierarchy and exclusions
+      - type: test
+        runner: vitest
+        file: tests/unit-core/notebook-core.test.ts
+        title: notebook scanning builds bundle/pending trees and excludes hidden, plain,
+          ignored, and asset-only entries
+  - spec: notebook-workspace
+    requirement: Efficient deterministic discovery and watcher setup
+    scenario: Watcher setup avoids duplicate traversal
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/watcher-reconcile.test.ts
+        title: NodeFileWatcher and reconcile uses one recursive watcher when supported
+          and falls back per directory when unavailable
+      - type: test
+        runner: vitest
+        file: tests/electron/watcher-reconcile.test.ts
+        title: NodeFileWatcher and reconcile forwards watcher errors and unavailable
+          events to subscribers and still emits later batches
