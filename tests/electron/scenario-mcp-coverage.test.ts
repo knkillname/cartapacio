@@ -450,7 +450,7 @@ describe('MCP scenario coverage', () => {
     expect(opened).toEqual({ path: 'Diario/2026/12/2026-12-27.md', created: true });
     const journalPath = join(root, 'Diario', '2026', '12', '2026-12-27.md');
     const journalText = readFileSync(journalPath, 'utf8');
-    expect(journalText).toContain('title: 2026-12-27');
+    expect(journalText).not.toContain('title:');
     expect(journalText).toContain('# 2026-12-27');
     expect(journalText).toContain('## Template Section');
     expect(journalText).toContain('Template body.');

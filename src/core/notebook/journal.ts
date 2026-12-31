@@ -2,9 +2,10 @@
 
 import { DEFAULT_JOURNAL_FOLDER } from '../config/toml.js';
 import { createNote, parseNote, serializeNote } from '../document/note.js';
-import { asRelPath, type RelPath } from '../model/paths.js';
+import { asRelPath, pageBaseFromContent, type RelPath } from '../model/paths.js';
 import type { StorageAdapter } from '../ports/storage.js';
 import type { DateParts } from './calendar.js';
+import { pageDisplayTitle } from './slug.js';
 import { NotebookError } from './types.js';
 
 /** Format a date as zero-padded YYYY-MM-DD. */
@@ -31,9 +32,10 @@ export function journalTitle(date: DateParts): string {
 }
 
 /** Build new-page body with automatic H1 heading and optional template body. */
-export function newPageBody(title: string, base: RelPath, templateBody?: string | null): string {
-  const display = title.trim() !== '' ? title : (base.split('/').pop() ?? 'page');
-  const heading = display.replace(/\s+/gu, ' ').trim();
+export function newPageBody(_title: string, base: RelPath, templateBody?: string | null): string {
+  const heading = pageDisplayTitle(pageBaseFromContent(base) ?? base)
+    .replace(/\s+/gu, ' ')
+    .trim();
   const template = templateBody?.trim() ?? '';
   return template === '' ? `# ${heading}\n` : `# ${heading}\n\n${templateBody}`;
 }

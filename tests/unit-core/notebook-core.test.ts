@@ -60,8 +60,10 @@ describe('slug and page ordering helpers', () => {
     expect(splitNameSegments(' Projects / Plan \\ Sub ')).toEqual(['Projects', 'Plan', 'Sub']);
     expect(unnamedPageNumber('unnamed-page-12')).toBe(12);
     expect(unnamedPageNumber('unnamed-page-0')).toBeNull();
-    expect(pageDisplayTitle('', asRelPath('unnamed-page-3'))).toBe('Unnamed Page 3');
-    expect(pageDisplayTitle('Custom', asRelPath('unnamed-page-3'))).toBe('Custom');
+    expect(pageDisplayTitle(asRelPath('unnamed-page-3'))).toBe('Unnamed Page 3');
+    expect(pageDisplayTitle(asRelPath('Mapa_de_personalidad'))).toBe('Mapa de personalidad');
+    expect(pageDisplayTitle(asRelPath('preferences-and-plugins'))).toBe('Preferences and plugins');
+    expect(pageDisplayTitle(asRelPath('2026-12-14'))).toBe('2026-12-14');
     expect(
       remapBasePath(asRelPath('Projects/Plan'), asRelPath('Projects'), asRelPath('Work'))
     ).toBe('Work/Plan');
@@ -128,14 +130,13 @@ describe('notebook management and journal core', () => {
     const p1 = await createNoteWithTemplate(storage, null, 'My First Note!', NOW, '## Notes\n');
     expect(p1).toBe('my-first-note.md');
     let text = await storage.readText(p1);
-    expect(parseNote(text, 'x', NOW, NOW)?.body).toBe('# My First Note!\n\n## Notes\n');
+    expect(parseNote(text, 'x', NOW, NOW)?.body).toBe('# My first note\n\n## Notes\n');
     expect(text).toContain(`mime: ${NOTE_MIME}`);
     const nested = await createNoteWithTemplate(storage, null, 'Projects/Plan', NOW);
     expect(nested).toBe('projects/plan.md');
     const untitled1 = await createUntitledNoteWithTemplate(storage, null, NOW);
     expect(untitled1).toBe('unnamed-page-1.md');
     text = await storage.readText(untitled1);
-    expect(parseNote(text, 'fallback', NOW, NOW)?.title).toBe('fallback');
     expect(text).toContain('# Unnamed Page 1');
     expect(text).not.toMatch(/^title:/mu);
     const untitled2 = await createUntitledNoteWithTemplate(storage, null, NOW);
@@ -160,8 +161,8 @@ describe('notebook management and journal core', () => {
     );
     expect(renamed).toEqual({ oldBase: 'projects', newBase: 'work' });
     expect(await storage.stat(asRelPath('projects.md'))).toBeNull();
-    expect(await storage.readText(asRelPath('work/plan.md'))).toContain('title: Plan');
-    expect(await storage.readText(asRelPath('work.md'))).toContain('title: Work');
+    expect(await storage.readText(asRelPath('work/plan.md'))).not.toContain('title:');
+    expect(await storage.readText(asRelPath('work.md'))).not.toMatch(/^title:/mu);
     expect(await storage.readText(asRelPath('work/asset.txt'))).toBe('asset');
     const pending = asRelPath('work/pending');
     await storage.mkdir(pending, { recursive: true });
@@ -199,7 +200,7 @@ describe('notebook management and journal core', () => {
     );
     expect(created).toEqual({ relativePath: 'Journal/2026/12/2026-12-14.md', created: true });
     const text = await storage.readText(asRelPath('Journal/2026/12/2026-12-14.md'));
-    expect(text).toContain('title: 2026-12-14');
+    expect(text).not.toMatch(/^title:/mu);
     expect(text).toContain('# 2026-12-14\n\n## Day');
     const reopened = await openJournalNote(
       storage,
@@ -254,7 +255,7 @@ describe('notebook management and journal core', () => {
     expect(created.notices).toEqual(['configuration-warning', 'configured-page-unavailable']);
     expect(created.target).toMatchObject({ kind: 'created', relativePath: 'my-notebook.md' });
     expect(await storage2.readText(asRelPath('my-notebook.md'))).toContain(
-      '# My Notebook\n\n## Notes'
+      '# My notebook\n\n## Notes'
     );
     const pending = await planInitialPage(
       storage2,

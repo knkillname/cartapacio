@@ -75,13 +75,14 @@ async function validateDocumentation(root: string): Promise<DocumentationProblem
       problems.push({ page, message: 'malformed front matter' });
       continue;
     }
-    if (note.title.trim() === '') {
+    const legacyTitle = typeof note.metadata.title === 'string' ? note.metadata.title : '';
+    if (legacyTitle.trim() === '') {
       problems.push({ page, message: 'missing title' });
     }
     if (!note.created || !note.updated) {
       problems.push({ page, message: 'missing managed timestamps' });
     }
-    if (!note.body.trimStart().startsWith(`# ${note.title}\n`)) {
+    if (!note.body.trimStart().startsWith(`# ${legacyTitle}\n`)) {
       problems.push({ page, message: 'level-one heading does not match title' });
     }
     const contentPath = asRelPath(page);

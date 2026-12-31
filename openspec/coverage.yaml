@@ -824,7 +824,7 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/unit-core/note.test.ts
-        title: note codec omits empty title, writes marker, and sets timestamps on new
+        title: note codec omits title metadata, writes marker, and sets timestamps on new
           notes
   - spec: markdown-notes
     requirement: Markdown file with YAML front matter
@@ -835,16 +835,16 @@ scenarios:
         file: tests/unit-core/note.test.ts
         title: note codec preserves unknown metadata and handles tags safely
   - spec: markdown-notes
-    requirement: Managed title and timestamps
+    requirement: Managed timestamps
     scenario: Untitled note omits title
     evidence:
       - type: test
         runner: vitest
         file: tests/unit-core/note.test.ts
-        title: note codec omits empty title, writes marker, and sets timestamps on new
+        title: note codec omits title metadata, writes marker, and sets timestamps on new
           notes
   - spec: markdown-notes
-    requirement: Managed title and timestamps
+    requirement: Managed timestamps
     scenario: Saving refreshes the update timestamp
     evidence:
       - type: test
@@ -852,6 +852,14 @@ scenarios:
         file: tests/unit-core/page-info.test.ts
         title: page tag updates adds/removes tags preserving body and unknown metadata
           while refreshing updated timestamp
+  - spec: markdown-notes
+    requirement: Managed timestamps
+    scenario: Legacy title metadata is ignored and removed
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/note.test.ts
+        title: note codec preserves unknown metadata and handles tags safely
   - spec: markdown-notes
     requirement: Preserve unknown metadata
     scenario: Custom fields survive an edit
@@ -1029,7 +1037,7 @@ scenarios:
       - type: test
         runner: vitest
         file: tests/unit-core/note.test.ts
-        title: note codec omits empty title, writes marker, and sets timestamps on new
+        title: note codec omits title metadata, writes marker, and sets timestamps on new
           notes
       - type: test
         runner: vitest
@@ -1110,6 +1118,20 @@ scenarios:
         file: tests/unit-core/notebook-core.test.ts
         title: slug and page ordering helpers ports slug, segments, unnamed, display
           titles, and remapping
+  - spec: note-management
+    requirement: Derive safe note file names
+    scenario: Display title comes from filename stem
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/notebook-core.test.ts
+        title: slug and page ordering helpers ports slug, segments, unnamed, display
+          titles, and remapping
+      - type: test
+        runner: vitest
+        file: tests/electron/notebook-service.test.ts
+        title: NotebookService open/new/restore and page operations derives display titles
+          from filenames and removes legacy YAML title on save
   - spec: note-management
     requirement: Sidebar page context menu
     scenario: Secondary click opens page menu
@@ -3133,6 +3155,15 @@ scenarios:
         file: tests/electron/mcp-stdio.test.ts
         title: MCP stdio server integration serves CRUD tools, resources, prompts, and
           safety rules over stdio
+  - spec: mcp-server
+    requirement: Page CRUD tools
+    scenario: Updating a page title renames its slug filename
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/mcp-archive.test.ts
+        title: MCP ZIP notebook runtime renames a page to its escaped slug when update_page
+          changes the title
   - spec: mcp-server
     requirement: Page CRUD tools
     scenario: Create and update a page safely
@@ -6373,17 +6404,22 @@ scenarios:
         title: NotebookService open/new/restore and page operations handles configured
           initial page, diagnostics, new-notebook rejection, and page drafts
   - spec: note-editor
-    requirement: Display page title from metadata
-    scenario: YAML title is displayed
+    requirement: Display page title from filename
+    scenario: Filename stem determines displayed title
     evidence:
       - type: test
         runner: vitest
         file: tests/unit-core/notebook-core.test.ts
         title: slug and page ordering helpers ports slug, segments, unnamed, display
           titles, and remapping
+      - type: test
+        runner: vitest
+        file: tests/electron/notebook-service.test.ts
+        title: NotebookService open/new/restore and page operations derives display titles
+          from filenames and removes legacy YAML title on save
   - spec: note-editor
-    requirement: Display page title from metadata
-    scenario: Missing-link draft uses link label or destination stem
+    requirement: Display page title from filename
+    scenario: Missing-link draft uses destination stem
     evidence:
       - type: test
         runner: vitest
@@ -6396,7 +6432,7 @@ scenarios:
         title: NotebookService open/new/restore and page operations handles configured
           initial page, diagnostics, new-notebook rejection, and page drafts
   - spec: note-editor
-    requirement: Display page title from metadata
+    requirement: Display page title from filename
     scenario: Untitled page uses placeholder
     evidence:
       - type: test
@@ -6410,7 +6446,7 @@ scenarios:
         title: slug and page ordering helpers ports slug, segments, unnamed, display
           titles, and remapping
   - spec: note-editor
-    requirement: Display page title from metadata
+    requirement: Display page title from filename
     scenario: Read view omits static title heading
     evidence:
       - type: test
@@ -6418,6 +6454,24 @@ scenarios:
         file: tests/component/read-view.test.ts
         title: Read view Markdown renderer renders no static title when body lacks
           headings and handles task shapes
+  - spec: note-editor
+    requirement: Display page title from filename
+    scenario: Humanized filename title
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/notebook-core.test.ts
+        title: slug and page ordering helpers ports slug, segments, unnamed, display
+          titles, and remapping
+  - spec: note-editor
+    requirement: Display page title from filename
+    scenario: Legacy YAML title is ignored and removed on save
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/notebook-service.test.ts
+        title: NotebookService open/new/restore and page operations derives display titles
+          from filenames and removes legacy YAML title on save
   - spec: note-editor
     requirement: Materialize pending drafts on explicit save
     scenario: Saving an edited pending draft creates its file
@@ -7246,8 +7300,8 @@ scenarios:
         title: note editor sidebar and mode flow leaves an unedited pending draft
           without creating a file when selecting another page
   - spec: note-editor
-    requirement: Display page title from metadata
-    scenario: Pending page uses directory name
+    requirement: Display page title from filename
+    scenario: Pending page uses directory stem
     evidence:
       - type: test
         runner: vitest
@@ -7942,13 +7996,13 @@ scenarios:
         title: markdown link activation and feedback distinguishes broken links with a
           class and accessible description beyond color
   - spec: markdown-notes
-    requirement: Managed title and timestamps
+    requirement: Managed timestamps
     scenario: New note metadata
     evidence:
       - type: test
         runner: vitest
         file: tests/unit-core/scenario-content-notes.test.ts
-        title: markdown note metadata and heading preservation writes title and valid
+        title: markdown note metadata and heading preservation writes valid
           created/updated timestamps in new note metadata
   - spec: markdown-notes
     requirement: New note body title heading

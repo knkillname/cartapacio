@@ -182,6 +182,31 @@ describe('MCP ZIP notebook runtime', () => {
     expect(readFileSync(archivePath).equals(before)).toBe(true);
   });
 
+  it('renames a page to its escaped slug when update_page changes the title', async () => {
+    const base = tempDir();
+    const root = join(base, 'Rename Title');
+    mkdirSync(root);
+    const runtime = makeRuntime(base);
+    await runtime.start([root]);
+    const workspaceId = runtime.listNotebooks().notebooks[0]!.workspaceId;
+    const created = await runtime.createPage(workspaceId, { title: 'Old Page', body: 'Body text' });
+    expect(created.path).toBe('old-page');
+    const read = await runtime.readPage(workspaceId, String(created.path));
+    const updated = await runtime.updatePage(workspaceId, {
+      path: String(created.path),
+      expectedHash: String(read.contentHash),
+      title: 'Nueva Idea!'
+    });
+    expect(updated.path).toBe('nueva-idea');
+    expect(updated.title).toBe('Nueva idea');
+    expect(existsSync(join(root, 'nueva-idea.md'))).toBe(true);
+    expect(existsSync(join(root, 'old-page.md'))).toBe(false);
+    const text = readFileSync(join(root, 'nueva-idea.md'), 'utf8');
+    expect(text).not.toMatch(/^title:/mu);
+    expect(text).toContain('Body text');
+    runtime.close();
+  });
+
   it('writes pages and resources atomically inside archives and keeps unknown entries', async () => {
     const base = tempDir();
     const archivePath = join(base, 'Editable.zip');
@@ -225,7 +250,8 @@ describe('MCP ZIP notebook runtime', () => {
     ).rejects.toMatchObject({ code: 'conflict' });
     runtime.close();
     expect(zipEntry(archivePath, 'Editable.md')).toContain('Updated through MCP.');
-    expect(zipEntry(archivePath, 'renamed-child.md')).toContain('Renamed Child');
+    expect(zipEntry(archivePath, 'renamed-child.md')).toContain('# Child page');
+    expect(zipEntry(archivePath, 'renamed-child.md')).not.toContain('title:');
     expect(zipEntry(archivePath, 'Editable/note.txt')).toBe('resource-bytes');
     expect(zipEntry(archivePath, 'Unknown.bin')).toBe('preserve-me');
     expect(archiveNames(archivePath)).not.toContain('child-page.md');

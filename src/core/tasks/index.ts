@@ -49,7 +49,7 @@ export async function collectPendingTasks(
         continue;
       }
       const base = pageBaseFromContent(relativePath) ?? relativePath;
-      const title = pageDisplayTitle(note.title, base);
+      const title = pageDisplayTitle(base);
       for (const task of extractTasks(note.body)) {
         if (task.checked) continue;
         result.tasks.push({

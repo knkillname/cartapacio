@@ -25,7 +25,6 @@ describe('note codec', () => {
       const note = parseNote(contents, 'Fallback', NOW, NOW);
       expect(note, file).not.toBeNull();
       expect(note?.metadata.mime).toBe(NOTE_MIME);
-      expect(note?.title).toBeTruthy();
     }
   });
 
@@ -51,6 +50,8 @@ describe('note codec', () => {
     const reserialized = serializeNote(note);
     const reparsed = parseNote(reserialized, 'Fallback', NOW, NOW);
     expect(reparsed?.metadata.author).toEqual({ name: 'Ada' });
+    expect(reparsed?.metadata.title).toBeUndefined();
+    expect(reserialized).not.toMatch(/^title:/mu);
     expect(reparsed?.body).toBe(note.body);
     const weird = { ...note.metadata, tags: 'not-a-list' };
     expect(getTags(weird)).toBeNull();
@@ -59,13 +60,13 @@ describe('note codec', () => {
     expect(noteWeird.metadata.tags).toBe('not-a-list');
   });
 
-  it('omits empty title, writes marker, and sets timestamps on new notes', () => {
+  it('omits title metadata, writes marker, and sets timestamps on new notes', () => {
     const note = createNote('', '# Unnamed Page 1\n', NOW);
     const text = serializeNote(note);
     expect(text).toContain(`mime: ${NOTE_MIME}`);
     expect(text).not.toMatch(/^title:/mu);
     const parsed = parseNote(text, 'Fallback', NOW, NOW);
-    expect(parsed?.title).toBe('Fallback');
+    expect(parsed?.metadata.title).toBeUndefined();
     expect(parsed?.body).toBe('# Unnamed Page 1\n');
   });
 

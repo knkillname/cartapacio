@@ -324,7 +324,8 @@ describe('code documentation scenarios', () => {
     const serialized = serializeNote(created);
     expect(serialized).toContain(`mime: ${NOTE_MIME}`);
     const parsed = parseNote(serialized, '', now, now);
-    expect(parsed).toMatchObject({ title: 'Welcome', body: '# Welcome\n\nHello world.\n' });
+    expect(parsed).toMatchObject({ body: '# Welcome\n\nHello world.\n' });
+    expect(parsed?.metadata.title).toBeUndefined();
 
     const tasks = extractTasks('- [ ] First task\n- [x] Done task\n');
     expect(tasks.map((task) => [task.text, task.checked])).toEqual([

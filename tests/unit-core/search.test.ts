@@ -36,7 +36,7 @@ function seededStorage(): MemoryStorageAdapter {
   storage.seedFile(asRelPath('Roadmap.md'), note('Roadmap', 'The plan for launch is here.'));
   storage.seedFile(asRelPath('Other.md'), note('Other', 'Another plan mention.'));
   storage.seedFile(
-    asRelPath('Notas.md'),
+    asRelPath('Notas-de-la-página.md'),
     note('Notas de la página', 'Información sobre recetas de cocina y café.')
   );
   storage.seedFile(asRelPath('Alpha.md'), note('Alpha', 'beta and gamma'));
@@ -45,7 +45,7 @@ function seededStorage(): MemoryStorageAdapter {
     asRelPath('Largo.md'),
     note('Largo', `${'Texto '.repeat(20)} ñandú ${'más '.repeat(20)}`)
   );
-  storage.seedFile(asRelPath('Visible.md'), note('Target', 'Body'));
+  storage.seedFile(asRelPath('Target.md'), note('Target', 'Body'));
   storage.seedFile(asRelPath('Ignored/Target.md'), note('Target', 'Ignored body'));
   storage.seedFileRaw('.Hidden/Target.md', note('Target', 'Hidden body'));
   storage.seedFile(asRelPath('Plain.md'), 'Target plain markdown');
@@ -60,7 +60,7 @@ describe('tolerant notebook search', () => {
     const results = await searchFinal(storage, pages, 'plan');
     expect(results.map((result) => result.title)).toEqual([
       'Plan',
-      'Plan Notes',
+      'Plan notes',
       'Other',
       'Roadmap'
     ]);
@@ -106,7 +106,7 @@ describe('tolerant notebook search', () => {
     });
     expect(await storage.stat(asRelPath('Projects.md'))).toBeNull();
     const target = await searchFinal(storage, pages, 'target');
-    expect(target.map((result) => result.basePath)).toEqual(['Visible']);
+    expect(target.map((result) => result.basePath)).toEqual(['Target']);
   });
 
   it('coalesces empty queries and emits incremental cancellable batches', async () => {
@@ -263,7 +263,7 @@ describe('large notebook pure stress', () => {
     const results = await searchFinal(storage, pages, 'needle');
     const searchMs = performance.now() - searchStarted;
     expect(results).toHaveLength(9);
-    expect(results[0]?.title).toBe('Title 0');
+    expect(results[0]?.title).toBe('Page 0000');
     expect(results.every((result) => result.rank === 'body')).toBe(true);
 
     const heapDeltaMb = (process.memoryUsage().heapUsed - heapBefore) / (1024 * 1024);

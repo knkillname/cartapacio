@@ -237,28 +237,28 @@ describe('task core and location autocomplete', () => {
   it('collects and ranks location targets including pending pages', async () => {
     const storage = new MemoryStorageAdapter();
     storage.seedFile(asRelPath('Plan.md'), note('Plan', '# Plan'));
-    storage.seedFile(asRelPath('Plan-notes.md'), note('Plan Notes', '# Plan Notes'));
+    storage.seedFile(asRelPath('Plan-Notes.md'), note('Plan Notes', '# Plan Notes'));
     storage.seedFile(asRelPath('Roadmap.md'), note('Roadmap', '# Roadmap'));
-    storage.seedFile(asRelPath('Cafe.md'), note('Café', '# Café'));
+    storage.seedFile(asRelPath('Café.md'), note('Café', '# Café'));
     storage.seedFile(asRelPath('Projects/Plan.md'), note('Launch Plan', '# Launch'));
     const pages = await scanNotebook(storage);
     const targets = await collectLocationTargets(storage, pages);
-    expect(
-      targets.some((t) => t.title === 'Launch Plan' && t.contentPath === 'Projects/Plan.md')
-    ).toBe(true);
+    expect(targets.some((t) => t.title === 'Plan' && t.contentPath === 'Projects/Plan.md')).toBe(
+      true
+    );
     expect(targets.some((t) => t.title === 'Projects' && t.pending)).toBe(true);
     expect(
       suggestLocations(targets, 'PLAN', 10)
         .map((t) => t.title)
         .slice(0, 3)
-    ).toEqual(['Plan', 'Plan Notes', 'Launch Plan']);
+    ).toEqual(['Plan', 'Plan', 'Plan Notes']);
     expect(suggestLocations(targets, 'notes plan', 10)[0]?.title).toBe('Plan Notes');
     expect(suggestLocations(targets, 'cafe', 10).some((t) => t.title === 'Café')).toBe(true);
     expect(suggestLocations(targets, '', 2)).toHaveLength(2);
-    expect(resolveLocationInput(targets, 'projects/plan')?.title).toBe('Launch Plan');
+    expect(resolveLocationInput(targets, 'projects/plan')?.title).toBe('Plan');
     expect(resolveLocationInput(targets, 'cafe')?.title).toBe('Café');
     const custom = [makeLocationTarget('a/b', 'Target', false)];
-    expect(resolveLocationInput(custom, 'target')?.basePath).toBe('a/b');
+    expect(resolveLocationInput(custom, 'a/b')?.basePath).toBe('a/b');
     expect(resolveLocationInput(custom, '')).toBeNull();
   });
 });

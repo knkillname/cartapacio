@@ -15,42 +15,27 @@ import type {
   SavePageResult
 } from '@core/model/app';
 import type { FileBaseline, WorkspaceId } from '@core/model/types';
-import { pageDisplayTitle } from '@core/notebook/index';
+import { pageDisplayTitle, pageEditableTitle } from '@core/notebook/index';
 import type { IpcChannel } from '@core/model/ipc';
 import { useAppStore } from './app';
 import { plainIpcPayload } from './host';
+import {
+  ancestorsOf,
+  createPageMutationApplier,
+  createViewActions,
+  findPageNode,
+  resolveDraftTitleBase
+} from './notebook-helpers';
+import { createRecoveryActions } from './notebook-recovery';
 import { showNotebookNotices } from './notebook-notices';
 import { presentError } from '../errors';
 import { NavigationHistory, brokenReasonMessage, type LinkResolution } from '@core/links/index';
-import { asRelPath, pageBaseFromContent, pageContentPath, remapPath } from '@core/model/index';
+import { asRelPath, pageBaseFromContent, pageContentPath } from '@core/model/index';
 
 function bridge() {
   const api = window.cartapacio;
   if (!api) throw new Error('Cartapacio host bridge is unavailable');
   return api;
-}
-
-function findPageNode(nodes: readonly PageDto[], basePath: string | null): PageDto | null {
-  if (!basePath) return null;
-  for (const node of nodes) {
-    if (node.basePath === basePath) return node;
-    const found = findPageNode(node.subpages, basePath);
-    if (found) return found;
-  }
-  return null;
-}
-
-function ancestorsOf(
-  nodes: readonly PageDto[],
-  basePath: string,
-  trail: string[] = []
-): string[] | null {
-  for (const node of nodes) {
-    if (node.basePath === basePath) return trail;
-    const found = ancestorsOf(node.subpages, basePath, [...trail, node.basePath]);
-    if (found) return found;
-  }
-  return null;
 }
 
 export const useNotebookStore = defineStore('notebook', () => {
@@ -85,8 +70,7 @@ export const useNotebookStore = defineStore('notebook', () => {
   );
   const titlePlaceholder = computed(
     () =>
-      activePage.value?.displayTitle ??
-      pageDisplayTitle('', (activeBasePath.value ?? 'page') as never)
+      activePage.value?.displayTitle ?? pageDisplayTitle((activeBasePath.value ?? 'page') as never)
   );
   const canGoBack = ref(false);
   const canGoForward = ref(false);
@@ -149,6 +133,11 @@ export const useNotebookStore = defineStore('notebook', () => {
   async function savePage(force = false): Promise<boolean> {
     if (!snapshot.value || !activeContentPath.value || !activePage.value) return false;
     if (!dirty.value && !force) return true;
+    if (titleDraft.value !== savedTitle.value && !force) {
+      const renamed = await commitTitle();
+      if (!renamed) return false;
+      if (!dirty.value) return true;
+    }
     saving.value = true;
     saveError.value = null;
     try {
@@ -217,10 +206,58 @@ export const useNotebookStore = defineStore('notebook', () => {
     if (titleDraft.value === savedTitle.value) return true;
     const newTitle = titleDraft.value;
     if (baseline.value === null) {
-      savedTitle.value = newTitle;
-      titleDraft.value = newTitle;
-      const displayTitle = pageDisplayTitle(newTitle, activeBasePath.value as never);
-      activePage.value = { ...activePage.value, title: newTitle, displayTitle };
+      if (activePage.value.kind === 'draft' && activePage.value.pending) {
+        try {
+          const result = await call<PageMutationResult>(
+            'pages:rename',
+            { basePath: activeBasePath.value, newTitle },
+            snapshot.value!.workspaceId
+          );
+          applySnapshot(result.snapshot);
+          if (result.change) {
+            history.remapForPageMove(result.change.oldBase, result.change.newBase);
+            activeBasePath.value = result.change.newBase;
+            activeContentPath.value = `${result.change.newBase}.md`;
+            expandAncestors(result.change.newBase);
+          }
+          const fresh = await call<PageReadResult>(
+            'pages:read',
+            { contentPath: activeContentPath.value },
+            snapshot.value!.workspaceId
+          );
+          activePage.value = fresh;
+          savedTitle.value = fresh.kind === 'content' ? fresh.title : fresh.displayTitle;
+          titleDraft.value = savedTitle.value;
+          return true;
+        } catch (error) {
+          titleError.value = presentError(error, 'Could not rename page');
+          return false;
+        }
+      }
+      const target = resolveDraftTitleBase(
+        snapshot.value?.pages ?? [],
+        activeBasePath.value,
+        newTitle
+      );
+      if ('error' in target) {
+        titleError.value = target.error;
+        return false;
+      }
+      const nextBase = target.basePath;
+      const nextContentPath = pageContentPath(nextBase);
+      activeBasePath.value = nextBase;
+      activeContentPath.value = nextContentPath;
+      const editableTitle = pageEditableTitle(nextBase);
+      const displayTitle = pageDisplayTitle(nextBase);
+      savedTitle.value = editableTitle;
+      titleDraft.value = editableTitle;
+      activePage.value = {
+        ...activePage.value,
+        basePath: nextBase,
+        contentPath: nextContentPath,
+        title: editableTitle,
+        displayTitle
+      };
       return true;
     }
     try {
@@ -339,38 +376,16 @@ export const useNotebookStore = defineStore('notebook', () => {
     }
   }
 
-  async function loadRecovery(): Promise<void> {
-    try {
-      const result = await call<{ snapshots: RecoverySnapshotDto[] }>(
-        'recovery:list',
-        undefined,
-        null
-      );
-      recoverySnapshots.value = result.snapshots;
-    } catch {
-      recoverySnapshots.value = [];
-    }
-  }
-
-  async function restoreRecovery(snap: RecoverySnapshotDto): Promise<void> {
-    recoveryDialogOpen.value = false;
-    const opened = await openContentPath(snap.relativePath, undefined, true);
-    if (!opened) return;
-    titleDraft.value = snap.title;
-    bodyDraft.value = snap.body;
-  }
-
-  async function discardRecovery(snap: RecoverySnapshotDto): Promise<void> {
-    try {
-      await call(
-        'recovery:discard',
-        { notebookRoot: snap.notebookRoot, relativePath: snap.relativePath },
-        null
-      );
-    } finally {
-      await loadRecovery();
-    }
-  }
+  const { loadRecovery, restoreRecovery, discardRecovery } = createRecoveryActions({
+    call,
+    snapshot,
+    titleDraft,
+    bodyDraft,
+    recoverySnapshots,
+    recoveryDialogOpen,
+    openContentPath: (contentPath, draftTitle, edit, recordHistory) =>
+      openContentPath(contentPath, draftTitle, edit, recordHistory)
+  });
 
   let recoveryTimer: ReturnType<typeof setTimeout> | null = null;
   watch([titleDraft, bodyDraft, openInEdit, activeContentPath], () => {
@@ -380,41 +395,21 @@ export const useNotebookStore = defineStore('notebook', () => {
     }, 350);
   });
 
+  const mutatePage = createPageMutationApplier({
+    call,
+    snapshot,
+    activeBasePath,
+    activeContentPath,
+    activePage,
+    expandAncestors,
+    loadEditorFromPage,
+    remapHistory: (oldBase, newBase) => history.remapForPageMove(oldBase, newBase),
+    syncHistory: () => syncHistory()
+  });
+
   async function applyPageMutation(result: PageMutationResult): Promise<void> {
     applySnapshot(result.snapshot, { preserveMissingPage: true });
-    if (!result.change) return;
-    const { oldBase, newBase } = result.change;
-    history.remapForPageMove(oldBase, newBase);
-    if (activeBasePath.value) {
-      try {
-        const mapped = remapPath(asRelPath(activeBasePath.value), oldBase, newBase);
-        if (mapped) {
-          activeBasePath.value = mapped;
-          activeContentPath.value = pageContentPath(mapped);
-          expandAncestors(mapped);
-          if (activePage.value && activeContentPath.value) {
-            try {
-              const fresh = await call<PageReadResult>(
-                'pages:read',
-                { contentPath: activeContentPath.value },
-                snapshot.value?.workspaceId
-              );
-              activePage.value = fresh;
-              loadEditorFromPage(fresh);
-            } catch {
-              activePage.value = {
-                ...activePage.value,
-                basePath: mapped,
-                contentPath: pageContentPath(mapped)
-              };
-            }
-          }
-        }
-      } catch {
-        // non-remappable active path
-      }
-    }
-    syncHistory();
+    await mutatePage(result);
   }
 
   async function renamePage(basePath: string, newTitle: string): Promise<string | null> {
@@ -495,48 +490,16 @@ export const useNotebookStore = defineStore('notebook', () => {
     }
   }
 
-  function openSearchView(): void {
-    if (contentView.value !== 'search') {
-      searchReturnView.value =
-        contentView.value === 'tasks' ||
-        contentView.value === 'resources' ||
-        contentView.value === 'productivity'
-          ? contentView.value
-          : 'content';
-      contentView.value = 'search';
-    }
-  }
-
-  function closeSearchView(): void {
-    if (contentView.value === 'search') contentView.value = searchReturnView.value;
-  }
-
-  function openTasksView(): void {
-    if (contentView.value === 'search') searchReturnView.value = 'content';
-    contentView.value = 'tasks';
-  }
-
-  function openProductivityView(): void {
-    if (contentView.value === 'search') searchReturnView.value = 'productivity';
-    contentView.value = 'productivity';
-  }
-
-  function closeProductivityView(): void {
-    if (contentView.value === 'productivity') contentView.value = 'content';
-  }
-
-  function closeTasksView(): void {
-    if (contentView.value === 'tasks') contentView.value = 'content';
-  }
-
-  function openResourcesView(): void {
-    if (contentView.value === 'search' || contentView.value === 'tasks') return;
-    contentView.value = 'resources';
-  }
-
-  function closeResourcesView(): void {
-    if (contentView.value === 'resources') contentView.value = 'content';
-  }
+  const {
+    openSearchView,
+    closeSearchView,
+    openTasksView,
+    openProductivityView,
+    closeProductivityView,
+    closeTasksView,
+    openResourcesView,
+    closeResourcesView
+  } = createViewActions({ contentView, searchReturnView });
 
   async function refreshActivePage(): Promise<void> {
     if (!activeContentPath.value) return;

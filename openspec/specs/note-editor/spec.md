@@ -4,7 +4,6 @@
 Opens notes from the sidebar, edits Markdown source with a strict Markdown preview toggle, saves changes safely, and guards unsaved work following GNOME HIG patterns.
 
 ## Requirements
-
 ### Requirement: Open a note from the sidebar
 Selecting a page in the sidebar MUST open it in the content area: marker-valid Markdown pages open in Read view, pending page drafts open in Edit view as drafts, and the active page is indicated in the sidebar by more than color alone and an accessible selected state.
 
@@ -266,19 +265,19 @@ A page MUST be considered changed only while its editor body or title differs fr
 - **THEN** no `.md` file is created
 
 ### Requirement: Edit page title inline
-In Edit view, the page area MUST present the title as an editable single-line text field. Submitting a changed non-colliding title on Return or focus loss MUST rename the page and update its YAML `title`; `Esc` MUST restore the previous title, and an empty field MUST show `Unnamed Page N`. Read view MUST NOT show an editable title field or a separate static title heading.
+In Edit view, the page area MUST present the title as an editable single-line text field. Submitting a changed non-colliding title on Return or focus loss MUST rename the page file or folder to the title's escaped slug and then show the title derived from that new filename; `Esc` MUST restore the previous title, and an empty field MUST show `Unnamed Page N`. Read view MUST NOT show an editable title field or a separate static title heading.
 
 #### Scenario: Commit title on Return
 - **WHEN** the user edits the title field in Edit view and presses Return
-- **THEN** the page file or folder and YAML `title` update to the new title and the sidebar label refreshes
+- **THEN** the page file or folder is renamed to the new title's escaped slug and the sidebar label refreshes from the new filename
 
 #### Scenario: Commit title on focus loss
 - **WHEN** the user edits the title field in Edit view and moves focus away
-- **THEN** the new title is committed using the same rename and sidebar refresh flow
+- **THEN** the new title is committed using the same escaped-slug rename and sidebar refresh flow
 
 #### Scenario: Escape reverts title edit
 - **WHEN** the user edits the title field and presses Esc before committing
-- **THEN** the field restores the previous title and no file is renamed
+- **THEN** the field restores the previous filename-derived title and no file is renamed
 
 #### Scenario: Collision shows inline error
 - **WHEN** the committed title would collide with an existing page in the same folder
@@ -334,11 +333,11 @@ Activating Done or pressing `Ctrl+E` in Edit view MUST flush pending body and ti
 - **THEN** Edit view stays open with the current content intact and the save-failure banner with Retry visible
 
 ### Requirement: Open pending and missing-link drafts
-An intermediate directory containing pages (pending page) MUST open in Edit view as an editable draft with the directory name as its title and an empty body. A relative link to a missing `.md` page MUST open an equivalent draft titled from the link label or destination stem. Opening either draft MUST NOT create any `.md` file or directory.
+An intermediate directory containing pages (pending page) MUST open in Edit view as an editable draft with the display title derived from the directory stem and an empty body. A relative link to a missing `.md` page MUST open an equivalent draft with the display title derived from the destination filename stem. Opening either draft MUST NOT create any `.md` file or directory.
 
 #### Scenario: Pending page opens without creating a file
 - **WHEN** the user selects a pending page backed by a directory with descendant pages but no sibling `.md` file
-- **THEN** Edit view opens a draft with the directory title and no `.md` file is created
+- **THEN** Edit view opens a draft with the humanized directory title and no `.md` file is created
 
 #### Scenario: Leaving an unedited pending draft creates no file
 - **WHEN** the user opens a pending page and then selects another page without modifying it
@@ -346,41 +345,49 @@ An intermediate directory containing pages (pending page) MUST open in Edit view
 
 #### Scenario: Missing-link draft opens in Edit without creating a file
 - **WHEN** the user activates a relative link to a missing `.md` page
-- **THEN** Edit view opens a draft titled from the link label or destination stem without creating the target file
+- **THEN** Edit view opens a draft titled from the destination filename stem without creating the target file
 
-### Requirement: Display page title from metadata
-The application MUST display a page's YAML `title` in the sidebar and window title when its content file has front matter, falling back to the directory name for pending pages, the link label or destination stem for missing-link drafts, and `Unnamed Page N` for pages with an empty title. Read view MUST NOT render a separate title heading or title field from this metadata; Edit view shows the resolved title in the inline title field.
+### Requirement: Display page title from filename
+Every displayed page title MUST derive from the filename stem rather than YAML metadata, using separators-to-spaces humanization with first-character capitalization, unchanged ISO dates, and `Unnamed Page N` placeholders. Legacy YAML `title` MUST be ignored for display and removed on save.
 
-#### Scenario: YAML title is displayed
-- **WHEN** a page's content file has front matter with a non-empty `title`
-- **THEN** the sidebar and window title show that title instead of the raw file name, and Read view adds no separate title heading above the body
+#### Scenario: Filename stem determines displayed title
+- **WHEN** a page's content file is `Relaciones.md`, including when legacy front matter carries a different `title`
+- **THEN** the sidebar, window title, search, tasks, properties, location suggestions, and MCP output use `Relaciones`, and Read view adds no separate title heading above the body
 
-#### Scenario: Pending page uses directory name
+#### Scenario: Humanized filename title
+- **WHEN** pages have stems `Mapa_de_personalidad` and `preferences-and-plugins`
+- **THEN** their displayed titles are `Mapa de personalidad` and `Preferences and plugins`
+
+#### Scenario: Pending page uses directory stem
 - **WHEN** a page is pending because its directory contains descendant pages and has no sibling `.md` file
-- **THEN** its display title is the directory name in the sidebar and Edit view title field
+- **THEN** its display title is derived from the directory stem in the sidebar and Edit view title field
 
-#### Scenario: Missing-link draft uses link label or destination stem
-- **WHEN** a missing-link draft is opened from a link whose label is `New idea` or whose destination is `new-idea.md`
-- **THEN** its display title is the non-empty link label text, falling back to the destination file stem
+#### Scenario: Missing-link draft uses destination stem
+- **WHEN** a missing-link draft is opened from a destination `new-idea.md`
+- **THEN** its display title is `New idea` without creating the target file
 
 #### Scenario: Untitled page uses placeholder
-- **WHEN** a page has an empty title and its base path uses an `unnamed-page-N` placeholder
+- **WHEN** a page base path uses an `unnamed-page-N` placeholder
 - **THEN** the sidebar shows `Unnamed Page N`, the Edit title field uses it as placeholder, and Read view adds no separate static title heading
 
+#### Scenario: Legacy YAML title is ignored and removed on save
+- **WHEN** a page file has a legacy YAML `title` that differs from its filename and the user saves the page
+- **THEN** the displayed title remains derived from the filename and the saved front matter omits `title` while preserving other metadata
+
 #### Scenario: Read view omits static title heading
-- **WHEN** a page with a YAML `title` and a body without headings is shown in Read view
+- **WHEN** a page with a body without headings is shown in Read view
 - **THEN** the content area shows only the rendered Markdown body with no heading above it
 
 ### Requirement: Materialize pending drafts on explicit save
-The `.md` content file for a pending page or missing-link draft MUST be created only after the draft is modified and saved with Done, `Ctrl+S`, or by leaving the page or window. The created file MUST contain managed front matter with the `mime` marker and the user's title and body, without automatically adding a body heading. Failed saves MUST leave no partial file.
+The `.md` content file for a pending page or missing-link draft MUST be created only after the draft is modified and saved with Done, `Ctrl+S`, or by leaving the page or window. The created file MUST contain managed front matter with the `mime` marker, timestamps, and the user's body without writing a YAML `title` or automatically adding a body heading. Its displayed title MUST be derived from the materialized filename. Failed saves MUST leave no partial file.
 
 #### Scenario: Saving an edited pending draft creates its file
 - **WHEN** the user edits the body of a pending page draft and saves with Done or `Ctrl+S`
-- **THEN** the sibling `.md` file is created with managed front matter including `mime: application/x-cartapacio-note` and the edited body
+- **THEN** the sibling `.md` file is created with managed front matter including `mime: application/x-cartapacio-note` and the edited body, and its display title comes from the filename
 
 #### Scenario: Saving an edited missing-link draft creates the linked file
 - **WHEN** the user edits a missing-link draft and saves with Done or `Ctrl+S`
-- **THEN** the `.md` file is created at the linked path with managed front matter and the edited body
+- **THEN** the `.md` file is created at the slugged target path with managed front matter and the edited body
 
 #### Scenario: Failed first save leaves no partial file
 - **WHEN** saving an edited pending or missing-link draft fails

@@ -84,7 +84,7 @@ describe('page information computation', () => {
     ]);
     expect(info.seeAlso.map((link) => String(link.contentPath))).toEqual(['Bravo.md', 'Alpha.md']);
     expect(info.seeAlso.find((link) => link.contentPath === 'Bravo.md')?.title).toBe('Bravo');
-    expect(info.related.map((link) => link.title)).toEqual(['Two Tags', 'Alpha', 'One Tag']);
+    expect(info.related.map((link) => link.title)).toEqual(['Two', 'Alpha', 'One']);
     expect(info.facts.title).toBe('Target Title');
     expect(info.facts.path).toBe('Target.md');
     expect(info.facts.tags).toEqual(['alpha', 'beta']);
@@ -181,7 +181,8 @@ describe('page tag updates', () => {
     const text = await storage.readText(asRelPath('Pending.md'));
     const note = parseNote(text, '', NOW, NOW);
     expect(note).not.toBeNull();
-    expect(note?.title).toBe('Pending Ideas');
+    expect(note?.metadata.title).toBeUndefined();
+    expect(await storage.readText(asRelPath('Pending.md'))).toContain(`mime: ${NOTE_MIME}`);
     expect(note?.body).toBe('');
     expect(note?.metadata.tags).toEqual(['alpha']);
     expect(text).toContain(`mime: ${NOTE_MIME}`);

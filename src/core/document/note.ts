@@ -17,8 +17,6 @@ export const MAX_HEADER_BYTES = 64 * 1024;
 
 /** Parsed Cartapacio note with managed fields and preserved metadata. */
 export interface Note {
-  /** Documented `title` property value. */
-  title: string;
   /** Documented `created` property value. */
   created: string;
   /** Documented `updated` property value. */
@@ -31,8 +29,6 @@ export interface Note {
 
 /** Header-only information for marker-valid notes. */
 export interface NoteHeader {
-  /** Documented `title` property value. */
-  title: string | null;
   /** Documented `created` property value. */
   created: string | null;
   /** Documented `updated` property value. */
@@ -92,7 +88,9 @@ function stripCr(line: string): string {
 function parseMetadata(yaml: string): Record<string, unknown> | null {
   if (yaml.trim() === '') return {};
   try {
-    const value: unknown = parseDocument(yaml, { uniqueKeys: true }).toJS();
+    const yamlDocument = parseDocument(yaml, { uniqueKeys: true });
+    if (yamlDocument.errors.length > 0) return null;
+    const value: unknown = yamlDocument.toJS();
     if (value === null || value === undefined) return {};
     if (typeof value !== 'object' || Array.isArray(value)) return null;
     return value as Record<string, unknown>;
@@ -136,15 +134,12 @@ export function inspectNoteHeader(contents: string): HeaderInspection {
   if (!split) return { kind: 'not-note' };
   const metadata = parseMetadata(split.yaml);
   if (!metadata || metadata.mime !== NOTE_MIME) return { kind: 'not-note' };
-  const titleRaw = metadata.title;
-  if (titleRaw !== undefined && typeof titleRaw !== 'string') return { kind: 'not-note' };
   const created = parseOptionalTimestamp(metadata, 'created');
   const updated = parseOptionalTimestamp(metadata, 'updated');
   if (!created.ok || !updated.ok) return { kind: 'not-note' };
   return {
     kind: 'note',
     header: {
-      title: typeof titleRaw === 'string' ? titleRaw : null,
       created: created.value,
       updated: updated.value,
       metadata
@@ -182,9 +177,8 @@ function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
 }
 
 /** Create a new marker-valid note with managed timestamps. */
-export function createNote(title: string, body: string, now: string): Note {
+export function createNote(_title: string, body: string, now: string): Note {
   return {
-    title,
     created: now,
     updated: now,
     body,
@@ -200,7 +194,7 @@ export function draftNote(title: string, body: string, now: string): Note {
 /** Parse note contents requiring valid marker front matter. */
 export function parseNote(
   contents: string,
-  fallbackTitle: string,
+  _fallbackTitle: string,
   fallbackCreated: string,
   fallbackUpdated: string
 ): Note | null {
@@ -208,14 +202,11 @@ export function parseNote(
   if (!split) return null;
   const metadata = parseMetadata(split.yaml);
   if (!metadata || metadata.mime !== NOTE_MIME) return null;
-  if (metadata.title !== undefined && typeof metadata.title !== 'string') return null;
   const created = metadata.created;
   if (created !== undefined && !isValidTimestamp(created)) return null;
   const updated = metadata.updated;
   if (updated !== undefined && !isValidTimestamp(updated)) return null;
-  const title = typeof metadata.title === 'string' ? metadata.title : fallbackTitle;
   return {
-    title,
     created: typeof created === 'string' ? created : fallbackCreated,
     updated: typeof updated === 'string' ? updated : fallbackUpdated,
     body: split.body,
@@ -245,14 +236,8 @@ export function serializeNote(note: Note): string {
   yamlDocument.set('created', note.created);
   yamlDocument.set('updated', note.updated);
   yamlDocument.set('mime', NOTE_MIME);
-  if (note.title === '') yamlDocument.delete('title');
-  else yamlDocument.set('title', note.title);
+  yamlDocument.delete('title');
   const yaml = yamlDocument.toString({ lineWidth: 0 });
   const suffix = yaml.endsWith('\n') ? '' : '\n';
   return `---\n${yaml}${suffix}---\n${note.body}`;
-}
-
-/** Build a fallback title for a file stem, keeping unnamed placeholders empty. */
-export function fallbackTitleForStem(stem: string): string {
-  return /^unnamed-page-\d+$/u.test(stem) ? '' : stem;
 }

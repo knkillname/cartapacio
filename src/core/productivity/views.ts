@@ -197,9 +197,9 @@ interface LoadedOptionalNote {
 }
 
 /** Documented `noteTitle`. */
-function noteTitle(note: Note, path: RelPath): string {
+function noteTitle(_note: Note, path: RelPath): string {
   const base = pageBaseFromContent(path) ?? path;
-  return pageDisplayTitle(note.title, base);
+  return pageDisplayTitle(base);
 }
 
 /** Documented `loadOptionalNote`. */
@@ -210,16 +210,16 @@ async function loadOptionalNote(
   diagnostics: ProductivityDiagnosticEntry[]
 ): Promise<LoadedOptionalNote> {
   const stat = await storage.stat(path);
-  if (!stat) return { note: null, title: pageDisplayTitle('', pageBaseFromContent(path) ?? path) };
+  if (!stat) return { note: null, title: pageDisplayTitle(pageBaseFromContent(path) ?? path) };
   if (stat.kind !== 'file') {
     diagnostics.push({ path, code: 'invalid-project-metadata', field: 'note' });
-    return { note: null, title: pageDisplayTitle('', pageBaseFromContent(path) ?? path) };
+    return { note: null, title: pageDisplayTitle(pageBaseFromContent(path) ?? path) };
   }
   const text = await storage.readText(path);
   const note = parseNote(text, '', now, now);
   if (!note) {
     diagnostics.push({ path, code: 'invalid-project-metadata', field: 'note' });
-    return { note: null, title: pageDisplayTitle('', pageBaseFromContent(path) ?? path) };
+    return { note: null, title: pageDisplayTitle(pageBaseFromContent(path) ?? path) };
   }
   return { note, title: noteTitle(note, path) };
 }

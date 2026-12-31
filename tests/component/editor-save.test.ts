@@ -349,14 +349,14 @@ describe('explicit save, conflicts, and recovery store', () => {
     expect(state.discarded).toHaveLength(1);
     expect(store.recoverySnapshots).toHaveLength(0);
 
-    // Pending draft: title commit in memory only (no rename IPC).
-    const renameCallsBefore = state.renamedTo;
+    // Pending draft: title commit renames to the escaped slug without materializing a file.
     await store.openContentPath('Unnamed Page 1.md', undefined, true);
     expect(store.openInEdit).toBe(true);
     store.titleDraft = 'Draft Title';
     expect(await store.commitTitle()).toBe(true);
+    expect(state.renamedTo).toEqual({ oldBase: 'Unnamed Page 1', newBase: 'draft-title' });
+    expect(store.activeContentPath).toBe('draft-title.md');
     expect(store.savedTitle).toBe('Draft Title');
-    expect(state.renamedTo).toBe(renameCallsBefore);
     expect(state.pages['Unnamed Page 1.md']).toBeUndefined();
   });
 });

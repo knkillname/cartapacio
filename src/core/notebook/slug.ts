@@ -36,16 +36,32 @@ export function unnamedPageNumber(name: string): number | null {
   return Number(suffix);
 }
 
-/** Return the human-readable display title for a page. */
+/** Humanize a filename stem into the visible page title. */
+export function humanizePageStem(
+  stem: string,
+  unnamedLabel: (number: number) => string = (number) => `Unnamed Page ${number}`
+): string {
+  const number = unnamedPageNumber(stem);
+  if (number !== null) return unnamedLabel(number);
+  if (/^\d{4}-\d{2}-\d{2}$/u.test(stem)) return stem;
+  const spaced = stem.replace(/[-_]+/gu, ' ').replace(/\s+/gu, ' ').trim();
+  if (spaced === '') return stem;
+  const characters = [...spaced];
+  const first = characters.shift() ?? '';
+  return `${first.toUpperCase()}${characters.join('')}`;
+}
+
+/** Return the human-readable display title derived from a page base path stem. */
 export function pageDisplayTitle(
-  title: string,
   basePath: RelPath,
   unnamedLabel: (number: number) => string = (number) => `Unnamed Page ${number}`
 ): string {
-  if (title.trim() !== '') return title;
-  const name = fileName(basePath);
-  const number = unnamedPageNumber(name);
-  return number === null ? name : unnamedLabel(number);
+  return humanizePageStem(fileName(basePath), unnamedLabel);
+}
+
+/** Return the editable title field value; unnamed placeholders stay empty for their placeholder. */
+export function pageEditableTitle(basePath: RelPath): string {
+  return unnamedPageNumber(fileName(basePath)) === null ? pageDisplayTitle(basePath) : '';
 }
 
 /** Find the lowest free `unnamed-page-N` base in a parent using an occupied predicate. */

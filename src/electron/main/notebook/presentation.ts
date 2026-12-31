@@ -50,13 +50,13 @@ export async function loadWorkspaceConfig(storage: StorageAdapter): Promise<{
 export function buildPageDtos(
   nodes: readonly PageNode[],
   titles: Map<string, string>,
-  fallbackTitle: (title: string, basePath: PageNode['basePath']) => string
+  fallbackTitle: (basePath: PageNode['basePath']) => string
 ): PageDto[] {
   return nodes.map((node) => ({
     basePath: node.basePath,
     contentPath: asRelPath(`${node.basePath}.md`),
     name: node.name,
-    title: titles.get(node.basePath) ?? fallbackTitle('', node.basePath),
+    title: titles.get(node.basePath) ?? fallbackTitle(node.basePath),
     pending: !node.hasContentFile,
     hasContentFile: node.hasContentFile,
     subpages: buildPageDtos(node.subpages, titles, fallbackTitle)

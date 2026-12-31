@@ -4,7 +4,7 @@ import { createNote, parseNote, serializeNote } from '../../../core/document/not
 import { asRelPath, type RelPath } from '../../../core/model/paths.js';
 import { pageBaseFromContent } from '../../../core/model/paths.js';
 import type { SavePageRequest, SavePageResult } from '../../../core/model/app.js';
-import { pageDisplayTitle } from '../../../core/notebook/index.js';
+import { pageDisplayTitle, pageEditableTitle } from '../../../core/notebook/index.js';
 import type { StorageAdapter } from '../../../core/ports/storage.js';
 import { RouterError } from '../ipc/router.js';
 
@@ -26,6 +26,8 @@ export async function savePageOperation(
   }
   const base = pageBaseFromContent(rel);
   if (!base) throw new RouterError('invalid-path', 'Page path must end in .md');
+  const displayTitle = pageDisplayTitle(base);
+  const editableTitle = pageEditableTitle(base);
   const baseline = input.baseline;
   const exists = baseline?.exists === true;
 
@@ -61,8 +63,8 @@ export async function savePageOperation(
       status: 'saved',
       contentPath: rel,
       basePath: base,
-      title: input.title,
-      displayTitle: pageDisplayTitle(input.title, base),
+      title: editableTitle,
+      displayTitle,
       body: input.body,
       baseline: {
         hash: result.hash,
@@ -95,8 +97,8 @@ export async function savePageOperation(
       status: 'saved',
       contentPath: rel,
       basePath: base,
-      title: input.title,
-      displayTitle: pageDisplayTitle(input.title, base),
+      title: editableTitle,
+      displayTitle,
       body: input.body,
       baseline: {
         hash: result.hash,
@@ -128,7 +130,6 @@ export async function savePageOperation(
     currentNote = null;
   }
   if (!currentNote) return { status: 'conflict', conflict: 'non-note' };
-  currentNote.title = input.title;
   currentNote.body = input.body;
   currentNote.updated = now;
   const bytes = new TextEncoder().encode(serializeNote(currentNote));
@@ -150,8 +151,8 @@ export async function savePageOperation(
     status: 'saved',
     contentPath: rel,
     basePath: base,
-    title: input.title,
-    displayTitle: pageDisplayTitle(input.title, base),
+    title: editableTitle,
+    displayTitle,
     body: input.body,
     baseline: {
       hash: result.hash,

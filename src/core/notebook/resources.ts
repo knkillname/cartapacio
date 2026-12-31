@@ -200,7 +200,8 @@ export async function ensurePageMaterialized(
     }
     return false;
   }
-  const fallback = pageDisplayTitle(title?.trim() ?? '', pageBase);
+  void title;
+  const fallback = pageDisplayTitle(pageBase);
   const note = createNote(fallback, newPageBody(fallback, pageBase, templateBody), now);
   await storage.writeExclusive(contentPath, new TextEncoder().encode(serializeNote(note)), {
     createParents: true

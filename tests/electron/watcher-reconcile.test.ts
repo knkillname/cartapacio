@@ -167,7 +167,7 @@ describe('NodeFileWatcher and reconcile', () => {
     expect(third.pageCount).toBe(3);
     expect(third.updatedEntries).toBe(2);
     expect(third.reusedEntries).toBe(2);
-    expect(third.index.pages.find((p) => p.basePath === 'Plan')?.title).toBe('Plan Updated');
+    expect(third.index.pages.find((p) => p.basePath === 'Plan')?.title).toBe('Plan');
     expect(third.index.pages.find((p) => p.basePath === 'Extra')?.normalizedText).toBe(
       'extra body'
     );

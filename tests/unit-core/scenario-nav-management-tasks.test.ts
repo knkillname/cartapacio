@@ -46,7 +46,8 @@ describe('note management scenarios', () => {
     expect(await storage.stat(asRelPath('parent.md'))).toBeNull();
     expect(await storage.stat(asRelPath('parent'))).toBeNull();
     expect(await storage.stat(asRelPath('target/parent.md'))).toMatchObject({ kind: 'file' });
-    expect(await storage.readText(asRelPath('target/parent/child.md'))).toContain('title: Child');
+    expect(await storage.readText(asRelPath('target/parent/child.md'))).not.toContain('title:');
+    expect(await storage.readText(asRelPath('target/parent/child.md'))).toContain('# Child');
     expect(await storage.readText(asRelPath('target/parent/asset.bin'))).toBe('asset-bytes');
   });
 
@@ -101,9 +102,9 @@ describe('note management scenarios', () => {
     expect(change).toEqual({ oldBase: 'old-title', newBase: 'new-title' });
     const text = await storage.readText(asRelPath('new-title.md'));
     const parsed = parseNote(text, '', NEXT, NEXT);
-    expect(parsed?.title).toBe('New Title');
+    expect(parsed?.metadata.title).toBe('Old Title');
     expect(parsed?.body).toBe('# Old Title\n\nBody paragraph.\n');
-    expect(parsed?.metadata.updated).toBe(NEXT);
+    expect(parsed?.metadata.updated).toBe(NOW);
   });
 });
 

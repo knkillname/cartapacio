@@ -4,7 +4,6 @@
 Creates and opens daily journal notes organized by year and month inside the active notebook using HIG menu and dialog interaction.
 
 ## Requirements
-
 ### Requirement: Journal note location
 Journal notes MUST be stored at `<folder>/YYYY/MM/YYYY-MM-DD.md` relative to the notebook root, where `<folder>` defaults to `Journal` and MAY be configured per notebook with `[journal] folder`, using zero-padded year, month, and day and creating missing folders when needed.
 
@@ -21,7 +20,7 @@ Journal notes MUST be stored at `<folder>/YYYY/MM/YYYY-MM-DD.md` relative to the
 - **THEN** a brief toast is shown and the journal note is stored under the default `Journal` folder
 
 ### Requirement: Open today's journal note
-While the `journal` shell plugin is active, the application MUST provide a `Today’s Journal` action in the primary menu above the sidebar list with `Ctrl+J`, opening an existing note for today's local date in Read view unchanged or creating a new one with the date as title and managed front matter and opening it in Edit view.
+While the `journal` shell plugin is active, the application MUST provide a `Today’s Journal` action in the primary menu above the sidebar list with `Ctrl+J`, opening an existing note for today's local date in Read view unchanged or creating a new one with the date derived from the filename as its title, managed timestamps, and no YAML `title`, and opening it in Edit view.
 
 #### Scenario: Existing journal note opens
 - **WHEN** the user activates `Today’s Journal` or presses `Ctrl+J` and today's journal note already exists
@@ -29,7 +28,7 @@ While the `journal` shell plugin is active, the application MUST provide a `Toda
 
 #### Scenario: Missing journal note is created
 - **WHEN** the user activates `Today’s Journal` or presses `Ctrl+J` and today's journal note does not exist
-- **THEN** the note is created at the journal path with the date as its title and valid `title`, `created`, and `updated` front matter, and opens in Edit view
+- **THEN** the note is created at the journal path with the date as its filename-derived title, valid `created` and `updated` front matter without `title`, and opens in Edit view
 
 ### Requirement: Open journal for a chosen date
 While the `journal` shell plugin is active, the application MUST provide a `Journal for Date…` action opening a modal HIG action dialog with a keyboard-accessible calendar, Cancel before the affirmative `Open` button, initial focus on the calendar, Esc cancelling, and Return opening the selected date with the same path, title, metadata, and Read/Edit opening rules.

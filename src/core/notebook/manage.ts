@@ -55,9 +55,10 @@ export async function createNoteAtPathWithTemplate(
   if (await exists(storage, base)) {
     throw new NotebookError('already-exists', 'A page folder already exists there', base);
   }
-  const displayTitle = pageDisplayTitle(title, base);
+  void title;
+  const displayTitle = pageDisplayTitle(base);
   const body = newPageBody(displayTitle, base, templateBody);
-  const note = createNote(title, body, now);
+  const note = createNote(displayTitle, body, now);
   await storage.writeExclusive(contentPath, new TextEncoder().encode(serializeNote(note)), {
     createParents: true
   });
@@ -114,8 +115,8 @@ export async function createUntitledNoteWithTemplate(
   await validateParentPage(storage, parentBase);
   const base = await nextUnnamedBaseIn(storage, parentBase, null);
   const contentPath = pageContentPath(base);
-  const displayTitle = pageDisplayTitle('', base);
-  const note = createNote('', newPageBody(displayTitle, base, templateBody), now);
+  const displayTitle = pageDisplayTitle(base);
+  const note = createNote(displayTitle, newPageBody(displayTitle, base, templateBody), now);
   await storage.writeExclusive(contentPath, new TextEncoder().encode(serializeNote(note)), {
     createParents: true
   });
@@ -148,6 +149,7 @@ export async function renamePage(
   newTitle: string,
   now: string
 ): Promise<PageChange> {
+  void now;
   const contentPath = pageContentPath(base);
   const contentStat = await storage.stat(contentPath);
   const folderStat = await storage.stat(base);
@@ -159,61 +161,29 @@ export async function renamePage(
     newTitle.trim() === ''
       ? await nextUnnamedBaseIn(storage, parent, base)
       : joinRelPath(parent, asRelPath(slugifyTitle(newTitle)));
-  const title = newTitle.trim() === '' ? '' : newTitle;
   const newContentPath = pageContentPath(newBase);
 
-  if (newBase === base) {
-    if (hasContent) {
-      const baseline = await storage.baseline(contentPath);
-      const text = await storage.readText(contentPath);
-      const note = parseNote(text, '', now, now);
-      if (!note) throw new NotebookError('blocked', 'Page is not a Cartapacio note', contentPath);
-      note.title = title;
-      note.updated = now;
-      await storage.writeAtomic(contentPath, new TextEncoder().encode(serializeNote(note)), {
-        expected: baseline,
-        preserveMode: true
-      });
-    }
-    return { oldBase: base, newBase };
-  }
+  if (newBase === base) return { oldBase: base, newBase };
 
   if ((await exists(storage, newContentPath)) || (await exists(storage, newBase))) {
     throw new NotebookError('already-exists', 'A page with that name already exists', newBase);
   }
 
-  let serialized: Uint8Array | null = null;
-  if (hasContent) {
-    const text = await storage.readText(contentPath);
-    const note = parseNote(text, '', now, now);
-    if (!note) throw new NotebookError('blocked', 'Page is not a Cartapacio note', contentPath);
-    note.title = title;
-    note.updated = now;
-    serialized = new TextEncoder().encode(serializeNote(note));
-  }
-
   let folderMoved = false;
+  let contentMoved = false;
   try {
     if (hasFolder) {
       await ensureParent(storage, newBase);
       await storage.rename(base, newBase);
       folderMoved = true;
     }
-    if (hasContent && serialized) {
+    if (hasContent) {
       await ensureParent(storage, newContentPath);
       await storage.rename(contentPath, newContentPath);
-      const baseline = await storage.baseline(newContentPath);
-      try {
-        await storage.writeAtomic(newContentPath, serialized, {
-          expected: baseline,
-          preserveMode: true
-        });
-      } catch (error) {
-        await storage.rename(newContentPath, contentPath).catch(() => undefined);
-        throw error;
-      }
+      contentMoved = true;
     }
   } catch (error) {
+    if (contentMoved) await storage.rename(newContentPath, contentPath).catch(() => undefined);
     if (folderMoved) await storage.rename(newBase, base).catch(() => undefined);
     throw error;
   }

@@ -90,7 +90,7 @@ describe('note editor host draft saves and recovery storage', () => {
     const text = readFileSync(filePath, 'utf8');
     expect(text).toContain(`mime: ${NOTE_MIME}`);
     const parsed = parseNote(text, '', NOW, NOW);
-    expect(parsed?.title).toBe('New Idea');
+    expect(parsed?.metadata.title).toBeUndefined();
     expect(parsed?.body).toBe('Edited body');
     expect(parsed?.body).not.toContain('# New Idea');
   });

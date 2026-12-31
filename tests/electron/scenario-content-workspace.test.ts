@@ -84,7 +84,7 @@ describe('notebook workspace lifecycle scenarios', () => {
     expect(config).toContain('[journal]');
     const pageText = readFileSync(join(root, 'my-notebook.md'), 'utf8');
     expect(pageText).toContain(`mime: ${NOTE_MIME}`);
-    expect(pageText).toContain('# My Notebook');
+    expect(pageText).toContain('# My notebook');
     expect(readdirSync(root).filter((name) => name.startsWith('.'))).toEqual([]);
   });
 
@@ -129,8 +129,8 @@ describe('notebook workspace lifecycle scenarios', () => {
     const createdText = readFileSync(createdPath, 'utf8');
     expect(createdText).toContain(`mime: ${NOTE_MIME}`);
     const parsed = parseNote(createdText, '', NOW, NOW);
-    expect(parsed?.title).toBe('FreshStart');
-    expect(parsed?.body).toBe('# FreshStart\n');
+    expect(parsed?.metadata.title).toBeUndefined();
+    expect(parsed?.body).toBe('# Freshstart\n');
   });
 
   it('rejects invalid launch paths and keeps the current notebook active', async () => {

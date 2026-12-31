@@ -1,6 +1,5 @@
 /** Header location-bar targets and ranked autocomplete suggestions. */
 
-import { inspectNoteHeader } from '../document/note.js';
 import { asRelPath, pageContentPath, type RelPath } from '../model/paths.js';
 import type { PageNode } from '../model/types.js';
 import type { StorageAdapter } from '../ports/storage.js';
@@ -30,30 +29,19 @@ export async function collectLocationTargets(
   pages: readonly PageNode[]
 ): Promise<LocationTarget[]> {
   const targets: LocationTarget[] = [];
-  const walk = async (nodes: readonly PageNode[]): Promise<void> => {
+  const walk = (nodes: readonly PageNode[]): void => {
     for (const page of nodes) {
-      let title = '';
-      if (page.hasContentFile) {
-        try {
-          const text = await storage.readText(pageContentPath(page.basePath), {
-            maxBytes: 64 * 1024
-          });
-          const header = inspectNoteHeader(text);
-          if (header.kind === 'note') title = header.header.title ?? '';
-        } catch {
-          title = '';
-        }
-      }
       targets.push({
         basePath: page.basePath,
         contentPath: pageContentPath(page.basePath),
-        title: pageDisplayTitle(title, page.basePath),
+        title: pageDisplayTitle(page.basePath),
         pending: !page.hasContentFile
       });
-      await walk(page.subpages);
+      walk(page.subpages);
     }
   };
-  await walk(pages);
+  void storage;
+  walk(pages);
   return targets;
 }
 
@@ -142,9 +130,14 @@ export function resolveLocationInput(
 /** Build a target for standalone tests/adapters. */
 export function makeLocationTarget(
   basePath: string,
-  title: string,
+  _title: string,
   pending: boolean
 ): LocationTarget {
   const base = asRelPath(basePath);
-  return { basePath: base, contentPath: pageContentPath(base), title, pending };
+  return {
+    basePath: base,
+    contentPath: pageContentPath(base),
+    title: pageDisplayTitle(base),
+    pending
+  };
 }

@@ -14,18 +14,17 @@ const NOW = '2026-12-26T00:00:00+00:00';
 const LATER = '2026-12-27T08:30:00+00:00';
 
 describe('markdown note metadata and heading preservation', () => {
-  it('writes title and valid created/updated timestamps in new note metadata', async () => {
+  it('writes valid created/updated timestamps without title metadata in new notes', async () => {
     const note = createNote('Welcome', '# Welcome\n', NOW);
-    expect(note.title).toBe('Welcome');
     expect(isValidTimestamp(note.created)).toBe(true);
     expect(isValidTimestamp(note.updated)).toBe(true);
     const serialized = serializeNote(note);
     expect(serialized).toContain(`mime: ${NOTE_MIME}`);
-    expect(serialized).toMatch(/^title: Welcome$/mu);
+    expect(serialized).not.toMatch(/^title:/mu);
     expect(serialized).toContain(`created: ${NOW}`);
     expect(serialized).toContain(`updated: ${NOW}`);
     const parsed = parseNote(serialized, '', NOW, NOW);
-    expect(parsed?.title).toBe('Welcome');
+    expect(parsed?.metadata.title).toBeUndefined();
     expect(parsed?.created).toBe(NOW);
     expect(parsed?.updated).toBe(NOW);
 
@@ -34,7 +33,7 @@ describe('markdown note metadata and heading preservation', () => {
     expect(path).toBe('welcome.md');
     const fileText = await storage.readText(path);
     const fileNote = parseNote(fileText, '', NOW, NOW);
-    expect(fileNote?.title).toBe('Welcome');
+    expect(fileNote?.metadata.title).toBeUndefined();
     expect(fileNote?.created).toBe(NOW);
     expect(fileNote?.updated).toBe(NOW);
     expect(isValidTimestamp(fileNote?.created)).toBe(true);
@@ -51,9 +50,9 @@ describe('markdown note metadata and heading preservation', () => {
     expect(await storage.stat(asRelPath('previous-title.md'))).toBeNull();
     const updatedText = await storage.readText(asRelPath('renamed-page.md'));
     const updatedNote = parseNote(updatedText, '', LATER, LATER);
-    expect(updatedNote?.title).toBe('Renamed Page');
+    expect(updatedNote?.metadata.title).toBe('Previous Title');
     expect(updatedNote?.body).toBe('# Previous Title\n\nBody stays.\n');
     expect(updatedNote?.body.startsWith('# Previous Title')).toBe(true);
-    expect(updatedNote?.updated).toBe(LATER);
+    expect(updatedNote?.updated).toBe(NOW);
   });
 });

@@ -48,7 +48,7 @@ export async function getPropertiesOperation(
     titles: ws.titles,
     ...(options.githubMarkdown !== undefined ? { githubMarkdown: options.githubMarkdown } : {})
   });
-  const displayTitle = ws.titles.get(String(base)) ?? pageDisplayTitle(note?.title ?? '', base);
+  const displayTitle = ws.titles.get(String(base)) ?? pageDisplayTitle(base);
   const created = note && typeof note.metadata.created === 'string' ? note.metadata.created : null;
   const updated = note && typeof note.metadata.updated === 'string' ? note.metadata.updated : null;
   return {
@@ -83,7 +83,7 @@ export async function savePageTagsOperation(
   } catch {
     throw new RouterError('invalid-path', 'Invalid page path');
   }
-  const fallbackTitle = ws.titles.get(String(base)) ?? pageDisplayTitle('', base);
+  const fallbackTitle = ws.titles.get(String(base)) ?? pageDisplayTitle(base);
   hooks.suppress(String(base), String(pageContentPath(base)));
   try {
     await updatePageTags(ws.storage, base, fallbackTitle, tags, now);

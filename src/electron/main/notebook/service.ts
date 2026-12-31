@@ -49,6 +49,7 @@ import {
   findPage,
   openJournalNote,
   pageDisplayTitle,
+  pageEditableTitle,
   planInitialPage,
   reconcileNotebook,
   resolveTemplateBody,
@@ -552,12 +553,13 @@ export class NotebookService {
       const note = parseNote(text, '', now, now);
       if (!note) throw new RouterError('not-a-note', 'Page is not a valid Cartapacio note', rel);
       await this.touchStateForPage(ws, rel);
+      const displayTitle = pageDisplayTitle(base);
       return {
         kind: 'content',
         contentPath: rel,
         basePath: base,
-        title: note.title,
-        displayTitle: pageDisplayTitle(note.title, base),
+        title: pageEditableTitle(base),
+        displayTitle,
         body: note.body,
         created: note.created,
         updated: note.updated,
@@ -567,13 +569,13 @@ export class NotebookService {
     const folder = await ws.storage.stat(base);
     const pending = folder?.kind === 'dir';
     if (pending) await this.touchStateForPage(ws, rel);
-    const fallbackTitle = draftTitle?.trim() || '';
-    const displayTitle = pageDisplayTitle(fallbackTitle, base);
+    void draftTitle;
+    const displayTitle = pageDisplayTitle(base);
     return {
       kind: 'draft',
       contentPath: rel,
       basePath: base,
-      title: fallbackTitle,
+      title: pageEditableTitle(base),
       displayTitle,
       body: '',
       pending,

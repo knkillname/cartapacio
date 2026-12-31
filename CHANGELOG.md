@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added explicit development-channel installer options (`--dev` on Linux/macOS, `-Dev` on Windows) that install the latest unstable build from the rolling `dev` GitHub prerelease built from `main`, with the standard checksum/signature verification and a clear user-risk warning.
 - Added `cartapacio-mcp --init dsh --notebook <path>` to configure existing native and Flatpak DeepSeek Harness profiles automatically (including the complete MCP bundle module graph and narrow Flatpak notebook access), plus a DeepSeek Harness MCP handbook with one-command setup, a copy-paste setup prompt, catalog-verified examples, and troubleshooting.
 
+### Changed
+
+- Page display titles now come only from the filename stem: hyphen/underscore separators are humanized, the first character is capitalized, legacy YAML `title` metadata is ignored and removed on save, and entering a title renames the page to its escaped lowercase-hyphen slug.
+
 ### Fixed
 
 - Fixed page saving in the packaged app when a loaded page's baseline could not cross the Electron IPC bridge (`An object could not be cloned.`), so Ctrl+S, Done, window close, and quit can save edits again; suggested and destructive action buttons now keep their accent/danger hover surfaces instead of turning grey.

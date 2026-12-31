@@ -53,14 +53,14 @@ describe('NotebookService open/new/restore and page operations', () => {
       contentPath: 'my-notebook.md',
       draft: true
     });
-    expect(result.snapshot.pages[0]?.title).toBe('My Notebook');
+    expect(result.snapshot.pages[0]?.title).toBe('My notebook');
     expect(existsSync(join(root, 'cartapacio.toml'))).toBe(true);
     const configText = readFileSync(join(root, 'cartapacio.toml'), 'utf8');
     expect(configText).toContain('[journal]\nfolder = "Journal"');
     expect(configText).toContain('ignored_folders = []');
     const noteText = readFileSync(join(root, 'my-notebook.md'), 'utf8');
     expect(noteText).toContain(`mime: ${NOTE_MIME}`);
-    expect(noteText).toContain('# My Notebook');
+    expect(noteText).toContain('# My notebook');
     expect(service.snapshot(service.requireWorkspace(result.snapshot.workspaceId)).rootName).toBe(
       'My Notebook'
     );
@@ -68,6 +68,44 @@ describe('NotebookService open/new/restore and page operations', () => {
     expect(recent).toEqual([
       { root: root.replace(/^/u, '') && service.currentWorkspace()!.root, name: 'My Notebook' }
     ]);
+  });
+
+  it('derives display titles from filenames and removes legacy YAML title on save', async () => {
+    const base = tempDir();
+    const root = join(base, 'Legacy Titles');
+    mkdirSync(root);
+    writeFileSync(join(root, 'Relaciones.md'), note('Informe largo', '# Cuerpo\n'));
+    writeFileSync(join(root, 'Mapa_de_personalidad.md'), note('Otro título', '# Mapa\n'));
+    const service = makeService(base);
+    await service.init();
+    const opened = await service.openNotebookPath(root, 'open');
+    expect(opened.snapshot.pages.map((page) => page.title).sort()).toEqual([
+      'Legacy titles',
+      'Mapa de personalidad',
+      'Relaciones'
+    ]);
+    const ws = service.requireWorkspace(opened.snapshot.workspaceId);
+    const read = await service.readPage(ws, 'Relaciones.md');
+    expect(read).toMatchObject({
+      kind: 'content',
+      title: 'Relaciones',
+      displayTitle: 'Relaciones'
+    });
+    if (read.kind !== 'content') return;
+    const saved = await service.savePage(ws, {
+      contentPath: 'Relaciones.md',
+      title: 'Ignored input title',
+      body: read.body,
+      baseline: read.baseline
+    });
+    expect(saved).toMatchObject({
+      status: 'saved',
+      title: 'Relaciones',
+      displayTitle: 'Relaciones'
+    });
+    const text = readFileSync(join(root, 'Relaciones.md'), 'utf8');
+    expect(text).not.toMatch(/^title:/mu);
+    expect(text).toContain('# Cuerpo');
   });
 
   it('opens existing notebooks without creating config and restores last page', async () => {
@@ -192,7 +230,8 @@ describe('NotebookService open/new/restore and page operations', () => {
 
     const journal = await service.openJournal(ws, 2026, 12, 14);
     const journalText = readFileSync(join(root, 'Journal/2026/12/2026-12-14.md'), 'utf8');
-    expect(journalText).toContain('title: 2026-12-14');
+    expect(journalText).not.toContain('title:');
+    expect(journalText).toContain('# 2026-12-14');
     expect(journal.created).toBe(true);
     const calendar = await service.journalCalendar(ws, 2026, 12);
     expect(calendar).toContain('2026-12-14');
@@ -323,7 +362,7 @@ describe('NotebookService open/new/restore and page operations', () => {
     expect(created.created).toBe(true);
     expect(created.relativePath).toBe('Diario/2026/12/2026-12-14.md');
     const existingText = readFileSync(join(root, created.relativePath), 'utf8');
-    expect(existingText).toContain('title: 2026-12-14');
+    expect(existingText).not.toContain('title:');
     expect(existingText).toContain('# 2026-12-14');
     const existing = await service.openJournal(ws, 2026, 12, 14);
     expect(existing.created).toBe(false);
@@ -483,7 +522,8 @@ describe('NotebookService open/new/restore and page operations', () => {
     );
     expect(added.cancelled).toBeUndefined();
     expect(readFileSync(join(root, 'Pending.md'), 'utf8')).toContain(`mime: ${NOTE_MIME}`);
-    expect(readFileSync(join(root, 'Pending.md'), 'utf8')).toContain('title: Pending Ideas');
+    expect(readFileSync(join(root, 'Pending.md'), 'utf8')).not.toContain('title:');
+    expect(readFileSync(join(root, 'Pending.md'), 'utf8')).toContain('# Pending');
     expect(readFileSync(join(root, 'Pending', 'photo.png'), 'utf8')).toBe('one');
     expect(readFileSync(join(root, 'Pending', 'photo-2.png'), 'utf8')).toBe('two');
     listed = await service.listResources(ws, 'Pending');

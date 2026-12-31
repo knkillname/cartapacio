@@ -118,7 +118,7 @@ async function loadSearchDocument(
   if (!page.hasContentFile) {
     return {
       basePath: page.basePath,
-      title: pageDisplayTitle(page.name, page.basePath),
+      title: pageDisplayTitle(page.basePath),
       body: '',
       pending: true
     };
@@ -131,7 +131,7 @@ async function loadSearchDocument(
     if (!note) return null;
     return {
       basePath: page.basePath,
-      title: pageDisplayTitle(note.title, page.basePath),
+      title: pageDisplayTitle(page.basePath),
       body: note.body,
       pending: false
     };

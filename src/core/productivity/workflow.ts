@@ -289,7 +289,7 @@ function isConflictError(error: unknown): boolean {
 /** Documented `noteTitleForPath`. */
 function noteTitleForPath(path: RelPath): string {
   const base = pageBaseFromContent(path) ?? path;
-  return pageDisplayTitle('', base);
+  return pageDisplayTitle(base);
 }
 
 /** Load a marker-valid note or return null when absent. */

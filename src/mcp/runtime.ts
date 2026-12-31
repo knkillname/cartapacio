@@ -5,10 +5,13 @@ import { getTags, parseNote } from '../core/document/note.js';
 import { flattenPages, searchFinal } from '../core/search/index.js';
 import {
   asRelPath,
+  joinRelPath,
   pageBaseFromContent,
   pageContentPath,
+  parentPath,
   type RelPath
 } from '../core/model/paths.js';
+import { pageDisplayTitle, slugifyTitle } from '../core/notebook/index.js';
 import type { SavePageRequest } from '../core/model/app.js';
 import { WorkspaceRegistry } from '../electron/main/ipc/router.js';
 import { NodePlatformPaths } from '../electron/main/adapters/platform-paths.js';
@@ -151,7 +154,7 @@ export class McpRuntime {
   private allPageSummaries(ws: ActiveWorkspace) {
     return flattenPages(ws.pages).map((page) => ({
       path: String(page.basePath),
-      title: ws.titles.get(String(page.basePath)) ?? page.name,
+      title: ws.titles.get(String(page.basePath)) ?? pageDisplayTitle(page.basePath),
       pending: !page.hasContentFile,
       hasContentFile: page.hasContentFile
     }));
@@ -293,17 +296,32 @@ export class McpRuntime {
       if (input.expectedHash !== current.baseline.hash) {
         throw new McpError('conflict', 'Page changed on disk since the provided content hash');
       }
+      let basePath = String(target.basePath);
+      let contentPath = String(target.contentPath);
+      let baseline = current.baseline;
+      let body = input.body ?? current.body;
+      if (input.title !== undefined) {
+        const renamed = await this.service.rename(target.ws, basePath, input.title);
+        basePath = String(renamed.change?.newBase ?? basePath);
+        contentPath = String(pageContentPath(asRelPath(basePath)));
+        const fresh = await this.service.readPage(target.ws, contentPath);
+        if (fresh.kind !== 'content') {
+          throw new McpError('conflict', 'Renamed page is not readable');
+        }
+        baseline = fresh.baseline;
+        body = input.body ?? fresh.body;
+      }
       const request: SavePageRequest = {
-        contentPath: String(target.contentPath),
+        contentPath,
         title: input.title ?? current.title,
-        body: input.body ?? current.body,
-        baseline: current.baseline
+        body,
+        baseline
       };
       const saved = await this.service.savePage(target.ws, request);
       if (saved.status !== 'saved') {
         throw new McpError('conflict', `Page changed on disk: ${saved.conflict}`);
       }
-      return this.readData(workspaceId, input.path);
+      return this.readData(workspaceId, basePath);
     }
     if (input.expectedHash !== '') {
       throw new McpError(
@@ -311,8 +329,28 @@ export class McpRuntime {
         'Page does not exist; pass an empty expectedHash to materialize it'
       );
     }
+    let basePath = target.basePath;
+    let contentPath = target.contentPath;
+    if (input.title !== undefined) {
+      const wantedTitle = input.title;
+      const parent = parentPath(basePath);
+      const desiredBase = joinRelPath(parent, asRelPath(slugifyTitle(wantedTitle)));
+      const occupied = flattenPages(target.ws.pages).some(
+        (page) => page.basePath !== basePath && page.basePath === desiredBase
+      );
+      if (occupied) throw new McpError('conflict', 'A page with that name already exists');
+      if (desiredBase !== basePath) {
+        if (current.pending) {
+          const renamed = await this.service.rename(target.ws, String(basePath), wantedTitle);
+          basePath = asRelPath(String(renamed.change?.newBase ?? basePath));
+        } else {
+          basePath = desiredBase;
+        }
+        contentPath = pageContentPath(basePath);
+      }
+    }
     const saved = await this.service.savePage(target.ws, {
-      contentPath: String(target.contentPath),
+      contentPath: String(contentPath),
       title: input.title ?? current.displayTitle,
       body: input.body ?? '',
       baseline: null
@@ -320,7 +358,7 @@ export class McpRuntime {
     if (saved.status !== 'saved') {
       throw new McpError('conflict', `Page changed on disk: ${saved.conflict}`);
     }
-    return this.readData(workspaceId, input.path);
+    return this.readData(workspaceId, String(basePath));
   }
 
   async renamePage(workspaceId: string, path: string, newTitle: string) {

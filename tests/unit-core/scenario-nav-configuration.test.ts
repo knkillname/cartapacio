@@ -191,7 +191,7 @@ describe('notebook configuration scenarios', () => {
       templateBody
     );
     expect(parseNote(await storage.readText(namedPath), '', NOW, NOW)?.body).toBe(
-      '# Project Plan\n\n## Notes\n\n- [ ] Fill in\n'
+      '# Project plan\n\n## Notes\n\n- [ ] Fill in\n'
     );
 
     const subpagePath = await createUntitledNoteWithTemplate(
@@ -211,7 +211,7 @@ describe('notebook configuration scenarios', () => {
     expect(plan.target.kind).toBe('created');
     if (plan.target.kind !== 'created') return;
     expect(parseNote(await storage.readText(plan.target.relativePath), '', NOW, NOW)?.body).toBe(
-      '# Missing Notebook\n\n## Notes\n\n- [ ] Fill in\n'
+      '# Missing notebook\n\n## Notes\n\n- [ ] Fill in\n'
     );
 
     const journal = await openJournalNote(
@@ -246,14 +246,14 @@ describe('notebook configuration scenarios', () => {
     );
     const text = await storage.readText(createdPath);
     const parsed = parseNote(text, '', NOW, NOW);
-    expect(parsed?.title).toBe('Project Plan');
+    expect(parsed?.metadata.title).toBeUndefined();
     expect(parsed?.metadata.mime).toBe(NOTE_MIME);
     expect(parsed?.metadata.created).toBe(NOW);
     expect(parsed?.metadata.updated).toBe(NOW);
     expect(parsed?.metadata.custom).toBeUndefined();
     expect(parsed?.metadata.tags).toBeUndefined();
     expect(text).not.toContain('Template Title');
-    expect(parsed?.body).toBe('# Project Plan\n\n## Notes\n');
+    expect(parsed?.body).toBe('# Project plan\n\n## Notes\n');
   });
 
   it('falls back to a heading-only page with a warning when the template is missing or not a note', async () => {
@@ -269,7 +269,7 @@ describe('notebook configuration scenarios', () => {
       expect(plan.target.kind).toBe('created');
       if (plan.target.kind !== 'created') continue;
       expect(parseNote(await storage.readText(plan.target.relativePath), '', NOW, NOW)?.body).toBe(
-        '# My Notebook\n'
+        '# My notebook\n'
       );
     }
   });

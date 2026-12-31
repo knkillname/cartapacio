@@ -101,8 +101,8 @@ describe('resource add, materialize, rename, and snapshot', () => {
     );
     const noteText = await storage.readText(asRelPath('Pending.md'));
     expect(noteText).toContain(`mime: ${NOTE_MIME}`);
-    expect(noteText).toContain('title: Pending Ideas');
-    expect(noteText).toContain('# Pending Ideas');
+    expect(noteText).not.toContain('title:');
+    expect(noteText).toContain('# Pending');
 
     const added = await addPageResources(
       storage,

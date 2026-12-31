@@ -114,7 +114,7 @@ describe('link targets and drafts on disk', () => {
     expect(contents).toContain(`mime: ${NOTE_MIME}`);
     const parsed = parseNote(contents, '', NOW, NOW);
     expect(parsed).not.toBeNull();
-    expect(parsed?.title).toBe('New idea');
+    expect(parsed?.metadata.title).toBeUndefined();
     expect(parsed?.body).toBe('# New idea\n\nDetails from the draft.\n');
     expect(parsed?.metadata.mime).toBe(NOTE_MIME);
   });

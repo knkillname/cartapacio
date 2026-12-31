@@ -133,8 +133,7 @@ export async function computePageInformation(
   const pageByBase = collectPageBases(pages);
   const targetContentPath = pageContentPath(targetBasePath);
   const targetNote = await readNote(storage, targetContentPath);
-  const targetTitle =
-    titles.get(String(targetBasePath)) ?? pageDisplayTitle(targetNote?.title ?? '', targetBasePath);
+  const targetTitle = titles.get(String(targetBasePath)) ?? pageDisplayTitle(targetBasePath);
 
   const otherPages: LoadedPage[] = [];
   for (const relative of notePaths(pages)) {
@@ -143,7 +142,7 @@ export async function computePageInformation(
     if (!base) continue;
     const note = await readNote(storage, relative);
     if (!note) continue;
-    const title = titles.get(String(base)) ?? pageDisplayTitle(note.title, base);
+    const title = titles.get(String(base)) ?? pageDisplayTitle(base);
     otherPages.push({ basePath: base, contentPath: relative, title, note });
   }
 
@@ -158,7 +157,7 @@ export async function computePageInformation(
     return {
       basePath: base,
       contentPath,
-      title: titles.get(String(base)) ?? pageDisplayTitle('', base)
+      title: titles.get(String(base)) ?? pageDisplayTitle(base)
     };
   };
 
@@ -335,7 +334,8 @@ export async function updatePageTags(
   if (clean.length === 0) {
     return { created: false, createdTimestamp: null, updatedTimestamp: now, tags: clean };
   }
-  const title = fallbackTitle.trim() !== '' ? fallbackTitle.trim() : pageDisplayTitle('', pageBase);
+  void fallbackTitle;
+  const title = pageDisplayTitle(pageBase);
   const note = createNote(title, '', now);
   note.metadata.tags = clean;
   await storage.writeExclusive(contentPath, new TextEncoder().encode(serializeNote(note)), {

@@ -48,7 +48,7 @@ export async function reconcileNotebook(
       basePath: asRelPath(doc.basePath),
       contentPath,
       pending: doc.pending,
-      title: doc.pending ? pageDisplayTitle(doc.title, doc.basePath) : doc.title,
+      title: pageDisplayTitle(doc.basePath),
       size: stat?.size ?? 0,
       mtimeMs: stat?.mtimeMs ?? 0,
       contentHash: hash,
