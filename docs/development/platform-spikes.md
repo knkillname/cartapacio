@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-31T02:30:00+00:00
+updated: 2026-12-31T02:45:00+00:00
 tags:
   - documentation
   - development
@@ -215,6 +215,10 @@ This page records the platform decisions that bound the Electron + Vue + TypeScr
 ## Indexed productivity overview summaries
 
 - Decision: `WorkspaceIndex` now stores a compact `ProductivityPageSummary` per stat-indexed page (project metadata/diagnostic, active-project parsed actions) extracted with the shared lexical list/task scanner and metadata parsers; `readProductivityOverview` still reads configured inbox/someday/actions/waiting notes fresh, then consumes indexed project summaries for all other visible pages and falls back to fresh parsing for unindexed/malformed notes. Mutations, saves, watcher refresh, rename and delete invalidate/update summaries through the same WorkspaceIndex hook, summaries are cloned before returning action objects, and no shadow/notebook-local files are written. On Don Quijote (`npm run bench:don-quijote:compare -- HEAD`), `readProductivityOverview` dropped from 63.30 ms to 0.98 ms (64.59×) with identical results.
+
+## Responsive deduplicated crash-recovery snapshots
+
+- Decision: The renderer notebook store tracks a monotonic draft revision for title/body/content-path edits and only sends `recovery:capture` when the revision changed, while `RecoveryCoordinator` in the host deduplicates by revision or exact content (ignoring timestamp-only repeats), serializes per page with latest-wins pending coalescing, writes small snapshots through the `RecoveryStore` fast path, and runs large body serialization/atomic writes through the `recovery-capture` background job (NodeStorageAdapter/RecoveryStore). Discard/reset waits for in-flight writes and removes the snapshot so stale captures cannot resurrect it; restore/list/save cleanup and the exact versioned snapshot byte format remain unchanged and only state-directory files are used. On the Don Quijote 8.9 MB manuscript (`npm run bench:don-quijote:compare -- HEAD`), an unchanged repeat capture dropped from 21.21 ms to 0.02 ms (1060.5×) with one valid snapshot; first large capture stays ~40 ms and now runs through the background job path.
 
 ## Job isolation, cancellation, and serialization
 

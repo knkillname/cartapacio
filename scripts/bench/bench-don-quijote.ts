@@ -70,6 +70,7 @@ function makeService(base: string): NotebookService {
 
 async function main(): Promise<void> {
   const out: Record<string, unknown> = {};
+  let largestBody = '';
   const storage = new NodeStorageAdapter(ROOT);
 
   let t = performance.now();
@@ -138,6 +139,7 @@ async function main(): Promise<void> {
     const text = readFileSync(join(ROOT, `${largest.basePath}.md`), 'utf8');
     const note = parseNote(text, '', NOW, NOW);
     const body = note?.body ?? '';
+    largestBody = body;
     t = performance.now();
     parseMarkdown(body, { tables: true, math: true, githubMarkdown: true });
     out.parseLargestNoteMs = elapsed(t);
@@ -280,6 +282,26 @@ async function main(): Promise<void> {
     });
     out.serviceSearchMs = elapsed(t);
     out.serviceSearchResults = searchCount;
+    if (largest && largestBody) {
+      const recoverySnapshot = {
+        notebookRoot: copy.root,
+        relativePath: `${largest.basePath}.md`,
+        draft: false,
+        title: 'Manuscrito en edición',
+        body: largestBody,
+        capturedAt: NOW
+      };
+      t = performance.now();
+      await service.captureRecovery(recoverySnapshot);
+      out.recoveryLargeFirstMs = elapsed(t);
+      t = performance.now();
+      await service.captureRecovery({
+        ...recoverySnapshot,
+        capturedAt: '2026-12-30T12:00:01+00:00'
+      });
+      out.recoveryRepeatMs = elapsed(t);
+      out.recoverySnapshots = (await service.listRecovery()).length;
+    }
     t = performance.now();
     const result = await service.rename(ws, 'Personajes/Amigos/Sancho Panza', 'Escudero Fiel');
     out.serviceRenameMs = elapsed(t);

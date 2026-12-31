@@ -13357,3 +13357,49 @@ scenarios:
         file: tests/unit-core/productivity-core.test.ts
         title: projects, completion, and views builds the overview, separates
           waiting/scheduled, excludes nested/fenced/inactive, and filters
+  - spec: note-editor
+    requirement: Responsive crash-recovery snapshots
+    scenario: Unchanged draft skips redundant snapshot write
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/recovery-coordinator.test.ts
+        title: RecoveryCoordinator deduplicates unchanged drafts by revision/content and
+          persists exact bytes
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-editor-drafts-recovery.test.ts
+        title: note editor drafts and saves captures unsaved edits as a recovery
+          snapshot without writing notebook files
+  - spec: note-editor
+    requirement: Responsive crash-recovery snapshots
+    scenario: Large draft capture does not stall editing
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/recovery-coordinator.test.ts
+        title: RecoveryCoordinator coalesces large captures latest-wins through jobs
+          and ignores stale discard races
+      - type: test
+        runner: vitest
+        file: tests/electron/recovery-coordinator.test.ts
+        title: RecoveryCoordinator uses the store fast path for small snapshots
+          without starting a job
+  - spec: note-editor
+    requirement: Responsive crash-recovery snapshots
+    scenario: Recovery fidelity and cleanup stay intact
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/scenario-editor-save-home.test.ts
+        title: note editor host draft saves and recovery storage persists recovery
+          snapshots under the user state directory without modifying notebooks
+      - type: test
+        runner: vitest
+        file: tests/electron/recovery-coordinator.test.ts
+        title: RecoveryCoordinator coalesces large captures latest-wins through jobs
+          and ignores stale discard races
+      - type: test
+        runner: vitest
+        file: tests/unit-core/storage.test.ts
+        title: recovery and trash formats parses and re-serializes the recovery fixture

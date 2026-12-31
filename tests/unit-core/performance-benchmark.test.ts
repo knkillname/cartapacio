@@ -87,6 +87,8 @@ describe('Don Quijote performance benchmark corpus', () => {
       'serviceTasksFirstMs',
       'serviceTasksWarmMs',
       'serviceSearchMs',
+      'recoveryLargeFirstMs',
+      'recoveryRepeatMs',
       'serviceRenameMs',
       'storageBaselineWarmMs',
       'storageHashWarmMs',

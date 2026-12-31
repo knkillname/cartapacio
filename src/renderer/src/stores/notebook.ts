@@ -340,8 +340,15 @@ export const useNotebookStore = defineStore('notebook', () => {
     if (conflict.value) conflictModalOpen.value = true;
   }
 
+  let recoveryRevision = 0;
+  let lastRecoveryCapture: { key: string; revision: number } | null = null;
+  let pendingRecoveryCapture: { key: string; revision: number } | null = null;
+
   async function discardRecoveryFor(relativePath: string): Promise<void> {
     if (!snapshot.value) return;
+    const key = `${snapshot.value.rootDisplayPath}\0${relativePath}`;
+    if (lastRecoveryCapture?.key === key) lastRecoveryCapture = null;
+    if (pendingRecoveryCapture?.key === key) pendingRecoveryCapture = null;
     try {
       await call(
         'recovery:discard',
@@ -358,6 +365,15 @@ export const useNotebookStore = defineStore('notebook', () => {
 
   async function captureRecoverySnapshot(): Promise<void> {
     if (!snapshot.value || !activeContentPath.value || !dirty.value || !openInEdit.value) return;
+    const key = `${snapshot.value.rootDisplayPath}\0${activeContentPath.value}`;
+    const revision = recoveryRevision;
+    if (
+      (lastRecoveryCapture?.key === key && lastRecoveryCapture.revision === revision) ||
+      (pendingRecoveryCapture?.key === key && pendingRecoveryCapture.revision === revision)
+    ) {
+      return;
+    }
+    pendingRecoveryCapture = { key, revision };
     try {
       await call(
         'recovery:capture',
@@ -367,12 +383,24 @@ export const useNotebookStore = defineStore('notebook', () => {
           draft: activePage.value?.kind === 'draft',
           title: titleDraft.value,
           body: bodyDraft.value,
-          capturedAt: new Date().toISOString()
+          capturedAt: new Date().toISOString(),
+          revision
         },
         null
       );
+      if (
+        !lastRecoveryCapture ||
+        lastRecoveryCapture.key !== key ||
+        revision >= lastRecoveryCapture.revision
+      ) {
+        lastRecoveryCapture = { key, revision };
+      }
     } catch {
       // best effort
+    } finally {
+      if (pendingRecoveryCapture?.key === key && pendingRecoveryCapture.revision === revision) {
+        pendingRecoveryCapture = null;
+      }
     }
   }
 
@@ -388,7 +416,10 @@ export const useNotebookStore = defineStore('notebook', () => {
   });
 
   let recoveryTimer: ReturnType<typeof setTimeout> | null = null;
-  watch([titleDraft, bodyDraft, openInEdit, activeContentPath], () => {
+  watch([titleDraft, bodyDraft, openInEdit, activeContentPath], (values, previous) => {
+    const draftChanged =
+      values[0] !== previous[0] || values[1] !== previous[1] || values[3] !== previous[3];
+    if (draftChanged) recoveryRevision += 1;
     if (recoveryTimer) clearTimeout(recoveryTimer);
     recoveryTimer = setTimeout(() => {
       void captureRecoverySnapshot();

@@ -304,6 +304,16 @@ describe('note editor drafts and saves', () => {
       body: '# Alpha\n\nUnsaved local edit'
     });
     expect(capture.capturedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/u);
+    const captureCount = state.captures.length;
+    await notebook.captureRecoverySnapshot();
+    await settle();
+    expect(state.captures).toHaveLength(captureCount);
+    notebook.bodyDraft = '# Alpha\n\nSecond unsaved edit';
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve, 420));
+    await settle();
+    expect(state.captures).toHaveLength(captureCount + 1);
+    expect(state.captures.at(-1)?.body).toBe('# Alpha\n\nSecond unsaved edit');
     wrapper.unmount();
   });
 });

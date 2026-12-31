@@ -13,7 +13,9 @@ import { scanNotebook } from '../../../core/notebook/scan.js';
 import { reconcileNotebook } from '../../../core/notebook/reconcile.js';
 import { collectPendingTasks } from '../../../core/tasks/index.js';
 import { loadIndexSnapshot, saveIndexSnapshot } from '../../../core/search/index-cache.js';
+import type { RecoverySnapshot } from '../../../core/storage/recovery.js';
 import { NodeStorageAdapter } from '../adapters/node-storage.js';
+import { RecoveryStore } from '../adapters/recovery-store.js';
 import { openJobStorage, type WorkspaceKind } from '../notebook/workspace-storage.js';
 
 /** Input for scan/reconcile jobs. */
@@ -49,6 +51,12 @@ export interface IndexCacheJobInput {
   cacheRoot: string;
   workspaceKey: string;
   snapshot: IndexSnapshot;
+}
+
+/** Input for off-main-thread large crash-recovery snapshot writes. */
+export interface RecoveryCaptureJobInput {
+  stateRoot: string;
+  snapshot: RecoverySnapshot;
 }
 
 /** Reconcile/scan job output carrying pages and refreshed index snapshot. */
@@ -146,6 +154,16 @@ export async function executeJob(
       const cache = new NodeStorageAdapter(input.cacheRoot, { create: true });
       await saveIndexSnapshot(cache, input.workspaceKey, input.snapshot);
       return { saved: true };
+    }
+    case 'recovery-capture': {
+      const input = request.input as RecoveryCaptureJobInput;
+      const storage = new NodeStorageAdapter(input.stateRoot, { create: true });
+      try {
+        await new RecoveryStore(storage).capture(input.snapshot);
+      } finally {
+        await storage.close();
+      }
+      return { captured: true };
     }
     case 'tasks': {
       const input = request.input as TasksJobInput;

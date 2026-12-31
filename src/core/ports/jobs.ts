@@ -1,7 +1,8 @@
 /** Correlated, cancellable background job port. */
 
 /** Kinds of background jobs supported by core use cases. */
-export type JobKind = 'scan' | 'search' | 'tasks' | 'reconcile' | 'index-cache';
+export type JobKind =
+  'scan' | 'search' | 'tasks' | 'reconcile' | 'index-cache' | 'recovery-capture';
 
 /** Job request correlated by requestId. */
 export interface JobRequest<I> {

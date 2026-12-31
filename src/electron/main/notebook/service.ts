@@ -70,6 +70,7 @@ import { TrashStore } from '../adapters/trash-store.js';
 import { LegacyTrashArea } from '../adapters/folder-trash-area.js';
 import { ZipStorageAdapter } from '../adapters/zip-storage.js';
 import { RecoveryStore } from '../adapters/recovery-store.js';
+import { RecoveryCoordinator } from './recovery-coordinator.js';
 import { resolveValidatedAsset } from '../adapters/opener.js';
 import { withStorageTransaction } from '../adapters/storage-transaction.js';
 import type { TrashRetentionSchedulerOptions } from './trash-retention.js';
@@ -177,7 +178,7 @@ export class NotebookService {
   private readonly cacheStorage: NodeStorageAdapter;
   private readonly indexCacheWriter: IndexCacheWriter;
   private readonly trash: NotebookTrashCoordinator;
-  private readonly recoveryStore: RecoveryStore;
+  private readonly recoveryCoordinator: RecoveryCoordinator;
   private readonly persistGuiState: boolean;
   private readonly onWorkspaceDisposed: ((workspaceId: WorkspaceId) => void) | undefined;
   private readonly workspaces = new Map<string, ActiveWorkspace>();
@@ -204,7 +205,11 @@ export class NotebookService {
       onError: (message) => this.emit('toast:error', { message }),
       ...(options.trashRetentionOptions ? { schedulerOptions: options.trashRetentionOptions } : {})
     });
-    this.recoveryStore = new RecoveryStore(this.appState.stateStorage);
+    this.recoveryCoordinator = new RecoveryCoordinator({
+      store: new RecoveryStore(this.appState.stateStorage),
+      jobRunner: this.jobRunner,
+      stateRoot: this.appState.stateStorage.root
+    });
     this.watchRecovery = new WatchRecovery({
       run: (ws, force) => this.handleWatch(ws, force)
     });
@@ -932,19 +937,17 @@ export class NotebookService {
     const days = await entryDays(ws.storage, String(settings.journalFolder), year, month);
     return [...days].sort();
   }
-
-  async captureRecovery(snapshot: RecoverySnapshot): Promise<void> {
-    await this.recoveryStore.capture(snapshot);
+  captureRecovery(snapshot: RecoverySnapshot, options: { revision?: number } = {}): Promise<void> {
+    return this.recoveryCoordinator.capture(snapshot, options);
   }
 
   async listRecovery(): Promise<RecoverySnapshotDto[]> {
-    return (await this.recoveryStore.listValid()).map((s) => ({ ...s }));
+    return (await this.recoveryCoordinator.listValid()).map((s) => ({ ...s }));
   }
 
-  async discardRecovery(notebookRoot: string, relativePath: string): Promise<void> {
-    await this.recoveryStore.discard(notebookRoot, relativePath);
+  discardRecovery(notebookRoot: string, relativePath: string): Promise<void> {
+    return this.recoveryCoordinator.discard(notebookRoot, relativePath);
   }
-
   async collectTasks(ws: ActiveWorkspace): Promise<PendingTasksDto> {
     return collectWorkspacePendingTasks(
       ws,

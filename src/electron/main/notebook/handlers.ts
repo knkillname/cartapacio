@@ -324,10 +324,17 @@ export function registerNotebookHandlers(
         if (typeof data[field] !== 'string') return `${field} must be a string`;
       }
       if (typeof data.draft !== 'boolean') return 'draft must be a boolean';
+      if (
+        data.revision !== undefined &&
+        (typeof data.revision !== 'number' || !Number.isInteger(data.revision))
+      ) {
+        return 'revision must be an integer';
+      }
       return null;
     },
     handler: async (payload) => {
-      await service.captureRecovery(payload as RecoverySnapshot);
+      const { revision, ...snapshot } = payload as RecoverySnapshot & { revision?: number };
+      await service.captureRecovery(snapshot, typeof revision === 'number' ? { revision } : {});
       return { ok: true };
     }
   });
