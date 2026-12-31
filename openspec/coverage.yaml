@@ -4110,6 +4110,33 @@ scenarios:
         title: NotebookService open/new/restore and page operations deletes with
           persistent trash, restores via undo/trash, and mutates rename/move
   - spec: notebook-performance
+    requirement: Reproducible large-notebook performance benchmarks
+    scenario: Deterministic Don Quijote corpus generation
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/performance-benchmark.test.ts
+        title: Don Quijote performance benchmark corpus generates the deterministic
+          literary corpus with links, tasks, tables, formulas, diagrams, and large notes
+  - spec: notebook-performance
+    requirement: Reproducible large-notebook performance benchmarks
+    scenario: Harness measures optimization scenarios
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/performance-benchmark.test.ts
+        title: Don Quijote performance benchmark corpus exposes benchmark scenarios and
+          baseline comparison commands
+  - spec: notebook-performance
+    requirement: Reproducible large-notebook performance benchmarks
+    scenario: Generated data stays out of repository history
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/performance-benchmark.test.ts
+        title: Don Quijote performance benchmark corpus keeps generated output ignored
+          and avoids personal data or network access
+  - spec: notebook-performance
     requirement: Persistent disposable incremental index
     scenario: Warm start uses cached metadata
     evidence:

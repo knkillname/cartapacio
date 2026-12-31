@@ -1,0 +1,165 @@
+import { performance } from 'node:perf_hooks';
+import { cpSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { NodeStorageAdapter } from '../../src/electron/main/adapters/node-storage.js';
+import { NodePlatformPaths } from '../../src/electron/main/adapters/platform-paths.js';
+import { InlineJobRunner } from '../../src/electron/main/jobs/inline-runner.js';
+import { WorkspaceRegistry } from '../../src/electron/main/ipc/router.js';
+import { NotebookService } from '../../src/electron/main/notebook/service.js';
+import { parseNote } from '../../src/core/document/note.js';
+import { parseMarkdown } from '../../src/core/document/markdown.js';
+import { rewriteLinks } from '../../src/core/links/index.js';
+import { asRelPath } from '../../src/core/model/index.js';
+import {
+  computePageInformation,
+  reconcileNotebook,
+  renamePage,
+  scanNotebook
+} from '../../src/core/notebook/index.js';
+import { readProductivityOverview } from '../../src/core/productivity/views.js';
+import { flattenPages, searchFinal } from '../../src/core/search/index.js';
+import { collectPendingTasks } from '../../src/core/tasks/index.js';
+
+const ROOT = process.argv[2] ?? process.cwd() + '/tmp/benchmarks/Don_Quijote';
+const NOW = '2026-12-30T12:00:00+00:00';
+const key = 'don-quijote-bench';
+
+function elapsed(start: number): number {
+  return Number((performance.now() - start).toFixed(2));
+}
+
+function tempCopy(root: string): { base: string; root: string } {
+  const base = mkdtempSync(join(tmpdir(), 'dq-bench-'));
+  const copy = join(base, 'Don_Quijote');
+  cpSync(root, copy, { recursive: true });
+  return { base, root: copy };
+}
+
+function makeService(base: string): NotebookService {
+  const env = {
+    XDG_CONFIG_HOME: join(base, 'xdg-config'),
+    XDG_STATE_HOME: join(base, 'xdg-state'),
+    XDG_DATA_HOME: join(base, 'xdg-data'),
+    XDG_CACHE_HOME: join(base, 'xdg-cache')
+  };
+  return new NotebookService({
+    registry: new WorkspaceRegistry(),
+    paths: new NodePlatformPaths({ platform: 'linux', env, home: base }),
+    jobRunner: new InlineJobRunner(),
+    persistGuiState: false
+  });
+}
+
+async function main(): Promise<void> {
+  const out: Record<string, unknown> = {};
+  const storage = new NodeStorageAdapter(ROOT);
+
+  let t = performance.now();
+  const pages = await scanNotebook(storage, []);
+  out.scanNotebookMs = elapsed(t);
+  out.topLevelPages = pages.length;
+  out.flatPages = flattenPages(pages).length;
+
+  const markdownFiles = flattenPages(pages)
+    .filter((page) => page.hasContentFile)
+    .map((page) => ({ page, size: statSync(join(ROOT, `${page.basePath}.md`)).size }))
+    .sort((a, b) => b.size - a.size);
+  out.largestPage = markdownFiles[0]?.page.basePath;
+  out.largestPageBytes = markdownFiles[0]?.size;
+
+  t = performance.now();
+  const first = await reconcileNotebook(storage, key, [], null, Date.now());
+  out.reconcileColdMs = elapsed(t);
+  out.reconcileColdUpdated = first.updatedEntries;
+
+  t = performance.now();
+  const second = await reconcileNotebook(storage, key, [], first.index, Date.now());
+  out.reconcileWarmMs = elapsed(t);
+  out.reconcileWarmReused = second.reusedEntries;
+  out.reconcileWarmUpdated = second.updatedEntries;
+
+  t = performance.now();
+  const searchResults = await searchFinal(storage, pages, 'molinos');
+  out.searchFinalMs = elapsed(t);
+  out.searchResults = searchResults.length;
+
+  t = performance.now();
+  const tasks = await collectPendingTasks(storage, pages);
+  out.collectPendingTasksMs = elapsed(t);
+  out.pendingTasks = tasks.tasks.length;
+
+  t = performance.now();
+  const pageInfo = await computePageInformation(
+    storage,
+    pages,
+    asRelPath('Personajes/Amigos/Sancho Panza'),
+    { ignoredFolders: [] }
+  );
+  out.computePageInformationMs = elapsed(t);
+  out.backlinks = pageInfo.backlinks.length;
+  out.related = pageInfo.related.length;
+
+  const layout = {
+    inbox: asRelPath('Bitácora/Inbox'),
+    actions: asRelPath('Bitácora/Acciones'),
+    waiting: asRelPath('Bitácora/Espera'),
+    someday: asRelPath('Bitácora/Algún día'),
+    projectsFolder: asRelPath('Historias')
+  };
+  t = performance.now();
+  const overview = await readProductivityOverview(storage, pages, layout, NOW);
+  out.productivityOverviewMs = elapsed(t);
+  out.productivityProjects = overview.projects.length;
+
+  const largest = markdownFiles[0]?.page;
+  if (largest) {
+    const text = readFileSync(join(ROOT, `${largest.basePath}.md`), 'utf8');
+    const note = parseNote(text, '', NOW, NOW);
+    const body = note?.body ?? '';
+    t = performance.now();
+    parseMarkdown(body, { tables: true, math: true, githubMarkdown: true });
+    out.parseLargestNoteMs = elapsed(t);
+  }
+
+  // Link rewrite in isolation on a throwaway copy.
+  let copy = tempCopy(ROOT);
+  try {
+    const copyStorage = new NodeStorageAdapter(copy.root);
+    t = performance.now();
+    const renamed = await renamePage(
+      copyStorage,
+      asRelPath('Personajes/Amigos/Sancho Panza'),
+      'Escudero Fiel',
+      NOW
+    );
+    out.renameFileOnlyMs = elapsed(t);
+    t = performance.now();
+    const errors = await rewriteLinks(copyStorage, renamed.oldBase, renamed.newBase, NOW, []);
+    out.rewriteLinksMs = elapsed(t);
+    out.rewriteErrors = errors.length;
+  } finally {
+    rmSync(copy.base, { recursive: true, force: true });
+  }
+
+  // End-to-end service rename on another throwaway copy.
+  copy = tempCopy(ROOT);
+  try {
+    const service = makeService(copy.base);
+    await service.init();
+    t = performance.now();
+    const opened = await service.openNotebookPath(copy.root, 'open');
+    out.serviceOpenMs = elapsed(t);
+    const ws = service.requireWorkspace(opened.snapshot.workspaceId);
+    t = performance.now();
+    const result = await service.rename(ws, 'Personajes/Amigos/Sancho Panza', 'Escudero Fiel');
+    out.serviceRenameMs = elapsed(t);
+    out.serviceRenameNewBase = result.change?.newBase;
+  } finally {
+    rmSync(copy.base, { recursive: true, force: true });
+  }
+
+  console.log(JSON.stringify(out, null, 2));
+}
+
+await main();

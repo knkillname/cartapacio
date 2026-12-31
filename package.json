@@ -26,6 +26,9 @@
     "check:scenarios": "node --import tsx scripts/coverage/check-spec-coverage.ts",
     "check:scenarios:links": "node --import tsx scripts/coverage/check-spec-coverage.ts --links-only",
     "update:scenario-baseline": "node --import tsx scripts/coverage/check-spec-coverage.ts --update-baseline",
+    "bench:don-quijote": "node --import tsx scripts/bench/bench-don-quijote.ts",
+    "bench:don-quijote:compare": "node --import tsx scripts/bench/compare-don-quijote.ts",
+    "bench:don-quijote:generate": "node scripts/bench/generate-don-quijote.mjs",
     "verify:platform": "bash scripts/verify/verify-platform.sh"
   },
   "dependencies": {
