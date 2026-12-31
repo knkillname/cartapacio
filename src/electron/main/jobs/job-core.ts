@@ -8,7 +8,7 @@ import type { PageNode } from '../../../core/model/types.js';
 import { asRelPath, type RelPath } from '../../../core/model/paths.js';
 import type { JobRequest } from '../../../core/ports/jobs.js';
 import type { SearchBatch } from '../../../core/search/search.js';
-import { searchBatches } from '../../../core/search/search.js';
+import { SearchIndex, loadIndexedBody, searchBatches } from '../../../core/search/search.js';
 import { scanNotebook } from '../../../core/notebook/scan.js';
 import { reconcileNotebook } from '../../../core/notebook/reconcile.js';
 import { collectPendingTasks } from '../../../core/tasks/index.js';
@@ -34,6 +34,7 @@ export interface SearchJobInput {
   generation: number;
   ignoredFolders: string[];
   batchPages?: number;
+  index?: IndexSnapshot | null;
 }
 
 /** Input for task collection jobs. */
@@ -113,9 +114,6 @@ export async function executeJob(
       const input = request.input as SearchJobInput;
       const opened = await openJobStorage(input.workspaceKind ?? 'folder', input.root);
       try {
-        const pages = await scanNotebook(opened.storage, ignoredPaths(input.ignoredFolders), {
-          shouldCancel: isCancelled
-        });
         let count = 0;
         const searchOptions = {
           generation: input.generation,
@@ -126,7 +124,17 @@ export async function executeJob(
           },
           ...(input.batchPages !== undefined ? { batchPages: input.batchPages } : {})
         };
-        await searchBatches(opened.storage, pages, input.query, searchOptions);
+        if (input.index) {
+          await SearchIndex.fromSnapshot(input.index).search(input.query, {
+            ...searchOptions,
+            getBody: (ref) => loadIndexedBody(opened.storage, ref)
+          });
+        } else {
+          const pages = await scanNotebook(opened.storage, ignoredPaths(input.ignoredFolders), {
+            shouldCancel: isCancelled
+          });
+          await searchBatches(opened.storage, pages, input.query, searchOptions);
+        }
         if (isCancelled()) throw new Error('cancelled');
         return { count };
       } finally {

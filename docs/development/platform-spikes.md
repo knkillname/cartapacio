@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-31T01:00:00+00:00
+updated: 2026-12-31T01:15:00+00:00
 tags:
   - documentation
   - development
@@ -191,6 +191,10 @@ This page records the platform decisions that bound the Electron + Vue + TypeScr
 ## Indexed workspace link graph and tag index
 
 - Decision: Each open workspace owns a disposable in-memory `WorkspaceIndex` split into `LinkGraph` (classified page links plus lexical rewrite targets and reverse backlinks) and `TagIndex` (tag-to-page membership), serialized per generation and updated stat-incrementally from scanned pages on reconcile, mutation refresh, and Properties queries. Link classification and symlink/pending probes are memoized per resolved target for one update generation via `LinkClassificationCache`. Large plain bodies without link syntax skip Markdown parsing. `computePageInformation` reads indexed adjacency and only the target note body; `rewriteLinks`/`rewriteAssetLinks` select candidate sources from indexed rewrite targets when an index is available, falling back to scan plus prefilter otherwise. Nothing is persisted or written inside notebooks. On the Don Quijote benchmark (`npm run bench:don-quijote:compare -- HEAD`), warm `service.pageProperties` dropped from 5696 ms to 2.58 ms, standalone `computePageInformation` from 3127 ms to 254.5 ms, and `service.rename` from 203.4 ms to 66.9 ms, with identical 18 backlinks / 68 related pages; open-time graph construction added ~380 ms to service open.
+
+## Indexed tolerant search postings
+
+- Decision: `SearchIndex` builds disposable word postings and a sorted vocabulary from cached `IndexSnapshot` normalized titles/bodies instead of rereading/normalizing every note during queries. Exact/prefix/substring candidates union postings for vocabulary words containing the token; fuzzy candidates apply the existing OSA edit-distance rule over length-bounded vocabulary words, and only intersected candidate pages are verified against preserved normalized metadata for rank/snippet parity. Pending-title matches avoid body reads; snippets load original bodies lazily only for matched pages needing a span. `replacePage`/`removePage` maintain postings incrementally, service saves update the workspace snapshot immediately, and search jobs consume the snapshot with cancellation/generation batching; without a snapshot the original disk path remains the fallback. No second persistent cache or in-notebook file is created. On the Don Quijote benchmark (`npm run bench:don-quijote:compare -- HEAD`), `searchFinal` dropped from 1279.6 ms to 334.6 ms (3.82×, 236 identical results) and `service.startSearch` from 1200.3 ms to 281.5 ms (4.26×, 226 identical results).
 
 ## Job isolation, cancellation, and serialization
 

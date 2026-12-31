@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-31T01:00:00+00:00
+updated: 2026-12-31T01:15:00+00:00
 tags:
   - documentation
   - development
@@ -11,7 +11,7 @@ tags:
 
 # Spec Parity Audit
 
-This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 37 specifications, 374 requirements, and 1265 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
+This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 37 specifications, 375 requirements, and 1270 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
 
 ## Specification coverage
 
@@ -36,7 +36,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `notebook-configuration` | 13 | 61 | `tests/unit-core/config.test.ts`, `tests/unit-core/productivity-layout.test.ts`, `tests/component/settings.test.ts`, `tests/component/scenario-nav-config-journal.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/electron/scenario-startup-config.test.ts`, `tests/docs.test.ts` | Automated flows plus host UI checklist |
 | `notebook-interface` | 22 | 78 | `tests/component/notebook-ui.test.ts`, `tests/component/shell.test.ts`, `tests/component/scenario-nav-shell.test.ts`, `tests/component/scenario-access-keys.test.ts`, `tests/component/location-breadcrumbs.test.ts`, `tests/component/appearance-i18n.test.ts`, `tests/component/settings.test.ts`, `tests/e2e/scenario-ui.spec.ts` | Host compositor, keyboard/access-key and responsive-window checks |
 | `notebook-performance` | 10 | 31 | `tests/unit-core/search.test.ts`, `tests/electron/jobs.test.ts`, `tests/electron/scenario-content-performance.test.ts`, `tests/electron/watcher-reconcile.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/unit-core/workspace-index.test.ts` | Host UI responsiveness and spinner timing observation |
-| `notebook-search` | 6 | 24 | `tests/unit-core/search.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/electron/jobs.test.ts`, `tests/electron/notebook-service.test.ts` | Screen-reader/keyboard interaction and visual placeholder checks |
+| `notebook-search` | 7 | 29 | `tests/unit-core/search.test.ts`, `tests/unit-core/search-index.test.ts`, `tests/component/search-tasks.test.ts`, `tests/component/app-search-tasks.test.ts`, `tests/electron/jobs.test.ts`, `tests/electron/notebook-service.test.ts` | Screen-reader/keyboard interaction and visual placeholder checks |
 | `notebook-trash` | 8 | 32 | `tests/unit-core/notebook-core.test.ts`, `tests/unit-core/storage.test.ts`, `tests/component/trash-recovery.test.ts`, `tests/component/resources.test.ts`, `tests/electron/notebook-service.test.ts` | Automated flows plus host UI checklist |
 | `notebook-workspace` | 8 | 39 | `tests/unit-core/paths.test.ts`, `tests/unit-core/notebook-core.test.ts`, `tests/component/notebook-ui.test.ts`, `tests/electron/lifecycle.test.ts`, `tests/electron/notebook-service.test.ts` | Automated flows plus host UI checklist |
 | `page-information` | 10 | 36 | `tests/unit-core/page-info.test.ts`, `tests/component/properties.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/unit-core/workspace-index.test.ts` | Screen-reader/collapse/high-contrast dialog checks |

@@ -13075,3 +13075,63 @@ scenarios:
         file: tests/unit-core/workspace-index.test.ts
         title: WorkspaceIndex link graph and tag index uses graph candidates to rewrite
           only referencing notes and assets
+  - spec: notebook-search
+    requirement: Indexed tolerant search postings
+    scenario: Query uses postings instead of disk bodies
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/search-index.test.ts
+        title: Indexed tolerant search postings answers title-only or pending searches
+          from indexed postings without reading bodies
+      - type: test
+        runner: vitest
+        file: tests/unit-core/search-index.test.ts
+        title: Indexed tolerant search postings matches reference search results and
+          snippets for exact, prefix, substring, and typos
+  - spec: notebook-search
+    requirement: Indexed tolerant search postings
+    scenario: Exact and prefix matches are accelerated
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/search-index.test.ts
+        title: Indexed tolerant search postings matches reference search results and
+          snippets for exact, prefix, substring, and typos
+  - spec: notebook-search
+    requirement: Indexed tolerant search postings
+    scenario: Typo tolerance uses candidate vocabulary
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/search-index.test.ts
+        title: Indexed tolerant search postings matches reference search results and
+          snippets for exact, prefix, substring, and typos
+  - spec: notebook-search
+    requirement: Indexed tolerant search postings
+    scenario: Index invalidation follows mutations and external changes
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/search-index.test.ts
+        title: Indexed tolerant search postings updates postings incrementally on
+          replace and remove
+      - type: test
+        runner: vitest
+        file: tests/electron/search-index-service.test.ts
+        title: service indexed search invalidation uses the workspace snapshot and
+          updates it after save and external refresh
+  - spec: notebook-search
+    requirement: Indexed tolerant search postings
+    scenario: Index stays outside notebooks and cancellable
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/search-index.test.ts
+        title: Indexed tolerant search postings keeps document parity and incremental
+          cancellation/batches
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-content-performance.test.ts
+        title: notebook performance safety scenarios never writes cache, index, or
+          manifest files inside the notebook folder

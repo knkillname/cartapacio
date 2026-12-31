@@ -2,7 +2,9 @@
 
 import type { IndexSnapshot } from '../../../core/search/snapshot.js';
 import { loadIndexSnapshot } from '../../../core/search/index-cache.js';
-import { WorkspaceIndex } from '../../../core/notebook/index.js';
+import { createIndexedPage, normalizeText } from '../../../core/search/index.js';
+import { WorkspaceIndex, pageDisplayTitle } from '../../../core/notebook/index.js';
+import type { SavePageResult } from '../../../core/model/app.js';
 import type { PageNode, WorkspaceId } from '../../../core/model/types.js';
 import type { WorkspaceRecord } from '../ipc/router.js';
 import type { StorageAdapter } from '../../../core/ports/storage.js';
@@ -47,6 +49,32 @@ export async function createActiveWorkspace(
     stopWatcher: null,
     trashStore
   };
+}
+
+/** Apply saved-page state to archive tracking and the disposable search index. */
+export function applySavedPageState(
+  ws: ActiveWorkspace,
+  saved: Extract<SavePageResult, { status: 'saved' }>
+): void {
+  ws.archiveExternallyChanged = false;
+  if (!ws.index || ws.index.workspaceKey !== ws.workspaceKey) return;
+  const entry = createIndexedPage({
+    basePath: saved.basePath,
+    contentPath: saved.contentPath,
+    pending: false,
+    title: pageDisplayTitle(saved.basePath),
+    stat: {
+      kind: 'file',
+      size: saved.baseline.size,
+      mtimeMs: saved.baseline.mtimeMs
+    },
+    contentHash: saved.baseline.hash,
+    normalizedText: normalizeText(saved.body)
+  });
+  const pages = ws.index.pages.some((page) => page.basePath === entry.basePath)
+    ? ws.index.pages.map((page) => (page.basePath === entry.basePath ? entry : page))
+    : [...ws.index.pages, entry];
+  ws.index = { ...ws.index, generatedAt: Date.now(), pages };
 }
 
 /** Refresh one workspace's disposable link/tag index after a scan/reconcile. */

@@ -90,7 +90,7 @@ import {
   normalizeDiagnostics,
   nowIso
 } from './presentation.js';
-import { createActiveWorkspace, syncWorkspaceIndex } from './workspace.js';
+import { applySavedPageState, createActiveWorkspace, syncWorkspaceIndex } from './workspace.js';
 import { IndexCacheWriter, indexSnapshotChanged } from './index-cache-writer.js';
 import { WatchRecovery } from './watch-recovery.js';
 import { validateNotebookRoot } from './root-validation.js';
@@ -106,7 +106,6 @@ import {
 } from './workspace-storage.js';
 import { watchArchiveWorkspace } from './archive-watcher.js';
 import { movePageOperation, renamePageOperation } from './page-mutations.js';
-
 /** Notification callback emitted to the renderer. */
 export type EmitCallback = (
   type: IpcEventType,
@@ -607,7 +606,7 @@ export class NotebookService {
           touch: (contentPath) => this.touchStateForPage(ws, String(contentPath))
         })
       );
-      if (result.status === 'saved') ws.archiveExternallyChanged = false;
+      if (result.status === 'saved') applySavedPageState(ws, result);
       return result;
     } catch (error) {
       if (ws.kind === 'archive' && error instanceof Error && error.message.includes('ECONFLICT')) {
@@ -977,7 +976,8 @@ export class NotebookService {
         workspaceKind: ws.kind,
         query,
         generation,
-        ignoredFolders: ws.ignoredFolders.map(String)
+        ignoredFolders: ws.ignoredFolders.map(String),
+        ...(ws.index ? { index: ws.index } : {})
       }
     };
     const handle = this.jobRunner.run(request, {

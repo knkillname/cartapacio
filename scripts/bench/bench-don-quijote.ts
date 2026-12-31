@@ -85,7 +85,7 @@ async function main(): Promise<void> {
   out.reconcileWarmUpdated = second.updatedEntries;
 
   t = performance.now();
-  const searchResults = await searchFinal(storage, pages, 'molinos');
+  const searchResults = await searchFinal(storage, pages, 'molinos', second.index);
   out.searchFinalMs = elapsed(t);
   out.searchResults = searchResults.length;
 
@@ -177,6 +177,19 @@ async function main(): Promise<void> {
     const warmProperties = await service.pageProperties(ws, 'Personajes/Amigos/Sancho Panza');
     out.servicePropertiesWarmMs = elapsed(t);
     out.servicePageInfoRelated = warmProperties.pageInformation.related.length;
+    t = performance.now();
+    const searchCount = await new Promise<number>((resolve, reject) => {
+      let count = 0;
+      service.startSearch(ws, 'bench-search', 'molinos', 1, {
+        onBatch: (batch) => {
+          count += (batch as { results: unknown[] }).results.length;
+        },
+        onDone: (info) => (info.error ? reject(new Error(info.error)) : resolve(count)),
+        registerCancel: () => undefined
+      });
+    });
+    out.serviceSearchMs = elapsed(t);
+    out.serviceSearchResults = searchCount;
     t = performance.now();
     const result = await service.rename(ws, 'Personajes/Amigos/Sancho Panza', 'Escudero Fiel');
     out.serviceRenameMs = elapsed(t);
