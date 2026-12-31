@@ -163,7 +163,10 @@ export async function renamePage(
       : joinRelPath(parent, asRelPath(slugifyTitle(newTitle)));
   const newContentPath = pageContentPath(newBase);
 
-  if (newBase === base) return { oldBase: base, newBase };
+  // Avoid platform-dependent case-only renames (especially on case-insensitive filesystems).
+  if (newBase === base || newBase.toLowerCase() === base.toLowerCase()) {
+    return { oldBase: base, newBase: base };
+  }
 
   if ((await exists(storage, newContentPath)) || (await exists(storage, newBase))) {
     throw new NotebookError('already-exists', 'A page with that name already exists', newBase);

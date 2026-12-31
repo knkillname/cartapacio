@@ -51,7 +51,7 @@ The sidebar MUST open a context menu for every page row from secondary click or 
 - **THEN** pending changes are saved like Done before the action dialog opens and no Save / Discard / Cancel dialog is shown
 
 ### Requirement: Rename a note
-The user MUST be able to rename an open page by committing its inline title field or rename another page through the sidebar `Rename Page` dialog. Rename MUST apply the title's escaped slug to the `.md` file when present and the same-named bundle folder when present, including assets and subpages, preserve body and non-title metadata, and reject collisions or partial overwrites. Rename MUST NOT write or update a YAML `title` field.
+The user MUST be able to rename an open page from the inline title field or sidebar `Rename Page` dialog. Rename MUST apply the title's escaped slug to the `.md` file and bundle folder, preserve body and non-title metadata, reject collisions, and not write YAML `title`. A slug differing from the existing base only by case MUST keep existing filename casing.
 
 #### Scenario: Rename succeeds
 - **WHEN** the user commits a new title for an open page or confirms a new title in the sidebar rename dialog
@@ -72,6 +72,10 @@ The user MUST be able to rename an open page by committing its inline title fiel
 #### Scenario: Rename collision is rejected
 - **WHEN** a page with the resulting file or folder name already exists in the parent folder
 - **THEN** no file or folder is overwritten, an inline error appears in the inline title field or active dialog, and the original page stays unchanged
+
+#### Scenario: Case-only slug keeps existing filename casing
+- **WHEN** a page base is `Pending` and a committed title produces the escaped slug `pending`
+- **THEN** no rename occurs, the page keeps `Pending` as its base and filename, and its display title remains `Pending`
 
 ### Requirement: Move a note
 The user MUST be able to move a page through the `Move Page` dialog to another page's subpage folder or the notebook root while preserving its content, subpages, and assets. The application MUST move the `.md` content file when present and the same-named bundle folder when present together, reject collisions, same-location moves, and moves into the page's own descendant.

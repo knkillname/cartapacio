@@ -1203,6 +1203,15 @@ scenarios:
         title: page management dialogs and context menu renders rename dialog with
           initial focus and inline error, emitting submit/cancel
   - spec: note-management
+    requirement: Rename a note
+    scenario: Case-only slug keeps existing filename casing
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/scenario-nav-management-tasks.test.ts
+        title: note management scenarios keeps existing filename casing for case-only title
+          slugs
+  - spec: note-management
     requirement: Move a note
     scenario: Move succeeds
     evidence:
@@ -8003,7 +8012,7 @@ scenarios:
         runner: vitest
         file: tests/unit-core/scenario-content-notes.test.ts
         title: markdown note metadata and heading preservation writes valid
-          created/updated timestamps in new note metadata
+          created/updated timestamps without title metadata in new notes
   - spec: markdown-notes
     requirement: New note body title heading
     scenario: Renaming does not rewrite the body heading

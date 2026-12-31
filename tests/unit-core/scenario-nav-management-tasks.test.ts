@@ -31,6 +31,15 @@ describe('note management scenarios', () => {
     expect(await storage.stat(asRelPath('projects/Child.md'))).toMatchObject({ kind: 'file' });
   });
 
+  it('keeps existing filename casing for case-only title slugs', async () => {
+    const storage = new MemoryStorageAdapter();
+    storage.seedFile(asRelPath('Pending.md'), noteText('Pending', '# Pending\n'));
+    const change = await renamePage(storage, asRelPath('Pending'), 'Pending', NOW);
+    expect(change).toEqual({ oldBase: 'Pending', newBase: 'Pending' });
+    expect(await storage.stat(asRelPath('Pending.md'))).toMatchObject({ kind: 'file' });
+    expect(await storage.stat(asRelPath('pending.md'))).toBeNull();
+  });
+
   it('keeps subpages and assets together when moving a page bundle', async () => {
     const storage = new MemoryStorageAdapter();
     await createNoteWithTemplate(storage, null, 'Target', NOW);

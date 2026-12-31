@@ -649,8 +649,8 @@ describe('MCP stdio server integration', () => {
         body: '# Pending\n\nMaterialized by MCP.\n'
       });
       expect(materialized.body).toContain('Materialized by MCP.');
-      expect(String(materialized.path)).toBe('pending');
-      expect(existsSync(join(first, 'pending.md'))).toBe(true);
+      expect(String(materialized.path)).toBe('Pending');
+      expect(existsSync(join(first, 'Pending.md'))).toBe(true);
 
       const created = await call('create_page', {
         workspaceId: firstId,

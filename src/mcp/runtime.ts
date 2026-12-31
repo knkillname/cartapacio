@@ -335,11 +335,12 @@ export class McpRuntime {
       const wantedTitle = input.title;
       const parent = parentPath(basePath);
       const desiredBase = joinRelPath(parent, asRelPath(slugifyTitle(wantedTitle)));
+      const desiredLower = String(desiredBase).toLowerCase();
       const occupied = flattenPages(target.ws.pages).some(
-        (page) => page.basePath !== basePath && page.basePath === desiredBase
+        (page) => page.basePath !== basePath && page.basePath.toLowerCase() === desiredLower
       );
       if (occupied) throw new McpError('conflict', 'A page with that name already exists');
-      if (desiredBase !== basePath) {
+      if (desiredLower !== String(basePath).toLowerCase()) {
         if (current.pending) {
           const renamed = await this.service.rename(target.ws, String(basePath), wantedTitle);
           basePath = asRelPath(String(renamed.change?.newBase ?? basePath));
