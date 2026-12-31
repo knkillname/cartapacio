@@ -1,7 +1,5 @@
 /** Bounded stat-keyed content-hash cache owned by one storage adapter. */
 
-import { sep } from 'node:path';
-
 /** File identity fields used to validate a cached content hash. */
 export interface HashStatIdentity {
   /** File size in bytes. */
@@ -56,9 +54,10 @@ export class HashCache {
 
   /** Drop a path and all descendants, used for directory renames/removals. */
   invalidateTree(path: string): void {
-    const prefix = path.endsWith(sep) ? path : `${path}${sep}`;
     for (const key of [...this.entries.keys()]) {
-      if (key === path || key.startsWith(prefix)) this.entries.delete(key);
+      if (key === path || key.startsWith(`${path}/`) || key.startsWith(`${path}\\`)) {
+        this.entries.delete(key);
+      }
     }
   }
 
