@@ -87,7 +87,10 @@ describe('Don Quijote performance benchmark corpus', () => {
       'serviceTasksFirstMs',
       'serviceTasksWarmMs',
       'serviceSearchMs',
-      'serviceRenameMs'
+      'serviceRenameMs',
+      'storageBaselineWarmMs',
+      'storageHashWarmMs',
+      'storageSaveLargeMs'
     ]) {
       expect(benchmark, metric).toContain(metric);
     }

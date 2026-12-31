@@ -23,6 +23,7 @@ vi.mock('node:fs', async (importOriginal) => {
 import { asRelPath } from '../../src/core/model/index.js';
 import { NOTE_MIME } from '../../src/core/document/index.js';
 import { NodeStorageAdapter } from '../../src/electron/main/adapters/node-storage.js';
+import { AsyncStorageIoExecutor } from '../../src/electron/main/adapters/storage-io-executor.js';
 
 const NOW = '2026-12-26T00:00:00+00:00';
 const temps: string[] = [];
@@ -50,7 +51,13 @@ function encode(text: string): Uint8Array {
 describe('durable atomic note replacement failures', () => {
   it('leaves the original note unchanged and removes temporary files when replacement fails', async () => {
     const root = tempDir();
-    const storage = new NodeStorageAdapter(root);
+    class RenameFailExecutor extends AsyncStorageIoExecutor {
+      override rename(from: string, to: string): Promise<void> {
+        if (failures.renameSync) return Promise.reject(new Error('simulated rename failure'));
+        return super.rename(from, to);
+      }
+    }
+    const storage = new NodeStorageAdapter(root, { executor: new RenameFailExecutor() });
     const target = asRelPath('Page.md');
     const original = note('Page', '# Page\n\nOriginal body.\n');
     await storage.writeAtomic(target, encode(original), { preserveMode: true });

@@ -130,6 +130,35 @@ async function main(): Promise<void> {
     out.normalizeLargestNoteMs = elapsed(t);
   }
 
+  if (largest) {
+    const storageCopy = tempCopy(ROOT);
+    try {
+      const copyStorage = new NodeStorageAdapter(storageCopy.root);
+      const largeRel = asRelPath(`${largest.basePath}.md`);
+      const bytes = new Uint8Array(readFileSync(join(storageCopy.root, largeRel)));
+      t = performance.now();
+      const coldBaseline = await copyStorage.baseline(largeRel);
+      out.storageBaselineColdMs = elapsed(t);
+      t = performance.now();
+      const warmBaseline = await copyStorage.baseline(largeRel);
+      out.storageBaselineWarmMs = elapsed(t);
+      t = performance.now();
+      await copyStorage.hash(largeRel);
+      out.storageHashWarmMs = elapsed(t);
+      const modified = new Uint8Array(bytes);
+      modified[0] = modified[0] === 97 ? 98 : 97;
+      t = performance.now();
+      await copyStorage.writeAtomic(largeRel, modified, {
+        expected: warmBaseline,
+        preserveMode: true
+      });
+      out.storageSaveLargeMs = elapsed(t);
+      out.storageBaselineHashLength = coldBaseline.hash.length;
+    } finally {
+      rmSync(storageCopy.base, { recursive: true, force: true });
+    }
+  }
+
   const cacheDir = mkdtempSync(join(tmpdir(), 'dq-index-cache-'));
   try {
     const cacheStorage = new NodeStorageAdapter(cacheDir, { create: true });

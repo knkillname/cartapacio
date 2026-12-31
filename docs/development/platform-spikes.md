@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-31T01:30:00+00:00
+updated: 2026-12-31T01:45:00+00:00
 tags:
   - documentation
   - development
@@ -199,6 +199,10 @@ This page records the platform decisions that bound the Electron + Vue + TypeScr
 ## Lexical task scanning and workspace task cache
 
 - Decision: Added `src/core/document/lexical-list.ts` as the shared linear list/task scanner: a fast `[ ]`/`[x]`/`[X]` probe skips unrelated huge bodies, fence state and nesting/indent tracking exclude code blocks, and blockquote/nested lists preserve exact marker offsets, checked state, and trimmed text. `extractTasks` uses this scanner unless a legacy AST root is supplied, and productivity `scanTopLevelListItems` re-exports the same shared utility. `WorkspaceIndex` caches each valid page's lexical task entries by stat identity and invalidates them on changed/removed/unreadable pages; service task collection refreshes the index and reads cached summaries instead of bodies, while fallback collection still scans unindexed/malformed notes safely. On Don Quijote (`npm run bench:don-quijote:compare -- HEAD`), direct `collectPendingTasks` dropped from 2377.4 ms to 101.8 ms (23.36×) and service `collectTasks` from 2284.0 ms to 36.3 ms first / 34.7 ms warm (62.88×/64.81×), with identical 305 pending tasks.
+
+## Storage hash cache and async large-file I/O
+
+- Decision: `NodeStorageAdapter` owns a bounded `HashCache` keyed by path plus size/mtime/inode, reuses cached hashes in `baseline()`, `hash()`, and expected-conflict checks, updates entries after successful atomic writes, and invalidates on stat mismatches, rename/remove/tree operations, explicit `invalidateHashes()`, and watcher refreshes in `NotebookService`. Heavy hashing runs in a lazy worker thread with an async WebCrypto fallback; large writes/file fsync use async filesystem operations, while small files keep a synchronous fast path. `StorageIoExecutor` is injectable for failure/durability tests and exposes explicit `close()` cleanup; atomic temp/fsync/rename, exclusive-create fallback, permission preservation, rollback cleanup, and conflict semantics are unchanged. On the Don Quijote 8.9 MB manuscript (`npm run bench:don-quijote:compare -- HEAD`), warm baseline reuse dropped 11.86 ms → 0.07 ms (169.43×), warm hash 13.77 ms → 0.03 ms (459×), and large save 15.02 ms → 9.03 ms (1.66×) with identical 64-hex digests; cold first hash includes ~32 ms lazy worker startup.
 
 ## Job isolation, cancellation, and serialization
 

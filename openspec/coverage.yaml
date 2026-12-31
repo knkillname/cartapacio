@@ -13186,3 +13186,44 @@ scenarios:
         file: tests/unit-core/lexical-tasks.test.ts
         title: shared lexical list and task scanner excludes code fences, indented
           code, and checkbox-like paragraphs
+  - spec: notebook-performance
+    requirement: Cached hashing and non-blocking file I/O
+    scenario: Unchanged file avoids duplicate hashing
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/storage-hash-cache.test.ts
+        title: NodeStorageAdapter hash cache and async I/O reuses hashes for baseline,
+          hash, and expected conflicts and updates after own writes
+  - spec: notebook-performance
+    requirement: Cached hashing and non-blocking file I/O
+    scenario: External change invalidates cached hash
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/storage-hash-cache.test.ts
+        title: NodeStorageAdapter hash cache and async I/O invalidates on external
+          changes, fast stat mismatches, and watcher invalidation
+  - spec: notebook-performance
+    requirement: Cached hashing and non-blocking file I/O
+    scenario: Own save updates cache atomically
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/storage-hash-cache.test.ts
+        title: NodeStorageAdapter hash cache and async I/O reuses hashes for baseline,
+          hash, and expected conflicts and updates after own writes
+  - spec: notebook-performance
+    requirement: Cached hashing and non-blocking file I/O
+    scenario: Large-note save stays responsive
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/storage-hash-cache.test.ts
+        title: NodeStorageAdapter hash cache and async I/O hashes and saves large
+          files through the async executor with cache updates
+      - type: test
+        runner: vitest
+        file: tests/electron/storage-hash-cache.test.ts
+        title: NodeStorageAdapter hash cache and async I/O propagates fsync failures
+          cleanly and leaves original file and temp artifacts safe

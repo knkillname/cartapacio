@@ -332,6 +332,7 @@ export class NotebookService {
   private async handleWatch(ws: ActiveWorkspace, force = false): Promise<void> {
     if (!this.workspaces.has(ws.record.id)) return;
     if (!force && Date.now() < ws.suppressUntil) return;
+    if (ws.storage instanceof NodeStorageAdapter) ws.storage.invalidateHashes();
     try {
       const previous = ws.generation;
       await this.refreshWorkspace(ws);
