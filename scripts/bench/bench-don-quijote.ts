@@ -23,6 +23,7 @@ import { parseMarkdown } from '../../src/core/document/markdown.js';
 import { rewriteLinks } from '../../src/core/links/index.js';
 import { asRelPath, asWorkspaceId } from '../../src/core/model/index.js';
 import {
+  WorkspaceIndex,
   computePageInformation,
   reconcileNotebook,
   renamePage,
@@ -123,8 +124,12 @@ async function main(): Promise<void> {
     someday: asRelPath('Bitácora/Algún día'),
     projectsFolder: asRelPath('Historias')
   };
+  const overviewIndex = new WorkspaceIndex();
+  await overviewIndex.update(storage, pages, []);
   t = performance.now();
-  const overview = await readProductivityOverview(storage, pages, layout, NOW);
+  const overview = await readProductivityOverview(storage, pages, layout, NOW, {
+    workspaceIndex: overviewIndex
+  });
   out.productivityOverviewMs = elapsed(t);
   out.productivityProjects = overview.projects.length;
 

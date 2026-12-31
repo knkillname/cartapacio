@@ -85,7 +85,10 @@ export class ProductivityService {
   async overview(ws: ActiveWorkspace): Promise<ProductivityOverview> {
     const layout = this.layoutFor(ws);
     try {
-      return await readProductivityOverview(ws.storage, ws.pages, layout, nowIso());
+      await ws.workspaceIndex.update(ws.storage, ws.pages, ws.ignoredFolders);
+      return await readProductivityOverview(ws.storage, ws.pages, layout, nowIso(), {
+        workspaceIndex: ws.workspaceIndex
+      });
     } catch (error) {
       this.mapError(error);
     }

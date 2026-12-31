@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-31T02:15:00+00:00
+updated: 2026-12-31T02:30:00+00:00
 tags:
   - documentation
   - development
@@ -211,6 +211,10 @@ This page records the platform decisions that bound the Electron + Vue + TypeScr
 ## Incremental ZIP archive commits
 
 - Decision: `ZipStorageAdapter` retains raw compressed `ZipEntryRecord` data/metadata for unchanged entries, including directory records, and stages renamed existing entries as renamed raw record clones instead of decompressing/recompressing them. Commits build ordered archive chunks without a full in-memory concat, deflate large staged payloads on the libuv thread pool, write/fsync large archives through an injectable streaming `ZipArchiveExecutor`, and validate the current archive fingerprint once immediately before the main-process atomic rename while still checking the writer lock token. Small archives keep a synchronous write/hash fast path; temp files are unlinked on any failure and staged state rolls back through `withMutation`. On the Don Quijote ZIP workspace (`npm run bench:don-quijote:compare -- HEAD`), renaming the 8.9 MB manuscript entry dropped from 145.68 ms to 4.71 ms (30.93×) with identical compressed payload preservation.
+
+## Indexed productivity overview summaries
+
+- Decision: `WorkspaceIndex` now stores a compact `ProductivityPageSummary` per stat-indexed page (project metadata/diagnostic, active-project parsed actions) extracted with the shared lexical list/task scanner and metadata parsers; `readProductivityOverview` still reads configured inbox/someday/actions/waiting notes fresh, then consumes indexed project summaries for all other visible pages and falls back to fresh parsing for unindexed/malformed notes. Mutations, saves, watcher refresh, rename and delete invalidate/update summaries through the same WorkspaceIndex hook, summaries are cloned before returning action objects, and no shadow/notebook-local files are written. On Don Quijote (`npm run bench:don-quijote:compare -- HEAD`), `readProductivityOverview` dropped from 63.30 ms to 0.98 ms (64.59×) with identical results.
 
 ## Job isolation, cancellation, and serialization
 

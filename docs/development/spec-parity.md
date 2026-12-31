@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-31T02:15:00+00:00
+updated: 2026-12-31T02:30:00+00:00
 tags:
   - documentation
   - development
@@ -11,7 +11,7 @@ tags:
 
 # Spec Parity Audit
 
-This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 37 specifications, 379 requirements, and 1285 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
+This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 37 specifications, 380 requirements, and 1288 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
 
 ## Specification coverage
 
@@ -22,7 +22,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `debian-packaging` | 5 | 16 | `tests/electron/release-packaging.test.ts`, `tests/electron/release-readiness.test.ts`, `tests/electron/mcp-stdio.test.ts`; `scripts/release/linux/build-deb.sh` md5sums + dpkg-shlibdeps; release dry run evidence | Packaged .deb install/removal smoke on Ubuntu 26.04 host |
 | `development-environment` | 8 | 12 | `tests/electron/release-readiness.test.ts`; `tests/electron/release-packaging.test.ts`; devcontainer JSON/Dockerfile checks | Devcontainer rebuild and host Wayland/D-Bus session |
 | `github-markdown` | 7 | 20 | `tests/unit-core/github-markdown.test.ts`, `tests/component/github-markdown.test.ts`, `tests/unit-core/github-markdown-i18n.test.ts`, `tests/electron/github-markdown.test.ts`, `tests/e2e/app.spec.ts` | Host theme/contrast, keyboard details control, and offline no-network visual checks |
-| `internationalization` | 12 | 36 | `tests/unit-core/i18n.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/unit-core/productivity-i18n.test.ts`, `tests/unit-core/errors-presentation.test.ts`, `tests/component/appearance-i18n.test.ts`, `tests/component/scenario-caps-resources.test.ts`, `tests/electron/locale-adapter.test.ts`, `tests/docs.test.ts` | Host locale data and Orca/dialog visual checks |
+| `internationalization` | 12 | 36 | `tests/unit-core/i18n.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/unit-core/productivity-i18n.test.ts`, `tests/unit-core/productivity-summary.test.ts`, `tests/unit-core/errors-presentation.test.ts`, `tests/component/appearance-i18n.test.ts`, `tests/component/scenario-caps-resources.test.ts`, `tests/electron/locale-adapter.test.ts`, `tests/docs.test.ts` | Host locale data and Orca/dialog visual checks |
 | `journal` | 8 | 22 | `tests/component/journal.test.ts`, `tests/unit-core/notebook-core.test.ts`, `tests/electron/notebook-service.test.ts` | Host date-picker/calendar visual checks under Xvfb or GNOME |
 | `latex-math` | 9 | 27 | `tests/component/math.test.ts`, `tests/unit-core/document.test.ts`, `tests/docs.test.ts` | Visual typography/contrast/high-contrast inspection |
 | `macos-release` | 10 | 21 | `tests/electron/macos-packaging.test.ts`, `tests/electron/scenario-install-macos.test.ts`, `tests/electron/macos-release-workflows.test.ts`, `tests/electron/lifecycle.test.ts`, `tests/electron/locale-adapter.test.ts`, `tests/electron/node-storage.test.ts` | GitHub-hosted macOS arm64/x64 bundle launch, Electron E2E, ad-hoc packaging, Gatekeeper approval guidance, Finder/menu, and installer/update smoke |
@@ -43,7 +43,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `page-metadata` | 4 | 11 | `tests/unit-core/page-info.test.ts`, `tests/component/properties.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/unit-core/scan-efficiency.test.ts`, `tests/electron/watcher-reconcile.test.ts` | Automated flows plus host UI checklist |
 | `page-resources` | 14 | 50 | `tests/unit-core/resources.test.ts`, `tests/component/resources.test.ts`, `tests/component/read-view.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/electron/platform-adapters.test.ts`, `tests/electron/archive-adapters.test.ts`, `tests/electron/ipc-security.test.ts` | OS opener, folder directory, and image rendering visual checks |
 | `page-toc` | 9 | 36 | `tests/component/toc-tables.test.ts`, `tests/unit-core/document.test.ts`, `tests/component/settings.test.ts` | Responsive overlay and keyboard focus/scroll visual checks |
-| `productivity-workflow` | 14 | 65 | `tests/unit-core/productivity-layout.test.ts`, `tests/unit-core/productivity-core.test.ts`, `tests/unit-core/productivity-i18n.test.ts`, `tests/component/productivity-store.test.ts`, `tests/component/productivity-ui.test.ts`, `tests/electron/productivity-service.test.ts`, `tests/electron/mcp-productivity.test.ts`, `tests/e2e/app.spec.ts` | Host keyboard/high-contrast/locale visual checks plus GNOME file chooser checks |
+| `productivity-workflow` | 15 | 68 | `tests/unit-core/productivity-layout.test.ts`, `tests/unit-core/productivity-core.test.ts`, `tests/unit-core/productivity-i18n.test.ts`, `tests/unit-core/productivity-summary.test.ts`, `tests/component/productivity-store.test.ts`, `tests/component/productivity-ui.test.ts`, `tests/electron/productivity-service.test.ts`, `tests/electron/mcp-productivity.test.ts`, `tests/e2e/app.spec.ts` | Host keyboard/high-contrast/locale visual checks plus GNOME file chooser checks |
 | `project-documentation` | 5 | 16 | `tests/docs.test.ts`, `tests/spikes.test.ts` | Docs open in Cartapacio notebook visual check |
 | `reading-themes` | 7 | 28 | `tests/unit-core/theme.test.ts`, `tests/unit-core/storage.test.ts`, `tests/component/appearance-i18n.test.ts`, `tests/component/settings.test.ts`, `tests/component/editor-styling.test.ts`, `tests/component/shell.test.ts` | Visual contrast/theme polarity and large-text checks |
 | `release-installer` | 14 | 46 | `tests/electron/release-packaging.test.ts`, `tests/electron/mcp-stdio.test.ts`, `tests/unit-core/i18n-tooling.test.ts`, `tests/electron/scenario-install-installer.test.ts`, `tests/electron/release-readiness.test.ts`, `tests/docs-scenario-install-documentation.test.ts` | Host apt install/upgrade/remove, GNOME grid launch with user AppArmor profile, and real tag workflow publication |

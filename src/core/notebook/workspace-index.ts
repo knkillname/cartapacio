@@ -6,10 +6,15 @@
 import { extractLinks, parseMarkdown, type MarkdownFeatures } from '../document/markdown.js';
 import { scanTaskEntries, type TaskEntry } from '../document/lexical-list.js';
 import { getTags, parseNote } from '../document/note.js';
+import {
+  extractProductivityPageSummary,
+  type ProductivityPageSummary
+} from '../productivity/summary.js';
 import { LinkClassificationCache, resolveRelativeTarget, schemeOf } from '../links/classify.js';
 import {
   asRelPath,
   compareRelPaths,
+  pageBaseFromContent,
   pageContentPath,
   remapPath,
   type RelPath
@@ -39,6 +44,8 @@ interface ExtractedPageLinks extends LinkGraphEdgeSet {
   tags: string[] | null;
   /** Lexically extracted task entries for this page. */
   tasks: readonly TaskEntry[];
+  /** Compact productivity project/task summary for overview queries. */
+  productivity: ProductivityPageSummary;
 }
 
 /** Cached metadata and adjacency needed to reuse an unchanged source page. */
@@ -84,13 +91,15 @@ function lexicalTarget(sourceRel: RelPath, destination: string): RelPath | null 
 async function extractPageLinks(
   contentPath: RelPath,
   body: string,
+  metadata: Record<string, unknown>,
   tags: string[] | null,
   features: MarkdownFeatures,
   classifier: LinkClassificationCache
 ): Promise<ExtractedPageLinks> {
   const tasks = scanTaskEntries(body);
+  const productivity = extractProductivityPageSummary(contentPath, body, metadata);
   if (!mayContainLinks(body)) {
-    return { pageLinks: [], rewriteTargets: [], tags, tasks };
+    return { pageLinks: [], rewriteTargets: [], tags, tasks, productivity };
   }
   const entries = extractLinks(parseMarkdown(body, features));
   const pageLinks: RelPath[] = [];
@@ -118,7 +127,7 @@ async function extractPageLinks(
       pageLinks.push(pageTarget);
     }
   }
-  return { pageLinks, rewriteTargets, tags, tasks };
+  return { pageLinks, rewriteTargets, tags, tasks, productivity };
 }
 
 /** Collect content-backed pages from the scanned page tree. */
@@ -378,14 +387,23 @@ export class WorkspaceIndex {
     const next = new Map<string, SourceEntry>();
     for (const entry of this.sources.values()) {
       const mappedBase = remapPath(entry.basePath, oldBase, newBase) ?? entry.basePath;
+      const mappedContent = pageContentPath(mappedBase);
       next.set(String(mappedBase), {
         ...entry,
         basePath: mappedBase,
-        contentPath: pageContentPath(mappedBase),
+        contentPath: mappedContent,
         pageLinks: entry.pageLinks.map((target) => remapTargetPath(target, oldBase, newBase)),
         rewriteTargets: entry.rewriteTargets.map((target) =>
           remapTargetPath(target, oldBase, newBase)
-        )
+        ),
+        productivity: {
+          ...entry.productivity,
+          path: mappedContent,
+          actions: entry.productivity.actions.map((action) => ({
+            ...action,
+            notePath: mappedContent
+          }))
+        }
       });
     }
     this.links.remap(oldBase, newBase);
@@ -407,6 +425,13 @@ export class WorkspaceIndex {
   /** Return cached task entries for one valid source page, or null when absent. */
   taskEntries(basePath: RelPath): readonly TaskEntry[] | null {
     return this.sources.get(String(basePath))?.tasks ?? null;
+  }
+
+  /** Return cached productivity summary for one content path, or null when absent. */
+  productivitySummary(contentPath: RelPath): ProductivityPageSummary | null {
+    const base = pageBaseFromContent(contentPath);
+    if (!base) return null;
+    return this.sources.get(String(base))?.productivity ?? null;
   }
 
   /** Return source note content paths that link into a moved page subtree. */
@@ -484,6 +509,7 @@ export class WorkspaceIndex {
       const extracted = await extractPageLinks(
         page.contentPath,
         note.body,
+        note.metadata,
         getTags(note.metadata),
         features,
         classifier

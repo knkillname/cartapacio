@@ -13325,3 +13325,35 @@ scenarios:
         file: tests/electron/zip-codec.test.ts
         title: ZipStorageAdapter live editing rewrites a large-asset archive by
           raw-copying unchanged payloads within a bounded time
+  - spec: productivity-workflow
+    requirement: Indexed productivity overview summaries
+    scenario: Overview reuses project summaries
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/productivity-summary.test.ts
+        title: indexed productivity overview summaries matches a fresh full parse while
+          rereading only configured layout notes
+  - spec: productivity-workflow
+    requirement: Indexed productivity overview summaries
+    scenario: Mutations invalidate affected summaries
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/productivity-summary.test.ts
+        title: indexed productivity overview summaries invalidates summaries after
+          project edits, renames, deletes, and external changes
+  - spec: productivity-workflow
+    requirement: Indexed productivity overview summaries
+    scenario: Malformed metadata and annotations stay accurate
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/productivity-summary.test.ts
+        title: indexed productivity overview summaries matches a fresh full parse while
+          rereading only configured layout notes
+      - type: test
+        runner: vitest
+        file: tests/unit-core/productivity-core.test.ts
+        title: projects, completion, and views builds the overview, separates
+          waiting/scheduled, excludes nested/fenced/inactive, and filters

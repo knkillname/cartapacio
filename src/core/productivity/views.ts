@@ -9,21 +9,24 @@ import type { PageNode } from '../model/types.js';
 import type { StorageAdapter } from '../ports/storage.js';
 import { notePaths, pageDisplayTitle } from '../notebook/slug.js';
 import type { ProductivityLayout } from './layout.js';
-import { parseProjectMetadata, parseTaskText, scanTopLevelListItems } from './metadata.js';
-import type {
-  EnergyLevel,
-  ParsedTaskText,
-  ProductivityDiagnostic,
-  ProjectStatus
-} from './metadata.js';
+import { parseTaskText, scanTopLevelListItems } from './metadata.js';
+import type { EnergyLevel, ProjectStatus } from './metadata.js';
+import {
+  actionFromTask,
+  cloneProductivityAction,
+  extractProductivityPageSummary,
+  taskItems,
+  type ProductivityAction,
+  type ProductivityDiagnosticEntry,
+  type ProductivityPageSummary
+} from './summary.js';
+import type { WorkspaceIndex } from '../notebook/workspace-index.js';
 
-/** Documented `ProductivityDiagnosticEntry` contract. */
-export interface ProductivityDiagnosticEntry extends ProductivityDiagnostic {
-  /** Documented `path` property value. */
-  path: RelPath;
-  /** Documented `lineNumber` property value. */
-  lineNumber?: number;
-}
+export type {
+  ProductivityAction,
+  ProductivityActionKind,
+  ProductivityDiagnosticEntry
+} from './summary.js';
 
 /** Documented `ProductivityInboxItem` contract. */
 export interface ProductivityInboxItem {
@@ -39,49 +42,6 @@ export interface ProductivityInboxItem {
   blockEnd: number;
   /** Documented `blockText` property value. */
   blockText: string;
-}
-
-/** Documented `ProductivityActionKind` type alias. */
-export type ProductivityActionKind = 'next' | 'waiting' | 'scheduled';
-
-/** Documented `ProductivityAction` contract. */
-export interface ProductivityAction {
-  /** Documented `notePath` property value. */
-  notePath: RelPath;
-  /** Documented `noteTitle` property value. */
-  noteTitle: string;
-  /** Documented `sourceKind` property value. */
-  sourceKind: 'project' | 'actions' | 'waiting';
-  /** Documented `kind` property value. */
-  kind: ProductivityActionKind;
-  /** Documented `text` property value. */
-  text: string;
-  /** Documented `lineNumber` property value. */
-  lineNumber: number;
-  /** Documented `blockStart` property value. */
-  blockStart: number;
-  /** Documented `blockEnd` property value. */
-  blockEnd: number;
-  /** Documented `blockText` property value. */
-  blockText: string;
-  /** Documented `markerStart` property value. */
-  markerStart: number;
-  /** Documented `markerEnd` property value. */
-  markerEnd: number;
-  /** Documented `contexts` property value. */
-  contexts: string[];
-  /** Documented `minutes` property value. */
-  minutes: number | null;
-  /** Documented `energy` property value. */
-  energy: EnergyLevel | null;
-  /** Documented `waiting` property value. */
-  waiting: boolean;
-  /** Documented `followUp` property value. */
-  followUp: string | null;
-  /** Documented `scheduled` property value. */
-  scheduled: string | null;
-  /** Documented `diagnostics` property value. */
-  diagnostics: ProductivityDiagnostic[];
 }
 
 /** Documented `ProductivityProject` contract. */
@@ -224,51 +184,51 @@ async function loadOptionalNote(
   return { note, title: noteTitle(note, path) };
 }
 
-/** Documented `actionFromTask`. */
-function actionFromTask(
-  notePath: RelPath,
-  noteTitleValue: string,
-  sourceKind: ProductivityAction['sourceKind'],
-  item: ReturnType<typeof scanTopLevelListItems>[number],
-  parsed: ParsedTaskText,
-  forceWaiting: boolean,
-  diagnostics: ProductivityDiagnosticEntry[]
-): ProductivityAction {
-  const metadata = parsed.metadata;
-  let kind: ProductivityActionKind = 'next';
-  if (metadata.waiting) kind = 'waiting';
-  else if (metadata.scheduled !== null) kind = 'scheduled';
-  else if (forceWaiting) kind = 'waiting';
-  for (const diagnostic of parsed.diagnostics) {
-    diagnostics.push({ ...diagnostic, path: notePath, lineNumber: item.lineNumber });
+/** Apply one project summary to the overview with exact diagnostics/action counts. */
+function applyProjectSummary(
+  summary: ProductivityPageSummary,
+  overview: ProductivityOverview
+): void {
+  const path = summary.path;
+  if (summary.projectDiagnostic) {
+    overview.diagnostics.push({ ...summary.projectDiagnostic, path });
   }
-  return {
-    notePath,
-    noteTitle: noteTitleValue,
-    sourceKind,
-    kind,
-    text: parsed.text || item.content,
-    lineNumber: item.lineNumber,
-    blockStart: item.blockStart,
-    blockEnd: item.blockEnd,
-    blockText: item.blockText,
-    markerStart: item.markerStart ?? 0,
-    markerEnd: item.markerEnd ?? 0,
-    contexts: [...metadata.contexts],
-    minutes: metadata.minutes,
-    energy: metadata.energy,
-    waiting: metadata.waiting || forceWaiting,
-    followUp: metadata.followUp,
-    scheduled: metadata.scheduled,
-    diagnostics: parsed.diagnostics
+  if (!summary.project) return;
+  const project = summary.project;
+  const projectRecord: ProductivityProject = {
+    path,
+    title: summary.title,
+    outcome: project.outcome,
+    status: project.status,
+    openTaskCount: 0,
+    nextActionCount: 0,
+    waitingCount: 0,
+    scheduledCount: 0,
+    stalled: false
   };
-}
-
-/** Documented `taskItems`. */
-function taskItems(note: Note): ReturnType<typeof scanTopLevelListItems> {
-  return scanTopLevelListItems(note.body).filter(
-    (item) => item.task && !item.checked && item.markerStart !== null && item.markerEnd !== null
-  );
+  if (project.status === 'active') {
+    for (const cached of summary.actions) {
+      const action = cloneProductivityAction(cached);
+      for (const diagnostic of action.diagnostics) {
+        overview.diagnostics.push({
+          ...diagnostic,
+          path,
+          lineNumber: action.lineNumber
+        });
+      }
+      projectRecord.openTaskCount += 1;
+      if (action.kind === 'next') projectRecord.nextActionCount += 1;
+      else if (action.kind === 'waiting') projectRecord.waitingCount += 1;
+      else projectRecord.scheduledCount += 1;
+      pushAction(overview, action);
+    }
+  }
+  projectRecord.stalled =
+    projectRecord.status === 'active' &&
+    projectRecord.nextActionCount === 0 &&
+    projectRecord.waitingCount === 0 &&
+    projectRecord.scheduledCount === 0;
+  overview.projects.push(projectRecord);
 }
 
 /** Read all visible notes and derive a complete productivity overview. */
@@ -280,6 +240,8 @@ export async function readProductivityOverview(
   options: {
     /** Documented `shouldCancel` property value. */
     shouldCancel?: () => boolean;
+    /** Optional workspace summary cache avoiding unrelated note reads. */
+    workspaceIndex?: WorkspaceIndex;
   } = {}
 ): Promise<ProductivityOverview> {
   const overview: ProductivityOverview = {
@@ -328,7 +290,7 @@ export async function readProductivityOverview(
   if (!processed.has(layout.actions)) {
     const actionsNote = await loadOptionalNote(storage, layout.actions, now, overview.diagnostics);
     if (actionsNote.note) {
-      for (const item of taskItems(actionsNote.note)) {
+      for (const item of taskItems(actionsNote.note.body)) {
         const parsed = parseTaskText(item.content);
         const action = actionFromTask(
           layout.actions,
@@ -348,7 +310,7 @@ export async function readProductivityOverview(
   if (!processed.has(layout.waiting)) {
     const waitingNote = await loadOptionalNote(storage, layout.waiting, now, overview.diagnostics);
     if (waitingNote.note) {
-      for (const item of taskItems(waitingNote.note)) {
+      for (const item of taskItems(waitingNote.note.body)) {
         const parsed = parseTaskText(item.content);
         const action = actionFromTask(
           layout.waiting,
@@ -369,53 +331,17 @@ export async function readProductivityOverview(
     if (options.shouldCancel?.()) throw new Error('cancelled');
     if (processed.has(path)) continue;
     processed.add(path);
+    const cached = options.workspaceIndex?.productivitySummary(path) ?? null;
+    if (cached) {
+      applyProjectSummary(cached, overview);
+      continue;
+    }
     const loaded = await loadOptionalNote(storage, path, now, overview.diagnostics);
     if (!loaded.note) continue;
-    const parsedProject = parseProjectMetadata(loaded.note.metadata);
-    if (parsedProject.diagnostic) {
-      overview.diagnostics.push({
-        ...parsedProject.diagnostic,
-        path
-      });
-    }
-    if (!parsedProject.project) continue;
-    const project = parsedProject.project;
-    const projectRecord: ProductivityProject = {
-      path,
-      title: loaded.title,
-      outcome: project.outcome,
-      status: project.status,
-      openTaskCount: 0,
-      nextActionCount: 0,
-      waitingCount: 0,
-      scheduledCount: 0,
-      stalled: false
-    };
-    if (project.status === 'active') {
-      for (const item of taskItems(loaded.note)) {
-        const parsed = parseTaskText(item.content);
-        const action = actionFromTask(
-          path,
-          loaded.title,
-          'project',
-          item,
-          parsed,
-          false,
-          overview.diagnostics
-        );
-        projectRecord.openTaskCount += 1;
-        if (action.kind === 'next') projectRecord.nextActionCount += 1;
-        else if (action.kind === 'waiting') projectRecord.waitingCount += 1;
-        else projectRecord.scheduledCount += 1;
-        pushAction(overview, action);
-      }
-    }
-    projectRecord.stalled =
-      projectRecord.status === 'active' &&
-      projectRecord.nextActionCount === 0 &&
-      projectRecord.waitingCount === 0 &&
-      projectRecord.scheduledCount === 0;
-    overview.projects.push(projectRecord);
+    applyProjectSummary(
+      extractProductivityPageSummary(path, loaded.note.body, loaded.note.metadata),
+      overview
+    );
   }
 
   return overview;
