@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Platform Spikes and ADRs
 created: 2026-12-26T19:05:00+00:00
-updated: 2026-12-29T19:30:00+00:00
+updated: 2026-12-31T01:00:00+00:00
 tags:
   - documentation
   - development
@@ -187,6 +187,10 @@ This page records the platform decisions that bound the Electron + Vue + TypeScr
 
 - Decision: Electron uses a debounced recursive watcher with own-write echo suppression and overflow fallback to full reconcile. External changes update the page tree/index/search and reload clean open pages; dirty editor content is preserved and conflicts appear only on explicit save.
 - A versioned disposable index snapshot lives in the platform cache directory outside notebooks. It stores compact page metadata and normalized search text, is atomically flushed, validated on load, and rebuilt when corrupt or incompatible. It is never the source of truth.
+
+## Indexed workspace link graph and tag index
+
+- Decision: Each open workspace owns a disposable in-memory `WorkspaceIndex` split into `LinkGraph` (classified page links plus lexical rewrite targets and reverse backlinks) and `TagIndex` (tag-to-page membership), serialized per generation and updated stat-incrementally from scanned pages on reconcile, mutation refresh, and Properties queries. Link classification and symlink/pending probes are memoized per resolved target for one update generation via `LinkClassificationCache`. Large plain bodies without link syntax skip Markdown parsing. `computePageInformation` reads indexed adjacency and only the target note body; `rewriteLinks`/`rewriteAssetLinks` select candidate sources from indexed rewrite targets when an index is available, falling back to scan plus prefilter otherwise. Nothing is persisted or written inside notebooks. On the Don Quijote benchmark (`npm run bench:don-quijote:compare -- HEAD`), warm `service.pageProperties` dropped from 5696 ms to 2.58 ms, standalone `computePageInformation` from 3127 ms to 254.5 ms, and `service.rename` from 203.4 ms to 66.9 ms, with identical 18 backlinks / 68 related pages; open-time graph construction added ~380 ms to service open.
 
 ## Job isolation, cancellation, and serialization
 

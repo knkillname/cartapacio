@@ -27,6 +27,14 @@ export interface LinkRewriteError {
   message: string;
 }
 
+/** Optional indexed candidate selector for link rewrites. */
+export interface LinkRewriteIndex {
+  /** Return source note content paths linking into a moved page subtree. */
+  rewriteCandidates(oldBase: RelPath): readonly RelPath[];
+  /** Return source note content paths referencing one renamed asset path. */
+  rewriteAssetCandidates(oldAssetRel: RelPath): readonly RelPath[];
+}
+
 /** One destination source replacement. */
 export interface DestinationRewrite {
   /** Documented `from` property value. */
@@ -238,16 +246,23 @@ async function rewriteMatching(
   now: string,
   replacement: (noteRel: RelPath, destination: string) => string | null,
   needles: readonly string[],
-  scanOptions?: ScanOptions
+  scanOptions?: ScanOptions,
+  candidates?: readonly RelPath[]
 ): Promise<LinkRewriteError[]> {
-  let pages;
-  try {
-    pages = await scanNotebook(storage, ignoredFolders, scanOptions);
-  } catch {
-    return [];
+  let noteRels: readonly RelPath[];
+  if (candidates) {
+    noteRels = candidates;
+  } else {
+    let pages;
+    try {
+      pages = await scanNotebook(storage, ignoredFolders, scanOptions);
+    } catch {
+      return [];
+    }
+    noteRels = notePaths(pages);
   }
   const errors: LinkRewriteError[] = [];
-  for (const noteRel of notePaths(pages)) {
+  for (const noteRel of noteRels) {
     let text: string;
     try {
       text = await storage.readText(noteRel);
@@ -284,10 +299,18 @@ export async function rewriteLinks(
   newBase: RelPath,
   now: string,
   ignoredFolders: readonly RelPath[] = [],
-  scanOptions?: ScanOptions
+  scanOptions?: ScanOptions,
+  index?: LinkRewriteIndex
 ): Promise<LinkRewriteError[]> {
   const oldContent = pageContentPath(oldBase);
   const newContent = pageContentPath(newBase);
+  const candidates = index?.rewriteCandidates(oldBase).map((candidate) => {
+    if (candidate === oldContent) return newContent;
+    if (candidate.startsWith(`${oldBase}/`)) {
+      return asRelPath(`${newBase}${candidate.slice(oldBase.length)}`);
+    }
+    return candidate;
+  });
   return rewriteMatching(
     storage,
     ignoredFolders,
@@ -304,7 +327,8 @@ export async function rewriteLinks(
       return mapped ? relativeLinkPath(noteRel, mapped) : null;
     },
     pathNeedles(oldBase),
-    scanOptions
+    scanOptions,
+    candidates
   );
 }
 
@@ -315,7 +339,8 @@ export async function rewriteAssetLinks(
   newAssetRel: RelPath,
   now: string,
   ignoredFolders: readonly RelPath[] = [],
-  scanOptions?: ScanOptions
+  scanOptions?: ScanOptions,
+  index?: LinkRewriteIndex
 ): Promise<LinkRewriteError[]> {
   return rewriteMatching(
     storage,
@@ -327,6 +352,7 @@ export async function rewriteAssetLinks(
       return relativeLinkPath(noteRel, newAssetRel);
     },
     pathNeedles(oldAssetRel),
-    scanOptions
+    scanOptions,
+    index?.rewriteAssetCandidates(oldAssetRel)
   );
 }

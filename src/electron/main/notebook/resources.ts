@@ -108,6 +108,7 @@ export async function renameResourceOperation(
 ): Promise<ResourceMutationResultDto> {
   const base = resourceBase(basePath);
   const oldPath = resourcePathFor(base, relativePath);
+  await ws.workspaceIndex.update(ws.storage, ws.pages, ws.ignoredFolders);
   hooks.suppress(String(oldPath));
   const change = await renameResourceFile(ws.storage, oldPath, newName);
   hooks.suppress(String(change.oldPath), String(change.newPath));
@@ -117,7 +118,8 @@ export async function renameResourceOperation(
     change.newPath,
     now,
     ws.ignoredFolders,
-    { cache: ws.scanCache }
+    { cache: ws.scanCache },
+    ws.workspaceIndex
   );
   await hooks.refresh();
   return {

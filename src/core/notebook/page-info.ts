@@ -3,13 +3,8 @@
  * pages, and read-only page facts. Never writes notebook files.
  */
 
-import { classifyLink } from '../links/classify.js';
-import {
-  collectHeadings,
-  extractLinks,
-  parseMarkdown,
-  type MarkdownFeatures
-} from '../document/markdown.js';
+import type { MarkdownFeatures } from '../document/markdown.js';
+import { collectHeadings, parseMarkdown } from '../document/markdown.js';
 import {
   createNote,
   getTags,
@@ -22,8 +17,8 @@ import { asRelPath, pageBaseFromContent, pageContentPath, type RelPath } from '.
 import type { PageNode } from '../model/types.js';
 import type { StorageAdapter } from '../ports/storage.js';
 import { pageDisplayTitle } from './slug.js';
-import { notePaths } from './slug.js';
 import { NotebookError } from './types.js';
+import { WorkspaceIndex } from './workspace-index.js';
 
 /** Navigable page reference in page information sections. */
 export interface PageLinkInfo {
@@ -75,18 +70,8 @@ export interface PageInformationOptions {
   titles?: ReadonlyMap<string, string>;
   /** Documented `githubMarkdown` property value. */
   githubMarkdown?: boolean;
-}
-
-/** Documented `LoadedPage` contract. */
-interface LoadedPage {
-  /** Documented `basePath` property value. */
-  basePath: RelPath;
-  /** Documented `contentPath` property value. */
-  contentPath: RelPath;
-  /** Documented `title` property value. */
-  title: string;
-  /** Documented `note` property value. */
-  note: Note;
+  /** Reusable workspace link/tag index; built on demand when absent. */
+  workspaceIndex?: WorkspaceIndex;
 }
 
 /** Documented `compareLinks`. */
@@ -121,7 +106,7 @@ async function readNote(storage: StorageAdapter, contentPath: RelPath): Promise<
   }
 }
 
-/** Compute derived page information from current notebook pages without writing. */
+/** Compute derived page information from the indexed workspace without writing. */
 export async function computePageInformation(
   storage: StorageAdapter,
   pages: readonly PageNode[],
@@ -135,29 +120,26 @@ export async function computePageInformation(
   const targetNote = await readNote(storage, targetContentPath);
   const targetTitle = titles.get(String(targetBasePath)) ?? pageDisplayTitle(targetBasePath);
 
-  const otherPages: LoadedPage[] = [];
-  for (const relative of notePaths(pages)) {
-    if (relative === targetContentPath) continue;
-    const base = pageBaseFromContent(relative);
-    if (!base) continue;
-    const note = await readNote(storage, relative);
-    if (!note) continue;
-    const title = titles.get(String(base)) ?? pageDisplayTitle(base);
-    otherPages.push({ basePath: base, contentPath: relative, title, note });
+  const workspaceIndex = options.workspaceIndex ?? new WorkspaceIndex();
+  if (!options.workspaceIndex) {
+    await workspaceIndex.update(
+      storage,
+      pages,
+      ignoredFolders,
+      options.githubMarkdown !== undefined ? { githubMarkdown: options.githubMarkdown } : {}
+    );
   }
 
   const linkFor = (contentPath: RelPath): PageLinkInfo | null => {
     const base = pageBaseFromContent(contentPath);
     if (!base || !pageByBase.has(String(base))) return null;
-    const loaded = otherPages.find((page) => page.contentPath === contentPath);
-    if (loaded) return { basePath: base, contentPath, title: loaded.title };
-    if (contentPath === targetContentPath) {
-      return { basePath: targetBasePath, contentPath: targetContentPath, title: targetTitle };
-    }
     return {
       basePath: base,
       contentPath,
-      title: titles.get(String(base)) ?? pageDisplayTitle(base)
+      title:
+        contentPath === targetContentPath
+          ? targetTitle
+          : (titles.get(String(base)) ?? pageDisplayTitle(base))
     };
   };
 
@@ -167,31 +149,14 @@ export async function computePageInformation(
     return features;
   };
 
-  const internalTargets = async (sourcePath: RelPath, body: string): Promise<RelPath[]> => {
-    const root = parseMarkdown(body, parseFeatures());
-    const destinations = extractLinks(root)
-      .filter((entry) => entry.kind === 'link')
-      .map((entry) => entry.destination);
-    const targets: RelPath[] = [];
-    for (const destination of destinations) {
-      const resolution = await classifyLink(storage, sourcePath, destination, ignoredFolders);
-      if (resolution.action.kind === 'open-page') {
-        targets.push(resolution.action.relativePath);
-      } else if (resolution.action.kind === 'open-pending-page') {
-        targets.push(resolution.action.contentPath);
-      }
-    }
-    return targets;
-  };
-
   const backlinks: PageLinkInfo[] = [];
-  for (const page of otherPages) {
-    const targets = await internalTargets(page.contentPath, page.note.body);
-    if (targets.includes(targetContentPath) && pageByBase.has(String(targetBasePath))) {
+  if (pageByBase.has(String(targetBasePath))) {
+    for (const sourceBase of workspaceIndex.links.sourcesForTarget(targetContentPath)) {
+      if (sourceBase === targetBasePath || !pageByBase.has(String(sourceBase))) continue;
       backlinks.push({
-        basePath: page.basePath,
-        contentPath: page.contentPath,
-        title: page.title
+        basePath: sourceBase,
+        contentPath: pageContentPath(sourceBase),
+        title: titles.get(String(sourceBase)) ?? pageDisplayTitle(sourceBase)
       });
     }
   }
@@ -200,7 +165,7 @@ export async function computePageInformation(
   const seeAlso: PageLinkInfo[] = [];
   if (targetNote) {
     const seen = new Set<string>();
-    for (const target of await internalTargets(targetContentPath, targetNote.body)) {
+    for (const target of workspaceIndex.links.outgoingPageLinks(targetBasePath)) {
       if (target === targetContentPath || seen.has(String(target))) continue;
       seen.add(String(target));
       const link = linkFor(target);
@@ -211,26 +176,22 @@ export async function computePageInformation(
   const related: PageLinkInfo[] = [];
   const targetTagList = targetNote ? getTags(targetNote.metadata) : [];
   if (targetTagList && targetTagList.length > 0) {
-    const tagSet = new Set(targetTagList);
     const scored: {
       /** Documented `link` property value. */
       link: PageLinkInfo;
       /** Documented `shared` property value. */
       shared: number;
     }[] = [];
-    for (const page of otherPages) {
-      const tags = getTags(page.note.metadata);
-      if (tags === null) continue;
-      const shared = new Set(tags.filter((tag) => tagSet.has(tag))).size;
-      if (shared === 0) continue;
-      scored.push({
-        link: {
-          basePath: page.basePath,
-          contentPath: page.contentPath,
-          title: page.title
-        },
-        shared
-      });
+    for (const [baseKey, shared] of workspaceIndex.tags.relatedCounts(
+      targetBasePath,
+      targetTagList
+    )) {
+      const base = asRelPath(baseKey);
+      const contentPath = pageContentPath(base);
+      if (contentPath === targetContentPath) continue;
+      const link = linkFor(contentPath);
+      if (!link) continue;
+      scored.push({ link, shared });
     }
     scored.sort((left, right) => {
       if (right.shared !== left.shared) return right.shared - left.shared;

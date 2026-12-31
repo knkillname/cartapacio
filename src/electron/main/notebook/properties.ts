@@ -43,9 +43,13 @@ export async function getPropertiesOperation(
     }
   }
   const tags = note ? getTags(note.metadata) : [];
+  await ws.workspaceIndex.update(ws.storage, ws.pages, ws.ignoredFolders, {
+    ...(options.githubMarkdown !== undefined ? { githubMarkdown: options.githubMarkdown } : {})
+  });
   const information = await computePageInformation(ws.storage, ws.pages, base, {
     ignoredFolders: ws.ignoredFolders,
     titles: ws.titles,
+    workspaceIndex: ws.workspaceIndex,
     ...(options.githubMarkdown !== undefined ? { githubMarkdown: options.githubMarkdown } : {})
   });
   const displayTitle = ws.titles.get(String(base)) ?? pageDisplayTitle(base);

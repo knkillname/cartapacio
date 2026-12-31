@@ -41,7 +41,6 @@ import type {
 import { lastPageFor, recordLastPage, recordRecentNotebook } from '../../../core/storage/state.js';
 import type { AppPreferences } from '../../../core/storage/preferences.js';
 import type { RecoverySnapshot } from '../../../core/storage/recovery.js';
-
 import { resolveNotebookSettings } from '../../../core/features/index.js';
 import {
   createNoteWithTemplate,
@@ -53,7 +52,8 @@ import {
   planInitialPage,
   reconcileNotebook,
   resolveTemplateBody,
-  scanNotebook
+  scanNotebook,
+  type WorkspaceIndex
 } from '../../../core/notebook/index.js';
 import { entryDays } from '../../../core/notebook/calendar.js';
 import { collectPendingTasks, completeTask } from '../../../core/tasks/index.js';
@@ -90,7 +90,7 @@ import {
   normalizeDiagnostics,
   nowIso
 } from './presentation.js';
-import { createActiveWorkspace } from './workspace.js';
+import { createActiveWorkspace, syncWorkspaceIndex } from './workspace.js';
 import { IndexCacheWriter, indexSnapshotChanged } from './index-cache-writer.js';
 import { WatchRecovery } from './watch-recovery.js';
 import { validateNotebookRoot } from './root-validation.js';
@@ -153,6 +153,7 @@ export interface ActiveWorkspace {
   titles: Map<string, string>;
   index: IndexSnapshot | null;
   scanCache: ScanMetadataCache;
+  workspaceIndex: WorkspaceIndex;
   generation: number;
   suppressUntil: number;
   stopWatcher: (() => void) | null;
@@ -301,6 +302,7 @@ export class NotebookService {
     if (shouldPersistIndex) {
       this.indexCacheWriter.schedule(ws.record.id, ws.workspaceKey, result.index);
     }
+    await syncWorkspaceIndex(ws, result.pages, effective.plugins.active.has('github-markdown'));
     ws.generation += 1;
   }
 

@@ -2,7 +2,8 @@
 
 import type { IndexSnapshot } from '../../../core/search/snapshot.js';
 import { loadIndexSnapshot } from '../../../core/search/index-cache.js';
-import type { WorkspaceId } from '../../../core/model/types.js';
+import { WorkspaceIndex } from '../../../core/notebook/index.js';
+import type { PageNode, WorkspaceId } from '../../../core/model/types.js';
 import type { WorkspaceRecord } from '../ipc/router.js';
 import type { StorageAdapter } from '../../../core/ports/storage.js';
 import type { NodeStorageAdapter } from '../adapters/node-storage.js';
@@ -40,11 +41,21 @@ export async function createActiveWorkspace(
     titles: new Map(),
     index,
     scanCache: createScanMetadataCache(),
+    workspaceIndex: new WorkspaceIndex(),
     generation: 0,
     suppressUntil: 0,
     stopWatcher: null,
     trashStore
   };
+}
+
+/** Refresh one workspace's disposable link/tag index after a scan/reconcile. */
+export function syncWorkspaceIndex(
+  ws: ActiveWorkspace,
+  pages: readonly PageNode[],
+  githubMarkdown: boolean
+): Promise<number> {
+  return ws.workspaceIndex.update(ws.storage, pages, ws.ignoredFolders, { githubMarkdown });
 }
 
 export type { WorkspaceId };

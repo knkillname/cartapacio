@@ -10,3 +10,4 @@ export * from './resources.js';
 export * from './scan.js';
 export * from './slug.js';
 export * from './types.js';
+export * from './workspace-index.js';

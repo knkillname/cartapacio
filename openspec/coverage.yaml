@@ -13011,3 +13011,67 @@ scenarios:
         title: Windows host, installer, staging, and CI verification workflow uses shared
           file URLs, Electron/Windows locale inputs, userData paths, and
           capability-aware storage
+  - spec: page-information
+    requirement: Indexed page information graph
+    scenario: Properties uses indexed adjacency
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/workspace-index.test.ts
+        title: WorkspaceIndex link graph and tag index answers Properties from indexed
+          adjacency without rereading unrelated bodies
+  - spec: page-information
+    requirement: Indexed page information graph
+    scenario: Mutation updates graph edges
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/workspace-index.test.ts
+        title: WorkspaceIndex link graph and tag index reuses unchanged stat entries and
+          updates only changed, removed, or external pages
+      - type: test
+        runner: vitest
+        file: tests/unit-core/workspace-index.test.ts
+        title: WorkspaceIndex link graph and tag index remaps renamed/moved subtrees and
+          removes deleted pages explicitly
+      - type: test
+        runner: vitest
+        file: tests/electron/scenario-content-page-info.test.ts
+        title: page information refresh and immutability updates What Links Here after
+          a referencing note is edited
+  - spec: page-information
+    requirement: Indexed page information graph
+    scenario: Malformed and unsafe targets stay excluded
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/workspace-index.test.ts
+        title: WorkspaceIndex link graph and tag index excludes malformed notes,
+          ignored targets, and symlink targets
+  - spec: page-information
+    requirement: Indexed page information graph
+    scenario: Large-note unrelated bodies are skipped
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/workspace-index.test.ts
+        title: WorkspaceIndex link graph and tag index skips Markdown parsing for huge
+          plain bodies while indexing small linked notes
+  - spec: notebook-performance
+    requirement: Indexed link rewrite candidates
+    scenario: Graph selects referencing notes
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/workspace-index.test.ts
+        title: WorkspaceIndex link graph and tag index uses graph candidates to rewrite
+          only referencing notes and assets
+  - spec: notebook-performance
+    requirement: Indexed link rewrite candidates
+    scenario: Unrelated notes are not read for candidate selection
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/unit-core/workspace-index.test.ts
+        title: WorkspaceIndex link graph and tag index uses graph candidates to rewrite
+          only referencing notes and assets

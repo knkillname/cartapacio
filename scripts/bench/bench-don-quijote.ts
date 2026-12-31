@@ -170,6 +170,14 @@ async function main(): Promise<void> {
     out.serviceOpenMs = elapsed(t);
     const ws = service.requireWorkspace(opened.snapshot.workspaceId);
     t = performance.now();
+    const firstProperties = await service.pageProperties(ws, 'Personajes/Amigos/Sancho Panza');
+    out.servicePropertiesFirstMs = elapsed(t);
+    out.servicePageInfoBacklinks = firstProperties.pageInformation.backlinks.length;
+    t = performance.now();
+    const warmProperties = await service.pageProperties(ws, 'Personajes/Amigos/Sancho Panza');
+    out.servicePropertiesWarmMs = elapsed(t);
+    out.servicePageInfoRelated = warmProperties.pageInformation.related.length;
+    t = performance.now();
     const result = await service.rename(ws, 'Personajes/Amigos/Sancho Panza', 'Escudero Fiel');
     out.serviceRenameMs = elapsed(t);
     out.serviceRenameNewBase = result.change?.newBase;

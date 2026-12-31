@@ -30,6 +30,7 @@ export async function renamePageOperation(
 ): Promise<PageMutationOutcome> {
   const oldBase = asRelPath(basePath);
   return withStorageTransaction(ws.storage, async () => {
+    await ws.workspaceIndex.update(ws.storage, ws.pages, ws.ignoredFolders);
     hooks.suppress(String(oldBase), `${oldBase}.md`);
     const change = await renamePage(ws.storage, oldBase, newTitle, now);
     hooks.suppress(
@@ -44,7 +45,8 @@ export async function renamePageOperation(
       change.newBase,
       now,
       ws.ignoredFolders,
-      { cache: ws.scanCache }
+      { cache: ws.scanCache },
+      ws.workspaceIndex
     );
     await hooks.refresh();
     return {
@@ -67,6 +69,7 @@ export async function movePageOperation(
   const base = asRelPath(basePath);
   const parent = newParentBase ? asRelPath(newParentBase) : null;
   return withStorageTransaction(ws.storage, async () => {
+    await ws.workspaceIndex.update(ws.storage, ws.pages, ws.ignoredFolders);
     hooks.suppress(String(base), `${base}.md`);
     const change = await movePage(ws.storage, base, parent);
     hooks.suppress(
@@ -81,7 +84,8 @@ export async function movePageOperation(
       change.newBase,
       now,
       ws.ignoredFolders,
-      { cache: ws.scanCache }
+      { cache: ws.scanCache },
+      ws.workspaceIndex
     );
     await hooks.refresh();
     return {

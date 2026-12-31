@@ -193,30 +193,12 @@ async function hasCartapacioPage(
   return false;
 }
 
-/** Classify a destination once for rendering and activation. */
-export async function classifyLink(
+/** Classify one resolved notebook-relative target path. */
+async function classifyTarget(
   storage: StorageAdapter,
-  currentNoteRel: RelPath,
-  destination: string,
-  ignoredFolders: readonly RelPath[] = []
+  target: RelPath,
+  ignoredFolders: readonly RelPath[]
 ): Promise<LinkResolution> {
-  const scheme = schemeOf(destination);
-  if (scheme !== null) {
-    if (
-      isExternalScheme(scheme) &&
-      ![...destination].some((char) => char.charCodeAt(0) <= 0x1f || /\s/u.test(char))
-    ) {
-      return {
-        presentation: { kind: 'available' },
-        action: { kind: 'open-external', url: destination }
-      };
-    }
-    return broken('unsupported');
-  }
-  const relative = resolveRelativeTarget(currentNoteRel, destination);
-  if (!relative.ok) return broken('escaping');
-  if (relative.path === null) return broken('unsupported');
-  const target = relative.path;
   if (folderPathIsIgnored(target, ignoredFolders) || contentPathIsIgnored(target, ignoredFolders)) {
     return broken('ignored');
   }
@@ -260,6 +242,67 @@ export async function classifyLink(
         };
   }
   return broken('missing-asset');
+}
+
+/** Classify a destination once for rendering and activation. */
+export async function classifyLink(
+  storage: StorageAdapter,
+  currentNoteRel: RelPath,
+  destination: string,
+  ignoredFolders: readonly RelPath[] = []
+): Promise<LinkResolution> {
+  const scheme = schemeOf(destination);
+  if (scheme !== null) {
+    if (
+      isExternalScheme(scheme) &&
+      ![...destination].some((char) => char.charCodeAt(0) <= 0x1f || /\s/u.test(char))
+    ) {
+      return {
+        presentation: { kind: 'available' },
+        action: { kind: 'open-external', url: destination }
+      };
+    }
+    return broken('unsupported');
+  }
+  const relative = resolveRelativeTarget(currentNoteRel, destination);
+  if (!relative.ok) return broken('escaping');
+  if (relative.path === null) return broken('unsupported');
+  return classifyTarget(storage, relative.path, ignoredFolders);
+}
+
+/**
+ * Per-generation classification memo keyed by resolved target path so shared
+ * targets, symlink checks, and pending-directory probes are computed once.
+ */
+export class LinkClassificationCache {
+  private readonly resolved = new Map<string, Promise<LinkResolution>>();
+
+  constructor(
+    private readonly storage: StorageAdapter,
+    private readonly ignoredFolders: readonly RelPath[] = []
+  ) {}
+
+  /** Classify a destination using the same rules as `classifyLink`. */
+  classify(currentNoteRel: RelPath, destination: string): Promise<LinkResolution> {
+    const scheme = schemeOf(destination);
+    if (scheme !== null)
+      return classifyLink(this.storage, currentNoteRel, destination, this.ignoredFolders);
+    const relative = resolveRelativeTarget(currentNoteRel, destination);
+    if (!relative.ok) return Promise.resolve(broken('escaping'));
+    if (relative.path === null) return Promise.resolve(broken('unsupported'));
+    const key = String(relative.path);
+    let pending = this.resolved.get(key);
+    if (!pending) {
+      pending = classifyTarget(this.storage, relative.path, this.ignoredFolders);
+      this.resolved.set(key, pending);
+    }
+    return pending;
+  }
+
+  /** Drop memoized target results for a new refresh generation. */
+  clear(): void {
+    this.resolved.clear();
+  }
 }
 
 /** Compatibility resolution target used by domain callers. */
