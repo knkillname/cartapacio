@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added an **Open Resources Directory** action to the Resource Explorer for folder notebooks (disabled with an accessible explanation in `.zip` notebooks) and double-click/keyboard OS-default opening for every resource file without extension/executable blocklists.
 - Added explicit development-channel installer options (`--dev` on Linux/macOS, `-Dev` on Windows) that install the latest unstable build from the rolling `dev` GitHub prerelease built from `main`, with the standard checksum/signature verification and a clear user-risk warning.
 - Added `cartapacio-mcp --init dsh --notebook <path>` to configure existing native and Flatpak DeepSeek Harness profiles automatically (including the complete MCP bundle module graph and narrow Flatpak notebook access), plus a DeepSeek Harness MCP handbook with one-command setup, a copy-paste setup prompt, catalog-verified examples, and troubleshooting.
 

@@ -17,6 +17,8 @@ export interface Opener {
   openExternal(url: string): Promise<void>;
   /** Documented `openNotebookAsset` operation. */
   openNotebookAsset(workspace: WorkspaceId, rel: RelPath): Promise<void>;
+  /** Open the validated resource bundle directory for one page with the OS file manager. */
+  openNotebookResourcesDirectory(workspace: WorkspaceId, basePath: RelPath): Promise<void>;
 }
 
 /** Container kind offered by notebook pickers. */

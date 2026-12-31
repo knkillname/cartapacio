@@ -2886,3 +2886,15 @@ msgstr "Aviso: as compilações de desenvolvimento vêm do branch main mais rece
 #: install/install-linux.sh
 msgid "Error: Could not download the latest development build from the dev prerelease."
 msgstr "Erro: não foi possível baixar a compilação de desenvolvimento mais recente da pré-versão dev."
+
+#: src/renderer/src/components/ResourcesView.vue
+msgid "Open Resources Directory"
+msgstr "Abrir diretório de recursos"
+
+#: src/renderer/src/stores/resources.ts
+msgid "Couldn’t open resources directory"
+msgstr "Não foi possível abrir o diretório de recursos"
+
+#: src/renderer/src/stores/resources.ts
+msgid "Resources directory is unavailable in ZIP notebooks"
+msgstr "O diretório de recursos não está disponível em cadernos ZIP"

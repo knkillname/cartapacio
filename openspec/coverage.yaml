@@ -2267,6 +2267,88 @@ scenarios:
         title: resource explorer store lists via IPC, opens handlers, renames with
           inline errors, cancels add, and materializes pending pages
   - spec: page-resources
+    requirement: Open resources with the system handler
+    scenario: Keyboard activation opens with the OS handler
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/resources.test.ts
+        title: resource explorer UI integration shows header toggle, grid/list, opens
+          assets, inline rename error, delete undo toast, and empty state
+  - spec: page-resources
+    requirement: Open resources with the system handler
+    scenario: Single click selects without opening
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/resources.test.ts
+        title: resource explorer UI integration shows header toggle, grid/list, opens
+          assets, inline rename error, delete undo toast, and empty state
+  - spec: page-resources
+    requirement: Open resources with the system handler
+    scenario: Unsafe target is rejected
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/platform-adapters.test.ts
+        title: opener and asset protocol validates external URLs and notebook assets
+          safely
+  - spec: page-resources
+    requirement: Open page resources directory
+    scenario: Folder notebook opens the real resources directory
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/platform-adapters.test.ts
+        title: opener and asset protocol validates external URLs and notebook assets
+          safely
+  - spec: page-resources
+    requirement: Open page resources directory
+    scenario: ZIP notebook disables the resources directory action
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/resources.test.ts
+        title: resource explorer UI integration disables the resources directory action
+          with an accessible explanation in ZIP notebooks
+      - type: test
+        runner: vitest
+        file: tests/electron/archive-adapters.test.ts
+        title: archive asset protocol and temporary opener rejects opening a resources
+          directory in an archive without extracting or writing
+  - spec: page-resources
+    requirement: Open page resources directory
+    scenario: Missing resources directory shows feedback without writing
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/resources.test.ts
+        title: resource explorer store lists via IPC, opens handlers, renames with
+          inline errors, cancels add, and materializes pending pages
+  - spec: page-resources
+    requirement: Open page resources directory
+    scenario: Unsafe bundle cannot be opened
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/electron/platform-adapters.test.ts
+        title: opener and asset protocol validates external URLs and notebook assets
+          safely
+  - spec: page-resources
+    requirement: Open page resources directory
+    scenario: Resources directory action follows HIG accessibility
+    evidence:
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-caps-resources.test.ts
+        title: resource explorer scenarios lets keyboard users focus and activate
+          view controls, asset entries, and asset actions
+      - type: test
+        runner: vitest
+        file: tests/component/scenario-caps-resources.test.ts
+        title: resource explorer scenarios keeps resource labels, icons, focus cues,
+          and actions usable with high contrast and large text
+  - spec: page-resources
     requirement: Render supported image assets in Read view
     scenario: Relative image asset renders in Read view
     evidence:

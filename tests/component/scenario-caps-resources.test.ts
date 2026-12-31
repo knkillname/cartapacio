@@ -213,6 +213,7 @@ describe('resource explorer scenarios', () => {
     const details = document.querySelector('section[aria-label="Resources"]') as HTMLElement;
     const controls = [
       'Add Resources',
+      'Open Resources Directory',
       'Grid View',
       'List View',
       'Open diagram.png',
@@ -243,7 +244,9 @@ describe('resource explorer scenarios', () => {
       'button[aria-label="Open diagram.png"]'
     ) as HTMLButtonElement;
     openButton.focus();
-    openButton.click();
+    openButton.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    );
     await settle();
     expect(state.calls).toContainEqual({
       channel: 'opener:open-asset',

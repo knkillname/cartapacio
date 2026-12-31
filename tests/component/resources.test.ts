@@ -84,8 +84,10 @@ interface State {
   renamed: unknown[];
   deleted: unknown[];
   opened: unknown[];
+  openedFolders: unknown[];
   restored: string[];
   openError: string | null;
+  folderError: string | null;
   generation: number;
 }
 
@@ -210,6 +212,11 @@ function installBridge(state: State) {
       if (state.openError) throw new Error(state.openError);
       return { opened: true };
     }
+    if (channel === 'opener:open-resources-directory') {
+      state.openedFolders.push(payload);
+      if (state.folderError) throw new Error(state.folderError);
+      return { opened: true };
+    }
     return {};
   });
   window.cartapacio = {
@@ -237,8 +244,10 @@ function freshState(): State {
     renamed: [],
     deleted: [],
     opened: [],
+    openedFolders: [],
     restored: [],
     openError: null,
+    folderError: null,
     generation: 1
   };
 }
@@ -269,6 +278,13 @@ describe('resource explorer store', () => {
     state.openError = null;
     await resources.openResource(resources.resources[0]!);
     expect(state.opened).toHaveLength(2);
+    await resources.openResourcesFolder();
+    expect(state.openedFolders).toEqual([{ basePath: 'Current' }]);
+    state.folderError = 'Resources directory not found';
+    await resources.openResourcesFolder();
+    expect(app.toasts.at(-1)?.message).toBe('Resources directory not found');
+    expect(app.toasts.at(-1)?.kind).toBe('error');
+    state.folderError = null;
 
     expect(await resources.rename('diagram.png', 'exists.txt')).toBe(
       'A resource with that name already exists'
@@ -315,10 +331,32 @@ describe('resource explorer UI integration', () => {
     await wrapper.find('button[aria-label="List View"]').trigger('click');
     expect(wrapper.find('.cp-resources-list').exists()).toBe(true);
 
-    // Open via system handler and show failure toast.
-    await wrapper.find('button[aria-label="Open diagram.png"]').trigger('click');
+    // Single click selects without opening; double-click/keyboard open via system handler.
+    const diagram = wrapper.find('button[aria-label="Open diagram.png"]');
+    await diagram.trigger('click');
+    await flushPromises();
+    expect(state.opened).toEqual([]);
+    expect(diagram.attributes('aria-current')).toBe('true');
+    expect(wrapper.find('.cp-resource-item--selected').exists()).toBe(true);
+    await diagram.trigger('dblclick');
     await flushPromises();
     expect(state.opened).toEqual([{ path: 'Current/diagram.png' }]);
+    const notes = wrapper.find('button[aria-label="Open notes.txt"]');
+    await notes.trigger('keydown', { key: 'Enter' });
+    await notes.trigger('keydown', { key: ' ' });
+    await flushPromises();
+    expect(state.opened).toHaveLength(3);
+    expect(state.opened[1]).toEqual({ path: 'Current/docs/notes.txt' });
+    expect(state.opened[2]).toEqual({ path: 'Current/docs/notes.txt' });
+    state.opened.length = 0;
+
+    // Open the current page's resources directory through the toolbar action.
+    const openFolder = wrapper.find('button[aria-label="Open Resources Directory"]');
+    expect(openFolder.exists()).toBe(true);
+    expect(openFolder.attributes('title')).toBe('Open Resources Directory');
+    await openFolder.trigger('click');
+    await flushPromises();
+    expect(state.openedFolders).toEqual([{ basePath: 'Current' }]);
 
     // Rename dialog: inline collision error, then success.
     await wrapper.find('button[aria-label="Rename diagram.png"]').trigger('click');
@@ -383,6 +421,33 @@ describe('resource explorer UI integration', () => {
     wrapper.unmount();
   });
 
+  it('disables the resources directory action with an accessible explanation in ZIP notebooks', async () => {
+    const state = freshState();
+    state.materialized = true;
+    state.snapshot = makeSnapshot(1, true);
+    state.snapshot.rootDisplayPath = '/notebook/Notes.zip';
+    installBridge(state);
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushPromises();
+    await flushPromises();
+    await wrapper.find('button[aria-label="Resources"]').trigger('click');
+    await flushPromises();
+    const openFolder = wrapper.find('button[aria-label="Open Resources Directory"]');
+    expect(openFolder.exists()).toBe(true);
+    expect(openFolder.attributes('disabled')).toBeDefined();
+    expect(openFolder.attributes('title')).toBe(
+      'Resources directory is unavailable in ZIP notebooks'
+    );
+    expect(openFolder.attributes('aria-description')).toBe(
+      'Resources directory is unavailable in ZIP notebooks'
+    );
+    await openFolder.trigger('click');
+    await useResourcesStore().openResourcesFolder();
+    await flushPromises();
+    expect(state.openedFolders).toEqual([]);
+    wrapper.unmount();
+  });
+
   it('shows empty resources placeholder with Add action', async () => {
     const state = freshState();
     state.materialized = true;
@@ -396,6 +461,7 @@ describe('resource explorer UI integration', () => {
     await flushPromises();
     expect(wrapper.find('.cp-status-page h2').text()).toBe('No Resources');
     expect(wrapper.find('button[aria-label="Add Resources"]').exists()).toBe(true);
+    expect(wrapper.find('button[aria-label="Open Resources Directory"]').exists()).toBe(true);
     wrapper.unmount();
   });
 });

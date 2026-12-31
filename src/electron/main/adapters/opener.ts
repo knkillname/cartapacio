@@ -12,7 +12,7 @@ import {
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, extname, join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import type { RelPath } from '../../../core/model/paths.js';
 import { asRelPath, validateRelPath } from '../../../core/model/paths.js';
 import type { WorkspaceId } from '../../../core/model/types.js';
@@ -20,40 +20,25 @@ import type { StorageAdapter } from '../../../core/ports/storage.js';
 import type { Opener } from '../../../core/ports/system.js';
 import { validateExternalUrl } from '../security.js';
 
-const BLOCKED_EXTENSIONS = new Set([
-  '.desktop',
-  '.app',
-  '.command',
-  '.sh',
-  '.bash',
-  '.zsh',
-  '.run',
-  '.appimage',
-  '.exe',
-  '.bat',
-  '.cmd',
-  '.ps1',
-  '.url',
-  '.webloc',
-  '.lnk',
-  '.jar'
-]);
-
-/** Report whether an asset extension/permission is forbidden for opening. */
-export function isBlockedAsset(relativePath: string, mode?: number): boolean {
-  const lower = basename(relativePath).toLowerCase();
-  if (BLOCKED_EXTENSIONS.has(extname(lower))) return true;
-  if (mode !== undefined && (mode & 0o111) !== 0) return true;
-  return false;
-}
-
 /** Validate a notebook-relative asset and return its canonical absolute path. */
 export function resolveValidatedAsset(
   root: string,
   rel: RelPath
 ): { absolute: string; mode: number } {
+  return resolveValidatedEntry(root, rel, 'file');
+}
+
+function resolveValidatedEntry(
+  root: string,
+  rel: RelPath,
+  expected: 'file' | 'directory'
+): { absolute: string; mode: number } {
+  const label = expected === 'file' ? 'Asset' : 'Resources directory';
   const problem = validateRelPath(rel);
-  if (problem) throw new Error(`Invalid asset path (${problem.kind})`);
+  if (problem)
+    throw new Error(
+      `Invalid ${expected === 'file' ? 'asset' : 'resource directory'} path (${problem.kind})`
+    );
   const rootCanonical = realpathSync(root);
   const components = rel.split('/');
   let current = rootCanonical;
@@ -63,22 +48,32 @@ export function resolveValidatedAsset(
     try {
       stat = lstatSync(current);
     } catch {
-      throw new Error('Asset not found');
+      throw new Error(`${label} not found`);
     }
-    if (stat.isSymbolicLink()) throw new Error('Asset symlink is not allowed');
+    if (stat.isSymbolicLink()) throw new Error(`${label} symlink is not allowed`);
     if (index < components.length - 1 && !stat.isDirectory()) {
-      throw new Error('Asset parent is not a directory');
+      throw new Error(`${label} parent is not a directory`);
     }
   }
   const stat = lstatSync(current);
-  if (!stat.isFile()) throw new Error('Asset is not a regular file');
+  if (expected === 'file' && !stat.isFile()) throw new Error('Asset is not a regular file');
+  if (expected === 'directory' && !stat.isDirectory()) {
+    throw new Error('Resources path is not a directory');
+  }
   const real = realpathSync(current);
   const relBack = relative(rootCanonical, real);
   if (relBack.startsWith('..') || relBack === '' || resolve(real) !== real) {
-    throw new Error('Asset escapes notebook root');
+    throw new Error(
+      expected === 'file'
+        ? 'Asset escapes notebook root'
+        : 'Resources directory escapes notebook root'
+    );
   }
-  if (isBlockedAsset(rel, stat.mode & 0o7777)) throw new Error('Asset type is not allowed to open');
   return { absolute: real, mode: stat.mode & 0o7777 };
+}
+
+function resolveValidatedDirectory(root: string, rel: RelPath): string {
+  return resolveValidatedEntry(root, rel, 'directory').absolute;
 }
 
 /** Workspace storage source used when opening assets from archive workspaces. */
@@ -103,17 +98,18 @@ export interface OpenerOptions {
   now?: () => number;
 }
 
-interface ExtractedAsset {
+interface ExtractedRecord {
   workspaceId: WorkspaceId;
   directory: string;
-  file: string;
   createdAt: number;
 }
+
+const MAX_ARCHIVE_FILE_BYTES = 64 * 1024 * 1024;
 
 /** Electron opener implementing allowlist, validation, and archive temp extraction. */
 export class ElectronOpener implements Opener {
   tempRoot: string;
-  private readonly extracted: ExtractedAsset[] = [];
+  private readonly extracted: ExtractedRecord[] = [];
 
   constructor(private readonly options: OpenerOptions) {
     this.tempRoot = options.tempRoot ?? join(tmpdir(), 'cartapacio-open');
@@ -132,44 +128,54 @@ export class ElectronOpener implements Opener {
     return { kind: 'folder', root, storage: null as never };
   }
 
+  private async openValidatedPath(absolute: string): Promise<void> {
+    const failure = await this.options.openPath(absolute);
+    if (failure !== '') throw new Error(failure || 'Could not open path');
+  }
+
   async openNotebookAsset(workspaceId: WorkspaceId, rel: RelPath): Promise<void> {
     const workspace = this.workspaceFor(workspaceId);
     if (!workspace) throw new Error('Workspace is not open');
     if (workspace.kind === 'folder') {
       const { absolute } = resolveValidatedAsset(workspace.root, asRelPath(rel));
-      const failure = await this.options.openPath(absolute);
-      if (failure !== '') throw new Error(failure || 'Could not open asset');
+      await this.openValidatedPath(absolute);
       return;
     }
     const problem = validateRelPath(rel);
     if (problem) throw new Error(`Invalid asset path (${problem.kind})`);
-    if (isBlockedAsset(rel)) throw new Error('Asset type is not allowed to open');
     const stat = await workspace.storage.stat(rel);
     if (!stat || stat.kind !== 'file') throw new Error('Asset not found');
-    if (isBlockedAsset(rel, stat.mode)) throw new Error('Asset type is not allowed to open');
-    if (stat.size > 64 * 1024 * 1024) throw new Error('Asset exceeds maximum size');
+    if (stat.size > MAX_ARCHIVE_FILE_BYTES) throw new Error('Asset exceeds maximum size');
     const bytes = await workspace.storage.readBytes(rel);
     const directory = join(this.tempRoot, randomUUID());
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     const file = join(directory, basename(rel));
     writeFileSync(file, bytes, { mode: 0o600 });
-    const record: ExtractedAsset = {
+    const record: ExtractedRecord = {
       workspaceId,
       directory,
-      file,
       createdAt: (this.options.now ?? Date.now)()
     };
     this.extracted.push(record);
     try {
-      const failure = await this.options.openPath(file);
-      if (failure !== '') throw new Error(failure || 'Could not open asset');
+      await this.openValidatedPath(file);
     } catch (error) {
       this.removeRecord(record);
       throw error;
     }
   }
 
-  private removeRecord(record: ExtractedAsset): void {
+  async openNotebookResourcesDirectory(workspaceId: WorkspaceId, basePath: RelPath): Promise<void> {
+    const workspace = this.workspaceFor(workspaceId);
+    if (!workspace) throw new Error('Workspace is not open');
+    if (workspace.kind === 'archive') {
+      throw new Error('Resources directory is unavailable in ZIP notebooks');
+    }
+    const directory = resolveValidatedDirectory(workspace.root, asRelPath(basePath));
+    await this.openValidatedPath(directory);
+  }
+
+  private removeRecord(record: ExtractedRecord): void {
     const index = this.extracted.indexOf(record);
     if (index >= 0) this.extracted.splice(index, 1);
     rmSync(record.directory, { recursive: true, force: true });

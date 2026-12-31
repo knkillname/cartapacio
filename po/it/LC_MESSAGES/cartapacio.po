@@ -2897,3 +2897,15 @@ msgstr "Avviso: le build di sviluppo provengono dall'ultimo ramo main, possono e
 #: install/install-linux.sh
 msgid "Error: Could not download the latest development build from the dev prerelease."
 msgstr "Errore: impossibile scaricare la build di sviluppo più recente dalla pre-release dev."
+
+#: src/renderer/src/components/ResourcesView.vue
+msgid "Open Resources Directory"
+msgstr "Apri directory risorse"
+
+#: src/renderer/src/stores/resources.ts
+msgid "Couldn’t open resources directory"
+msgstr "Impossibile aprire la directory risorse"
+
+#: src/renderer/src/stores/resources.ts
+msgid "Resources directory is unavailable in ZIP notebooks"
+msgstr "La directory risorse non è disponibile nei quaderni ZIP"

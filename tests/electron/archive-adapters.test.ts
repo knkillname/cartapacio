@@ -108,21 +108,26 @@ describe('archive asset protocol and temporary opener', () => {
     expect(await storage.readBytes(asRelPath('Home/diagram.png'))).toEqual(
       new Uint8Array(Buffer.from('png-bytes'))
     );
-    await expect(opener.openNotebookAsset(workspace, asRelPath('Home/run.sh'))).rejects.toThrow(
-      /not allowed/iu
-    );
-    await expect(opener.openNotebookAsset(workspace, asRelPath('Home/tool.txt'))).rejects.toThrow(
-      /not allowed/iu
-    );
+    await opener.openNotebookAsset(workspace, asRelPath('Home/run.sh'));
+    await opener.openNotebookAsset(workspace, asRelPath('Home/tool.txt'));
+    expect(openedPaths).toHaveLength(3);
+    for (const opened of openedPaths) {
+      expect(opened.startsWith(tempRoot)).toBe(true);
+      if (process.platform !== 'win32') {
+        expect(statSync(opened).mode & 0o777).toBe(0o600);
+        expect(statSync(join(opened, '..')).mode & 0o777).toBe(0o700);
+      }
+    }
+    expect(readFileSync(openedPaths[1]!, 'utf8')).toBe('#!/bin/sh\n');
+    expect(readFileSync(openedPaths[2]!, 'utf8')).toBe('executable');
     await expect(opener.openNotebookAsset(workspace, '../escape.png' as never)).rejects.toThrow(
       /invalid asset path/iu
     );
     await expect(
       opener.openNotebookAsset(workspace, '.cartapacio/trash/x.png' as never)
     ).rejects.toThrow(/invalid asset path/iu);
-    expect(openedPaths).toHaveLength(1);
     opener.cleanupWorkspace(workspace);
-    expect(() => statSync(extractedPath)).toThrow();
+    for (const opened of openedPaths) expect(() => statSync(opened)).toThrow();
 
     const failingRoot = join(tempDir(), 'open-temp-fail');
     const failing = new ElectronOpener({
@@ -146,6 +151,32 @@ describe('archive asset protocol and temporary opener', () => {
     setTempTimestamp(stale, now - 25 * 60 * 60 * 1000);
     expect(opener.sweepStale(24 * 60 * 60 * 1000, now)).toBeGreaterThanOrEqual(1);
     expect(() => statSync(stale)).toThrow();
+    storage.close();
+  });
+
+  it('rejects opening a resources directory in an archive without extracting or writing', async () => {
+    const archivePath = archiveFixture();
+    const archiveBefore = readFileSync(archivePath);
+    const tempRoot = join(tempDir(), 'open-dir-temp');
+    const storage = ZipStorageAdapter.open(archivePath, { readOnly: true, lock: false });
+    const workspace = asWorkspaceId('ws-archive-dir');
+    const openedPaths: string[] = [];
+    const opener = new ElectronOpener({
+      workspaceFor: (id) =>
+        id === workspace ? { kind: 'archive', root: archivePath, storage } : null,
+      openExternal: async () => undefined,
+      openPath: async (path) => {
+        openedPaths.push(path);
+        return '';
+      },
+      tempRoot
+    });
+    await expect(
+      opener.openNotebookResourcesDirectory(workspace, asRelPath('Home'))
+    ).rejects.toThrow(/unavailable in ZIP notebooks/iu);
+    expect(openedPaths).toEqual([]);
+    expect(() => statSync(tempRoot)).toThrow();
+    expect(readFileSync(archivePath).equals(archiveBefore)).toBe(true);
     storage.close();
   });
 

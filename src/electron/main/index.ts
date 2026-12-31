@@ -200,6 +200,18 @@ ipcRouter.register('opener:open-asset', {
     return { opened: true };
   }
 });
+ipcRouter.register('opener:open-resources-directory', {
+  authorizeWorkspace: true,
+  validate: (payload) => requireStringField(payload, 'basePath'),
+  handler: async (payload, context) => {
+    const workspaceId = context.workspaceId as WorkspaceId;
+    await opener.openNotebookResourcesDirectory(
+      workspaceId,
+      asRelPath((payload as { basePath: string }).basePath)
+    );
+    return { opened: true };
+  }
+});
 
 const watcher = new NodeFileWatcher();
 const notebookService = new NotebookService({

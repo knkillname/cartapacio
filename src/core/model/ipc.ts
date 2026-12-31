@@ -64,6 +64,7 @@ export const IPC_CHANNELS = [
   'recovery:discard',
   'opener:open-external',
   'opener:open-asset',
+  'opener:open-resources-directory',
   'debug:echo'
 ] as const;
 

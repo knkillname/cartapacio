@@ -2806,3 +2806,15 @@ msgstr ""
 #: install/install-linux.sh
 msgid "Error: Could not download the latest development build from the dev prerelease."
 msgstr ""
+
+#: src/renderer/src/components/ResourcesView.vue
+msgid "Open Resources Directory"
+msgstr ""
+
+#: src/renderer/src/stores/resources.ts
+msgid "Couldn’t open resources directory"
+msgstr ""
+
+#: src/renderer/src/stores/resources.ts
+msgid "Resources directory is unavailable in ZIP notebooks"
+msgstr ""

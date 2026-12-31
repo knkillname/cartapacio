@@ -231,6 +231,11 @@ textarea {
   cursor: pointer;
 }
 
+.cp-icon-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .cp-icon-button:hover:not(:disabled),
 .cp-button--flat:hover:not(:disabled) {
   background: color-mix(in srgb, var(--cp-chrome-ink) 10%, transparent);

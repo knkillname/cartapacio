@@ -1,7 +1,7 @@
 /** Renderer Resource Explorer store: listing, presentation, add/rename/delete/undo. */
 
 import { defineStore } from 'pinia';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type {
   ResourceDeleteResultDto,
   ResourceEntryDto,
@@ -30,6 +30,15 @@ export const useResourcesStore = defineStore('resources', () => {
   const resources = ref<ResourceEntryDto[]>([]);
   const loading = ref(false);
   const presentation = ref<ResourcePresentation>('grid');
+  const selectedFilePath = ref<string | null>(null);
+  const isZipNotebook = computed(() => {
+    const root = notebook.snapshot?.rootDisplayPath ?? '';
+    return root.toLowerCase().endsWith('.zip');
+  });
+  const resourcesDirectoryDisabled = computed(() => isZipNotebook.value);
+  const resourcesDirectoryDisabledReason = computed(() =>
+    isZipNotebook.value ? t('Resources directory is unavailable in ZIP notebooks') : ''
+  );
   let loadSequence = 0;
 
   async function load(): Promise<void> {
@@ -50,9 +59,16 @@ export const useResourcesStore = defineStore('resources', () => {
       );
       if (token !== loadSequence) return;
       resources.value = result;
+      if (
+        selectedFilePath.value !== null &&
+        !result.some((entry) => String(entry.filePath) === selectedFilePath.value)
+      ) {
+        selectedFilePath.value = null;
+      }
     } catch (error) {
       if (token !== loadSequence) return;
       resources.value = [];
+      selectedFilePath.value = null;
       app.showToast(errorMessage(error, t('Could not list resources')), { kind: 'error' });
     } finally {
       if (token === loadSequence) loading.value = false;
@@ -70,6 +86,11 @@ export const useResourcesStore = defineStore('resources', () => {
     if (notebook.contentView === 'resources') notebook.closeResourcesView();
     loadSequence += 1;
     loading.value = false;
+    selectedFilePath.value = null;
+  }
+
+  function selectResource(resource: ResourceEntryDto): void {
+    selectedFilePath.value = String(resource.filePath);
   }
 
   async function toggle(): Promise<void> {
@@ -179,6 +200,7 @@ export const useResourcesStore = defineStore('resources', () => {
 
   async function openResource(resource: ResourceEntryDto): Promise<void> {
     if (!notebook.snapshot) return;
+    selectResource(resource);
     try {
       await notebook.call(
         'opener:open-asset',
@@ -190,12 +212,26 @@ export const useResourcesStore = defineStore('resources', () => {
     }
   }
 
+  async function openResourcesFolder(): Promise<void> {
+    if (!notebook.snapshot || !notebook.activeBasePath || resourcesDirectoryDisabled.value) return;
+    try {
+      await notebook.call(
+        'opener:open-resources-directory',
+        { basePath: notebook.activeBasePath },
+        notebook.snapshot.workspaceId
+      );
+    } catch (error) {
+      app.showToast(errorMessage(error, t('Couldn’t open resources directory')), { kind: 'error' });
+    }
+  }
+
   watch(
     () => notebook.contentView,
     (view) => {
       if (view !== 'resources') {
         loadSequence += 1;
         loading.value = false;
+        selectedFilePath.value = null;
       }
     }
   );
@@ -212,6 +248,7 @@ export const useResourcesStore = defineStore('resources', () => {
       loadSequence += 1;
       resources.value = [];
       loading.value = false;
+      selectedFilePath.value = null;
     }
   );
 
@@ -219,15 +256,20 @@ export const useResourcesStore = defineStore('resources', () => {
     resources,
     loading,
     presentation,
+    selectedFilePath,
+    resourcesDirectoryDisabled,
+    resourcesDirectoryDisabledReason,
     load,
     open,
     close,
     toggle,
     setPresentation,
+    selectResource,
     add,
     rename,
     remove,
     undoDelete,
-    openResource
+    openResource,
+    openResourcesFolder
   };
 });

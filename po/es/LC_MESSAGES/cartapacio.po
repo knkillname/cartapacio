@@ -2896,3 +2896,15 @@ msgstr "Advertencia: las compilaciones de desarrollo provienen de la rama main m
 #: install/install-linux.sh
 msgid "Error: Could not download the latest development build from the dev prerelease."
 msgstr "Error: No se pudo descargar la compilación de desarrollo más reciente del prerelease dev."
+
+#: src/renderer/src/components/ResourcesView.vue
+msgid "Open Resources Directory"
+msgstr "Abrir directorio de recursos"
+
+#: src/renderer/src/stores/resources.ts
+msgid "Couldn’t open resources directory"
+msgstr "No se pudo abrir el directorio de recursos"
+
+#: src/renderer/src/stores/resources.ts
+msgid "Resources directory is unavailable in ZIP notebooks"
+msgstr "El directorio de recursos no está disponible en libretas ZIP"

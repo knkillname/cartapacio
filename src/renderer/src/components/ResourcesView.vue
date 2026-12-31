@@ -43,6 +43,11 @@ function cancelRename(): void {
   renameTarget.value = null;
   renameError.value = undefined;
 }
+
+function activateResource(resource: ResourceEntryDto): void {
+  resources.selectResource(resource);
+  void resources.openResource(resource);
+}
 </script>
 
 <template>
@@ -58,6 +63,25 @@ function cancelRename(): void {
           @click="resources.add()"
         >
           {{ t('Add…') }}
+        </button>
+        <button
+          type="button"
+          class="cp-icon-button"
+          :aria-label="t('Open Resources Directory')"
+          :aria-description="
+            resources.resourcesDirectoryDisabled
+              ? resources.resourcesDirectoryDisabledReason
+              : undefined
+          "
+          :title="
+            resources.resourcesDirectoryDisabled
+              ? resources.resourcesDirectoryDisabledReason
+              : t('Open Resources Directory')
+          "
+          :disabled="resources.resourcesDirectoryDisabled"
+          @click="resources.openResourcesFolder()"
+        >
+          <Icon name="folder" />
         </button>
         <div class="cp-resources-presentation" role="group" :aria-label="t('Presentation')">
           <button
@@ -121,12 +145,25 @@ function cancelRename(): void {
       role="list"
       :aria-label="t('Resources')"
     >
-      <li v-for="resource in resources.resources" :key="resource.filePath" class="cp-resource-item">
+      <li
+        v-for="resource in resources.resources"
+        :key="resource.filePath"
+        class="cp-resource-item"
+        :class="{
+          'cp-resource-item--selected': resources.selectedFilePath === String(resource.filePath)
+        }"
+      >
         <button
           type="button"
           class="cp-resource-open"
           :aria-label="tf('Open %1$s', [resource.name])"
-          @click="resources.openResource(resource)"
+          :aria-current="
+            resources.selectedFilePath === String(resource.filePath) ? 'true' : undefined
+          "
+          @click="resources.selectResource(resource)"
+          @dblclick="activateResource(resource)"
+          @keydown.enter.prevent="activateResource(resource)"
+          @keydown.space.prevent="activateResource(resource)"
         >
           <span
             v-if="resource.kind === 'image' && !failedImages.has(String(resource.filePath))"
@@ -154,7 +191,7 @@ function cancelRename(): void {
             type="button"
             class="cp-button cp-button--flat"
             :aria-label="tf('Rename %1$s', [resource.name])"
-            @click="openRename(resource)"
+            @click.stop="openRename(resource)"
           >
             {{ t('Rename…') }}
           </button>
@@ -162,7 +199,7 @@ function cancelRename(): void {
             type="button"
             class="cp-button cp-button--flat"
             :aria-label="tf('Delete %1$s', [resource.name])"
-            @click="resources.remove(String(resource.relativePath))"
+            @click.stop="resources.remove(String(resource.relativePath))"
           >
             {{ t('Delete') }}
           </button>

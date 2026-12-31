@@ -2,7 +2,7 @@
 mime: application/x-cartapacio-note
 title: Spec Parity Audit
 created: 2026-12-27T02:35:00+00:00
-updated: 2026-12-30T21:00:00+00:00
+updated: 2026-12-30T21:45:00+00:00
 tags:
   - documentation
   - development
@@ -11,7 +11,7 @@ tags:
 
 # Spec Parity Audit
 
-This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 37 specifications, 368 requirements, and 1232 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
+This checklist records the OS-44 parity walk over every adapted OpenSpec capability: 37 specifications, 369 requirements, and 1240 scenarios. Scenario-level automated evidence is tracked separately in [Scenario Coverage](scenario-coverage.md) through `openspec/coverage.yaml`. Each requirement and scenario was checked against its implementation, automated Vitest/TypeScript evidence, and the manual host checks listed in the [Release Checklist](release-checklist.md). Every specification has named automated evidence; host-dependent visual/OS checks remain explicitly recorded as manual verification requirements rather than unexplained gaps.
 
 ## Specification coverage
 
@@ -41,7 +41,7 @@ This checklist records the OS-44 parity walk over every adapted OpenSpec capabil
 | `notebook-workspace` | 8 | 39 | `tests/unit-core/paths.test.ts`, `tests/unit-core/notebook-core.test.ts`, `tests/component/notebook-ui.test.ts`, `tests/electron/lifecycle.test.ts`, `tests/electron/notebook-service.test.ts` | Automated flows plus host UI checklist |
 | `page-information` | 9 | 32 | `tests/unit-core/page-info.test.ts`, `tests/component/properties.test.ts`, `tests/electron/notebook-service.test.ts` | Screen-reader/collapse/high-contrast dialog checks |
 | `page-metadata` | 4 | 11 | `tests/unit-core/page-info.test.ts`, `tests/component/properties.test.ts`, `tests/electron/notebook-service.test.ts` | Automated flows plus host UI checklist |
-| `page-resources` | 13 | 42 | `tests/unit-core/resources.test.ts`, `tests/component/resources.test.ts`, `tests/component/read-view.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/electron/platform-adapters.test.ts`, `tests/electron/ipc-security.test.ts` | OS opener and image rendering visual checks |
+| `page-resources` | 14 | 50 | `tests/unit-core/resources.test.ts`, `tests/component/resources.test.ts`, `tests/component/read-view.test.ts`, `tests/electron/notebook-service.test.ts`, `tests/electron/platform-adapters.test.ts`, `tests/electron/archive-adapters.test.ts`, `tests/electron/ipc-security.test.ts` | OS opener, folder directory, and image rendering visual checks |
 | `page-toc` | 9 | 36 | `tests/component/toc-tables.test.ts`, `tests/unit-core/document.test.ts`, `tests/component/settings.test.ts` | Responsive overlay and keyboard focus/scroll visual checks |
 | `productivity-workflow` | 14 | 65 | `tests/unit-core/productivity-layout.test.ts`, `tests/unit-core/productivity-core.test.ts`, `tests/unit-core/productivity-i18n.test.ts`, `tests/component/productivity-store.test.ts`, `tests/component/productivity-ui.test.ts`, `tests/electron/productivity-service.test.ts`, `tests/electron/mcp-productivity.test.ts`, `tests/e2e/app.spec.ts` | Host keyboard/high-contrast/locale visual checks plus GNOME file chooser checks |
 | `project-documentation` | 5 | 16 | `tests/docs.test.ts`, `tests/spikes.test.ts` | Docs open in Cartapacio notebook visual check |

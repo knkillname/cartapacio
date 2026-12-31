@@ -2906,3 +2906,15 @@ msgstr "Warnung: Entwicklungs-Builds stammen aus dem neuesten main-Zweig, könne
 #: install/install-linux.sh
 msgid "Error: Could not download the latest development build from the dev prerelease."
 msgstr "Fehler: Der neueste Entwicklungs-Build konnte nicht aus der dev-Vorabversion heruntergeladen werden."
+
+#: src/renderer/src/components/ResourcesView.vue
+msgid "Open Resources Directory"
+msgstr "Ressourcenverzeichnis öffnen"
+
+#: src/renderer/src/stores/resources.ts
+msgid "Couldn’t open resources directory"
+msgstr "Ressourcenverzeichnis konnte nicht geöffnet werden"
+
+#: src/renderer/src/stores/resources.ts
+msgid "Resources directory is unavailable in ZIP notebooks"
+msgstr "Das Ressourcenverzeichnis ist in ZIP-Notizbüchern nicht verfügbar"

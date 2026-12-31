@@ -66,6 +66,15 @@
   border-radius: var(--cp-radius-sm);
 }
 
+.cp-resource-item--selected {
+  border-color: var(--cp-accent);
+  box-shadow: inset 3px 0 0 var(--cp-accent);
+}
+
+.cp-resource-item--selected .cp-resource-name {
+  font-weight: 700;
+}
+
 .cp-resource-open {
   display: flex;
   flex-direction: column;

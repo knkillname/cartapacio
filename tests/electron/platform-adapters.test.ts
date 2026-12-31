@@ -184,22 +184,44 @@ describe('opener and asset protocol', () => {
     expect(externalCalls).toEqual(['https://example.com', 'mailto:a@b.c']);
     await opener.openNotebookAsset(workspace, asRelPath('assets/report.pdf'));
     await opener.openNotebookAsset(workspace, asRelPath('assets/page.md'));
+    await opener.openNotebookAsset(workspace, asRelPath('assets/tool.desktop'));
+    await opener.openNotebookAsset(workspace, asRelPath('assets/script.sh'));
     expect(pathCalls[0]).toBe(join(root, 'assets', 'report.pdf'));
-    for (const bad of [
-      'assets/tool.desktop',
-      'assets/script.sh',
-      'assets/linked-dir/outside.pdf'
-    ]) {
-      await expect(opener.openNotebookAsset(workspace, asRelPath(bad)), bad).rejects.toThrow();
-    }
+    expect(pathCalls).toEqual([
+      join(root, 'assets', 'report.pdf'),
+      join(root, 'assets', 'page.md'),
+      join(root, 'assets', 'tool.desktop'),
+      join(root, 'assets', 'script.sh')
+    ]);
+    await expect(
+      opener.openNotebookAsset(workspace, asRelPath('assets/linked-dir/outside.pdf'))
+    ).rejects.toThrow();
     await expect(
       opener.openNotebookAsset(workspace, '../outside-dir/outside.pdf' as never)
     ).rejects.toThrow();
     await expect(
       opener.openNotebookAsset(asWorkspaceId('other'), asRelPath('assets/report.pdf'))
     ).rejects.toThrow();
-    expect(() => resolveValidatedAsset(root, asRelPath('assets/tool.desktop'))).toThrow();
+    expect(() => resolveValidatedAsset(root, asRelPath('assets/tool.desktop'))).not.toThrow();
     expect(() => resolveValidatedAsset(root, asRelPath('assets/report.pdf'))).not.toThrow();
+
+    const bundle = join(root, 'Page');
+    mkdirSync(join(bundle, 'nested'), { recursive: true });
+    writeFileSync(join(bundle, 'nested', 'file.bin'), 'bin');
+    await opener.openNotebookResourcesDirectory(workspace, asRelPath('Page'));
+    expect(pathCalls.at(-1)).toBe(bundle);
+    await expect(
+      opener.openNotebookResourcesDirectory(workspace, asRelPath('Missing'))
+    ).rejects.toThrow(/not found/iu);
+    await expect(
+      opener.openNotebookResourcesDirectory(workspace, asRelPath('assets/report.pdf'))
+    ).rejects.toThrow(/not a directory/iu);
+    await expect(
+      opener.openNotebookResourcesDirectory(workspace, asRelPath('assets/linked-dir'))
+    ).rejects.toThrow(/symlink/iu);
+    await expect(
+      opener.openNotebookResourcesDirectory(asWorkspaceId('other'), asRelPath('Page'))
+    ).rejects.toThrow(/not open/iu);
   });
 
   it('serves only canonical declared images and rejects traversal/symlinks/non-images', () => {
